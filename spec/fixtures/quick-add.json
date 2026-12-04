@@ -92,7 +92,8 @@
         "block": {
           "start": "2027-01-16T09:00",
           "end": "2027-01-16T09:30"
-        }
+        },
+        "estimate": 30
       }
     },
     {
@@ -295,6 +296,14 @@
         "title": "Tafsir class notes",
         "doDate": "2027-01-19",
         "recurrence": "FREQ=WEEKLY;BYDAY=TU,TH"
+      }
+    },
+    {
+      "input": "essay draft for 2h due fri",
+      "expect": {
+        "title": "Essay draft",
+        "dueAt": "2027-01-15",
+        "estimate": 120
       }
     }
   ]

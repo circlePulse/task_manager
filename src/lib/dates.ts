@@ -154,3 +154,9 @@ export function doLabel(doDate: string, todayStr: string): string {
   if (d > 1 && d < 7) return dayName(doDate);
   return fmtMonthDay(doDate);
 }
+
+/** A length in minutes, short: "45m", "2h", "1h 30m". */
+export function fmtMinutes(m: number): string {
+  const h = Math.floor(m / 60), r = m % 60;
+  return h ? `${h}h${r ? ` ${r}m` : ''}` : `${r}m`;
+}

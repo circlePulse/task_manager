@@ -69,6 +69,8 @@ export interface Task extends Meta {
   status: 'open' | 'done';
   completedAt?: string;
   doc?: unknown;
+  /** How long it takes, in minutes: the length of a block made by dragging it onto the calendar. */
+  estimate?: number;
   /** Repeats on a fixed schedule (an rrule: every N days, weekdays every N weeks, monthly). */
   recurrence?: string;
   /** Repeats this many days after it's done (instead of a fixed schedule). */

@@ -1,6 +1,6 @@
 // Panels added with the panel bars: Deadlines and Classes (left), Up next and Time log (right).
 import { useState } from 'react';
-import { focusOnDate, newId, now, store, trackedMs, useActiveCourses, useNow, useSpaces, useStore } from '../data/app';
+import { focusOnDate, newId, now, store, trackedMs, useActiveCourses, useNow, useSpaces, useStore, blockLength } from '../data/app';
 import type { Task } from '../data/types';
 import { dayName, daysBetween, doLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtTime, fromMinutes, localDTs, minutesOf, ymd, addDays } from '../lib/dates';
 import { normalize } from '../lib/focus';
@@ -22,7 +22,7 @@ function Row({ t, children }: { t: Task; children?: React.ReactNode }) {
     <div className="prow" role="button" tabIndex={0} draggable
       onClick={() => setUI({ openTask: t.id })}
       onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
-      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id }); }}
+      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
       onDragEnd={endDrag}>
       <i className="dot" style={sc(spaceColor(t.spaceId))} />
       <span className="prow-t" dir="auto">{t.title}</span>

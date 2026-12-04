@@ -1,4 +1,4 @@
-import { byTask, focusOnDate, now, trackedMs, updateTask, useSettings, useStore } from '../data/app';
+import { byTask, focusOnDate, now, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
 import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from './Calendar';
@@ -70,7 +70,7 @@ export function WeekBoard() {
                   <span key={t.id} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
                     title={`${t.title}: drag onto a time to block it`}
                     onClick={() => setUI({ openTask: t.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
-                    onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id }); }}
+                    onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
                     onDragEnd={endDrag}>
                     <i className="dot" /><span dir="auto">{t.title}</span>
                   </span>
@@ -109,7 +109,7 @@ export function WeekBoard() {
         {tray.length === 0 && <span className="muted">Nothing waiting.</span>}
         {tray.map(({ task: t }) => (
           <span key={t.id} className="tray-item" draggable
-            onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id }); }}
+            onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
             onDragEnd={endDrag}
             onClick={() => setUI({ openTask: t.id })} style={sc(spaceColor(t.spaceId))}>
             <i className="dot" /> <span dir="auto">{t.title}</span>

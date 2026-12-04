@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { addTask, deleteTask, useBacklinks, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd, fmtMinutes } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
 import { Check, sc } from './common';
@@ -133,7 +133,7 @@ function DoEditor({ task, today }: { task: Task; today: string }) {
   const settings = useSettings();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
   const [time, setTime] = useState('');
-  const [len, setLen] = useState(settings.defaultBlockMinutes);
+  const [len, setLen] = useState(task.estimate ?? settings.defaultBlockMinutes);
   // New blocks go on today while a multi-day task is in progress, else on its first day.
   const day = onDoDay(task, today) ? today : task.doDate ?? today;
   const add = () => {
@@ -201,6 +201,28 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
         </div>
       )}
     </>
+  );
+}
+
+/** The Estimate property: how long it takes, which is also how long a dragged-out block is. */
+function EstimateEditor({ task, onClose }: { task: Task; onClose: () => void }) {
+  const [mins, setMins] = useState(task.estimate ? String(task.estimate) : '');
+  const set = (n?: number) => { updateTask(task.id, { estimate: n }); onClose(); };
+  return (
+    <div className="rep-edit">
+      <div className="row">
+        {[15, 30, 45, 60, 90, 120, 180, 240].map((n) => (
+          <button key={n} className="chip" aria-pressed={task.estimate === n} onClick={() => set(n)}>{fmtMinutes(n)}</button>
+        ))}
+      </div>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); const n = parseInt(mins, 10); if (n > 0 && n <= 1440) set(n); }}>
+        <input className="input" type="number" min={1} max={1440} style={{ width: 90 }} value={mins} placeholder="min" aria-label="Estimate in minutes" onChange={(e) => setMins(e.target.value)} />
+        <span className="muted">minutes</span>
+        <button className="btn small">Set</button>
+        {task.estimate && <button type="button" className="btn ghost small" onClick={() => set(undefined)}>Clear</button>}
+      </form>
+      <p className="hint" style={{ margin: 0 }}>Dragging this task onto the calendar makes a block this long. Without an estimate, blocks use the default length (Settings → Calendar).</p>
+    </div>
   );
 }
 
@@ -288,7 +310,7 @@ function RepeatEditor({ task, today, onClose }: { task: Task; today: string; onC
   );
 }
 
-type PropKey = 'space' | 'class' | 'do' | 'due' | 'repeat';
+type PropKey = 'space' | 'class' | 'do' | 'due' | 'estimate' | 'repeat';
 
 function Prop({ k, label, open, setOpen, value, empty, children }: { k: PropKey; label: string; open: PropKey | null; setOpen: (k: PropKey | null) => void; value: ReactNode; empty?: boolean; children: ReactNode }) {
   const isOpen = open === k;
@@ -472,6 +494,11 @@ export function TaskPage({ id }: { id: string }) {
         <Prop k="due" label="Due" open={open} setOpen={setOpen} empty={!task.dueAt}
           value={task.dueAt ? <span className="due">{dueText}</span> : dueText}>
           <DueEditor task={task} today={today} />
+        </Prop>
+
+        <Prop k="estimate" label="Estimate" open={open} setOpen={setOpen} empty={!task.estimate}
+          value={task.estimate ? `${fmtMinutes(task.estimate)} · blocks start this long` : 'Not set · blocks use the default length'}>
+          <EstimateEditor task={task} onClose={() => setOpen(null)} />
         </Prop>
 
         <Prop k="repeat" label="Repeats" open={open} setOpen={setOpen} empty={!isRepeating(task)}

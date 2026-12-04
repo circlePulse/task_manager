@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addTask, byTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { addTask, blockLength, byTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
@@ -165,7 +165,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const m = minAt(e.clientY - (drag.grabOffset ?? 0));
     endDrag();
     if (taskId) {
-      const len = getSettings().defaultBlockMinutes;
+      const len = blockLength(taskId);
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
       // The first block plans the task for that day. If it already has a block on its do day,
@@ -342,8 +342,8 @@ function QuickCreate({ date, start, frame, compact, onClose }: { date: string; s
     const p = parseQuickAdd(text, { today: date, courses, spaces, defaultBlockMinutes: len });
     if (!p.title) return;
     if (!p.spaceId && filter) p.spaceId = filter;
-    // The clicked slot is the block unless the text gave its own time.
-    if (!p.block) { p.doDate = date; p.block = { start: at, end: until }; }
+    // The clicked slot is the block unless the text gave its own time ("for 2h" sets its length).
+    if (!p.block) { p.doDate = date; p.block = { start: at, end: p.estimate ? `${date}T${fromMinutes(Math.min(start + p.estimate, 24 * 60 - 1))}` : until }; }
     addTask(p);
     toast(`Added "${p.title}" at ${fmtTime(p.block.start.slice(11))}`);
     onClose();

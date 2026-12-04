@@ -108,7 +108,7 @@ export function addTask(p: Parsed, parentId?: string): string {
   const parent = parentId ? store.get('tasks', parentId) : undefined;
   store.write('tasks', id, {
     title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
-    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId, recurrence: p.recurrence,
+    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId, recurrence: p.recurrence, estimate: p.estimate,
     status: 'open', createdAt: localDT(now()), order,
   });
   if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
@@ -119,6 +119,11 @@ export function addTask(p: Parsed, parentId?: string): string {
  * Change a task. Moving its do day takes the time blocks planned on that day along (same time,
  * new day), unless `keepBlocks`; a multi-day task's whole range moves, with its blocks.
  */
+/** Minutes for a new block of this task: its estimate, else the default block length. */
+export function blockLength(taskId?: string): number {
+  return (taskId && store.get('tasks', taskId)?.estimate) || getSettings().defaultBlockMinutes;
+}
+
 export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = false } = {}) {
   const t = 'doDate' in patch ? store.get('tasks', id) : undefined;
   // Clearing the first day clears the range; moving it moves the range.

@@ -1,7 +1,7 @@
 import type { Task } from '../data/types';
-import { courseById, now, setDone, spaceById, store, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
+import { courseById, now, setDone, spaceById, store, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { startTimer } from '../data/timer';
-import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd } from '../lib/dates';
+import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
@@ -50,7 +50,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}`}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
-      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: task.id }); }}
+      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: task.id, minutes: blockLength(task.id) }); }}
       onDragEnd={endDrag}
       role="button"
       tabIndex={0}
@@ -76,6 +76,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
           {kids.length > 0 && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
           {parent && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
+          {task.estimate && !done && <span className="num" title={`Estimate: ${fmtMinutes(task.estimate)}`}>~{fmtMinutes(task.estimate)}</span>}
           {isRepeating(task) && <span className="rep" title={describeRepeat(task)}><Repeat {...ic} size={11} /> {shortRepeat(task)}</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>

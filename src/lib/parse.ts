@@ -3,7 +3,7 @@
 //   do <date> [time]         do day (a time also makes a block)
 //   do <date> to <date>      several do days: "do mon-wed", "do fri through tue"
 //   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
-//   for 30m | for 1h | 1.5h  block length
+//   for 30m | for 1h | 1.5h  how long it takes (the estimate; also the block length with a time)
 //   every day | every 3 days | every mon wed fri | every 2 weeks | every month   repeats
 //   <class alias>            class and its space
 //   #space                   space
@@ -28,6 +28,8 @@ export interface Parsed {
   dueAt?: string;
   /** A repeat schedule (rrule), from "every day", "every 3 days", "every mon wed fri". */
   recurrence?: string;
+  /** Minutes it takes, from "for 2h" (also the block's length when a time is given). */
+  estimate?: number;
   block?: { start: string; end: string };
 }
 
@@ -285,6 +287,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
     out.recurrence = anchorRule(out.recurrence, out.doDate);
   }
 
+  if (blockMinutes !== undefined) out.estimate = blockMinutes;
   if (blockTime && out.doDate) {
     const mins = blockMinutes ?? ctx.defaultBlockMinutes;
     const startMin = toMinutes(blockTime);
