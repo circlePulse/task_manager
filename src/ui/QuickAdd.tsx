@@ -54,6 +54,7 @@ export function submitQuickAdd(p: Parsed | null): boolean {
 
 export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const p = useParse(text);
   return (
@@ -67,7 +68,9 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
         autoFocus={autoFocus}
         dir="auto"
         aria-label="Add a task"
-        placeholder={'Add a task… try "read ch 3 due wed"'}
+        placeholder="Add a task…"
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         onChange={(e) => {
           setText(e.target.value.replace(/\n/g, ' '));
           const el = e.target;
@@ -86,6 +89,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
         }}
       />
       {p && <ParseChips p={p} />}
+      {!p && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed.</p>}
     </div>
   );
 }
