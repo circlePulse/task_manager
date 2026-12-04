@@ -342,7 +342,7 @@ Planner can remind you about:
 
 ## On your phone
 
-Four tabs along the bottom:
+Four tabs along the bottom; the app opens on **Tasks**:
 
 | Tab | What it shows |
 | --- | --- |

@@ -38,7 +38,7 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
