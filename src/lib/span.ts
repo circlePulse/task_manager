@@ -1,7 +1,7 @@
 // Multi-day tasks: a do day can be a range (doDate through doEnd).
 import { addDays, daysBetween } from './dates';
 
-interface Spanned { doDate?: string; doEnd?: string }
+interface Spanned { doDate?: string; doEnd?: string; daysDone?: string[] }
 
 /** The last day you plan to work on it. */
 export const lastDoDay = (t: Spanned) => (t.doDate && t.doEnd && t.doEnd > t.doDate ? t.doEnd : t.doDate);
@@ -20,4 +20,22 @@ export function spanDay(t: Spanned, day: string): { n: number; of: number } | un
 export function moveSpan(t: Spanned, doDate: string | undefined): { doDate?: string; doEnd?: string } {
   if (!doDate || !isMultiDay(t)) return { doDate, doEnd: undefined };
   return { doDate, doEnd: addDays(doDate, daysBetween(t.doDate!, t.doEnd!)) };
+}
+
+/** Each day of a multi-day task, first to last. */
+export function spanDays(t: Spanned): string[] {
+  if (!isMultiDay(t)) return t.doDate ? [t.doDate] : [];
+  return Array.from({ length: daysBetween(t.doDate!, t.doEnd!) + 1 }, (_, i) => addDays(t.doDate!, i));
+}
+
+/** A multi-day task marked done for this day (it stays open for its other days). */
+export const doneOnDay = (t: Spanned, day: string) => isMultiDay(t) && onDoDay(t, day) && !!t.daysDone?.includes(day);
+
+/** Days of the range before today that weren't marked done. */
+export const missedDays = (t: Spanned, today: string) => (isMultiDay(t) ? spanDays(t).filter((d) => d < today && !t.daysDone?.includes(d)) : []);
+
+/** How a multi-day task is going: days marked done and days missed so far, of how many. */
+export function spanProgress(t: Spanned, today: string): { done: number; missed: number; of: number } {
+  const days = spanDays(t);
+  return { done: days.filter((d) => t.daysDone?.includes(d)).length, missed: missedDays(t, today).length, of: days.length };
 }

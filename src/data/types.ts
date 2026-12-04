@@ -77,6 +77,8 @@ export interface Task extends Meta {
   repeatAfter?: number;
   /** Days a repeating task was done (YYYY-MM-DD), oldest first. */
   completions?: string[];
+  /** Days of a multi-day task marked "done for today" (YYYY-MM-DD), sorted. The task stays open. */
+  daysDone?: string[];
   /** A subtask's parent task (one level deep). */
   parentId?: ID;
   createdAt: string;

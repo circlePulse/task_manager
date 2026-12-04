@@ -1146,3 +1146,54 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 }
 .pal-close { margin-left: 4px; }
 @media (max-width: 760px) { .pal-close { margin-left: auto; } }
+
+/* Multi-day tasks: a day ticked done, or a past day that wasn't (week view and the Day header). */
+.week-head .span-chip.done, .dh-span.done { opacity: .6; text-decoration: line-through; }
+.week-head .span-chip.done svg { vertical-align: -1px; margin-right: 3px; text-decoration: none; }
+.week-head .span-chip.missed, .dh-span.missed { opacity: .5; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--sc, var(--muted)) 14%, transparent) 4px 8px); }
+.dh-span.missed small { color: var(--due-ink); }
+
+/* The task page's Schedule row (ui/Schedule.tsx). */
+.schedule { display: flex; flex-direction: column; gap: 14px; }
+.schedule .hint { margin: 0; }
+.sch-modes { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.sch-modes button { border: 0; border-left: 1px solid var(--line); background: none; padding: 4px 12px; font-size: 12.5px; color: var(--muted); }
+.sch-modes button:first-child { border-left: 0; }
+.sch-modes button:hover { color: var(--ink); }
+.sch-modes button[aria-selected="true"] { background: var(--raised); color: var(--ink); }
+.sch-row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.sch-month { width: 214px; flex: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 8px; background: var(--bg); }
+.sch-mh { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+.sch-mh b { font-weight: 500; }
+.sch-mg { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
+.sch-wd { font: 10px var(--mono); color: var(--faint); text-align: center; padding: 2px 0; }
+.sch-d { position: relative; border: 0; background: none; font: 11.5px var(--mono); color: var(--ink); padding: 5px 0; border-radius: 6px; cursor: pointer; }
+.sch-d:hover { background: var(--raised); }
+.sch-d.out { color: var(--faint); }
+.sch-d.in { background: color-mix(in srgb, var(--accent) 17%, transparent); border-radius: 0; }
+.sch-d.in.first { border-radius: 6px 0 0 6px; }
+.sch-d.in.last { border-radius: 0 6px 6px 0; }
+.sch-d.pick { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sch-d.next { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
+.sch-d.today:not(.pick) { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 6px; }
+.sch-d.missed { color: var(--due-ink); text-decoration: line-through; }
+.sch-ck { position: absolute; right: 2px; top: 1px; display: flex; color: var(--accent-ink); }
+.sch-d.pick .sch-ck { color: var(--on-accent); }
+.sch-bd { position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.sch-due { position: absolute; right: 1px; bottom: 0; display: flex; color: var(--due-ink); }
+.sch-aside { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: 6px; }
+.sch-big { font-size: 14px; font-weight: 500; }
+.sch-group { display: flex; flex-direction: column; gap: 6px; }
+.sch-aside .sch-group { margin-top: 8px; }
+.sch-days { display: flex; gap: 5px; flex-wrap: wrap; }
+.sch-day { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 5px; padding: 2px 8px; font: 11.5px var(--mono); color: var(--muted); background: none; cursor: pointer; }
+.sch-day.ok { color: var(--accent-ink); border-color: var(--accent-border); }
+.sch-day.missed { color: var(--due-ink); border-style: dashed; }
+.sch-day.now { box-shadow: 0 0 0 1px var(--accent); }
+.sch-day:disabled { opacity: .45; cursor: default; }
+.sch-block { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--bg); font-size: 13px; }
+.sch-block.add { border-style: dashed; color: var(--muted); }
+.sch-bday { min-width: 84px; color: var(--muted); font-size: 12.5px; }
+.sch-block select.input { width: auto; }
+.sch-grow { flex: 1; }
+.sch-block .block-time { width: 124px; }

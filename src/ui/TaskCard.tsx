@@ -1,16 +1,42 @@
 import type { Task } from '../data/types';
-import { courseById, now, setDone, spaceById, store, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
+import { courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
+import { askConfirm } from './dialog';
 import { startTimer } from '../data/timer';
-import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
-import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
+import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
 import { CornerDownRight, ListChecks, Play, Repeat, ic } from './icons';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
 
-export function completeWithUndo(t: Task) {
+/** Finishing a multi-day task with subtasks still open asks first: finishing ticks them too. */
+export async function okToFinish(t: Task): Promise<boolean> {
+  const open = subtasksOf(t.id).filter((k) => k.status === 'open');
+  if (!isMultiDay(t) || !open.length) return true;
+  const names = open.slice(0, 3).map((k) => k.title).join(', ') + (open.length > 3 ? '…' : '');
+  return askConfirm({
+    title: `Finish ${t.title}?`,
+    body: `${open.length === 1 ? '1 subtask is' : `${open.length} subtasks are`} still open (${names}). Finishing ticks ${open.length === 1 ? 'it' : 'them'} too.`,
+    ok: 'Finish all',
+  });
+}
+
+/**
+ * The checkbox. On a multi-day task it means done for that day (`day`, today by default): the
+ * task stays open for its other days. On its last day, or with `finish`, it finishes the task.
+ */
+export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false }: { day?: string; finish?: boolean } = {}) {
+  if (!finish && t.status === 'open' && isMultiDay(t) && onDoDay(t, day) && day !== t.doEnd) {
+    const mark = !t.daysDone?.includes(day);
+    setDayDone(t.id, day, mark);
+    const next = addDays(day, 1);
+    const back = next === addDays(ymd(now()), 1) ? 'tomorrow' : dayName(next);
+    if (mark) toast(`Done for ${day === ymd(now()) ? 'today' : dayName(day)}: ${t.title}. Back ${back}.`, () => setDayDone(t.id, day, false));
+    return;
+  }
   const done = t.status !== 'done';
+  if (done && !(await okToFinish(t))) return;
   const next = setDone(t.id, done);
   // A repeating task stays open and moves to its next date.
   if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, () => setDone(t.id, false));
@@ -41,7 +67,10 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
   const tracked = trackedMs(task.id, now(), entries);
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
-  const done = task.status === 'done';
+  // A multi-day task ticked for today shows as done here; it's back tomorrow.
+  const dayDone = doneOnDay(task, today);
+  const done = task.status === 'done' || dayDone;
+  const prog = span ? spanProgress(task, today) : undefined;
   const isToday = task.doDate && task.doDate <= today;
 
   return (
@@ -57,12 +86,18 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setUI({ openTask: task.id }); }}
       aria-label={task.title}
     >
-      <Check checked={done} onChange={() => completeWithUndo(task)} label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} />
+      <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
+        label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
       <div className="body">
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
           {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
-          {span && !done && <span className="num" title={`Day ${span.n} of ${span.of} you planned for this`}>Day {span.n} of {span.of}</span>}
+          {span && !done && (
+            <span className="num" title={`Day ${span.n} of ${span.of} you planned for this`}>
+              {span.n === span.of ? 'Last day' : `Day ${span.n} of ${span.of}`}{prog?.done ? ` · ${prog.done} done` : ''}{prog?.missed ? ` · ${prog.missed} missed` : ''}
+            </span>
+          )}
+          {dayDone && <span className="num">Done for today{span && span.n < span.of ? ' · back tomorrow' : ''}</span>}
           {!showDoDay && (course || space) && (
             <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
           )}

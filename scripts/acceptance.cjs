@@ -147,6 +147,19 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   const focusStat = await p.locator('.dpanel-today .stats li', { hasText: 'Focus hours' }).innerText().catch(() => 'none');
   assert(await p.locator('.cal .focus-band').count() === 1 && focusStat.includes('2h 00m'), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
 
+  // A multi-day task: ticking it means done for today; it stays open for its other days.
+  const later = await p.evaluate(() => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Date.now() + 3 * 864e5).getDay()]);
+  await p.locator('#quick-add').fill(`Long essay do today to ${later}`);
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  await p.locator('.rail .card', { hasText: 'Long essay' }).getByRole('checkbox').click();
+  await p.waitForTimeout(300);
+  assert(await p.locator('.rail .card', { hasText: 'Long essay' }).getByText(/Done for today/).count() === 1, 'ticking a multi-day task marks it done for today only');
+  await p.locator('.rail .card', { hasText: 'Long essay' }).click();
+  await p.locator('.propval', { hasText: '1 done' }).click();
+  assert(await p.locator('.sch-day.ok').count() === 1 && await p.getByRole('button', { name: 'Not done today' }).count() === 1, 'its Schedule shows today ticked, and the task is still open');
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+
   // Search window: "+" adds a task with suggestions as you type, search finds classes, ">" runs commands.
   await p.keyboard.press('Control+k');
   await p.keyboard.type('+Outline essay wr3');

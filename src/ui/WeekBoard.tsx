@@ -5,9 +5,10 @@ import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from 
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 import { startDrag, endDrag } from './drag';
 import { sc } from './common';
+import { Check, ic } from './icons';
 import { setUI, useUI } from './state';
 import { firstBlockOn, groupTasks, unscheduledOn } from '../lib/group';
-import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 
 /** Tasks shown at the top of a day before "+N more". */
 const MAX_TOP = 5;
@@ -61,9 +62,13 @@ export function WeekBoard() {
                   onClick={() => setUI({ date: d, view: 'day' })} aria-label={`Open ${d}`}>{parseLocal(d).getDate()}</button>
                 {spans.map((t) => {
                   const s = spanDay(t, d)!;
+                  // Each day ticks off separately; a past day that wasn't is marked missed.
+                  const ok = doneOnDay(t, d), missed = !ok && d < today;
                   return (
-                    <span key={t.id} className={`span-chip${s.n === 1 ? ' first' : ''}${s.n === s.of ? ' last' : ''}`} style={sc(spaceColor(t.spaceId))}
-                      onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}`}>{s.n === 1 || d === days[0] ? t.title : `${t.title} · ${s.n}/${s.of}`}</span>
+                    <span key={t.id} className={`span-chip${s.n === 1 ? ' first' : ''}${s.n === s.of ? ' last' : ''}${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceColor(t.spaceId))}
+                      onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}${ok ? ', done' : missed ? ', missed' : ''}`}>
+                      {ok && <Check {...ic} size={11} />}{s.n === 1 || d === days[0] ? t.title : `${t.title} · ${s.n}/${s.of}`}
+                    </span>
                   );
                 })}
                 {todo.slice(0, todo.length > MAX_TOP ? MAX_TOP - 1 : MAX_TOP).map((t) => (

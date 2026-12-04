@@ -205,6 +205,15 @@ function doRepeat(t: Task): string | undefined {
   return next;
 }
 
+/** Mark one day of a multi-day task done (or not). The task itself stays open. */
+export function setDayDone(id: string, day: string, done: boolean) {
+  const t = store.get('tasks', id);
+  if (!t) return;
+  const days = new Set(t.daysDone ?? []);
+  if (done) days.add(day); else days.delete(day);
+  store.write('tasks', id, { daysDone: days.size ? [...days].sort() : undefined });
+}
+
 export function setDone(id: string, done: boolean): string | undefined {
   const t = store.get('tasks', id);
   if (!t) return;

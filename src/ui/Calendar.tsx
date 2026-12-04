@@ -7,7 +7,7 @@ import { firstBlockOn, unscheduledOn } from '../lib/group';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Repeat, ic } from './icons';
-import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, toast, useUI, justDismissed } from './state';
@@ -432,10 +432,11 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
         </div>
         {spans.map((t) => {
           const sd = spanDay(t, date)!;
+          const ok = doneOnDay(t, date), missed = !ok && date < today;
           return (
-            <button key={t.id} className="dh-span" style={sc(spaceById(t.spaceId)?.color)} onClick={() => setUI({ openTask: t.id })}
+            <button key={t.id} className={`dh-span${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceById(t.spaceId)?.color)} onClick={() => setUI({ openTask: t.id })}
               draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
-              <span dir="auto">{t.title}</span><small>day {sd.n} of {sd.of}</small>
+              <span dir="auto">{t.title}</span><small>{ok ? '✓ done' : missed ? 'missed' : `day ${sd.n} of ${sd.of}`}</small>
             </button>
           );
         })}

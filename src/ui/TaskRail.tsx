@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
-import { groupTasks, splitScheduled, type RailItem } from '../lib/group';
+import { finishedOn, groupTasks, splitScheduled, type RailItem } from '../lib/group';
 import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
@@ -23,8 +23,8 @@ function Group({ title, note, items, today, showDoDay, empty }: { title: string;
 function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: string; scheduled: number }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
-  const open = items.filter((i) => i.task.status === 'open');
-  const done = items.filter((i) => i.task.status === 'done');
+  const open = items.filter((i) => !finishedOn(i.task, today));
+  const done = items.filter((i) => finishedOn(i.task, today));
   useEffect(() => {
     const clear = () => setDrop(null);
     window.addEventListener('dragend', clear);

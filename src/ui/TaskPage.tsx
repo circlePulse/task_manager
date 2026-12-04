@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { addTask, deleteTask, useBacklinks, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd, fmtMinutes } from '../lib/dates';
-import { isMultiDay, onDoDay, spanDay } from '../lib/span';
-import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
+import { addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
+import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
+import { isRepeating } from '../lib/repeat';
 import { Check, sc } from './common';
+import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
 import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
 import { noteDismiss, setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
+import { ScheduleEditor, scheduleSummary } from './Schedule';
 import { timerDisplay } from './Timer';
 import { ParseChips, useParse } from './QuickAdd';
 
@@ -126,65 +128,6 @@ function Backlinks({ id, today }: { id: string; today: string }) {
   );
 }
 
-const LENGTHS = [30, 60, 90, 120];
-const spanLength = (t: Task) => spanDay(t, t.doEnd!)!.of;
-
-function DoEditor({ task, today }: { task: Task; today: string }) {
-  const settings = useSettings();
-  const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
-  const [time, setTime] = useState('');
-  const [len, setLen] = useState(task.estimate ?? settings.defaultBlockMinutes);
-  // New blocks go on today while a multi-day task is in progress, else on its first day.
-  const day = onDoDay(task, today) ? today : task.doDate ?? today;
-  const add = () => {
-    if (!time) return;
-    store.write('blocks', newId(), { taskId: task.id, start: `${day}T${time}`, end: `${day}T${fromMinutes(Math.min(toMinutes(time) + len, 1439))}` });
-    if (!task.doDate) updateTask(task.id, { doDate: day });
-    setTime('');
-  };
-  return (
-    <>
-      <div className="muted small-h">Day I'll work on it</div>
-      <DayChips value={task.doDate} today={today} onPick={(d) => updateTask(task.id, { doDate: d })}
-        onClear={() => updateTask(task.id, { doDate: undefined })} clearLabel={task.dueAt ? 'Back to Needs a day' : 'Back to Inbox'} />
-      {task.doDate && (
-        <div className="row until-row">
-          <label className="chip" aria-pressed={isMultiDay(task)} style={{ position: 'relative', cursor: 'pointer' }}>
-            {isMultiDay(task) ? `Until ${dayName(task.doEnd!)} ${fmtMonthDay(task.doEnd!)} · ${spanLength(task)} days` : 'Several days? Until…'}
-            <input type="date" className="date-overlay" min={addDays(task.doDate, 1)} value={task.doEnd ?? ''} aria-label="Last day to work on it"
-              onChange={(e) => e.target.value && updateTask(task.id, { doEnd: e.target.value > task.doDate! ? e.target.value : undefined })} />
-          </label>
-          {isMultiDay(task) && <button className="btn ghost small" onClick={() => updateTask(task.id, { doEnd: undefined })}>Just one day</button>}
-        </div>
-      )}
-      <div className="muted small-h">Time blocks</div>
-      {blocks.map((b) => (
-        <div key={b.id} className="row block-row">
-          <span className="num row" style={{ gap: 6 }}>
-            {b.start.slice(0, 10) !== day ? `${dayName(b.start)} ${fmtMonthDay(b.start)} · ` : ''}
-            <input className="block-time" type="time" value={b.start.slice(11, 16)} aria-label="Block start (moves the block)"
-              onChange={(e) => {
-                const t = e.target.value;
-                if (!t) return;
-                const len = toMinutes(b.end.slice(11, 16)) - toMinutes(b.start.slice(11, 16));
-                const d = b.start.slice(0, 10);
-                moveBlock(b.id, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + len, 1439))}`);
-              }} />
-            – {fmtTime(b.end.slice(11, 16))}
-          </span>
-          <button className="iconbtn" aria-label={`Remove block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} onClick={() => store.remove('blocks', b.id)}><X {...ic} size={14} /></button>
-        </div>
-      ))}
-      <div className="row">
-        <input className="input" type="time" value={time} aria-label="Block start time" onChange={(e) => setTime(e.target.value)} style={{ width: 130 }} />
-        {LENGTHS.map((m) => <button key={m} className="chip" aria-pressed={len === m} onClick={() => setLen(m)}>{m < 60 ? `${m}m` : `${m / 60}h`}</button>)}
-        <button className="btn primary small" disabled={!time} onClick={add}><Plus {...ic} size={14} /> Block {day === today ? 'today' : dayName(day)}</button>
-      </div>
-      <p className="hint">On a laptop you can also drag the task onto the calendar.</p>
-    </>
-  );
-}
-
 function DueEditor({ task, today }: { task: Task; today: string }) {
   const date = task.dueAt?.slice(0, 10);
   const time = hasTime(task.dueAt) ? task.dueAt!.slice(11, 16) : '';
@@ -204,113 +147,7 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
   );
 }
 
-/** The Estimate property: how long it takes, which is also how long a dragged-out block is. */
-function EstimateEditor({ task, onClose }: { task: Task; onClose: () => void }) {
-  const [mins, setMins] = useState(task.estimate ? String(task.estimate) : '');
-  const set = (n?: number) => { updateTask(task.id, { estimate: n }); onClose(); };
-  return (
-    <div className="rep-edit">
-      <div className="row">
-        {[15, 30, 45, 60, 90, 120, 180, 240].map((n) => (
-          <button key={n} className="chip" aria-pressed={task.estimate === n} onClick={() => set(n)}>{fmtMinutes(n)}</button>
-        ))}
-      </div>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); const n = parseInt(mins, 10); if (n > 0 && n <= 1440) set(n); }}>
-        <input className="input" type="number" min={1} max={1440} style={{ width: 90 }} value={mins} placeholder="min" aria-label="Estimate in minutes" onChange={(e) => setMins(e.target.value)} />
-        <span className="muted">minutes</span>
-        <button className="btn small">Set</button>
-        {task.estimate && <button type="button" className="btn ghost small" onClick={() => set(undefined)}>Clear</button>}
-      </form>
-      <p className="hint" style={{ margin: 0 }}>Dragging this task onto the calendar makes a block this long. Without an estimate, blocks use the default length (Settings → Calendar).</p>
-    </div>
-  );
-}
-
-/** The Repeats property: a fixed schedule (every N days, weekdays every N weeks, monthly) or N days after it's done. */
-function RepeatEditor({ task, today, onClose }: { task: Task; today: string; onClose: () => void }) {
-  const p = ruleParts(task.recurrence);
-  const kind = task.repeatAfter ? 'days' : !p ? 'none' : p.freq === 'DAILY' ? (p.interval > 1 ? 'days' : 'daily') : p.freq === 'WEEKLY' ? 'weekly' : 'monthly';
-  const base = task.doDate ?? today;
-  const set = (recurrence: string | undefined, repeatAfter?: number) => {
-    const doDate = recurrence || repeatAfter ? firstOccurrence(recurrence, repeatAfter, task.doDate && task.doDate >= today ? task.doDate : today) : task.doDate;
-    updateTask(task.id, { recurrence, repeatAfter, doDate });
-  };
-  const every = task.repeatAfter ?? p?.interval ?? 1;
-  const choose = (k: string) => {
-    if (k === 'none') { updateTask(task.id, { recurrence: undefined, repeatAfter: undefined }); onClose(); return; }
-    if (k === 'daily') set('FREQ=DAILY');
-    if (k === 'days') set('FREQ=DAILY;INTERVAL=2');
-    if (k === 'weekly') set(buildRule({ freq: 'WEEKLY', interval: 1, days: [weekday(base)] }));
-    if (k === 'monthly') set(buildRule({ freq: 'MONTHLY', interval: 1, days: [], monthDay: +base.slice(8) }));
-  };
-  const done = task.completions ?? [];
-  return (
-    <div className="rep-edit">
-      <div className="row">
-        {[['none', "Doesn't repeat"], ['daily', 'Every day'], ['days', 'Every few days'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([k, label]) => (
-          <button key={k} className="chip" aria-pressed={kind === k} onClick={() => choose(k)}>{label}</button>
-        ))}
-      </div>
-      {kind === 'days' && (
-        <div className="row">
-          <span>Every</span>
-          <input className="input" type="number" min={1} max={365} style={{ width: 70 }} value={every} aria-label="Days between"
-            onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365) { if (task.repeatAfter) set(undefined, n); else set(n === 1 ? 'FREQ=DAILY' : `FREQ=DAILY;INTERVAL=${n}`); } }} />
-          <span>days,</span>
-          <select className="input" style={{ width: 'auto' }} value={task.repeatAfter ? 'after' : 'fixed'} aria-label="Counted from"
-            onChange={(e) => (e.target.value === 'after' ? set(undefined, every) : set(every === 1 ? 'FREQ=DAILY' : `FREQ=DAILY;INTERVAL=${every}`))}>
-            <option value="fixed">on the calendar</option>
-            <option value="after">counted from when it's done</option>
-          </select>
-        </div>
-      )}
-      {kind === 'weekly' && p && (
-        <div className="row">
-          <div className="daypick" role="group" aria-label="Days">
-            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
-              <button key={d} type="button" aria-pressed={p.days.includes(d)}
-                onClick={() => { const days = p.days.includes(d) ? p.days.filter((x) => x !== d) : [...p.days, d]; if (days.length) set(buildRule({ ...p, days })); }}>
-                {WEEKDAY_SHORT[d].slice(0, 2)}
-              </button>
-            ))}
-          </div>
-          <span>every</span>
-          <select className="input" style={{ width: 'auto' }} value={p.interval} aria-label="Weeks between" onChange={(e) => set(buildRule({ ...p, interval: +e.target.value }))}>
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? 'week' : `${n} weeks`}</option>)}
-          </select>
-        </div>
-      )}
-      {kind === 'monthly' && p && (
-        <div className="row">
-          <span>On day</span>
-          <input className="input" type="number" min={1} max={31} style={{ width: 70 }} value={p.monthDay ?? +base.slice(8)} aria-label="Day of the month"
-            onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 31) set(buildRule({ ...p, monthDay: n })); }} />
-          <span>of the month</span>
-        </div>
-      )}
-      {isRepeating(task) && (
-        <>
-          <p className="hint" style={{ margin: 0 }}>
-            When you mark it done, it moves to its next day{task.repeatAfter ? ` (${task.repeatAfter} day${task.repeatAfter > 1 ? 's' : ''} after)` : ''} and its subtasks come back unticked. Notes stay as they are.
-            {done.length > 0 && ` Done ${done.length} time${done.length > 1 ? 's' : ''}, last ${fmtLongDate(done[done.length - 1])}.`}
-          </p>
-          {task.status === 'open' && (
-            <div className="row">
-              <button className="btn small" onClick={() => {
-                const prev = task.doDate;
-                const next = skipOccurrence(task.id);
-                if (next) { onClose(); toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(task.id, { doDate: prev }, { keepBlocks: true })); }
-              }}>Skip this one</button>
-              <span className="hint" style={{ margin: 0 }}>Moves it to its next day without marking it done.</span>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-type PropKey = 'space' | 'class' | 'do' | 'due' | 'estimate' | 'repeat';
+type PropKey = 'space' | 'class' | 'schedule' | 'due';
 
 function Prop({ k, label, open, setOpen, value, empty, children }: { k: PropKey; label: string; open: PropKey | null; setOpen: (k: PropKey | null) => void; value: ReactNode; empty?: boolean; children: ReactNode }) {
   const isOpen = open === k;
@@ -380,6 +217,29 @@ function TimeLog({ taskId, adding, setAdding }: { taskId: string; adding: boolea
 
 // ---------- page ----------
 
+/** Where the task stands, with the right buttons: a multi-day task can be done for today. */
+function StatusLine({ task, today, tracked }: { task: Task; today: string; tracked: number }) {
+  if (task.status === 'done') return <>Done <button className="btn small" onClick={() => completeWithUndo(task)}>Reopen</button></>;
+  const state = tracked ? 'In progress' : 'Not started';
+  if (isRepeating(task)) return <>{state} <button className="btn small primary" onClick={() => completeWithUndo(task)}><CheckIcon {...ic} size={13} /> Done for today</button></>;
+  if (isMultiDay(task)) {
+    const sd = spanDay(task, today);
+    const p = spanProgress(task, today);
+    const doneToday = doneOnDay(task, today);
+    const where = sd ? (sd.n === sd.of ? 'Last day' : `Day ${sd.n} of ${sd.of}`) : today < task.doDate! ? `Starts ${dayName(task.doDate!)}` : 'Past its days';
+    return (
+      <>
+        {where}{p.done ? ` · ${p.done} done` : ''}{p.missed ? ` · ${p.missed} missed` : ''}
+        {sd && sd.n < sd.of && (doneToday
+          ? <button className="btn small" onClick={() => setDayDone(task.id, today, false)}>Not done today</button>
+          : <button className="btn small primary" onClick={() => completeWithUndo(task)}><CheckIcon {...ic} size={13} /> Done for today</button>)}
+        <button className={`btn small${sd && sd.n < sd.of ? '' : ' primary'}`} onClick={() => completeWithUndo(task, { finish: true })}>Finish task</button>
+      </>
+    );
+  }
+  return <>{state} <button className="btn small" onClick={() => completeWithUndo(task)}>Mark done</button></>;
+}
+
 export function TaskPage({ id }: { id: string }) {
   const task = useStore((s) => s.get('tasks', id));
   const spaces = useSpaces();
@@ -428,13 +288,6 @@ export function TaskPage({ id }: { id: string }) {
   const runningNow = timer.mode !== 'idle' && timer.taskId === id && isRunning(timer);
   const saveTitle = () => { const t = title.trim(); if (t && t !== task.title) updateTask(id, { title: t }); else setTitle(task.title); };
 
-  const doDay = task.doDate;
-  const dayBlocks = blocks.filter((b) => b.start.slice(0, 10) === doDay);
-  const otherBlocks = blocks.filter((b) => b.start.slice(0, 10) !== doDay);
-  const doText = doDay
-    ? [fmtLongDate(doDay).replace(/^(\w{3})\w*/, '$1') + (isMultiDay(task) ? ` – ${fmtLongDate(task.doEnd!).replace(/^(\w{3})\w*/, '$1')}${spanDay(task, today) ? ` (day ${spanDay(task, today)!.n} of ${spanDay(task, today)!.of})` : ''}` : ''), ...dayBlocks.map((b) => `block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`),
-      ...otherBlocks.map((b) => `${dayName(b.start)} ${fmtTime(b.start.slice(11, 16))}`)].join(' · ')
-    : blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : task.dueAt ? 'Not planned · Needs a day' : 'Not planned';
   const dueDays = task.dueAt ? daysBetween(today, task.dueAt) : 0;
   const dueText = task.dueAt
     ? `${fmtLongDate(task.dueAt.slice(0, 10)).replace(/^(\w{3})\w*/, '$1')}${hasTime(task.dueAt) ? ` · ${fmtTime(task.dueAt.slice(11, 16))}` : ''} · ${dueDays < 0 ? `overdue ${-dueDays} day${dueDays === -1 ? '' : 's'}` : dueDays === 0 ? 'today' : `${dueDays} day${dueDays === 1 ? '' : 's'}`}`
@@ -487,8 +340,8 @@ export function TaskPage({ id }: { id: string }) {
           </Prop>
         )}
 
-        <Prop k="do" label="Do" open={open} setOpen={setOpen} empty={!doDay && !blocks.length} value={doText}>
-          <DoEditor task={task} today={today} />
+        <Prop k="schedule" label="Schedule" open={open} setOpen={setOpen} empty={!task.doDate && !blocks.length && !task.estimate} value={scheduleSummary(task, blocks, today)}>
+          <ScheduleEditor task={task} today={today} />
         </Prop>
 
         <Prop k="due" label="Due" open={open} setOpen={setOpen} empty={!task.dueAt}
@@ -496,24 +349,11 @@ export function TaskPage({ id }: { id: string }) {
           <DueEditor task={task} today={today} />
         </Prop>
 
-        <Prop k="estimate" label="Estimate" open={open} setOpen={setOpen} empty={!task.estimate}
-          value={task.estimate ? `${fmtMinutes(task.estimate)} · blocks start this long` : 'Not set · blocks use the default length'}>
-          <EstimateEditor task={task} onClose={() => setOpen(null)} />
-        </Prop>
-
-        <Prop k="repeat" label="Repeats" open={open} setOpen={setOpen} empty={!isRepeating(task)}
-          value={isRepeating(task) ? `${describeRepeat(task)}${task.completions?.length ? ` · done ${task.completions.length}×` : ''}` : "Doesn't repeat"}>
-          <RepeatEditor task={task} today={today} onClose={() => setOpen(null)} />
-        </Prop>
-
         <span>Tracked</span>
         <span className="propstatic num">{tracked ? fmtDuration(tracked) : '—'}{pomos ? ` · ${pomos} pomodoro${pomos > 1 ? 's' : ''}` : ''}{runningNow ? ', 1 running' : ''}</span>
 
         <span>Status</span>
-        <span className="propstatic row">
-          {task.status === 'done' ? 'Done' : tracked ? 'In progress' : 'Not started'}
-          <button className="btn small" onClick={() => completeWithUndo(task)}>{task.status === 'done' ? 'Reopen' : isRepeating(task) ? 'Done for now' : 'Mark done'}</button>
-        </span>
+        <span className="propstatic row"><StatusLine task={task} today={today} tracked={tracked} /></span>
       </div>
       {!task.parentId && <Subtasks parent={task} today={today} />}
       <hr className="sep" />

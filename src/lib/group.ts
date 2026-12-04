@@ -1,7 +1,7 @@
 // The task rail groups (spec §3.3). Lists are organised by do day.
 import type { Task } from '../data/types';
 import { daysBetween } from './dates';
-import { lastDoDay } from './span';
+import { doneOnDay, lastDoDay } from './span';
 
 export interface RailItem {
   task: Task;
@@ -22,6 +22,9 @@ export function visibleToday(t: Task, todayStr: string): boolean {
   if (t.status === 'open') return true;
   return !!t.completedAt && t.completedAt.slice(0, 10) === todayStr;
 }
+
+/** Finished as far as `day` goes: done, or a multi-day task marked done for that day. */
+export const finishedOn = (t: Task, day: string) => t.status === 'done' || doneOnDay(t, day);
 
 const byOrder = (a: RailItem, b: RailItem) =>
   a.task.order - b.task.order || a.task.createdAt.localeCompare(b.task.createdAt);
@@ -45,8 +48,9 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
     else g.inbox.push({ task: t });
   }
   // Open tasks in their order; finished ones sink to the bottom, most recent first.
+  // A multi-day task done for today sinks with them.
   g.today.sort((a, b) => {
-    const da = a.task.status === 'done', db = b.task.status === 'done';
+    const da = finishedOn(a.task, todayStr), db = finishedOn(b.task, todayStr);
     if (da !== db) return da ? 1 : -1;
     return da ? (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') : byOrder(a, b);
   });
@@ -73,7 +77,7 @@ export function splitScheduled(items: RailItem[], blocks: Blocks, today: string)
   const scheduled: { item: RailItem; at: string }[] = [];
   const rest: RailItem[] = [];
   for (const i of items) {
-    const at = i.task.status === 'open' ? firstBlockOn(i.task.id, today, blocks) : undefined;
+    const at = i.task.status === 'open' && !doneOnDay(i.task, today) ? firstBlockOn(i.task.id, today, blocks) : undefined;
     if (at) scheduled.push({ item: i, at }); else rest.push(i);
   }
   return { today: rest, scheduled: scheduled.sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item) };

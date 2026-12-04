@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { focusOnDate, now, spaceById, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
 import { nextChange } from '../lib/focus';
-import { groupTasks } from '../lib/group';
+import { finishedOn, groupTasks } from '../lib/group';
 import { DayView, useDayData } from './Calendar';
 import { SpaceFilter, sc, useDialogFocus } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
@@ -61,7 +61,7 @@ function Agenda({ date }: { date: string }) {
   }
   const g = groupTasks(tasks, today, filter);
   const blockTaskIds = new Set(data.blocks.filter((b) => b.start.startsWith(date)).map((b) => b.taskId));
-  const anytime = date === today ? g.today.filter((i) => !blockTaskIds.has(i.task.id) && i.task.status === 'open') : [];
+  const anytime = date === today ? g.today.filter((i) => !blockTaskIds.has(i.task.id) && !finishedOn(i.task, today)) : [];
 
   const RowView = ({ r }: { r: Row }) => (
     <li className={r.kind === 'class' ? 'is-class' : r.kind === 'block' ? 'is-block' : ''} style={{ ...sc(r.color), opacity: r.dim ? 0.4 : 1, cursor: 'pointer' }} onClick={r.onClick}>
