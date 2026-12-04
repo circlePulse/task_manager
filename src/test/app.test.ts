@@ -52,3 +52,17 @@ describe('subtasks and multi-day tasks', () => {
     expect(store.get('tasks', 'm')?.doEnd).toBeUndefined();
   });
 });
+
+describe('moving the do day', () => {
+  it('takes the blocks on that day along, but not blocks on other days', async () => {
+    const { updateTask } = await import('../data/app');
+    store.write('tasks', 'mv', { title: 'Move me', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-15' });
+    store.write('blocks', 'on', { taskId: 'mv', start: '2027-01-15T19:30', end: '2027-01-15T20:30' });
+    store.write('blocks', 'off', { taskId: 'mv', start: '2027-01-18T09:00', end: '2027-01-18T10:00' });
+    updateTask('mv', { doDate: '2027-01-16' });
+    expect(store.get('blocks', 'on')).toMatchObject({ start: '2027-01-16T19:30', end: '2027-01-16T20:30' });
+    expect(store.get('blocks', 'off')?.start).toBe('2027-01-18T09:00');
+    updateTask('mv', { doDate: '2027-01-20' }, { keepBlocks: true });
+    expect(store.get('blocks', 'on')?.start).toBe('2027-01-16T19:30');
+  });
+});

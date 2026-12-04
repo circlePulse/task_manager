@@ -746,3 +746,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .backlink span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .backlink.done span { color: var(--muted); text-decoration: line-through; }
 .backlink small { color: var(--muted); font-family: var(--mono); font-size: var(--text-xs); }
+
+/* Stop button in the timer pill */
+.pill-timer.split .pt-stop { padding: 5px 6px; }
+.pill-timer.split .pt-stop:hover { background: rgba(255, 255, 255, .1); }
+.phone-head .pill-timer.split .pt-stop:hover { background: var(--raised); }

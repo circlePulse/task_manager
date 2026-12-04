@@ -5,10 +5,10 @@ import {
   DEFAULT_SETTINGS, EMPTY_FOCUS, SINGLETON,
   type Course, type FocusTemplate, type Settings, type Space, type Tables, type Task, type TimeBlock, type TimeEntry, type TimerState,
 } from './types';
-import { localDT, ymd } from '../lib/dates';
+import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
 import { focusOn } from '../lib/focus';
-import { moveSpan, onDoDay } from '../lib/span';
+import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
 import { backlinkIndex } from '../lib/refs';
 import type { Parsed } from '../lib/parse';
 
@@ -112,11 +112,22 @@ export function addTask(p: Parsed, parentId?: string): string {
   return id;
 }
 
-export function updateTask(id: string, patch: Partial<Task>) {
-  // Moving a multi-day task's first day moves the whole range; clearing it clears the range.
-  if ('doDate' in patch && !('doEnd' in patch)) {
-    const t = store.get('tasks', id);
-    if (t?.doEnd) patch = { ...patch, ...moveSpan(t, patch.doDate) };
+/**
+ * Change a task. Moving its do day takes the time blocks planned on that day along (same time,
+ * new day), unless `keepBlocks`; a multi-day task's whole range moves, with its blocks.
+ */
+export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = false } = {}) {
+  const t = 'doDate' in patch ? store.get('tasks', id) : undefined;
+  // Clearing the first day clears the range; moving it moves the range.
+  if (t?.doEnd && !('doEnd' in patch)) patch = { ...patch, ...moveSpan(t, patch.doDate) };
+  if (t?.doDate && patch.doDate && patch.doDate !== t.doDate && !keepBlocks) {
+    const shift = daysBetween(t.doDate, patch.doDate);
+    const last = lastDoDay(t)!;
+    const move = (at: string) => addDays(at.slice(0, 10), shift) + at.slice(10);
+    for (const b of byTask('blocks').get(id) ?? []) {
+      const day = b.start.slice(0, 10);
+      if (day >= t.doDate && day <= last) store.write('blocks', b.id, { start: move(b.start), end: move(b.end) });
+    }
   }
   store.write('tasks', id, patch);
 }
@@ -129,7 +140,7 @@ export function moveBlock(blockId: string, start: string, end: string) {
   const t = store.get('tasks', b.taskId);
   const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
   // A multi-day task keeps its range while the block stays inside it.
-  if (t && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) });
+  if (t && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
 }
 
 /** Place a task between two neighbours in a list (either may be missing). */

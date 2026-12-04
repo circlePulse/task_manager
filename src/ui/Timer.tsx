@@ -142,6 +142,9 @@ export function TimerPill({ onOpen }: { onOpen?: () => void }) {
       <button className="pt-act" onClick={() => (running ? pauseTimer() : resumeTimer())} aria-label={running ? 'Pause timer' : 'Resume timer'} title={running ? 'Pause' : 'Resume'}>
         {running ? <Pause {...ic} fill="currentColor" /> : <Play {...ic} fill="currentColor" />}
       </button>
+      <button className="pt-stop" onClick={() => { stopTimer(); toast(task ? `Timer stopped. Time saved on ${task.title}.` : 'Timer stopped.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
+        <Square {...ic} size={13} fill="currentColor" />
+      </button>
       <button className="pt-open" onClick={() => (onOpen ? onOpen() : task && setUI({ openTask: task.id }))} title={task ? `Open ${task.title}` : undefined}>
         <span className="num">{d.text}</span> <span className="pt-label" dir="auto">{label}</span>
       </button>

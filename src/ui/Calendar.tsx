@@ -160,7 +160,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       const len = getSettings().defaultBlockMinutes;
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
-      if (t && !onDoDay(t, date)) updateTask(taskId, { doDate: date });
+      if (t && !onDoDay(t, date)) updateTask(taskId, { doDate: date }, { keepBlocks: true });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

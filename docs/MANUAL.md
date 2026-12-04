@@ -129,7 +129,7 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 **At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
 
 - **Space** and **Class**.
-- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day. **Several days? Until…** makes it a multi-day task: pick the last day (the summary then shows "Day 2 of 4"); **Just one day** undoes it. Changing the first day moves the whole range, and while it's in progress new blocks go on today.
+- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**). Changing the day moves that day's time blocks with it, at the same times. Plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day. **Several days? Until…** makes it a multi-day task: pick the last day (the summary then shows "Day 2 of 4"); **Just one day** undoes it. Changing the first day moves the whole range, and while it's in progress new blocks go on today.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
 - **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
@@ -245,7 +245,7 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 **Controls**
 
-- **The timer button** (green) in the top bar: the left half pauses or resumes; the right half opens the task (on a phone, the focus screen).
+- **The timer button** (green) in the top bar: ❚❚ pauses or resumes, ■ stops (the time so far is saved), and the time and name open the task (on a phone, the focus screen).
 - **The side panel** (laptop) shows a timer card with **Pause** and **Stop**.
 - **Space bar** pauses or resumes on a laptop.
 - **Done** on the phone's focus screen stops the timer and completes the task.
