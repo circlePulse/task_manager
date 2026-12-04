@@ -1,4 +1,4 @@
-// Calendar zoom, shared by the Day, Week and Routine views. "Fit" (the default) stretches the
+// Calendar zoom, shared by the Day and Week views and the Routine window. "Fit" (the default) stretches the
 // day's hours to fill the available height; zooming sets a fixed height per hour. The choice is
 // remembered on this device.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';

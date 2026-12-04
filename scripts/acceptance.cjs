@@ -127,7 +127,8 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(!(await p.locator('section[aria-label="Today"]').getByText('Call home').count()), 'moving the only block to another day moves the do day');
 
   // Focus hours for specific dates replace the weekly hours on those dates.
-  await p.locator('.seg').getByRole('button', { name: 'Routine', exact: true }).click();
+  await p.locator('.topbar .routine-btn').click();
+  assert(await p.locator('.routine-modal').waitFor({ timeout: 3000 }).then(() => true, () => false), 'Routine opens as a window over the calendar');
   await p.getByRole('button', { name: 'Hours for specific dates' }).click();
   await p.locator('.preset-menu').getByRole('menuitem', { name: /^Today/ }).click(); // ready-made range: today only
   const now = await p.evaluate(() => { const d = new Date(); return { ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, wd: d.getDay() }; });
@@ -137,6 +138,9 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.mouse.move(c1.x + 5, c1.y + 3); await p.mouse.down();
   await p.mouse.move(c2.x + 5, c2.y + 3, { steps: 6 }); await p.mouse.up();
   await p.waitForTimeout(200);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(100);
+  assert(await p.locator('.routine-modal').count() === 0, 'Esc closes the Routine window');
   await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
   await p.getByRole('button', { name: 'Today', exact: true }).first().click();
   await p.waitForTimeout(300);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
 import { darkOf } from './colors';
@@ -73,13 +73,20 @@ export function Logo() {
 /** Open dialogs, newest last: only the top one keeps Tab inside itself. */
 const dialogStack: HTMLElement[] = [];
 
-/** Esc closes a window, wherever focus is (an inner dialog stops Esc from reaching it). */
-export function useEscape(close: () => void) {
+/**
+ * Esc closes a window, wherever focus is (an inner dialog stops Esc from reaching it). Given the
+ * window's element, only when it's the top one, so Settings opened over another window closes alone.
+ */
+export function useEscape(close: () => void, dialog?: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (dialog && dialogStack.length && dialogStack[dialogStack.length - 1] !== dialog.current) return;
+      close();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [close]);
+  }, [close, dialog]);
 }
 
 export function useDialogFocus<T extends HTMLElement>() {

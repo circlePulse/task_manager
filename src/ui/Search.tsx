@@ -75,8 +75,7 @@ function SearchPanel() {
 
   const close = () => setUI({ search: false });
   const open = (id: string) => {
-    const ui = getUI();
-    setUI({ search: false, openTask: id, view: ui.view === 'routine' ? 'day' : ui.view });
+    setUI({ search: false, openTask: id, routine: false });
   };
   const courseName = (id?: string) => courses.find((c) => c.id === id)?.name;
   const space = (id?: string) => spaces.find((s) => s.id === id);

@@ -206,7 +206,7 @@ function WeekList({ onTimer }: { onTimer: () => void }) {
 }
 
 export function PhoneApp() {
-  const { phoneTab, sheet, view } = useUI();
+  const { phoneTab, sheet, routine } = useUI();
   const timer = useTimer();
   const [focusOpen, setFocusOpen] = useState(false);
   const [grid, setGridState] = useState(() => { try { return localStorage.getItem('phone-grid') === '1'; } catch { return false; } });
@@ -256,15 +256,15 @@ export function PhoneApp() {
             <div className="panel"><h3>This week</h3><div className="panel-body"><WeekStats /><Trends /></div></div>
             <div className="row">
               <button className="btn" onClick={() => setUI({ review: true })}>End-of-day review</button>
-              <button className="btn" onClick={() => setUI({ view: 'routine' })}>Weekly routine and focus hours</button>
+              <button className="btn" onClick={() => setUI({ routine: true })}>Weekly routine and focus hours</button>
               <button className="btn" onClick={() => setUI({ help: true })}>Help and manual</button>
             </div>
           </>
         )}
       </main>
-      {view === 'routine' && <Suspense fallback={null}><RoutineView onBack={() => setUI({ view: 'day' })} /></Suspense>}
+      {routine && <Suspense fallback={null}><RoutineView onBack={() => setUI({ routine: false })} /></Suspense>}
       {focusOpen && timerOn && <FocusScreen onClose={closeFocus} />}
-      {!focusOpen && view !== 'routine' && <button className="fab" aria-label="New task" onClick={() => setUI({ sheet: true })}><Plus {...ic} size={26} /></button>}
+      {!focusOpen && !routine && <button className="fab" aria-label="New task" onClick={() => setUI({ sheet: true })}><Plus {...ic} size={26} /></button>}
       <nav className="tabs" aria-label="Sections">
         {tab('today', 'Today')}{tab('week', 'Week')}{tab('tasks', 'Tasks')}{tab('stats', 'Stats')}
       </nav>

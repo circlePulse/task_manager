@@ -1,14 +1,14 @@
-// The routine view: only the repeating week — classes, routines and focus hours — with tasks
+// The Routine window: only the repeating week — classes, routines and focus hours — with tasks
 // left out. Focus hours are painted straight onto the week, and date overrides (finals,
 // Ramadan, travel) get their own painted week that replaces the usual hours on those dates.
 import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
 import { WEEKDAY_SHORT, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
-import { sc } from './common';
+import { sc, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
-import { CalendarRange, ChevronLeft, Plus, Trash2, ic } from './icons';
-import { setUI, useUI } from './state';
+import { CalendarRange, ChevronLeft, Plus, Trash2, X, ic } from './icons';
+import { noteDismiss, setUI, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
@@ -93,7 +93,7 @@ function RepeatingTasks() {
       {tasks.map((t) => {
         const kids = subtasksOf(t.id).length;
         return (
-          <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id })} style={sc(spaceById(t.spaceId)?.color)}>
+          <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id, routine: false })} style={sc(spaceById(t.spaceId)?.color)}>
             <i className="dot" />
             <span className="rep-t" dir="auto">{t.title}</span>
             <span className="rep-m">{describeRepeat(t)}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>
@@ -109,6 +109,21 @@ function RepeatingTasks() {
       {p && <ParseChips p={{ ...p, recurrence: p.recurrence ?? 'FREQ=DAILY', doDate: p.doDate ?? today }} />}
       <p className="hint">Open one to add its parts as subtasks, change its schedule (fixed days, or counted from when it's done), or keep notes that stay from one time to the next.</p>
     </section>
+  );
+}
+
+/** Desktop: the routine in a window over the calendar. Esc, ✕ or a click outside closes it. */
+export function RoutineModal() {
+  const dialog = useDialogFocus<HTMLDivElement>();
+  const close = useCallback(() => setUI({ routine: false }), []);
+  useEscape(close, dialog);
+  return (
+    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) { noteDismiss(); close(); } }}>
+      <div ref={dialog} className="modal routine-modal" role="dialog" aria-modal="true" aria-label="Weekly routine">
+        <button className="modal-close" aria-label="Close routine" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
+        <RoutineView />
+      </div>
+    </div>
   );
 }
 
@@ -165,7 +180,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
       <div className="routine-head">
         {onBack && <button className="iconbtn" onClick={onBack} aria-label="Back"><ChevronLeft {...ic} size={20} /></button>}
         <div>
-          {onBack && <h2>Weekly routine</h2>}
+          <h2>Weekly routine</h2>
           <p className="muted">Classes, routines and focus hours, without tasks. Drag on the grid to paint focus hours; click an event to change it.</p>
         </div>
       </div>

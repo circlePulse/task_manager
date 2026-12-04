@@ -59,7 +59,7 @@ On a narrower window, open panels float over the edge of the calendar instead of
 - **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
 - **An open task** takes the right-hand column; click any right-bar icon to close it and go back to the panels.
 
-The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search and the view tabs (Day, Week, Routine).
+The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (**Day**, **Week**) and **Routine**, which opens your weekly routine in a window.
 
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
@@ -163,7 +163,7 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
 - **Repeats**: Doesn't repeat, **Every day**, **Every few days** (every N days, counted either on the calendar or from when it's done), **Weekly** (chosen weekdays, every 1 to 4 weeks) or **Monthly** (on a day of the month). **Skip this one** moves it to its next day without marking it done.
 
-**Repeating tasks** are one task that comes back. Marking one done (**Done for now** on its page, or its checkbox) logs the day, moves it to its next day, and unticks its subtasks; its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo** puts it back. Its Repeats line counts how often it's been done. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. The Routine view lists them all.
+**Repeating tasks** are one task that comes back. Marking one done (**Done for now** on its page, or its checkbox) logs the day, moves it to its next day, and unticks its subtasks; its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo** puts it back. Its Repeats line counts how often it's been done. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. The Routine window lists them all.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
 - **Status**, with **Mark done** or **Reopen**.
 
@@ -200,7 +200,7 @@ You can also paste a link on an empty line to make a link card, or drop a file o
 
 ## The calendar
 
-The calendar is private to this app and separate from any other calendar. Switch views with **Day**, **Week** and **Routine** at the top.
+The calendar is private to this app and separate from any other calendar. Switch views with **Day** and **Week** at the top; **Routine** opens the repeating week in a window.
 
 **Day view**
 
@@ -209,7 +209,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Time blocks** are cards with a green edge on the left and a dot in the task's space colour. The one whose timer is running glows green.
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
-- Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** view edits them.
+- Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** window edits them.
 - **The header** above the hours shows the date, then a planning line: how much of the day's untimed work is left **to place** (each task's estimate, or the default block length if it has none) against the time still **free in focus hours** (from now on, today, minus anything already on the calendar). The bar turns red when there's more to place than free focus time. Below it: multi-day tasks, the day's tasks without a time (drag one onto a time to block it, and it leaves the header), and what's due that day. The zoom buttons sit at the right; hover the date for a count of items and time blocked.
 
 **Working with blocks**
@@ -221,7 +221,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Resize a block** by dragging its bottom edge (changes the end) or its top edge (changes the start). Drag anywhere else on the block to move it.
 - **Click a block** to open its task.
 
-**Zooming.** The Day, Week and Routine views fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
+**Zooming.** The Day and Week views and the Routine window fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
 
 **Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
 
@@ -236,7 +236,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 ## Routine view and focus hours
 
-The **Routine** view shows only your repeating week (classes, routines and focus hours) with all tasks left out, so you can plan your week's shape without clutter. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it, or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
+**Routine** (top right, or `r`) opens a window over the calendar with only your repeating week (classes, routines and focus hours) and all tasks left out, so you can plan your week's shape without clutter. Close it with **✕**, **Esc** or a click outside it; you're back on the day or week you were looking at. On a phone it fills the screen, with a back arrow. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
 
 **Painting focus hours**
 
@@ -328,7 +328,7 @@ Four tabs along the bottom:
 | **Today** | **Agenda** or **Day** (switch at the top). Day is the calendar grid: tap an empty slot to add a task or event there, tap a block to open its task. Agenda is a list with large times. Focus hours wrap the items inside them in a green dashed box. **Anytime** and **Needs a day** come last. |
 | **Week** | The week's agendas, day by day. |
 | **Tasks** | The full task list. |
-| **Stats** | Today so far, this week, the end-of-day review and the routine view. |
+| **Stats** | Today so far, this week, the end-of-day review and the weekly routine. |
 
 - **+** opens the quick-add sheet.
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
@@ -360,7 +360,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips, and **Terms**: how its classes are grouped in time (No terms, Quarters, Semesters, or Custom with a length in weeks). |
 | **Classes** | Terms and their classes; see **Classes and terms** below. |
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
-| **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
+| **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
 | **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
 | **Calendar** | Day start and end, first day of the week, default block length, and whether Week view shows focus hours (set per device). |
@@ -395,7 +395,7 @@ On a laptop, when you're not typing in a box:
 | `n` | New task (opens Add task in Week view) |
 | `t` | Jump to today |
 | `w` | Switch between Day and Week |
-| `r` | Open the Routine view |
+| `r` | Open or close the Routine window |
 | `⌘K` / `Ctrl K` or `/` | Search tasks |
 | `?` | Open this manual |
 | `+` / `-` | Zoom the calendar in or out |

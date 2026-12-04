@@ -1,4 +1,4 @@
-// Paint focus hours on a week grid (spec §5.5). Used by setup, settings and the routine view,
+// Paint focus hours on a week grid (spec §5.5). Used by setup, settings and the Routine window,
 // where class and routine events are drawn on top of the grid for reference.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useSettings } from '../data/app';

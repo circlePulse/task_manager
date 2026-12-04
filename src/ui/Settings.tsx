@@ -203,9 +203,9 @@ export function FocusSection({ inSetup }: { inSetup?: boolean }) {
         <div className="subcard row" style={{ marginTop: 16 }}>
           <span style={{ flex: 1, minWidth: 200 }}>
             <b>Different hours for some dates?</b><br />
-            <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in the routine view, beside your classes.</span>
+            <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in Routine, beside your classes.</span>
           </span>
-          <button className="btn" onClick={() => setUI({ settings: undefined, view: 'routine' })}>Open routine view</button>
+          <button className="btn" onClick={() => setUI({ settings: undefined, routine: true })}>Open Routine</button>
         </div>
       )}
     </>

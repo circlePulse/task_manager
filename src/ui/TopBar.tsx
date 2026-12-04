@@ -4,7 +4,7 @@ import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { Logo, sc, shortSpace } from './common';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, ic } from './icons';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, Repeat, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
 import { noteDismiss, setUI, useUI } from './state';
@@ -110,7 +110,7 @@ export function TopBar() {
   const ws = startOfWeek(date, settings.weekStart);
   const we = addDays(ws, 6);
   const weekTitle = ws.slice(5, 7) === we.slice(5, 7) ? `${fmtMonthDay(ws)} – ${+we.slice(8)}` : `${fmtMonthDay(ws)} – ${fmtMonthDay(we)}`;
-  const title = view === 'week' ? weekTitle : view === 'routine' ? 'Weekly routine' : fmtLongDate(date);
+  const title = view === 'week' ? weekTitle : fmtLongDate(date);
   // Narrow screens get "Wed, Jan 13" instead of "Wednesday, Jan 13".
   const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
@@ -124,29 +124,23 @@ export function TopBar() {
       <Logo />
       <div className="breadcrumb">
         <b>Planner</b><span className="sep">/</span>
-        {view !== 'routine' && <><ScopeMenu label={scope} /><span className="sep">/</span></>}
-        {view === 'routine' ? (
-          <h1 title={title}>{title}</h1>
-        ) : (
-          <h1>
-            <DateTitle title={title} value={date} today={today} week={view === 'week'} weekStart={settings.weekStart}>
-              {relative ? (
-                <><span className="rel">{relative}</span><span className="date-sub">{shortTitle}</span></>
-              ) : (
-                <><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></>
-              )}
-            </DateTitle>
-          </h1>
-        )}
+        <ScopeMenu label={scope} /><span className="sep">/</span>
+        <h1>
+          <DateTitle title={title} value={date} today={today} week={view === 'week'} weekStart={settings.weekStart}>
+            {relative ? (
+              <><span className="rel">{relative}</span><span className="date-sub">{shortTitle}</span></>
+            ) : (
+              <><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></>
+            )}
+          </DateTitle>
+        </h1>
       </div>
       {/* The title keeps a minimum width, so these stay put while you click through days. */}
-      {view !== 'routine' && (
-        <div className="nav">
-          <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
-          <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
-          <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
-        </div>
-      )}
+      <div className="nav">
+        <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
+        <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
+        <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
+      </div>
       {boardOnly && (
         <div className="week-tools">
           <span className="spacer" />
@@ -162,8 +156,8 @@ export function TopBar() {
       <div className="seg" role="group" aria-label="View">
         <button aria-pressed={view === 'day'} onClick={() => setUI({ view: 'day' })}>Day</button>
         <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>
-        <button aria-pressed={view === 'routine'} onClick={() => setUI({ view: 'routine', openTask: undefined })} title="Classes, routines and focus hours, without tasks">Routine</button>
       </div>
+      <button className="btn routine-btn" onClick={() => setUI({ routine: true })} title="Classes, routines and focus hours (R)"><Repeat {...ic} /> Routine</button>
     </header>
   );
 }

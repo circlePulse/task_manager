@@ -114,9 +114,9 @@ export function FocusNote() {
   const nc = nextChange(ranges, at.getHours() * 60 + at.getMinutes());
   if (!nc) return null;
   return (
-    <button className="panel focus-note" onClick={() => setUI({ view: 'routine' })} style={{ width: '100%', textAlign: 'left', display: 'block' }}>
+    <button className="panel focus-note" onClick={() => setUI({ routine: true })} style={{ width: '100%', textAlign: 'left', display: 'block' }}>
       <b>Next: focus hours {nc.kind === 'end' ? `end at ${fmtTime(nc.at, false)}` : `start at ${fmtTime(nc.at)}`}</b>
-      <span>Your Screen Time schedule should match. Edit it in the routine view.</span>
+      <span>Your Screen Time schedule should match. Edit it in Routine.</span>
     </button>
   );
 }

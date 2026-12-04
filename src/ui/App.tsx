@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { HelpModal, RoutineView, SettingsModal, Setup, TaskPage } from './lazy';
+import { HelpModal, RoutineModal, SettingsModal, Setup, TaskPage } from './lazy';
 import { useSettings, useStore } from '../data/app';
 import { LOCAL_ONLY_KEY, useAuthReady, useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
@@ -48,7 +48,7 @@ function useShortcuts() {
       }
       else if (e.key === 't') setUI({ date: ymd(now()) });
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
-      else if (e.key === 'r') setUI({ view: 'routine', openTask: undefined });
+      else if (e.key === 'r') setUI({ routine: !getUI().routine });
       else if (e.key === '?') setUI({ help: true });
       else if (e.key === '=' || e.key === '+' || e.key === '-') {
         const el = document.querySelector<HTMLElement>('.zoom button[aria-label="Zoom ' + (e.key === '-' ? 'out' : 'in') + '"]');
@@ -76,7 +76,7 @@ function Desktop() {
       <PanelBars>
         <div className={`main${left ? ' has-left' : ''}${docked && !openTask ? ' has-right' : ''}${openTask ? ' drawer-open' : ''}`}>
           <Dock side="left" />
-          {view === 'routine' ? <Suspense fallback={null}><RoutineView /></Suspense> : view === 'week' ? <WeekBoard /> : <DayView />}
+          {view === 'week' ? <WeekBoard /> : <DayView />}
           {openTask ? <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense> : <Dock side="right" />}
         </div>
       </PanelBars>
@@ -103,7 +103,7 @@ export function App() {
   useShortcuts();
   useSearchShortcut();
   const phone = useMedia('(max-width: 760px)');
-  const { openTask, date } = useUI();
+  const { openTask, date, routine } = useUI();
   const session = useSession();
   const ready = useAuthReady();
   const settings = useSettings();
@@ -129,6 +129,7 @@ export function App() {
       <ReminderTicker />
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
+      {!phone && routine && <Suspense fallback={null}><RoutineModal /></Suspense>}
       <Suspense fallback={null}><SettingsModal /></Suspense>
       <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />
