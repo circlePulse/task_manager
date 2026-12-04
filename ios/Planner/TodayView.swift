@@ -21,11 +21,11 @@ struct TodayView: View {
                 Group {
                     if store.weekView {
                         TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
-                            ForEach(-26...52, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                            ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
                         }
                     } else {
                         TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
-                            ForEach(-90...180, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
+                            ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
                         }
                     }
                 }
