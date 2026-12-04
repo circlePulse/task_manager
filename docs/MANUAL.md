@@ -150,8 +150,11 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 | Checklist | Tick boxes, with a count such as "2 of 4" beside the heading above |
 | Bulleted list, Numbered list | Lists |
 | Link | A link card with its source (Ed Discussion, Canvas, GitHub…) |
+| Link to a task | A reference to another task (same as typing `[[`) |
 | File | An attachment |
 | Quote, Table, Divider | As named |
+
+**Linking tasks.** Type `[[` anywhere in the notes and a list of tasks appears; keep typing to search (same matching as task search), then **Enter** or click. The link shows as a green chip with the task's current title, even after it's renamed; a finished task is struck through. Click the chip to open that task. A task that others link to lists them under **Referenced by**, below its notes. Delete a link like any word (Backspace).
 
 You can also paste a link on an empty line to make a link card, or drop a file onto the notes to attach it. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
 

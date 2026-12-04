@@ -9,6 +9,7 @@ import { localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
 import { focusOn } from '../lib/focus';
 import { moveSpan, onDoDay } from '../lib/span';
+import { backlinkIndex } from '../lib/refs';
 import type { Parsed } from '../lib/parse';
 
 export const store = new Store('planner');
@@ -154,6 +155,14 @@ export function subtasksOf(parentId: string, s: Store = store): Task[] {
   return kidsCache.map.get(parentId) ?? (EMPTY as Task[]);
 }
 export const useSubtasks = (parentId: string) => useStore((s) => subtasksOf(parentId, s));
+
+let backlinkCache: { version: number; map: Map<string, string[]> } | undefined;
+/** Tasks whose notes refer to this one ("Referenced by"). */
+export function backlinksOf(id: string, s: Store = store): Task[] {
+  if (backlinkCache?.version !== s.version) backlinkCache = { version: s.version, map: backlinkIndex(s.all('tasks')) };
+  return (backlinkCache.map.get(id) ?? []).map((k) => s.get('tasks', k)).filter((t): t is Task => !!t);
+}
+export const useBacklinks = (id: string) => useStore((s) => backlinksOf(id, s));
 
 /**
  * Complete or reopen. Completing a repeating task schedules its next occurrence; completing a

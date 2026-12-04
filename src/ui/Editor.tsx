@@ -10,8 +10,11 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { fmtSize, openAttachment, uploadAttachment } from '../data/files';
-import { toast } from './state';
-import { ArrowUpRight, FileText, ic } from './icons';
+import { courseById, now, spaceById, store, useStore } from '../data/app';
+import { searchTasks } from '../lib/search';
+import { doLabel, ymd } from '../lib/dates';
+import { setUI, toast } from './state';
+import { ArrowUpRight, FileText, Link2, ic } from './icons';
 
 // ---------- link cards ----------
 
@@ -96,6 +99,62 @@ const FileCard = Node.create({
   addNodeView: () => ReactNodeViewRenderer(FileCardView),
 });
 
+// ---------- references to other tasks ----------
+
+function TaskRefView({ node }: NodeViewProps) {
+  const { id, title } = node.attrs as { id: string; title: string };
+  const t = useStore((s) => s.get('tasks', id));
+  return (
+    <NodeViewWrapper as="span" className="taskref-wrap">
+      <span className={`taskref${t?.status === 'done' ? ' done' : ''}${t ? '' : ' gone'}`} contentEditable={false} dir="auto"
+        role="link" tabIndex={-1} title={t ? 'Open this task' : 'This task was deleted'}
+        onClick={() => { if (t) setUI({ openTask: id }); }}>
+        <Link2 {...ic} size={12} />{t?.title ?? title}
+      </span>
+    </NodeViewWrapper>
+  );
+}
+
+const TaskRef = Node.create({
+  name: 'taskRef',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: true,
+  addAttributes: () => ({ id: { default: '' }, title: { default: '' } }),
+  parseHTML: () => [{ tag: 'span[data-task-ref]' }],
+  renderHTML: ({ HTMLAttributes, node }) => ['span', mergeAttributes(HTMLAttributes, { 'data-task-ref': '' }), node.attrs.title],
+  renderText: ({ node }) => `[[${node.attrs.title}]]`,
+  addNodeView: () => ReactNodeViewRenderer(TaskRefView),
+});
+
+/** "[[query" typed just before the cursor: pick a task to refer to. */
+function refQuery(e: TEditor): { query: string; from: number; to: number } | null {
+  const { $from, empty } = e.state.selection;
+  if (!empty) return null;
+  const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
+  const m = /\[\[([^[\]￼]{0,60})$/.exec(text);
+  if (!m) return null;
+  return { query: m[1], from: $from.pos - m[0].length, to: $from.pos };
+}
+
+/** Tasks to offer for a reference: matches for the query, or open tasks soonest first. */
+function refCandidates(query: string, selfId: string): Cmd[] {
+  const today = ymd(now());
+  const items = store.all('tasks').filter((t) => t.id !== selfId)
+    .map((task) => ({ task, className: courseById(task.courseId)?.name, spaceName: spaceById(task.spaceId)?.name }));
+  const found = query.trim()
+    ? searchTasks(items, query, today, 8).map((r) => r.task)
+    : items.map((i) => i.task).filter((t) => t.status === 'open')
+      .sort((a, b) => (a.doDate ?? '9').localeCompare(b.doDate ?? '9') || (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9')).slice(0, 8);
+  return found.map((t) => ({
+    id: t.id,
+    label: t.title,
+    hint: t.status === 'done' ? 'done' : t.doDate ? doLabel(t.doDate, today) : courseById(t.courseId)?.alias ?? '',
+    run: (e: TEditor) => e.chain().focus().insertContent([{ type: 'taskRef', attrs: { id: t.id, title: t.title } }, { type: 'text', text: ' ' }]).run(),
+  }));
+}
+
 // ---------- "x of y" above each checklist ----------
 
 const ChecklistCount = Extension.create({
@@ -150,6 +209,7 @@ function slashCommands(onFile: () => void): Cmd[] {
       },
     },
     { id: 'file', label: 'File', hint: 'attach', run: () => onFile() },
+    { id: 'task', label: 'Link to a task', hint: '[[', run: (e) => e.chain().focus().insertContent('[[').run() },
     { id: 'quote', label: 'Quote', hint: '>', run: (e) => e.chain().focus().toggleBlockquote().run() },
     { id: 'table', label: 'Table', hint: '3×3', run: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run() },
     { id: 'divider', label: 'Divider', hint: '---', run: (e) => e.chain().focus().setHorizontalRule().run() },
@@ -171,7 +231,7 @@ function slashQuery(e: TEditor): { query: string; from: number; to: number } | n
 export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unknown; onChange: (json: unknown) => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<{ query: string; from: number; to: number; x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ kind: 'slash' | 'ref'; query: string; from: number; to: number; x: number; y: number } | null>(null);
   const [sel, setSel] = useState(0);
   const [isEmpty, setIsEmpty] = useState(true);
   const [conflict, setConflict] = useState(false);
@@ -180,7 +240,8 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   const lastSaved = useRef<string>(JSON.stringify(doc ?? null));
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commands = useMemo(() => slashCommands(() => fileInput.current?.click()), []);
-  const filtered = menu ? commands.filter((c) => c.label.toLowerCase().includes(menu.query) || c.id.startsWith(menu.query)) : [];
+  const filtered = !menu ? [] : menu.kind === 'ref' ? refCandidates(menu.query, taskId)
+    : commands.filter((c) => c.label.toLowerCase().includes(menu.query) || c.id.startsWith(menu.query));
   const menuRef = useRef({ menu, filtered, sel });
   menuRef.current = { menu, filtered, sel };
 
@@ -200,7 +261,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       Placeholder.configure({ placeholder: 'Type / to add a heading, link, checklist, file, table or quote' }),
       Table.configure({ resizable: false }),
       TableRow, TableHeader, TableCell,
-      LinkCard, FileCard, ChecklistCount,
+      LinkCard, FileCard, ChecklistCount, TaskRef,
     ],
     content: (doc as object) ?? '',
     editorProps: {
@@ -226,7 +287,9 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
     onCreate: ({ editor: e }) => setIsEmpty(e.isEmpty),
     onUpdate: ({ editor: e }) => {
       setIsEmpty(e.isEmpty);
-      const q = slashQuery(e);
+      const slash = slashQuery(e);
+      const ref = slash ? null : refQuery(e);
+      const q = slash ? { ...slash, kind: 'slash' as const } : ref ? { ...ref, kind: 'ref' as const } : null;
       if (q && wrap.current) {
         const c = e.view.coordsAtPos(q.to);
         const r = wrap.current.getBoundingClientRect();
@@ -313,11 +376,13 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       )}
       <EditorContent editor={editor} />
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void onFile(e.target.files); e.target.value = ''; }} />
-      {menu && filtered.length > 0 && (
-        <div className="slash-menu" role="listbox" style={{ left: Math.max(0, Math.min(menu.x, (wrap.current?.clientWidth ?? 300) - 230)), top: menu.y }}>
+      {menu && (filtered.length > 0 || menu.kind === 'ref') && (
+        <div className={`slash-menu${menu.kind === 'ref' ? ' ref-menu' : ''}`} role="listbox" aria-label={menu.kind === 'ref' ? 'Link to a task' : 'Add a block'}
+          style={{ left: Math.max(0, Math.min(menu.x, (wrap.current?.clientWidth ?? 300) - (menu.kind === 'ref' ? 300 : 230))), top: menu.y }}>
+          {menu.kind === 'ref' && <div className="menu-h">{filtered.length ? 'Link to a task' : 'No task matches'}</div>}
           {filtered.map((c, i) => (
             <button key={c.id} role="option" aria-selected={i === sel} onMouseDown={(ev) => { ev.preventDefault(); runCmd(editor!, c); }} onMouseEnter={() => setSel(i)}>
-              {c.label}<small>{c.hint}</small>
+              <span dir="auto" className="opt-label">{c.label}</span><small>{c.hint}</small>
             </button>
           ))}
         </div>

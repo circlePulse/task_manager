@@ -728,3 +728,21 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .sub-add { display: flex; align-items: center; gap: 10px; padding: 2px 6px; color: var(--muted); }
 .sub-add .input.bare { flex: 1; border: 0; background: none; padding: 6px 0; box-shadow: none; }
 .subtasks .parse-chips { margin: 4px 0 0 30px; }
+
+/* References between tasks */
+.taskref-wrap { display: inline; }
+.taskref { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 5px; margin: 0 1px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); color: var(--accent-ink); font-weight: 500; cursor: pointer; line-height: 1.45; vertical-align: baseline; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.taskref:hover { border-color: var(--accent-border); }
+.taskref.done { color: var(--muted); text-decoration: line-through; }
+.taskref.gone { color: var(--faint); cursor: default; font-style: italic; }
+.ProseMirror-selectednode > .taskref { outline: 2px solid var(--ring); }
+.ref-menu { width: 300px; }
+.slash-menu .menu-h { padding: 6px 10px 4px; color: var(--faint); font: 500 10.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.slash-menu .opt-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.backlinks { margin: 18px 0 4px; }
+.backlink { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 4px; border: 0; border-radius: var(--radius-item); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.backlink:hover { background: var(--raised); }
+.backlink svg { color: var(--accent-ink); flex: none; }
+.backlink span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.backlink.done span { color: var(--muted); text-decoration: line-through; }
+.backlink small { color: var(--muted); font-family: var(--mono); font-size: var(--text-xs); }

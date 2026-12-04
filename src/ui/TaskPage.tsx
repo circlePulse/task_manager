@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { addTask, deleteTask, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { addTask, deleteTask, useBacklinks, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
@@ -7,7 +7,7 @@ import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { ruleWeekdays, weeklyRule } from '../lib/recur';
 import { Check, sc } from './common';
 import { DocEditor } from './Editor';
-import { ArrowUpRight, ChevronDown, CornerDownRight, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
+import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
 import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { timerDisplay } from './Timer';
@@ -105,6 +105,23 @@ function Subtasks({ parent, today }: { parent: Task; today: string }) {
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } if (e.key === 'Escape') setText(''); }} />
       </div>
       {p && (p.doDate || p.dueAt || p.courseId || p.spaceId) && <ParseChips p={p} />}
+    </section>
+  );
+}
+
+/** Tasks whose notes link to this one. */
+function Backlinks({ id, today }: { id: string; today: string }) {
+  const from = useBacklinks(id);
+  if (!from.length) return null;
+  return (
+    <section className="backlinks" aria-label="Referenced by">
+      <div className="small-h">Referenced by</div>
+      {from.map((t) => (
+        <button key={t.id} className={`backlink${t.status === 'done' ? ' done' : ''}`} onClick={() => setUI({ openTask: t.id })}>
+          <Link2 {...ic} size={13} /><span dir="auto">{t.title}</span>
+          <small className="num">{t.status === 'done' ? 'done' : t.doDate ? doLabel(t.doDate, today) : ''}</small>
+        </button>
+      ))}
     </section>
   );
 }
@@ -421,6 +438,7 @@ export function TaskPage({ id }: { id: string }) {
       {!task.parentId && <Subtasks parent={task} today={today} />}
       <hr className="sep" />
       <DocEditor key={id} taskId={id} doc={task.doc} onChange={(doc) => updateTask(id, { doc })} />
+      <Backlinks id={id} today={today} />
       <TimeLog taskId={id} adding={logging} setAdding={setLogging} />
       <hr className="sep" />
       <button className="btn danger small" onClick={() => {
