@@ -135,7 +135,8 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
   await p.getByRole('button', { name: 'Today', exact: true }).first().click();
   await p.waitForTimeout(300);
-  assert(await p.locator('.cal .focus-band').count() === 1 && (await p.locator('.pill-focus').innerText()).includes('11:00–1:00'), `a date override paints today's focus band (${await p.locator('.pill-focus').innerText().catch(() => 'none')})`);
+  const focusStat = await p.locator('.dpanel-today .stats li', { hasText: 'Focus hours' }).innerText().catch(() => 'none');
+  assert(await p.locator('.cal .focus-band').count() === 1 && focusStat.includes('2h 00m'), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
 
   // Reload: data persists from IndexedDB.
   await p.reload();

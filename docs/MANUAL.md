@@ -59,7 +59,7 @@ On a narrower window, open panels float over the edge of the calendar instead of
 - **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
 - **An open task** takes the right-hand column; click any right-bar icon to close it and go back to the panels.
 
-The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (Day, Week, Routine) and today's focus hours.
+The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search and the view tabs (Day, Week, Routine).
 
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
@@ -204,7 +204,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Time blocks** are cards with a green edge on the left and a dot in the task's space colour. The one whose timer is running glows green.
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
-- The **Focus** button in the top bar shows today's focus hours; click it to edit them.
+- Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** view edits them.
 - The bar above the calendar sums up the day (items and time blocked) and holds the zoom buttons.
 
 **Working with blocks**

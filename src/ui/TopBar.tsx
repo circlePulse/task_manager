@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { focusOnDate, now, useSettings, useSpaces, useStore } from '../data/app';
+import { now, useSettings, useSpaces, useStore } from '../data/app';
 import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
-import { pillText } from '../lib/focus';
 import { Logo, sc, shortSpace } from './common';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
@@ -106,7 +105,6 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
 export function TopBar() {
   const { date, view, adding, filter, dock } = useUI();
   const settings = useSettings();
-  const ranges = useStore((s) => focusOnDate(date, s));
   const today = ymd(now());
   const step = view === 'week' ? 7 : 1;
   const ws = startOfWeek(date, settings.weekStart);
@@ -115,7 +113,6 @@ export function TopBar() {
   const title = view === 'week' ? weekTitle : view === 'routine' ? 'Weekly routine' : fmtLongDate(date);
   // Narrow screens get "Wed, Jan 13" instead of "Wednesday, Jan 13".
   const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
-  const short = pillText(ranges).split(' · ');
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
@@ -167,12 +164,6 @@ export function TopBar() {
         <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>
         <button aria-pressed={view === 'routine'} onClick={() => setUI({ view: 'routine', openTask: undefined })} title="Classes, routines and focus hours, without tasks">Routine</button>
       </div>
-      {view === 'day' && ranges.length > 0 && (
-        <button className="pill-focus day-focus" onClick={() => setUI({ view: 'routine' })} title={`Focus ${pillText(ranges)} · edit focus hours`}>
-          <span className="long">Focus {pillText(ranges)}</span>
-          <span className="short" aria-hidden>Focus {short[0]}{short.length > 1 ? ` +${short.length - 1}` : ''}</span>
-        </button>
-      )}
     </header>
   );
 }
