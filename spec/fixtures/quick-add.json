@@ -195,6 +195,52 @@
           "end": "2027-01-16T10:00"
         }
       }
+    },
+    {
+      "input": "\"Do the reading\" due fri",
+      "expect": {
+        "title": "Do the reading",
+        "dueAt": "2027-01-15"
+      }
+    },
+    {
+      "input": "“Monday meeting notes” do tue",
+      "expect": {
+        "title": "Monday meeting notes",
+        "doDate": "2027-01-19"
+      }
+    },
+    {
+      "input": "email \"ics33 tutor\" about lab wr39b",
+      "expect": {
+        "title": "Email ics33 tutor about lab",
+        "courseId": "wr39b",
+        "spaceId": "uci"
+      }
+    },
+    {
+      "input": "\"iPhone backup\" #personal",
+      "expect": {
+        "title": "iPhone backup",
+        "spaceId": "me"
+      }
+    },
+    {
+      "input": "call \"mom tomorrow\" fri 7pm",
+      "expect": {
+        "title": "Call mom tomorrow",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T19:00",
+          "end": "2027-01-15T20:00"
+        }
+      }
+    },
+    {
+      "input": "read 3\" of notes",
+      "expect": {
+        "title": "Read 3\" of notes"
+      }
     }
   ]
 }

@@ -103,6 +103,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | `for 30m`, `for 1.5h` | Length of that block (default: your setting, 1 hour to start) |
 | a class alias, e.g. `wr39b` | Sets the class and its space |
 | `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
+| `"anything in quotes"` | Part of the title, exactly as typed: nothing inside is read as a date, class or space |
 | anything else | The title |
 
 **Days you can type:** `today`, `tomorrow` (or `tmr`), weekday names (`mon`, `tues`, `friday`…), `next mon`, month and day (`jan 19`), or `1/19`. A weekday means the next one on or after today.
@@ -115,7 +116,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 - `study for midterm do mon-thu` → planned for Monday through Thursday.
 - `ʿaqīdah review #iok` → "ʿAqīdah review" in the Institute space. Titles are capitalized past a leading ʿ or ʾ.
 
-A word that only looks like a date stays in the title: `monday meeting notes` is just a title.
+A word that only looks like a date stays in the title: `monday meeting notes` is just a title. When a name would be read as something else, put it in quotes: `"Do the reading" due fri` is titled "Do the reading", due Friday. Straight or curly quotes both work, and a title that starts with a quoted phrase keeps its capitals as typed.
 
 If a space filter is on, new tasks go into that space unless the text says otherwise.
 

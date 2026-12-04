@@ -6,6 +6,7 @@
 //   for 30m | for 1h | 1.5h  block length
 //   <class alias>            class and its space
 //   #space                   space
+//   "anything in quotes"     title, as typed (no words in it are read as dates or classes)
 //   everything else          title
 import { addDays, fromMinutes, toMinutes, weekday, ymd } from './dates';
 
@@ -130,12 +131,26 @@ export function matchSpace(tag: string, spaces: ParseCtx['spaces']): string | un
   return hit?.id;
 }
 
+/** Marks a quoted phrase: no rule matches a word starting with it, so it can only be title. */
+const LITERAL = '\u0001';
+
+/** Split into words, keeping each "quoted phrase" (straight or curly quotes) as one literal word. */
+function tokenize(input: string): string[] {
+  const out: string[] = [];
+  for (const m of input.trim().matchAll(/["“”]([^"“”]*)["“”]|\S+/g)) {
+    if (m[1] === undefined) out.push(m[0]);
+    else if (m[1].trim()) out.push(LITERAL + m[1].trim());
+  }
+  return out;
+}
+
 export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
-  const tokens = input.trim().split(/\s+/).filter(Boolean);
+  const tokens = tokenize(input);
   const titleParts: string[] = [];
   const out: Parsed = { title: '' };
   let blockTime: string | undefined;
   let blockMinutes: number | undefined;
+  let firstQuoted = false;
 
   const aliases = new Map(ctx.courses.map((c) => [c.alias.toLowerCase(), c]));
 
@@ -243,7 +258,8 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       continue;
     }
 
-    titleParts.push(raw);
+    if (!titleParts.length) firstQuoted = raw.startsWith(LITERAL);
+    titleParts.push(raw.startsWith(LITERAL) ? raw.slice(1) : raw);
     i += 1;
   }
 
@@ -255,7 +271,8 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
   }
 
   const title = titleParts.join(' ');
-  out.title = capitalize(title);
+  // A title that starts with a quoted phrase stays exactly as typed.
+  out.title = firstQuoted ? title : capitalize(title);
   return out;
 }
 
