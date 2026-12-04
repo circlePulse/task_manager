@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { totalsByClass, weeklyTotals } from '../lib/stats';
+import type { TimeEntry } from '../data/types';
+
+const E = (id: string, taskId: string, start: string, mins: number): TimeEntry => ({
+  id, taskId, start, end: new Date(Date.parse(start) + mins * 60000).toISOString().slice(0, 19), source: 'timer', updatedAt: '',
+});
+const at = new Date('2027-01-15T15:00:00');
+const entries = [E('1', 'p1', '2027-01-15T14:00:00', 50), E('2', 'nahw', '2027-01-12T18:00:00', 30), E('3', 'p1', '2027-01-05T10:00:00', 60), E('4', 'free', '2027-01-14T09:00:00', 20)];
+
+describe('stats', () => {
+  it('totals tracked time per week, oldest first', () => {
+    const w = weeklyTotals(entries, '2027-01-11', 3, at);
+    expect(w.map((x) => [x.start, x.ms / 60000])).toEqual([['2026-12-28', 0], ['2027-01-04', 60], ['2027-01-11', 100]]);
+  });
+  it('totals by class, falling back to the space', () => {
+    const tasks = [
+      { id: 'p1', courseId: 'ics', spaceId: 'uci' }, { id: 'nahw', courseId: 'nahw', spaceId: 'iok' }, { id: 'free', spaceId: 'me' },
+    ].map((t) => ({ ...t, title: t.id, status: 'open', createdAt: '', order: 0, updatedAt: '' })) as never;
+    const courses = [{ id: 'ics', name: 'ICS 33', spaceId: 'uci', alias: 'ics33', updatedAt: '' }, { id: 'nahw', name: 'Naḥw', spaceId: 'iok', alias: 'nahw', updatedAt: '' }];
+    const spaces = [{ id: 'uci', name: 'UCI', color: '#2f6fd6', order: 0, updatedAt: '' }, { id: 'me', name: 'Personal', color: '#6b7470', order: 2, updatedAt: '' }];
+    const r = totalsByClass(entries, tasks, courses, spaces, '2027-01-11', '2027-01-17', at);
+    expect(r.map((x) => [x.label, x.ms / 60000])).toEqual([['ICS 33', 50], ['Naḥw', 30], ['Personal (no class)', 20]]);
+  });
+});

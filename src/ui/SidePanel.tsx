@@ -1,5 +1,7 @@
 import { focusOnDate, now, trackedMs, useNow, useSettings, useStore } from '../data/app';
-import { addDays, dayName, fmtDuration, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
+import { addDays, dayName, fmtDuration, fmtMonthDay, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
+import { totalsByClass, weeklyTotals } from '../lib/stats';
+import { sc } from './common';
 import { nextChange } from '../lib/focus';
 import { TimerCard } from './Timer';
 import { X, ic } from './icons';
@@ -67,6 +69,47 @@ export function WeekStats() {
   );
 }
 
+/** This week's tracked time by class, and the last 8 weeks' totals. */
+export function Trends() {
+  const settings = useSettings();
+  const at = useNow(60000);
+  const today = ymd(at);
+  const start = startOfWeek(today, settings.weekStart);
+  const entries = useStore((s) => s.all('entries'));
+  const tasks = useStore((s) => s.all('tasks'));
+  const courses = useStore((s) => s.all('courses'));
+  const spaces = useStore((s) => s.all('spaces'));
+  const classes = totalsByClass(entries, tasks, courses, spaces, start, addDays(start, 6), at);
+  const weeks = weeklyTotals(entries, start, 8, at);
+  const max = Math.max(1, ...weeks.map((w) => w.ms));
+  const top = Math.max(1, ...classes.map((c) => c.ms));
+  return (
+    <>
+      <div className="label trend-h">By class this week</div>
+      {classes.length ? (
+        <ul className="weekstats by-class">
+          {classes.map((c) => (
+            <li key={c.key} style={sc(c.color)}>
+              <span className="cls" dir="auto"><i className="dot" /> {c.label}</span>
+              <div className="bars"><div className="bar track"><i style={{ width: `${(c.ms / top) * 100}%` }} /></div></div>
+              <b className="num">{fmtDuration(c.ms)}</b>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="empty">Nothing tracked yet this week.</p>}
+      <div className="label trend-h">Last 8 weeks</div>
+      <div className="trend" role="img" aria-label={`Tracked per week: ${weeks.map((w) => `${fmtMonthDay(w.start)} ${fmtDuration(w.ms)}`).join(', ')}`}>
+        {weeks.map((w) => (
+          <div key={w.start} className={w.start === start ? 'now' : ''} title={`Week of ${fmtMonthDay(w.start)}: ${fmtDuration(w.ms)}`}>
+            <i style={{ height: `${Math.max(2, (w.ms / max) * 100)}%` }} />
+            <span>{fmtMonthDay(w.start).split(' ')[1]}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 export function FocusNote() {
   const today = ymd(now());
   const { at, ranges } = useTodayStats(today);
@@ -95,7 +138,7 @@ export function SidePanel() {
       <button className="btn" style={{ width: '100%', marginBottom: 14 }} onClick={() => setUI({ review: true })}>End-of-day review</button>
       <details className="panel">
         <summary><h3 style={{ display: 'inline' }}>This week</h3></summary>
-        <div className="panel-body"><WeekStats /></div>
+        <div className="panel-body"><WeekStats /><Trends /></div>
       </details>
     </aside>
   );

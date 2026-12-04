@@ -241,7 +241,7 @@ The timer syncs: start it on your laptop and it's running on your phone.
 
 ## End-of-day review and stats
 
-**Today so far** (side panel on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** shows each day's focus hours against time tracked.
+**Today so far** (side panel on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space), and **Last 8 weeks** shows the weekly totals.
 
 **End-of-day review** lists every task you planned or tracked today with **planned** (light) and **tracked** (solid) bars. For unfinished tasks:
 

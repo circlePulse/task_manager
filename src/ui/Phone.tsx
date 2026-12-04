@@ -8,7 +8,7 @@ import { SpaceFilter, sc, useDialogFocus } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TaskGroups } from './TaskRail';
-import { TodayStats, WeekStats } from './SidePanel';
+import { TodayStats, Trends, WeekStats } from './SidePanel';
 import { SyncBadge } from './TopBar';
 import { TimerControls, TimerPill, timerDisplay, timerLabel } from './Timer';
 import { RoutineView } from './lazy';
@@ -245,7 +245,7 @@ export function PhoneApp() {
           <>
             <PhoneHead title="Stats" onTimer={openFocus} right={settingsBtn} />
             <div className="panel"><h3>Today so far</h3><TodayStats date={today} /></div>
-            <div className="panel"><h3>This week</h3><WeekStats /></div>
+            <div className="panel"><h3>This week</h3><div className="panel-body"><WeekStats /><Trends /></div></div>
             <div className="row">
               <button className="btn" onClick={() => setUI({ review: true })}>End-of-day review</button>
               <button className="btn" onClick={() => setUI({ view: 'routine' })}>Weekly routine and focus hours</button>
