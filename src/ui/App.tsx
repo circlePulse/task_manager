@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react';
+import { useSettings, useStore } from '../data/app';
+import { LOCAL_ONLY_KEY, useAuthReady, useSession } from '../data/auth';
+import { cloudConfigured } from '../data/supabase';
+import { getTimer } from '../data/app';
+import { isRunning, pauseTimer, resumeTimer } from '../data/timer';
+import { ymd } from '../lib/dates';
+import { now } from '../data/app';
+import { DayView } from './Calendar';
+import { Toast, useMedia } from './common';
+import { PhoneApp } from './Phone';
+import { Review } from './Review';
+import { SettingsModal, SignInForm } from './Settings';
+import { Setup } from './Setup';
+import { SidePanel } from './SidePanel';
+import { getUI, setUI, useUI } from './state';
+import { TaskPage } from './TaskPage';
+import { TaskRail } from './TaskRail';
+import { TimerTicker } from './Timer';
+import { TopBar } from './TopBar';
+import { WeekBoard } from './WeekBoard';
+
+function useTheme() {
+  const { theme } = useSettings();
+  useEffect(() => {
+    const el = document.documentElement;
+    if (theme === 'system') el.removeAttribute('data-theme');
+    else el.setAttribute('data-theme', theme);
+    const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1f1e' : '#ffffff');
+  }, [theme]);
+}
+
+/** Desktop shortcuts: n new task, t today, space start/pause (spec §8, phase 4). */
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"], .ProseMirror')) return;
+      if (e.key === 'n') { e.preventDefault(); document.getElementById('quick-add')?.focus(); }
+      else if (e.key === 't') setUI({ date: ymd(now()) });
+      else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
+      else if (e.key === ' ' && !el.closest('button')) {
+        const t = getTimer();
+        if (t.mode === 'idle') return;
+        e.preventDefault();
+        if (isRunning(t)) pauseTimer(); else resumeTimer();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}
+
+function Desktop() {
+  const { view, openTask } = useUI();
+  return (
+    <div className="shell">
+      <TopBar />
+      {view === 'week' && !openTask ? (
+        <div className="main week"><WeekBoard /></div>
+      ) : (
+        <div className={`main${openTask ? ' drawer-open' : ''}`}>
+          <TaskRail />
+          {view === 'week' ? <WeekBoard /> : <DayView />}
+          {openTask ? <TaskPage key={openTask} id={openTask} /> : <SidePanel />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SignInScreen({ onLocal }: { onLocal: () => void }) {
+  return (
+    <div className="center">
+      <div className="auth">
+        <h1>Planner</h1>
+        <p className="muted">Sign in so your tasks, calendar and timers stay in sync between your phone and laptop.</p>
+        <SignInForm />
+        <hr className="sep" />
+        <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={onLocal}>Use on this device only for now</button>
+      </div>
+    </div>
+  );
+}
+
+export function App() {
+  useTheme();
+  useShortcuts();
+  const phone = useMedia('(max-width: 760px)');
+  const { openTask, date } = useUI();
+  const session = useSession();
+  const ready = useAuthReady();
+  const settings = useSettings();
+  const empty = useStore((s) => !s.all('spaces').length && !s.all('tasks').length);
+  const [setupStarted, setSetupStarted] = useState(false);
+  const [localOnly, setLocalOnly] = useState(() => { try { return localStorage.getItem(LOCAL_ONLY_KEY) === '1'; } catch { return false; } });
+
+  useEffect(() => { if (!date) setUI({ date: ymd(now()) }); }, [date]);
+  if (!date || !ready) return null;
+
+  if (cloudConfigured && !session && !localOnly) {
+    return <SignInScreen onLocal={() => { try { localStorage.setItem(LOCAL_ONLY_KEY, '1'); } catch { /* ignore */ } setLocalOnly(true); }} />;
+  }
+  // Setup starts on an empty app and stays until finished or skipped (or another device finished it).
+  if (!settings.setupDone && (empty || setupStarted)) {
+    if (!setupStarted) setSetupStarted(true);
+    return <><Setup /><Toast /></>;
+  }
+
+  return (
+    <>
+      <TimerTicker />
+      {phone ? <PhoneApp /> : <Desktop />}
+      {phone && openTask && <TaskPage key={openTask} id={openTask} />}
+      <SettingsModal />
+      <Review />
+      <Toast />
+    </>
+  );
+}

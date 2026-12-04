@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planner Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool, calm and tidy, a student's own planner
+   IDEA a paper day-planner where focus hours are highlighter swipes behind the page, not entries on it
+   PICTURE the planner itself: day, week and phone versions, then the flow screen by screen
+   COLOUR white paper, ink, highlighter yellow for focus hours, blue ink for tasks, violet classes, teal recurring, coral for due
+   TYPE Figtree 800 titles + Figtree text
+   LAYOUT title over a version switcher, the mock full width; flows in a wrapping row; editor beside its Screen Time output */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121417);--ink:light-dark(#17191e,#eceef2);--mute:light-dark(#5a616d,#a3aab5);--line:light-dark(#e4e6eb,#2b2f37);--panel:light-dark(#f5f6f8,#1a1d23);--hl:light-dark(#fff1a1,#463e14);--hle:light-dark(#e9c936,#8f7d27);--blue:light-dark(#2853e0,#86a2ff);--blueBg:light-dark(#e8edff,#1d2850);--cls:light-dark(#5340c4,#b3a8ff);--clsBg:light-dark(#efecff,#29244a);--teal:light-dark(#0a6f70,#6fd3d1);--tealBg:light-dark(#ddf3f2,#163533);--due:light-dark(#c63a23,#ff8e78);--dueBg:light-dark(#ffe9e4,#3d1f19);--frame:light-dark(#1b1d22,#3a3f48);--uci:light-dark(#00609e,#74b8f0);--uciBg:light-dark(#e2eff9,#15283a);--iok:light-dark(#0a6f70,#6fd3d1);--iokBg:light-dark(#dcf2f1,#163533);--me:light-dark(#5d6573,#a9b0bb);--meBg:light-dark(#eef0f3,#22262d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:clamp(24px,3vw,32px);font-weight:800}
+h3{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mute{color:var(--mute)}
+.scroll{overflow-x:auto}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+.top p{margin:10px 0 0;max-width:62ch}
+.seg{display:flex;flex-wrap:wrap;gap:6px;background:var(--panel);padding:5px;border-radius:14px}
+.seg button{border:0;background:none;padding:10px 16px;border-radius:10px;font-weight:600;min-height:44px}
+.seg button[aria-selected=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 0 0;font-size:14px;color:var(--mute)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.sample{font-size:13px;color:var(--mute);margin:10px 0 0}
+</style>
+<header class="band" style="padding-bottom:12px">
+<div class="wrap">
+<div class="top">
+<div>
+<h1>Planner: tasks, time blocks and focus hours</h1>
+<p class="mute">Three ways the same Friday could look, then the flow from typing a task to reviewing the day, then task pages and spaces. Focus hours are a highlighter behind the calendar, never an event.</p>
+</div>
+<div class="seg" role="tablist" aria-label="Version">
+<button role="tab" id="t-a" aria-selected="true" data-v="a">A · Day rail</button>
+<button role="tab" id="t-b" aria-selected="false" data-v="b">B · Week board</button>
+<button role="tab" id="t-c" aria-selected="false" data-v="c">C · Phone</button>
+</div>
+</div>
+<div class="legend">
+<span><i style="background:var(--hl);outline:1px solid var(--hle)"></i>Focus hours</span>
+<span><i style="background:var(--bg);border:2px solid var(--blue)"></i>Task block</span>
+<span><i style="background:var(--blue);width:5px"></i>Tracked time</span>
+<span><i style="background:var(--uciBg);outline:1px solid var(--uci)"></i>Class, tinted by space</span>
+<span><i style="background:var(--panel);outline:1px dashed var(--mute)"></i>Recurring</span>
+<span><i style="background:var(--dueBg);outline:1px solid var(--due)"></i>Due date</span>
+</div>
+<div class="legend" style="margin-top:8px"><span style="color:var(--ink);font-weight:700">Spaces</span><span><i class="sd" style="background:var(--uci)"></i>UCI</span><span><i class="sd" style="background:var(--iok)"></i>Institute of Knowledge, Year 2</span><span><i class="sd" style="background:var(--me)"></i>Personal</span></div>
+<p class="sample">Classes, tasks and times are sample data for a winter week. Seminary class names are placeholders.</p>
+</div>
+</header>
+
+<style>
+.win{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.08);min-width:980px}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:14px}
+.bar b{font-size:17px}
+.pill{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.on{background:var(--hl);border-color:var(--hle)}
+.pill.run{background:var(--blue);border-color:var(--blue);color:#fff}
+.gA{display:grid;grid-template-columns:300px minmax(0,1fr) 260px}
+.rail{padding:16px;border-right:1px solid var(--line)}
+.side{padding:16px;border-left:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
+.qa{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;color:var(--mute)}
+.grp{margin-top:18px}
+.grp h3{font-size:14px;display:flex;justify-content:space-between;margin-bottom:6px}
+.grp h3 span{font-weight:500;color:var(--mute)}
+.task{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.35}
+.task .ck{flex:none;width:18px;height:18px;border:2px solid var(--mute);border-radius:50%;margin-top:1px}
+.task.done .ck{background:var(--blue);border-color:var(--blue)}
+.task.done .tt{text-decoration:line-through;color:var(--mute)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:3px;font-size:12.5px;color:var(--mute)}
+.due{color:var(--due);font-weight:600;white-space:nowrap}
+.at{white-space:nowrap}
+.run .tt{font-weight:700;color:var(--blue)}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px;min-height:40px}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.dots{display:flex;gap:5px;margin-top:8px}
+.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.dots i.f{background:var(--blue)}
+.stat{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;border-top:1px solid var(--line)}
+.stat b{font-variant-numeric:tabular-nums}
+.tl{position:relative}
+.tl .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line);font-size:11.5px;color:var(--mute)}
+.tl .hr span{position:absolute;left:4px;top:-8px;background:var(--bg);padding-right:4px}
+.tl .zone{position:absolute;left:0;right:0;background:var(--hl);border-top:1.5px solid var(--hle);border-bottom:1.5px solid var(--hle)}
+.tl .zone em{position:absolute;right:12px;bottom:3px;font-style:normal;font-size:11.5px;font-weight:700;color:light-dark(#7a6400,#e9d47a)}
+.tl.g .zone,.tl.g .it{margin-left:54px}
+.it{position:absolute;left:4px;right:12px;border-radius:7px;padding:2px 7px;font-size:12.5px;line-height:1.25;overflow:hidden}
+.it b{font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it small{font-size:11.5px;opacity:.85}
+.it.rec{background:var(--panel);color:var(--ink);border:1px dashed var(--mute)}
+.it.dim,.task.dim{opacity:.2}
+.task[hidden],.tc[hidden]{display:none}
+.sd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px;flex:none}
+.spsw{display:flex;flex-wrap:wrap;gap:4px}
+.spb{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;min-height:34px}
+.spb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+a.tt{color:inherit;text-decoration:none;display:block}
+a.tt:hover{text-decoration:underline}
+.it.own{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.it.blk{background:var(--bg);color:var(--blue);border:2px solid var(--blue)}
+.it.blk.live{box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,transparent)}
+.trk{position:absolute;right:3px;width:5px;border-radius:3px;background:var(--blue)}
+.tl.g .trk{right:3px}
+.now{position:absolute;left:0;right:0;border-top:2px solid var(--due)}
+.now::before{content:"";position:absolute;left:-1px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--due)}
+.tl.g .now{left:50px}
+</style>
+<main>
+<section class="band" style="padding-top:12px" aria-label="Mockup">
+<div class="wrap scroll" id="stage">
+
+<div id="v-a" class="win">
+<div class="bar">
+<b>Friday, Jan 15</b><span class="mute">‹ Today ›</span>
+<span style="flex:1"></span>
+<span class="pill">Day</span><span class="pill" style="opacity:.6">Week</span>
+<span class="pill on">Focus hours: 2:00–4:30, 7:30–9:00</span>
+<span class="pill run">▶ <span class="tleft">18:40</span> Project 1</span>
+</div>
+<div class="gA">
+<div class="rail">
+<div class="spsw" role="group" aria-label="Space" style="margin-bottom:12px"><button type="button" class="spb" data-s="all" aria-pressed="true">All</button><button type="button" class="spb" data-s="uci" aria-pressed="false"><i class="sd" style="background:var(--uci)"></i>UCI</button><button type="button" class="spb" data-s="iok" aria-pressed="false"><i class="sd" style="background:var(--iok)"></i>Institute</button><button type="button" class="spb" data-s="me" aria-pressed="false"><i class="sd" style="background:var(--me)"></i>Personal</button></div>
+<div class="qa"><span style="font-weight:800;color:var(--blue)">+</span> Add a task… try "read ch 3 due wed"</div>
+<div class="grp"><h3>Today <span>4 left</span></h3>
+<div class="task done" data-sp="uci"><span class="ck"></span><div><div class="tt">Email ICS counselor about summer retake</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>Advising</span><span>5 min</span></div></div></div>
+<div class="task run" data-sp="uci"><span class="ck"></span><div><a class="tt" href="#task-page" data-open="p1">Project 1: parse input</a><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>ICS 33</span><span class="due">Due Tue</span><span class="at">2:00–3:30 PM</span></div></div></div>
+<div class="task" data-sp="uci"><span class="ck"></span><div><div class="tt">Draft intro paragraph</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>Writing 39B</span><span class="due">Due Mon</span><span class="at">7:30 PM</span></div></div></div>
+<div class="task" data-sp="me"><span class="ck"></span><div><div class="tt">Khan Academy: unit circle</div><div class="meta"><span><i class="sd" style="background:var(--me)"></i>Precalc prep</span><span class="at">8:30 PM</span></div></div></div>
+<div class="task" data-sp="me"><span class="ck"></span><div><div class="tt">Call home</div><div class="meta"><span><i class="sd" style="background:var(--me)"></i>Anytime</span></div></div></div>
+</div>
+<div class="grp"><h3>Needs a day <span>soonest due first</span></h3>
+<div class="task" data-sp="uci"><span class="ck"></span><div><div class="tt">Read chapter 3</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>Writing 39B</span><span class="due">Due Wed · 5 days</span></div></div></div>
+<div class="task" data-sp="iok"><span class="ck"></span><div><div class="tt">Fiqh: review lesson 8</div><div class="meta"><span><i class="sd" style="background:var(--iok)"></i>Fiqh</span><span class="due">Due Thu · 6 days</span></div></div></div>
+<div class="task" data-sp="uci"><span class="ck"></span><div><div class="tt">Lab 2 quiz review</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>ICS 33</span><span class="due">Due Thu · 6 days</span></div></div></div>
+</div>
+<div class="grp"><h3>Later <span>by do day</span></h3>
+<div class="task" data-sp="iok"><span class="ck"></span><div><a class="tt" href="#task-page" data-open="nahw">Naḥw: lesson 12 exercises</a><div class="meta"><span><i class="sd" style="background:var(--iok)"></i>Sun</span><span class="due">Due Tue</span></div></div></div>
+<div class="task" data-sp="uci"><span class="ck"></span><div><div class="tt">Project 1: finish and test</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>Sat</span><span class="due">Due Tue</span></div></div></div>
+<div class="task" data-sp="me"><span class="ck"></span><div><div class="tt">Weekly review</div><div class="meta"><span><i class="sd" style="background:var(--me)"></i>Sun · repeats</span></div></div></div>
+</div>
+<div class="grp"><h3>Inbox <span>no dates yet</span></h3>
+<div class="task" data-sp="uci"><span class="ck"></span><div><div class="tt">Find Math tutoring center hours</div><div class="meta"><span><i class="sd" style="background:var(--uci)"></i>Math</span></div></div></div>
+</div>
+</div>
+<div style="padding:14px 10px 18px" id="dayA"></div>
+<div class="side">
+<div class="card">
+<div class="mute" style="font-size:13px;font-weight:600">Focusing on</div>
+<div style="font-weight:700;margin:2px 0 10px">Project 1: parse input</div>
+<div class="big tleft">18:40</div>
+<div class="dots" aria-label="Pomodoro 3 of 4"><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div>
+<div class="btns"><button class="btn pri tgl" type="button">Pause</button><button class="btn" type="button">Stop</button></div>
+</div>
+<div class="card">
+<h3 style="font-size:15px;margin-bottom:6px">Today so far</h3>
+<div class="stat"><span>Focus hours</span><b>4h 00m</b></div>
+<div class="stat"><span>Blocks planned</span><b>3h 00m</b></div>
+<div class="stat"><span>Tracked</span><b>57m</b></div>
+<div class="stat"><span>Pomodoros</span><b>2 done</b></div>
+</div>
+<div class="card" style="background:var(--hl);border-color:var(--hle)">
+<div style="font-size:14px;font-weight:700">Next: focus hours end at 4:30</div>
+<div style="font-size:13.5px">Your Screen Time schedule should match. Edit it under Focus hours.</div>
+</div>
+</div>
+</div>
+</div>
+
+<style>
+.gB{display:grid;grid-template-columns:54px repeat(7,minmax(0,1fr))}
+.dh{padding:8px 6px;border-left:1px solid var(--line);font-size:13px;min-height:84px}
+.dh b{font-size:20px;font-weight:800;display:block;line-height:1.1}
+.dh.today b{color:var(--blue)}
+.chip{display:inline-block;font-size:11.5px;font-weight:600;border-radius:6px;padding:2px 6px;margin-top:4px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.chip.d{background:var(--dueBg);color:var(--due)}
+.cB{border-left:1px solid var(--line);padding:0 2px}
+.ft{border-left:1px solid var(--line);border-top:1px solid var(--line);padding:6px;font-size:12px;color:var(--mute);line-height:1.35}
+.ft b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--line);background:var(--panel);font-size:14px}
+.tray .tc{background:var(--bg);border:1.5px dashed var(--blue);border-radius:9px;padding:6px 10px;font-size:13.5px}
+</style>
+<div id="v-b" class="win" hidden>
+<div class="bar">
+<b>Jan 11 – 17</b><span class="mute">‹ This week ›</span>
+<span style="flex:1"></span>
+<div class="spsw" role="group" aria-label="Space"><button type="button" class="spb" data-s="all" aria-pressed="true">All</button><button type="button" class="spb" data-s="uci" aria-pressed="false"><i class="sd" style="background:var(--uci)"></i>UCI</button><button type="button" class="spb" data-s="iok" aria-pressed="false"><i class="sd" style="background:var(--iok)"></i>Institute</button><button type="button" class="spb" data-s="me" aria-pressed="false"><i class="sd" style="background:var(--me)"></i>Personal</button></div>
+<span class="pill">Week</span>
+<span class="pill on">Show focus hours</span>
+<span class="pill run">▶ <span class="tleft">18:40</span> Project 1</span>
+</div>
+<div class="gB" id="weekB"></div>
+<div class="tray"><b>Needs a day</b><span class="mute">drag onto a day or a time</span>
+<span class="tc" data-sp="uci"><i class="sd" style="background:var(--uci)"></i>Read chapter 3 <span class="due">· Wed 20</span></span>
+<span class="tc" data-sp="iok"><i class="sd" style="background:var(--iok)"></i>Fiqh: review lesson 8 <span class="due">· Thu 21</span></span>
+<span class="tc" data-sp="uci"><i class="sd" style="background:var(--uci)"></i>Lab 2 quiz review <span class="due">· Thu 21</span></span>
+<span class="tc" data-sp="uci"><i class="sd" style="background:var(--uci)"></i>Find tutoring hours <span class="mute">· no due</span></span>
+</div>
+</div>
+
+<style>
+.phones{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;padding:8px 0 4px}
+.ph{width:300px;height:620px;border:10px solid var(--frame);border-radius:44px;overflow:hidden;background:var(--bg);position:relative;display:flex;flex-direction:column;flex:none}
+.sb{display:flex;justify-content:space-between;padding:10px 22px 4px;font-size:13px;font-weight:700}
+.ph header{padding:6px 18px 8px}
+.ph h3{font-size:24px;font-weight:800}
+.ag{flex:1;overflow:hidden;padding:0 12px}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:7px 6px;font-size:14px;line-height:1.3;border-radius:8px}
+.row .tm{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row small{display:block;color:var(--mute);font-size:12.5px}
+.fz{background:var(--hl);border-radius:12px;padding:4px 0;margin:4px 0}
+.fz>span{display:block;font-size:11.5px;font-weight:700;padding:2px 12px 0;color:light-dark(#7a6400,#e9d47a)}
+.tabs{display:flex;justify-content:space-around;border-top:1px solid var(--line);padding:10px 0 16px;font-size:12px;font-weight:600;color:var(--mute)}
+.tabs .on{color:var(--blue)}
+.fab{position:absolute;right:18px;bottom:66px;width:52px;height:52px;border-radius:50%;background:var(--blue);color:#fff;font-size:28px;display:grid;place-items:center;font-weight:600}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:22px 22px 0 0;padding:16px 16px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.inp{border:2px solid var(--blue);border-radius:12px;padding:10px 12px;font-size:16px}
+.parse{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pc{font-size:13px;font-weight:600;border-radius:8px;padding:5px 9px;background:var(--panel)}
+</style>
+<div id="v-c" hidden>
+<div class="phones">
+<div class="ph">
+<div class="sb"><span>3:10</span><span>●●● 5G ▮</span></div>
+<header><div class="mute" style="font-size:13px;font-weight:600">Friday, Jan 15</div><h3>Today</h3></header>
+<div class="ag">
+<div class="row"><span class="tm">10:00</span><div><span style="color:var(--uci);font-weight:700">ICS 33 lecture</span><small>SSL 270 · class</small></div></div>
+<div class="row"><span class="tm">12:30</span><div><span style="font-weight:700">Jumu'ah</span><small>Every Friday</small></div></div>
+<div class="fz"><span>Focus hours · 2:00–4:30</span>
+<div class="row"><span class="tm">2:00</span><div><span style="color:var(--blue);font-weight:700">▶ Project 1: parse input</span><small><span class="tleft">18:40</span> left · due Tue</small></div></div>
+</div>
+<div class="fz"><span>Focus hours · 7:30–9:00</span>
+<div class="row"><span class="tm">7:30</span><div>Draft intro paragraph<small><span class="due">Due Mon</span> · 1 hr</small></div></div>
+<div class="row"><span class="tm">8:30</span><div>Khan Academy: unit circle<small>30 min</small></div></div>
+</div>
+<div class="row"><span class="tm mute" style="font-size:13px;white-space:normal">Anytime</span><div>Call home</div></div>
+<div class="row"><span class="tm mute" style="font-size:13px;white-space:normal">Needs a day</span><div>2 tasks<small>Read ch. 3 due Wed · Lab 2 review due Thu</small></div></div>
+</div>
+<div class="fab" aria-hidden="true">+</div>
+<div class="tabs"><span class="on">Today</span><span>Week</span><span>Tasks</span><span>Stats</span></div>
+</div>
+
+<div class="ph">
+<div class="sb"><span>3:12</span><span>●●● 5G ▮</span></div>
+<header><h3 style="opacity:.35">Today</h3></header>
+<div class="ag" style="opacity:.3">
+<div class="row"><span class="tm">10:00</span><div>ICS 33 lecture</div></div>
+<div class="row"><span class="tm">12:30</span><div>Jumu'ah</div></div>
+<div class="row"><span class="tm">2:00</span><div>Project 1: parse input</div></div>
+</div>
+<div class="sheet">
+<div style="font-weight:700;margin-bottom:8px">New task</div>
+<div class="inp">read ch 3 wr39b due wed do sun</div>
+<div class="parse">
+<span class="pc">Read ch 3</span>
+<span class="pc" style="background:var(--uciBg);color:var(--uci)">Writing 39B</span>
+<span class="pc" style="background:var(--dueBg);color:var(--due)">Due Wed 20</span>
+<span class="pc" style="background:var(--blueBg);color:var(--blue)">Do Sun 17</span>
+</div>
+<div class="mute" style="font-size:13px;margin-top:10px">Only the title is needed. With no do day it goes to Needs a day; with no dates at all, to Inbox.</div>
+<div class="btns" style="margin-top:14px"><span class="btn pri" style="flex:1;text-align:center">Add</span><span class="btn">Add another</span></div>
+</div>
+</div>
+
+<div class="ph">
+<div class="sb"><span>3:10</span><span>●●● 5G ▮</span></div>
+<header><div class="mute" style="font-size:13px;font-weight:600">Focusing · pomodoro 3 of 4</div><h3 style="font-size:20px">Project 1: parse input</h3></header>
+<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:0 18px">
+<svg width="200" height="200" viewBox="0 0 200 200" role="img" aria-label="Timer ring, 18 minutes 40 seconds left">
+<circle cx="100" cy="100" r="86" fill="none" stroke="var(--line)" stroke-width="14"/>
+<circle id="ring" cx="100" cy="100" r="86" fill="none" stroke="var(--blue)" stroke-width="14" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="540.4" stroke-dashoffset="135"/>
+<text x="100" y="112" text-anchor="middle" fill="var(--ink)" style="font:800 40px Figtree,sans-serif" class="tleft">18:40</text>
+</svg>
+<div class="btns" style="margin:0"><button class="btn pri tgl" type="button">Pause</button><button class="btn" type="button">Done</button><button class="btn" type="button">Stop</button></div>
+<div class="card" style="width:100%;font-size:13.5px">
+<div class="stat" style="border:0"><span>Tracked today</span><b>57m</b></div>
+<div class="stat"><span>Focus hours end</span><b>4:30 PM</b></div>
+<div class="stat"><span>Block ends</span><b>3:30 PM</b></div>
+</div>
+</div>
+<div class="tabs"><span class="on">Today</span><span>Week</span><span>Tasks</span><span>Stats</span></div>
+</div>
+</div>
+</div>
+
+</div>
+</section>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px;margin-top:22px}
+.st{border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.st .n{width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:15px}
+.st p{margin:0;font-size:14.5px;color:var(--mute)}
+.mini{background:var(--panel);border-radius:10px;padding:10px;font-size:13px;min-height:168px}
+.days{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.days span{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:5px 8px;font-weight:600;font-size:12.5px}
+.days .sel{background:var(--blue);border-color:var(--blue);color:#fff}
+.rv{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:2px 8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.rv:first-child{border:0}
+.bars{display:grid;gap:3px}
+.bars i{display:block;height:6px;border-radius:3px}
+</style>
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>The flow, one task from start to finish</h2>
+<p class="mute" style="margin:8px 0 0;max-width:68ch">Each step is optional after the first. A task can stop at any stage and still be useful.</p>
+<div class="flow">
+<div class="st"><span class="n">1</span><h3>Capture in one line</h3>
+<div class="mini"><div class="inp" style="font-size:14px;background:var(--bg)">draft intro wr39b due mon</div>
+<div class="parse"><span class="pc" style="background:var(--bg)">Draft intro</span><span class="pc" style="background:var(--uciBg);color:var(--uci)">Writing 39B</span><span class="pc" style="background:var(--dueBg);color:var(--due)">Due Mon</span></div>
+<div style="margin-top:10px;font-weight:600">→ goes to Needs a day</div></div>
+<p>Type and press Enter. Class tags and dates are picked out of the text, so there is no form to fill.</p></div>
+
+<div class="st"><span class="n">2</span><h3>Give it a do day</h3>
+<div class="mini"><div style="font-weight:700">Draft intro</div><div class="due" style="font-size:12.5px">Due Mon 18 · 3 days</div>
+<div class="days"><span class="sel">Today</span><span>Sat</span><span>Sun</span><span>Mon</span><span>Pick…</span></div>
+<div style="margin-top:12px" class="mute">Lists sort by do day. The due date stays on the task as a countdown.</div></div>
+<p>The due date is the deadline. The do day is when I plan to work on it. They're separate fields.</p></div>
+
+<div class="st"><span class="n">3</span><h3>Block a time, if I want</h3>
+<div class="mini" style="padding:6px 8px"><div id="miniTL"></div></div>
+<p>Drag the task into the day. Dropping it in a highlighted stretch shows how much focus time is left.</p></div>
+
+<div class="st"><span class="n">4</span><h3>Start the timer</h3>
+<div class="mini" style="display:flex;flex-direction:column;justify-content:center;align-items:flex-start">
+<div class="mute" style="font-weight:600">Draft intro · pomodoro 1</div>
+<div class="big" style="font-size:40px;margin:4px 0">25:00</div>
+<div class="days"><span class="sel">Start</span><span>Plain timer</span><span>Log later</span></div></div>
+<p>Press play on any task or block. Time is logged to that task and shows as a stripe beside the plan.</p></div>
+
+<div class="st"><span class="n">5</span><h3>Review the day</h3>
+<div class="mini" id="review"></div>
+<p>Planned vs tracked for each task. Anything left over moves to tomorrow or back to Needs a day in one tap.</p></div>
+</div>
+</div>
+</section>
+
+<style>
+.ed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;margin-top:22px;align-items:start}
+@media(max-width:820px){.ed{grid-template-columns:minmax(0,1fr)}}
+.paint{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));user-select:none;touch-action:none;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.paint .h{font-size:12px;font-weight:700;text-align:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.paint .lb{font-size:11px;color:var(--mute);text-align:right;padding-right:6px;line-height:1;height:13px}
+.paint .c{height:13px;border-left:1px solid var(--line)}
+.paint .c.hrline{border-top:1px solid var(--line)}
+.paint .c.on{background:var(--hl)}
+.out{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--bg)}
+.out h3{margin-bottom:6px}
+.out ul{margin:6px 0 14px;padding-left:18px;font-size:14.5px}
+.out li{margin:3px 0}
+.copied{font-size:13px;color:var(--mute);margin-left:8px}
+</style>
+<section class="band">
+<div class="wrap">
+<h2>Editing focus hours</h2>
+<p class="mute" style="margin:8px 0 0;max-width:68ch">A separate mode with its own weekly template. Drag across the grid to paint or erase. The calendar shows the result as a background, and the panel gives the hours to copy into Screen Time.</p>
+<div class="ed">
+<div class="paint" id="paint" aria-label="Weekly focus hours grid, 8 AM to 10 PM in half-hour cells"></div>
+<div class="out">
+<h3>For Screen Time</h3>
+<div class="mute" style="font-size:13.5px">Exact hours</div>
+<ul id="exact"></ul>
+<div class="mute" style="font-size:13.5px">As one downtime window per day</div>
+<ul id="single"></ul>
+<div class="btns"><button class="btn pri" type="button" id="copy">Copy hours</button><button class="btn" type="button" id="reset">Reset</button><span class="copied" id="cmsg" aria-live="polite"></span></div>
+<div class="stat" style="margin-top:14px"><span>Focus hours this week</span><b id="tot">0h</b></div>
+</div>
+</div>
+</div>
+</section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px 28px;margin-top:18px}
+.rules div{border-top:3px solid var(--ink);padding-top:10px}
+.rules p{margin:6px 0 0;font-size:15px;color:var(--mute)}
+</style>
+<style>
+.tpw{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;margin-top:22px;align-items:start}
+@media(max-width:860px){.tpw{grid-template-columns:minmax(0,1fr)}}
+.tp{border:1px solid var(--line);border-radius:16px;background:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.08);overflow:hidden}
+.tpbar{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);font-size:13.5px}
+#tpBody{padding:clamp(18px,4vw,36px) clamp(18px,5vw,52px) 32px}
+.crumb{font-size:13.5px;color:var(--mute)}
+.tt2{font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:6px 0 16px}
+.props{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:7px 22px;font-size:14.5px;margin:0;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.props dt{color:var(--mute)}
+.props dd{margin:0}
+#tpBody h4{font-size:15px;margin:22px 0 6px}
+.np{margin:0 0 8px;font-size:15.5px;max-width:65ch}
+.lnk{display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-radius:10px;margin:6px 0;font-size:14.5px}
+.lnk small{color:var(--mute);margin-left:auto;white-space:nowrap}
+.lic{width:24px;height:24px;border-radius:6px;background:var(--panel);display:grid;place-items:center;font-size:13px;flex:none}
+.cl{display:flex;gap:10px;align-items:center;padding:4px 0;font-size:15px}
+.cb{width:18px;height:18px;border:2px solid var(--mute);border-radius:5px;flex:none}
+.cl.on{color:var(--mute);text-decoration:line-through}
+.cl.on .cb{background:var(--blue);border-color:var(--blue)}
+.slash{color:var(--mute);font-size:14px;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-top:22px}
+.notes2 h3{margin:0 0 6px}
+.notes2 p{margin:0 0 16px;font-size:15px;color:var(--mute)}
+</style>
+<section class="band" id="task-page">
+<div class="wrap">
+<h2>Task pages and spaces</h2>
+<p class="mute" style="margin:8px 0 0;max-width:68ch">Click a task anywhere to open its page. Try "Project 1" or "Naḥw" in version A, or switch between them here.</p>
+<div class="tpw">
+<div class="tp">
+<div class="tpbar"><div class="spsw" role="group" aria-label="Sample task"><button type="button" class="spb tpt" data-k="p1" aria-pressed="true"><i class="sd" style="background:var(--uci)"></i>UCI task</button><button type="button" class="spb tpt" data-k="nahw" aria-pressed="false"><i class="sd" style="background:var(--iok)"></i>Institute task</button></div><span style="flex:1"></span><span class="pill run">▶ Start timer</span></div>
+<div id="tpBody"></div>
+</div>
+<div class="notes2">
+<h3>How it opens</h3>
+<p>On a laptop the page slides in beside the calendar, so the day stays in view. On a phone it opens full screen.</p>
+<h3>Top stays structured</h3>
+<p>Space, class, do day, due date and tracked time sit at the top, so they can drive the lists and calendar.</p>
+<h3>Below is free-form</h3>
+<p>Notes, links, checklists and files, added with / like in Notion. None of it is needed to create a task.</p>
+<h3>Spaces</h3>
+<p>UCI, Institute of Knowledge and Personal each own their classes, tasks and colour. Filter to one space with the buttons in A or B; the calendar dims the rest instead of hiding it, so I never double-book.</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>The rules underneath</h2>
+<div class="rules">
+<div><h3>Do day organizes, due day warns</h3><p>Lists group by when I'll work on something. Deadlines show as coral countdowns. Anything with a due date and no do day waits in Needs a day, soonest first.</p></div>
+<div><h3>Only the title is required</h3><p>No cards, properties or templates. Dates, class tags and times are optional and come from the text I type.</p></div>
+<div><h3>Focus hours are a backdrop</h3><p>They aren't events and never clutter the agenda. They're edited separately and shown as highlighter on the calendar.</p></div>
+<div><h3>Separate from my real calendar</h3><p>Classes, Jumu'ah and custom events live here as their own recurring items, so the planner stays clean.</p></div>
+<div><h3>School and seminary stay apart</h3><p>Each space has its own classes, lists and colour, and one filter shows a single space or everything.</p></div>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+{
+const H0=8,H1=22;
+const ORDER=[1,2,3,4,5,6,0],NAMES={1:'Mon',2:'Tue',3:'Wed',4:'Thu',5:'Fri',6:'Sat',0:'Sun'},DATES={1:11,2:12,3:13,4:14,5:15,6:16,0:17};
+const TODAY=5,NOW='15:10';
+const t=s=>{const[a,b]=s.split(':').map(Number);return a+b/60};
+const f=s=>{let[a,b]=s.split(':');a=+a;return (a>12?a-12:a)+':'+b};
+const lab=h=>(h>12?h-12:h)+(h<12?' AM':' PM');
+const recur=[
+{n:'ICS 33 lecture',k:'cls',sp:'uci',d:[1,3,5],s:'10:00',e:'10:50'},
+{n:'Writing 39B',k:'cls',sp:'uci',d:[2,4],s:'9:30',e:'10:50'},
+{n:'ICS 33 lab',k:'cls',sp:'uci',d:[2,4],s:'14:00',e:'15:50'},
+{n:'Naḥw, Year 2',k:'cls',sp:'iok',d:[2],s:'18:15',e:'19:45'},
+{n:'Fiqh, Year 2',k:'cls',sp:'iok',d:[4],s:'18:15',e:'19:45'},
+{n:'Ḥadīth, Year 2',k:'cls',sp:'iok',d:[6],s:'9:00',e:'11:00'},
+{n:"Jumu'ah",k:'rec',sp:'me',d:[5],s:'12:30',e:'13:30'},
+{n:'Gym',k:'own',sp:'me',d:[1,3],s:'17:45',e:'18:45'},
+{n:'Family lunch',k:'own',sp:'me',d:[0],s:'13:00',e:'15:00'}];
+const zonesDef={1:[['15:00','17:30'],['19:30','21:30']],2:[['16:00','18:00'],['20:00','21:30']],3:[['15:00','17:30'],['19:30','21:30']],4:[['16:00','18:00'],['20:00','21:30']],5:[['14:00','16:30'],['19:30','21:00']],6:[['11:30','13:30']],0:[['19:00','21:00']]};
+const blocks={1:[['Read P1 spec','15:00','16:30','uci'],['Wr39B reading','19:30','20:30','uci']],2:[['Lab 1 fixes','16:00','17:00','uci'],['Naḥw review','20:00','21:00','iok']],3:[['Khan: trig','15:00','16:00','me'],['P1 tests','19:30','21:00','uci']],4:[['Wr39B outline','16:00','17:30','uci'],['Fiqh notes','20:00','21:00','iok']],5:[['Project 1: parse input','14:00','15:30','uci'],['Draft intro','19:30','20:30','uci'],['Khan: unit circle','20:30','21:00','me']],6:[['Project 1: finish','11:30','13:00','uci']],0:[['Weekly review','19:00','19:45','me'],['Naḥw exercises','19:45','20:45','iok']]};
+const tracked={1:[['15:05','16:10'],['19:40','20:20']],2:[['16:10','16:50'],['20:05','20:50']],3:[['15:00','15:50'],['19:35','20:55']],4:[['16:05','17:25'],['20:00','20:40']],5:[['14:02','14:27'],['14:32','14:57'],['15:03','15:10']]};
+const dues={2:['Lab 1'],3:['Ch. 2 response'],5:['Quiz 1']};
+let zones=JSON.parse(JSON.stringify(zonesDef)),space='all';
+
+function tl(day,o){
+ const ph=o.ph,h0=o.h0??H0,h1=o.h1??H1,y=v=>(v-h0)*ph,c=o.compact;
+ let s='';
+ for(const[a,b]of(zones[day]||[])){const A=Math.max(t(a),h0),B=Math.min(t(b),h1);if(B>A)s+=`<div class="zone" style="top:${y(A)}px;height:${y(B)-y(A)}px">${o.zl?'<em>Focus</em>':''}</div>`}
+ for(let h=h0;h<=h1;h++)s+=`<div class="hr" style="top:${y(h)}px">${o.g?`<span>${lab(h)}</span>`:''}</div>`;
+ const item=(k,n,a,b,sp,extra='')=>{const A=t(a),B=t(b);if(B<=h0||A>=h1)return'';const top=y(Math.max(A,h0)),hh=Math.max(y(Math.min(B,h1))-top-2,15);const tint=k==='cls'?`background:var(--${sp}Bg);color:var(--${sp});`:'';const dot=k==='blk'?`<i class="sd" style="background:var(--${sp})"></i>`:'';const dim=space!=='all'&&sp!==space?' dim':'';return `<div class="it ${k}${extra}${dim}" style="${tint}top:${top+1}px;height:${hh}px"><b>${dot}${n}</b>${!c&&hh>30?`<small>${f(a)}–${f(b)}</small>`:''}</div>`};
+ for(const r of recur)if(r.d.includes(day))s+=item(r.k,r.n,r.s,r.e,r.sp);
+ for(const[n,a,b,sp]of(blocks[day]||[]))s+=item('blk',n,a,b,sp,o.live&&day===TODAY&&t(a)<=t(NOW)&&t(b)>t(NOW)?' live':'');
+ for(const[a,b]of(tracked[day]||[])){const A=t(a),B=t(b);if(B>h0&&A<h1)s+=`<div class="trk" style="top:${y(Math.max(A,h0))}px;height:${Math.max(y(Math.min(B,h1))-y(Math.max(A,h0)),3)}px"></div>`}
+ if(o.now&&day===TODAY)s+=`<div class="now" style="top:${y(t(NOW))}px"></div>`;
+ return `<div class="tl${o.g?' g':''}" style="height:${(h1-h0)*ph}px">${s}</div>`;
+}
+const hrs=l=>l.reduce((m,[a,b])=>m+t(b)-t(a),0);
+const hm=v=>{const m=Math.round(v*60);return Math.floor(m/60)+'h'+(m%60?' '+String(m%60).padStart(2,'0')+'m':'')};
+
+function drawA(){document.getElementById('dayA').innerHTML=tl(TODAY,{ph:46,g:true,zl:true,now:true,live:true})}
+function drawB(){
+ let s='<div class="dh"></div>';
+ for(const d of ORDER)s+=`<div class="dh${d===TODAY?' today':''}"><span class="mute">${NAMES[d]}</span><b>${DATES[d]}</b>${(dues[d]||[]).map(x=>`<span class="chip d">Due: ${x}</span>`).join('')}</div>`;
+ let g='<div class="tl" style="height:'+(H1-H0)*36+'px">';
+ for(let h=H0;h<=H1;h++)g+=`<div class="hr" style="top:${(h-H0)*36}px;border:0"><span style="left:auto;right:6px">${lab(h).replace(' ',' ')}</span></div>`;
+ s+=g+'</div>';
+ for(const d of ORDER)s+=`<div class="cB">${tl(d,{ph:36,compact:true,now:true,live:true})}</div>`;
+ s+='<div class="ft" style="border-left:0"></div>';
+ for(const d of ORDER){const tr=tracked[d]?hrs(tracked[d]):0;s+=`<div class="ft">Focus <b>${hm(hrs(zones[d]||[]))}</b><br>Tracked <b>${tr?hm(tr):'—'}</b></div>`}
+ document.getElementById('weekB').innerHTML=s;
+}
+function drawMini(){
+ const ev=l=>l.filter(x=>t(x[0])>=19);
+ const free=Math.max(hrs(ev(zones[5]||[]))-hrs(ev(blocks[5].map(x=>[x[1],x[2]]))),0);
+ const el=document.getElementById('miniTL');
+ el.innerHTML=tl(5,{ph:42,h0:19,h1:22,g:true});
+ el.insertAdjacentHTML('beforeend',`<div style="font-size:12.5px;font-weight:700;margin-top:6px">Focus left tonight: ${free?hm(free):'none, fully planned'}</div>`);
+}
+document.getElementById('review').innerHTML=[['Project 1: parse input',90,80],['Draft intro',60,45],['Khan: unit circle',30,0]].map(([n,p,a])=>`<div class="rv"><div><div style="font-weight:600">${n}</div><div class="bars"><i style="width:${p/90*100}%;background:color-mix(in srgb,var(--blue) 30%,transparent)"></i><i style="width:${Math.max(a/90*100,2)}%;background:var(--blue)"></i></div></div><div style="text-align:right;font-size:12px;white-space:nowrap">${a?`${a}m of ${p}m`:`<span class="due">Not started</span>`}</div></div>`).join('')+'<div class="days" style="margin-top:8px"><span class="sel">Move Khan to Sat</span><span>Needs a day</span></div>';
+
+/* version tabs */
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function show(v){for(const b of tabs)b.setAttribute('aria-selected',b.dataset.v===v);for(const k of['a','b','c'])document.getElementById('v-'+k).hidden=k!==v;try{localStorage.setItem('pv',v)}catch(e){}}
+for(const b of tabs)b.addEventListener('click',()=>show(b.dataset.v));
+let pv='a';try{pv=localStorage.getItem('pv')||'a'}catch(e){}
+
+/* timer */
+let left=18*60+40,running=true;
+const ring=document.getElementById('ring');
+function paintT(){const s=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');for(const e of document.querySelectorAll('.tleft'))e.textContent=s;if(ring)ring.setAttribute('stroke-dashoffset',(540.4*(1-left/1500)).toFixed(1));for(const b of document.querySelectorAll('.tgl'))b.textContent=running?'Pause':'Resume'}
+const tick=setInterval(()=>{if(running&&left>0){left--;paintT()}},1000);
+for(const b of document.querySelectorAll('.tgl'))b.addEventListener('click',()=>{running=!running;paintT()});
+
+/* focus hours painter */
+const SL=(H1-H0)*2,grid={};
+function fromZones(){for(const d of ORDER){grid[d]=Array(SL).fill(false);for(const[a,b]of(zones[d]||[]))for(let i=(t(a)-H0)*2;i<(t(b)-H0)*2;i++)grid[d][i]=true}}
+function toZones(){for(const d of ORDER){const r=[];let st=-1;for(let i=0;i<=SL;i++){const on=i<SL&&grid[d][i];if(on&&st<0)st=i;if(!on&&st>=0){r.push([st,i]);st=-1}}zones[d]=r.map(([a,b])=>[sl(a),sl(b)])}}
+const sl=i=>{const v=H0+i/2;return Math.floor(v)+':'+(v%1?'30':'00')};
+const ap=s=>{let[a,b]=s.split(':');a=+a;return (a%12||12)+':'+b+(a<12?' AM':' PM')};
+const paint=document.getElementById('paint');
+let html='<div class="h"></div>'+ORDER.map(d=>`<div class="h">${NAMES[d]}</div>`).join('');
+for(let i=0;i<SL;i++){html+=`<div class="lb">${i%2?'':lab(H0+i/2).replace(' AM','a').replace(' PM','p')}</div>`;for(const d of ORDER)html+=`<div class="c${i%2?'':' hrline'}" data-d="${d}" data-i="${i}"></div>`}
+paint.innerHTML=html;
+const cells=[...paint.querySelectorAll('.c')];
+function paintGrid(){for(const c of cells)c.classList.toggle('on',grid[c.dataset.d][c.dataset.i])}
+function out(){
+ const fmtR=r=>r.map(([a,b])=>`${ap(a)}–${ap(b)}`).join(', ')||'none';
+ const groups=[];for(const d of ORDER){const k=fmtR(zones[d]);const g=groups.find(x=>x.k===k);g?g.d.push(NAMES[d]):groups.push({k,d:[NAMES[d]]})}
+ const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ document.getElementById('exact').innerHTML=groups.map(g=>`<li><b>${g.d.join(', ')}</b>: ${esc(g.k)}</li>`).join('');
+ const sg=[];for(const d of ORDER){const z=zones[d];const k=z.length?`${ap(z[0][0])}–${ap(z[z.length-1][1])}`:'none';const g=sg.find(x=>x.k===k);g?g.d.push(NAMES[d]):sg.push({k,d:[NAMES[d]]})}
+ document.getElementById('single').innerHTML=sg.map(g=>`<li><b>${g.d.join(', ')}</b>: ${g.k}</li>`).join('');
+ document.getElementById('tot').textContent=hm(ORDER.reduce((m,d)=>m+hrs(zones[d]),0));
+}
+let mode=null;
+function hit(e){const el=document.elementFromPoint(e.clientX,e.clientY);return el&&el.classList&&el.classList.contains('c')?el:null}
+function setCell(c){grid[c.dataset.d][c.dataset.i]=mode;c.classList.toggle('on',mode)}
+paint.addEventListener('pointerdown',e=>{const c=hit(e);if(!c)return;mode=!grid[c.dataset.d][c.dataset.i];setCell(c);e.preventDefault()});
+paint.addEventListener('pointermove',e=>{if(mode===null)return;const c=hit(e);if(c)setCell(c)});
+const end=()=>{if(mode===null)return;mode=null;toZones();out();drawA();drawB();drawMini()};
+window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+document.getElementById('reset').addEventListener('click',()=>{zones=JSON.parse(JSON.stringify(zonesDef));fromZones();paintGrid();out();drawA();drawB();drawMini()});
+document.getElementById('copy').addEventListener('click',async()=>{const txt=[...document.querySelectorAll('#exact li')].map(l=>l.textContent).join('\n');const m=document.getElementById('cmsg');try{await navigator.clipboard.writeText(txt);m.textContent='Copied'}catch(e){m.textContent='Copy blocked here; select the list instead'}});
+
+/* spaces */
+function setSpace(v){space=v;for(const b of document.querySelectorAll('.spb:not(.tpt)'))b.setAttribute('aria-pressed',b.dataset.s===v);for(const e of document.querySelectorAll('.task[data-sp],.tc[data-sp]'))e.hidden=v!=='all'&&e.dataset.sp!==v;drawA();drawB()}
+for(const b of document.querySelectorAll('.spb:not(.tpt)'))b.addEventListener('click',()=>setSpace(b.dataset.s));
+
+/* task pages */
+const TP={
+p1:{crumb:'UCI › ICS 33',title:'Project 1: parse input',sp:'uci',props:[['Space','<i class="sd" style="background:var(--uci)"></i>UCI'],['Class','ICS 33'],['Do','Fri, Jan 15 · block 2:00–3:30 PM'],['Due','<span class="due">Tue, Jan 19 · 11:59 PM · 4 days</span>'],['Tracked','57m · 2 pomodoros, 1 running'],['Status','In progress']],
+notes:['The parser reads the input file line by line and builds the graph. Keep it separate from the search code so it can be tested on its own.','Ask about blank lines at the end of the file. The spec doesn\'t say whether they\'re allowed.'],
+links:[['Project 1 spec','Course site'],['Input format thread','Ed Discussion'],['pathlib reference','Python docs']],
+check:[[1,'Read the spec twice'],[1,'Write three small test inputs'],[0,'Handle blank and comment lines'],[0,'Bring the edge case to office hours (Mon 1 PM)']],
+files:[['sample_input.txt','2 KB']],
+log:[['Fri 2:02–2:27 PM','25m'],['Fri 2:32–2:57 PM','25m'],['Fri 3:03 PM – now','running']]},
+nahw:{crumb:'Institute of Knowledge › Year 2 › Naḥw',title:'Naḥw: lesson 12 exercises',sp:'iok',props:[['Space','<i class="sd" style="background:var(--iok)"></i>Institute of Knowledge'],['Class','Naḥw, Year 2'],['Do','Sun, Jan 17 · block 7:45–8:45 PM'],['Due','<span class="due">Tue, Jan 19 · before class, 6:15 PM</span>'],['Tracked','Not started'],['Status','Planned']],
+notes:['Parse each sentence in the lesson 12 exercise and mark the role of every word. Write out the reason for each case ending.','Bring the two sentences I get stuck on to Tuesday\'s class.'],
+links:[['Lesson 12 recording','Class portal'],['Lesson 12 handout','Shared drive']],
+check:[[0,'Rewatch the second half of lesson 12'],[0,'Exercise, sentences 1–10'],[0,'Exercise, sentences 11–20'],[0,'Review last week\'s corrections']],
+files:[['lesson12_handout.pdf','340 KB']],
+log:[]}};
+let cur='p1';
+function drawTP(){const d=TP[cur];for(const b of document.querySelectorAll('.tpt'))b.setAttribute('aria-pressed',b.dataset.k===cur);
+ document.getElementById('tpBody').innerHTML=`<div class="crumb">${d.crumb}</div><div class="tt2">${d.title}</div>
+<dl class="props">${d.props.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+<h4>Notes</h4>${d.notes.map(n=>`<p class="np">${n}</p>`).join('')}
+<h4>Links</h4>${d.links.map(([a,b])=>`<div class="lnk"><span class="lic" aria-hidden="true">↗</span><span>${a}</span><small>${b}</small></div>`).join('')}
+<h4>Checklist <span class="mute" style="font-weight:500">${d.check.filter(c=>c[0]).length} of ${d.check.length}</span></h4>${d.check.map(([on,c])=>`<div class="cl${on?' on':''}"><span class="cb"></span>${c}</div>`).join('')}
+<h4>Files</h4>${d.files.map(([a,b])=>`<div class="lnk"><span class="lic" aria-hidden="true">▤</span><span>${a}</span><small>${b}</small></div>`).join('')}
+<h4>Time log</h4>${d.log.length?d.log.map(([a,b])=>`<div class="stat"><span>${a}</span><b>${b}</b></div>`).join(''):'<p class="np mute">No sessions yet. Press play here or on the calendar block to start one.</p>'}
+<div class="slash">Type / to add a heading, link, checklist, file, table or quote</div>`}
+for(const b of document.querySelectorAll('.tpt'))b.addEventListener('click',()=>{cur=b.dataset.k;drawTP()});
+for(const a of document.querySelectorAll('[data-open]'))a.addEventListener('click',()=>{cur=a.dataset.open;drawTP()});
+
+fromZones();paintGrid();out();drawA();drawB();drawMini();paintT();drawTP();show(pv);
+}
+</script>
+</body>
+</html>

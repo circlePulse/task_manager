@@ -1,0 +1,40 @@
+// View state that isn't synced: which day, which view, which task is open.
+import { useSyncExternalStore } from 'react';
+
+export interface UIState {
+  date: string; // YYYY-MM-DD shown in the calendar
+  view: 'day' | 'week';
+  filter?: string; // space id
+  openTask?: string;
+  fullPage: boolean;
+  settings?: string; // open settings section
+  review: boolean;
+  toast?: { text: string; undo?: () => void; id: number };
+  phoneTab: 'today' | 'week' | 'tasks' | 'stats';
+  sheet: boolean; // phone quick-add sheet
+}
+
+let state: UIState = { date: '', view: 'day', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+try {
+  const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
+  state = { ...state, view: saved.view ?? 'day', filter: saved.filter };
+} catch { /* storage unavailable */ }
+
+const subs = new Set<() => void>();
+export function setUI(patch: Partial<UIState>) {
+  state = { ...state, ...patch };
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter })); } catch { /* ignore */ }
+  subs.forEach((f) => f());
+}
+export function useUI(): UIState {
+  return useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
+}
+export const getUI = () => state;
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+export function toast(text: string, undo?: () => void) {
+  clearTimeout(toastTimer);
+  const id = Date.now();
+  setUI({ toast: { text, undo, id } });
+  toastTimer = setTimeout(() => { if (getUI().toast?.id === id) setUI({ toast: undefined }); }, 5000);
+}

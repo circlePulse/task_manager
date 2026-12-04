@@ -1,0 +1,113 @@
+/* Planner design tokens: Soft (Original) style.
+   Font: Nunito via Google Fonts, weights 400, 600, 700, 800.
+   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+   Light is the default. Dark applies with [data-theme="dark"], or with the system setting when no data-theme is set. */
+
+:root {
+  /* type */
+  --font: Nunito, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --font-nums: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif; /* use font-variant-numeric: tabular-nums for times */
+  --text-xs: 11.5px;   /* calendar hour labels, item times */
+  --text-sm: 12.5px;   /* task meta line */
+  --text-md: 14px;     /* task titles, body in app chrome */
+  --text-lg: 17px;     /* top bar date */
+  --text-title: 28px;  /* task page title, weight 800 */
+  --text-timer: 46px;  /* timer, weight 800 */
+
+  /* shape */
+  --radius-card: 16px;     /* task cards, side cards, links */
+  --radius-item: 12px;     /* calendar events and blocks */
+  --radius-focus: 16px;    /* focus-hours band ends */
+  --radius-pill: 999px;    /* chips, pills, buttons */
+  --radius-check-list: 50%;   /* round checkboxes in lists */
+  --radius-check-page: 7px;   /* rounded-square checkboxes in the task page */
+
+  /* layout */
+  --rail-width: 292px;
+  --side-width: 268px;
+  --drawer-width: 520px;
+  --hour-height: 40px;     /* desktop day view; 36px in week board */
+
+  /* colour: light */
+  --bg: #ffffff;           /* calendar, top bar */
+  --rail: #eef3f1;         /* the "desk" under task cards and side panel */
+  --surface: #f1f4f3;      /* recurring events, icon tiles */
+  --card: #ffffff;
+  --drawer: #f7faf9;       /* task page drawer */
+  --ink: #1d2421;
+  --muted: #5d6863;
+  --line: #e5ebe8;
+  --grid: #edf1ef;         /* calendar hour lines */
+  --accent: #e8702a;       /* active task, blocks, timer, checks, tracked stripe */
+  --on-accent: #ffffff;
+  --ring: rgba(232, 112, 42, 0.22);
+  --focus: #fff0c4;        /* focus-hours band */
+  --focus-ink: #7a5a00;    /* "Focus" label on the band */
+  --due: #cf2f4b;          /* due chips, current-time line */
+  --space-uci: #2f6fd6;   --space-uci-bg: #e7effc;
+  --space-iok: #13897c;   --space-iok-bg: #ddf3ef;
+  --space-me: #6b7470;    --space-me-bg: #eef1f0;
+  --shadow-card: 0 1px 3px rgba(30, 60, 50, 0.08);
+  --shadow-window: 0 18px 40px rgba(30, 60, 50, 0.10);
+}
+
+:root[data-theme="dark"] {
+  --bg: #1a1f1e;
+  --rail: #141918;
+  --surface: #232a28;
+  --card: #222927;
+  --drawer: #171c1b;
+  --ink: #e8eeeb;
+  --muted: #9aa6a1;
+  --line: #2c3532;
+  --grid: #232a28;
+  --accent: #ff9a5c;
+  --on-accent: #2a1405;
+  --ring: rgba(255, 154, 92, 0.25);
+  --focus: rgba(255, 205, 110, 0.14);
+  --focus-ink: #f5cf80;
+  --due: #ff7a90;
+  --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
+  --space-iok: #5ed6c4;   --space-iok-bg: #143530;
+  --space-me: #a3aca8;    --space-me-bg: #252c2a;
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-window: 0 18px 40px rgba(0, 0, 0, 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #1a1f1e;
+    --rail: #141918;
+    --surface: #232a28;
+    --card: #222927;
+    --drawer: #171c1b;
+    --ink: #e8eeeb;
+    --muted: #9aa6a1;
+    --line: #2c3532;
+    --grid: #232a28;
+    --accent: #ff9a5c;
+    --on-accent: #2a1405;
+    --ring: rgba(255, 154, 92, 0.25);
+    --focus: rgba(255, 205, 110, 0.14);
+    --focus-ink: #f5cf80;
+    --due: #ff7a90;
+    --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
+    --space-iok: #5ed6c4;   --space-iok-bg: #143530;
+    --space-me: #a3aca8;    --space-me-bg: #252c2a;
+    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+    --shadow-window: 0 18px 40px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* Component notes
+   - Task card: background var(--card); radius var(--radius-card); padding 10px 12px; margin 6px 0; shadow var(--shadow-card).
+     Selected/open task: box-shadow 0 0 0 2px var(--accent). Running task title in var(--accent), weight 700.
+   - Class event: background var(--space-*-bg); text var(--space-*); radius var(--radius-item).
+   - Recurring personal event (e.g. Jumu'ah): background var(--surface); 1px dashed var(--muted).
+   - Time block: background var(--card); 2px solid var(--accent); text var(--accent); 8px dot in the task's space colour before the title; shadow 0 2px 8px var(--ring).
+   - Live block (timer running): add box-shadow 0 0 0 3px var(--ring).
+   - Tracked stripe: 5px wide, var(--accent), radius 3px, on the right edge of the day column.
+   - Focus band: background var(--focus), full column width, rounded var(--radius-focus); label "Focus" bottom-right in var(--focus-ink), 11px, weight 700.
+   - Current time: 2px line in var(--due) with an 8px dot at the left end.
+   - Due chip/text: var(--due), weight 600, never wraps.
+*/

@@ -1,0 +1,239 @@
+// One-line quick add. Grammar (spec §4):
+//   due <date> [time]        due date
+//   do <date> [time]         do day (a time also makes a block)
+//   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
+//   for 30m | for 1h | 1.5h  block length
+//   <class alias>            class and its space
+//   #space                   space
+//   everything else          title
+import { addDays, fromMinutes, toMinutes, weekday, ymd } from './dates';
+
+export interface ParseCtx {
+  today: string; // YYYY-MM-DD
+  courses: { id: string; alias: string; spaceId: string; name: string }[];
+  spaces: { id: string; name: string }[];
+  defaultBlockMinutes: number;
+}
+
+export interface Parsed {
+  title: string;
+  courseId?: string;
+  spaceId?: string;
+  doDate?: string;
+  dueAt?: string;
+  block?: { start: string; end: string };
+}
+
+const WEEKDAYS: Record<string, number> = {
+  sun: 0, sunday: 0,
+  mon: 1, monday: 1,
+  tue: 2, tues: 2, tuesday: 2,
+  wed: 3, weds: 3, wednesday: 3,
+  thu: 4, thur: 4, thurs: 4, thursday: 4,
+  fri: 5, friday: 5,
+  sat: 6, saturday: 6,
+};
+const MONTHS: Record<string, number> = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4,
+  jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8,
+  oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+};
+
+/** Try to read a date at tokens[i]. Returns the date and how many tokens it used. */
+function readDate(tokens: string[], i: number, today: string): { date: string; used: number } | null {
+  const t = tokens[i]?.toLowerCase().replace(/[,.]$/, '');
+  if (!t) return null;
+  if (t === 'today' || t === 'tonight') return { date: today, used: 1 };
+  if (t === 'tomorrow' || t === 'tmr' || t === 'tmrw' || t === 'tom') return { date: addDays(today, 1), used: 1 };
+  if (t === 'next' && tokens[i + 1]) {
+    const w = WEEKDAYS[tokens[i + 1].toLowerCase()];
+    if (w !== undefined) {
+      const diff = ((w - weekday(today) + 7) % 7) || 7;
+      // "next mon": the first Monday strictly after today.
+      return { date: addDays(today, diff), used: 2 };
+    }
+  }
+  if (t in WEEKDAYS) {
+    const diff = (WEEKDAYS[t] - weekday(today) + 7) % 7;
+    return { date: addDays(today, diff), used: 1 };
+  }
+  if (t in MONTHS) {
+    const n = tokens[i + 1]?.replace(/(st|nd|rd|th)?[,.]?$/i, '');
+    if (n && /^\d{1,2}$/.test(n)) return { date: resolveMonthDay(MONTHS[t], +n, today), used: 2 };
+    return null;
+  }
+  const md = /^(\d{1,2})\/(\d{1,2})$/.exec(t);
+  if (md) return { date: resolveMonthDay(+md[1] - 1, +md[2], today), used: 1 };
+  return null;
+}
+
+/** A month/day without a year: this year, or next year if it is well in the past. */
+function resolveMonthDay(month: number, day: number, today: string): string {
+  const y = +today.slice(0, 4);
+  const cand = ymd(new Date(y, month, day));
+  // More than 60 days ago means the user means next year.
+  const ago = (new Date(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)).getTime() - new Date(y, month, day).getTime()) / 86400000;
+  return ago > 60 ? ymd(new Date(y + 1, month, day)) : cand;
+}
+
+/** Try to read a time ("7:30pm", "7pm", "19:30", "11:59 pm", "noon"). Returns HH:MM. */
+function readTime(tokens: string[], i: number): { time: string; used: number } | null {
+  const t = tokens[i]?.toLowerCase().replace(/[,.]$/, '');
+  if (!t) return null;
+  if (t === 'noon') return { time: '12:00', used: 1 };
+  if (t === 'midnight') return { time: '23:59', used: 1 };
+  let m = /^(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)$/.exec(t);
+  let used = 1;
+  if (!m) {
+    const next = tokens[i + 1]?.toLowerCase().replace(/[,.]$/, '');
+    const m2 = /^(\d{1,2})(?::(\d{2}))?$/.exec(t);
+    if (m2 && next && /^(am|pm|a|p)$/.test(next)) {
+      m = [t, m2[1], m2[2], next] as unknown as RegExpExecArray;
+      used = 2;
+    }
+  }
+  if (m) {
+    let h = +m[1];
+    const min = m[2] ? +m[2] : 0;
+    if (h < 1 || h > 12 || min > 59) return null;
+    const pm = m[3].startsWith('p');
+    if (h === 12) h = pm ? 12 : 0;
+    else if (pm) h += 12;
+    return { time: fromMinutes(h * 60 + min), used };
+  }
+  const m24 = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t);
+  if (m24) return { time: fromMinutes(+m24[1] * 60 + +m24[2]), used: 1 };
+  return null;
+}
+
+function readDuration(s: string | undefined): number | null {
+  if (!s) return null;
+  const m = /^(\d+(?:\.\d+)?)(m|min|mins|h|hr|hrs|hour|hours)$/i.exec(s);
+  if (!m) return null;
+  const n = parseFloat(m[1]);
+  return Math.round(m[2].toLowerCase().startsWith('h') ? n * 60 : n);
+}
+
+function spaceKey(name: string): string[] {
+  const lower = name.toLowerCase();
+  const words = lower.split(/[^a-z0-9À-ɏ]+/).filter(Boolean);
+  return [words.join(''), words.map((w) => w[0]).join('')];
+}
+
+export function matchSpace(tag: string, spaces: ParseCtx['spaces']): string | undefined {
+  const t = tag.toLowerCase();
+  if (!t) return undefined;
+  const hit = spaces.find((s) => spaceKey(s.name).some((k) => k.startsWith(t)));
+  return hit?.id;
+}
+
+export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
+  const tokens = input.trim().split(/\s+/).filter(Boolean);
+  const titleParts: string[] = [];
+  const out: Parsed = { title: '' };
+  let blockTime: string | undefined;
+  let blockMinutes: number | undefined;
+
+  const aliases = new Map(ctx.courses.map((c) => [c.alias.toLowerCase(), c]));
+
+  for (let i = 0; i < tokens.length; ) {
+    const raw = tokens[i];
+    const low = raw.toLowerCase();
+
+    // due <date> [time] | due <time>
+    if ((low === 'due' || low === 'by') && i + 1 < tokens.length) {
+      const d = readDate(tokens, i + 1, ctx.today);
+      if (d) {
+        const tm = readTime(tokens, i + 1 + d.used);
+        out.dueAt = tm ? `${d.date}T${tm.time}` : d.date;
+        i += 1 + d.used + (tm?.used ?? 0);
+        continue;
+      }
+      const tm = readTime(tokens, i + 1);
+      if (tm && low === 'due') {
+        out.dueAt = `${ctx.today}T${tm.time}`;
+        i += 1 + tm.used;
+        continue;
+      }
+    }
+
+    // do <date> [time]
+    if (low === 'do' && i + 1 < tokens.length) {
+      const d = readDate(tokens, i + 1, ctx.today);
+      if (d) {
+        out.doDate = d.date;
+        const tm = readTime(tokens, i + 1 + d.used);
+        if (tm) blockTime = tm.time;
+        i += 1 + d.used + (tm?.used ?? 0);
+        continue;
+      }
+    }
+
+    // for 30m
+    if (low === 'for') {
+      const dur = readDuration(tokens[i + 1]);
+      if (dur) {
+        blockMinutes = dur;
+        i += 2;
+        continue;
+      }
+    }
+
+    // bare <date> <time> → do day + block
+    {
+      const d = readDate(tokens, i, ctx.today);
+      if (d) {
+        const tm = readTime(tokens, i + d.used);
+        if (tm) {
+          out.doDate = d.date;
+          blockTime = tm.time;
+          i += d.used + tm.used;
+          continue;
+        }
+      }
+    }
+
+    // bare duration only right after a block time was set: "fri 7pm 30m"
+    if (blockTime && blockMinutes === undefined) {
+      const dur = readDuration(raw);
+      if (dur) {
+        blockMinutes = dur;
+        i += 1;
+        continue;
+      }
+    }
+
+    // #space
+    if (raw.startsWith('#') && raw.length > 1) {
+      const id = matchSpace(raw.slice(1), ctx.spaces);
+      if (id) {
+        out.spaceId = id;
+        i += 1;
+        continue;
+      }
+    }
+
+    // class alias
+    const course = aliases.get(low);
+    if (course && !out.courseId) {
+      out.courseId = course.id;
+      out.spaceId = course.spaceId;
+      i += 1;
+      continue;
+    }
+
+    titleParts.push(raw);
+    i += 1;
+  }
+
+  if (blockTime && out.doDate) {
+    const mins = blockMinutes ?? ctx.defaultBlockMinutes;
+    const startMin = toMinutes(blockTime);
+    const endMin = Math.min(startMin + mins, 24 * 60 - 1);
+    out.block = { start: `${out.doDate}T${blockTime}`, end: `${out.doDate}T${fromMinutes(endMin)}` };
+  }
+
+  const title = titleParts.join(' ');
+  out.title = title ? title[0].toUpperCase() + title.slice(1) : '';
+  return out;
+}

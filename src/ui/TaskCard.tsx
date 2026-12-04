@@ -1,0 +1,77 @@
+import type { Task } from '../data/types';
+import { courseById, now, setDone, spaceById, trackedMs, useStore, useTimer } from '../data/app';
+import { startTimer } from '../data/timer';
+import { dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
+import { Check, sc } from './common';
+import { setUI, toast, useUI } from './state';
+
+export function completeWithUndo(t: Task) {
+  const done = t.status !== 'done';
+  setDone(t.id, done);
+  if (done) toast(`Done: ${t.title}`, () => setDone(t.id, false));
+}
+
+interface Props {
+  task: Task;
+  today: string;
+  rolledFrom?: string;
+  showDoDay?: boolean;
+}
+
+export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
+  const { openTask } = useUI();
+  const timer = useTimer();
+  const blocks = useStore((s) => s.all('blocks'));
+  const entries = useStore((s) => s.all('entries'));
+  const space = spaceById(task.spaceId);
+  const course = courseById(task.courseId);
+  const myBlocks = blocks.filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
+  const block = myBlocks.find((b) => b.start.slice(0, 10) === (task.doDate ?? today)) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
+  const tracked = trackedMs(task.id, now(), entries);
+  const running = timer.mode !== 'idle' && timer.taskId === task.id;
+  const done = task.status === 'done';
+  const isToday = task.doDate && task.doDate <= today;
+
+  return (
+    <div
+      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}`}
+      onClick={() => setUI({ openTask: task.id })}
+      draggable={!done}
+      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setUI({ openTask: task.id }); }}
+      aria-label={task.title}
+    >
+      <Check checked={done} onChange={() => completeWithUndo(task)} label={done ? `Reopen ${task.title}` : `Complete ${task.title}`} />
+      <div className="body">
+        <div className="title" dir="auto">{task.title}</div>
+        <div className="meta">
+          {(course || space) && (
+            <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
+          )}
+          {task.dueAt && !done && <span className="due">{dueLabel(task.dueAt, today)}</span>}
+          {showDoDay && task.doDate && <span>{doLabel(task.doDate, today)}</span>}
+          {rolledFrom && <span>from {dayName(rolledFrom)}</span>}
+          {block && !done && (
+            <span className="num">{blockText(block, task.doDate ?? today)}</span>
+          )}
+          {isToday && !block && !done && !task.dueAt && !rolledFrom && <span>Anytime</span>}
+          {task.recurrence && <span>repeats</span>}
+          {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
+        </div>
+      </div>
+      {!done && !running && (
+        <button className="play" aria-label={`Start timer for ${task.title}`} title="Start a pomodoro" onClick={(e) => { e.stopPropagation(); startTimer(task.id); }}>▶</button>
+      )}
+    </div>
+  );
+}
+
+/** "2:00–3:30 PM" for long blocks on the do day, "7:30 PM" for short ones, "Sun 7:30 PM" otherwise. */
+function blockText(b: { start: string; end: string }, doDay: string) {
+  const s = b.start.slice(11, 16), e = b.end.slice(11, 16);
+  if (b.start.slice(0, 10) !== doDay) return `${dayName(b.start)} ${fmtTime(s)}`;
+  const minutes = (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000;
+  return minutes > 60 ? fmtRange(s, e) : fmtTime(s);
+}

@@ -1,0 +1,67 @@
+// Sign-in (magic link or Google) and attaching the sync remote to the store.
+import { useSyncExternalStore } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase, supabaseRemote } from './supabase';
+import { store } from './app';
+
+let session: Session | null = null;
+let ready = !supabase;
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+
+export const useSession = () =>
+  useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => session);
+export const useAuthReady = () =>
+  useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => ready);
+export const currentUserId = () => session?.user.id;
+
+async function onSession(s: Session | null) {
+  const prevUser = await store.getMeta<string>('userId');
+  session = s;
+  if (s && supabase) {
+    // Another account on this device: start clean rather than mixing data.
+    if (prevUser && prevUser !== s.user.id) await store.wipe();
+    await store.setMeta('userId', s.user.id);
+    store.attach(supabaseRemote(supabase, s.user.id));
+  } else {
+    store.detach();
+  }
+  ready = true;
+  emit();
+}
+
+export async function initAuth() {
+  if (!supabase) return;
+  const { data } = await supabase.auth.getSession();
+  await onSession(data.session);
+  supabase.auth.onAuthStateChange((event, s) => {
+    if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || (event === 'INITIAL_SESSION' && s?.user.id !== session?.user.id)) void onSession(s);
+    else session = s;
+  });
+  window.addEventListener('online', () => void store.sync());
+  window.addEventListener('offline', () => void store.sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void store.sync(); });
+}
+
+export async function sendMagicLink(email: string) {
+  if (!supabase) throw new Error('Sync is not set up');
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin } });
+  if (error) throw error;
+}
+
+export async function signInWithGoogle() {
+  if (!supabase) throw new Error('Sync is not set up');
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
+  if (error) throw error;
+}
+
+export async function signOut(wipeLocal: boolean) {
+  await supabase?.auth.signOut();
+  if (wipeLocal) {
+    await store.wipe();
+    await store.setMeta('userId', undefined);
+  }
+}
+
+/** "Use on this device only" — remembered so the sign-in screen doesn't come back. */
+export const LOCAL_ONLY_KEY = 'local-only';

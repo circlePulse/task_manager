@@ -1,0 +1,445 @@
+{
+  "_note": "Sample data matching the mockups. Week of Mon Jan 11 to Sun Jan 17, 2027; 'now' is Fri Jan 15, 3:10 PM. Seminary classes are placeholders.",
+  "now": "2027-01-15T15:10:00",
+  "spaces": [
+    {
+      "id": "uci",
+      "name": "UCI",
+      "color": "#2f6fd6",
+      "order": 0
+    },
+    {
+      "id": "iok",
+      "name": "Institute of Knowledge, Year 2",
+      "color": "#13897c",
+      "order": 1
+    },
+    {
+      "id": "me",
+      "name": "Personal",
+      "color": "#6b7470",
+      "order": 2
+    }
+  ],
+  "courses": [
+    {
+      "id": "ics33",
+      "spaceId": "uci",
+      "name": "ICS 33",
+      "alias": "ics33"
+    },
+    {
+      "id": "wr39b",
+      "spaceId": "uci",
+      "name": "Writing 39B",
+      "alias": "wr39b"
+    },
+    {
+      "id": "nahw",
+      "spaceId": "iok",
+      "name": "Naḥw, Year 2",
+      "alias": "nahw"
+    },
+    {
+      "id": "fiqh",
+      "spaceId": "iok",
+      "name": "Fiqh, Year 2",
+      "alias": "fiqh"
+    },
+    {
+      "id": "hadith",
+      "spaceId": "iok",
+      "name": "Ḥadīth, Year 2",
+      "alias": "hadith"
+    }
+  ],
+  "events": [
+    {
+      "id": "e1",
+      "spaceId": "uci",
+      "kind": "class",
+      "title": "ICS 33 lecture",
+      "start": "2027-01-11T10:00:00",
+      "end": "2027-01-11T10:50:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+      "courseId": "ics33",
+      "location": "SSL 270"
+    },
+    {
+      "id": "e2",
+      "spaceId": "uci",
+      "kind": "class",
+      "title": "Writing 39B",
+      "start": "2027-01-12T09:30:00",
+      "end": "2027-01-12T10:50:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH",
+      "courseId": "wr39b"
+    },
+    {
+      "id": "e3",
+      "spaceId": "uci",
+      "kind": "class",
+      "title": "ICS 33 lab",
+      "start": "2027-01-12T14:00:00",
+      "end": "2027-01-12T15:50:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH",
+      "courseId": "ics33"
+    },
+    {
+      "id": "e4",
+      "spaceId": "iok",
+      "kind": "class",
+      "title": "Naḥw, Year 2",
+      "start": "2027-01-12T18:15:00",
+      "end": "2027-01-12T19:45:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU",
+      "courseId": "nahw"
+    },
+    {
+      "id": "e5",
+      "spaceId": "iok",
+      "kind": "class",
+      "title": "Fiqh, Year 2",
+      "start": "2027-01-14T18:15:00",
+      "end": "2027-01-14T19:45:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH",
+      "courseId": "fiqh"
+    },
+    {
+      "id": "e6",
+      "spaceId": "iok",
+      "kind": "class",
+      "title": "Ḥadīth, Year 2",
+      "start": "2027-01-16T09:00:00",
+      "end": "2027-01-16T11:00:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA",
+      "courseId": "hadith"
+    },
+    {
+      "id": "e7",
+      "spaceId": "me",
+      "kind": "recurring",
+      "title": "Jumu'ah",
+      "start": "2027-01-15T12:30:00",
+      "end": "2027-01-15T13:30:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR"
+    },
+    {
+      "id": "e8",
+      "spaceId": "me",
+      "kind": "custom",
+      "title": "Gym",
+      "start": "2027-01-11T17:45:00",
+      "end": "2027-01-11T18:45:00",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE"
+    },
+    {
+      "id": "e9",
+      "spaceId": "me",
+      "kind": "custom",
+      "title": "Family lunch",
+      "start": "2027-01-17T13:00:00",
+      "end": "2027-01-17T15:00:00"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "t1",
+      "title": "Email ICS counselor about summer retake",
+      "spaceId": "uci",
+      "status": "done",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 0,
+      "doDate": "2027-01-15",
+      "completedAt": "2027-01-15T09:12:00"
+    },
+    {
+      "id": "t2",
+      "title": "Project 1: parse input",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 1,
+      "courseId": "ics33",
+      "doDate": "2027-01-15",
+      "dueAt": "2027-01-19T23:59:00",
+      "doc": {
+        "_format": "plain sketch; replace with the editor's JSON",
+        "notes": [
+          "The parser reads the input file line by line and builds the graph. Keep it separate from the search code so it can be tested on its own.",
+          "Ask about blank lines at the end of the file; the spec doesn't say."
+        ],
+        "links": [
+          {
+            "title": "Project 1 spec",
+            "source": "Course site"
+          },
+          {
+            "title": "Input format thread",
+            "source": "Ed Discussion"
+          }
+        ],
+        "checklist": [
+          {
+            "done": true,
+            "text": "Read the spec twice"
+          },
+          {
+            "done": true,
+            "text": "Write three small test inputs"
+          },
+          {
+            "done": false,
+            "text": "Handle blank and comment lines"
+          },
+          {
+            "done": false,
+            "text": "Bring the edge case to office hours"
+          }
+        ],
+        "files": [
+          {
+            "name": "sample_input.txt",
+            "size": "2 KB"
+          }
+        ]
+      }
+    },
+    {
+      "id": "t3",
+      "title": "Draft intro paragraph",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 2,
+      "courseId": "wr39b",
+      "doDate": "2027-01-15",
+      "dueAt": "2027-01-18"
+    },
+    {
+      "id": "t4",
+      "title": "Khan Academy: unit circle",
+      "spaceId": "me",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 3,
+      "doDate": "2027-01-15"
+    },
+    {
+      "id": "t5",
+      "title": "Call home",
+      "spaceId": "me",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 4,
+      "doDate": "2027-01-15"
+    },
+    {
+      "id": "t6",
+      "title": "Read chapter 3",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 5,
+      "courseId": "wr39b",
+      "dueAt": "2027-01-20"
+    },
+    {
+      "id": "t7",
+      "title": "Fiqh: review lesson 8",
+      "spaceId": "iok",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 6,
+      "courseId": "fiqh",
+      "dueAt": "2027-01-21"
+    },
+    {
+      "id": "t8",
+      "title": "Lab 2 quiz review",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 7,
+      "courseId": "ics33",
+      "dueAt": "2027-01-21"
+    },
+    {
+      "id": "t9",
+      "title": "Naḥw: lesson 12 exercises",
+      "spaceId": "iok",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 8,
+      "courseId": "nahw",
+      "doDate": "2027-01-17",
+      "dueAt": "2027-01-19T18:15:00"
+    },
+    {
+      "id": "t10",
+      "title": "Project 1: finish and test",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 9,
+      "courseId": "ics33",
+      "doDate": "2027-01-16",
+      "dueAt": "2027-01-19T23:59:00"
+    },
+    {
+      "id": "t11",
+      "title": "Weekly review",
+      "spaceId": "me",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 10,
+      "doDate": "2027-01-17",
+      "recurrence": "FREQ=WEEKLY;BYDAY=SU"
+    },
+    {
+      "id": "t12",
+      "title": "Find Math tutoring center hours",
+      "spaceId": "uci",
+      "status": "open",
+      "createdAt": "2027-01-10T09:00:00",
+      "order": 11
+    }
+  ],
+  "timeBlocks": [
+    {
+      "id": "b1",
+      "taskId": "t2",
+      "start": "2027-01-15T14:00:00",
+      "end": "2027-01-15T15:30:00"
+    },
+    {
+      "id": "b2",
+      "taskId": "t3",
+      "start": "2027-01-15T19:30:00",
+      "end": "2027-01-15T20:30:00"
+    },
+    {
+      "id": "b3",
+      "taskId": "t4",
+      "start": "2027-01-15T20:30:00",
+      "end": "2027-01-15T21:00:00"
+    },
+    {
+      "id": "b4",
+      "taskId": "t10",
+      "start": "2027-01-16T11:30:00",
+      "end": "2027-01-16T13:00:00"
+    },
+    {
+      "id": "b5",
+      "taskId": "t11",
+      "start": "2027-01-17T19:00:00",
+      "end": "2027-01-17T19:45:00"
+    },
+    {
+      "id": "b6",
+      "taskId": "t9",
+      "start": "2027-01-17T19:45:00",
+      "end": "2027-01-17T20:45:00"
+    }
+  ],
+  "timeEntries": [
+    {
+      "id": "te1",
+      "taskId": "t2",
+      "start": "2027-01-15T14:02:00",
+      "source": "pomodoro",
+      "end": "2027-01-15T14:27:00"
+    },
+    {
+      "id": "te2",
+      "taskId": "t2",
+      "start": "2027-01-15T14:32:00",
+      "source": "pomodoro",
+      "end": "2027-01-15T14:57:00"
+    },
+    {
+      "id": "te3",
+      "taskId": "t2",
+      "start": "2027-01-15T15:03:00",
+      "source": "pomodoro"
+    }
+  ],
+  "focusTemplate": {
+    "ranges": {
+      "0": [
+        {
+          "start": "19:00",
+          "end": "21:00"
+        }
+      ],
+      "1": [
+        {
+          "start": "15:00",
+          "end": "17:30"
+        },
+        {
+          "start": "19:30",
+          "end": "21:30"
+        }
+      ],
+      "2": [
+        {
+          "start": "16:00",
+          "end": "18:00"
+        },
+        {
+          "start": "20:00",
+          "end": "21:30"
+        }
+      ],
+      "3": [
+        {
+          "start": "15:00",
+          "end": "17:30"
+        },
+        {
+          "start": "19:30",
+          "end": "21:30"
+        }
+      ],
+      "4": [
+        {
+          "start": "16:00",
+          "end": "18:00"
+        },
+        {
+          "start": "20:00",
+          "end": "21:30"
+        }
+      ],
+      "5": [
+        {
+          "start": "14:00",
+          "end": "16:30"
+        },
+        {
+          "start": "19:30",
+          "end": "21:00"
+        }
+      ],
+      "6": [
+        {
+          "start": "11:30",
+          "end": "13:30"
+        }
+      ]
+    }
+  },
+  "settings": {
+    "dayStart": "08:00",
+    "dayEnd": "22:00",
+    "pomodoro": {
+      "work": 25,
+      "short": 5,
+      "long": 15,
+      "longEvery": 4
+    },
+    "theme": "system"
+  }
+}

@@ -1,0 +1,109 @@
+const { chromium } = require('playwright');
+const out = process.env.OUT ?? '.';
+const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('ok  -', m); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 950 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.goto((process.env.BASE ?? 'http://localhost:5173/'));
+  await p.waitForTimeout(800);
+  // First run: empty, setup offers spaces.
+  assert(await p.getByRole('heading', { name: 'Spaces' }).isVisible(), 'fresh account opens setup with Spaces step');
+  for (const n of ['UCI', 'Institute of Knowledge, Year 2', 'Personal']) await p.getByRole('button', { name: n }).click();
+  await p.getByRole('button', { name: 'Next' }).click();
+  await p.getByPlaceholder('Class name, e.g. Writing 39B').fill('Writing 39B');
+  await p.getByPlaceholder('alias').last().fill('wr39b');
+  await p.getByRole('button', { name: 'Add class' }).click();
+  await p.getByRole('button', { name: 'Next' }).click();
+  // Paint focus hours: drag across Mon 3pm..5:30pm
+  const cell = (d, s) => p.locator(`.fe-grid .c[data-d="${d}"][data-s="${s}"]`);
+  const a = await cell(1, 30).boundingBox(), z = await cell(1, 34).boundingBox();
+  await p.mouse.move(a.x + 5, a.y + 5); await p.mouse.down();
+  await p.mouse.move(z.x + 5, z.y + 5, { steps: 8 }); await p.mouse.up();
+  const exact = await p.locator('.fe-out ul').first().innerText();
+  assert(exact.trim() === 'Mon: 3:00 PM–5:30 PM', `focus editor text matches painted grid (${exact.trim()})`);
+  await p.getByRole('button', { name: 'Start planning' }).click();
+  await p.waitForTimeout(300);
+  assert(await p.locator('.card').count() === 0, 'fresh account has no tasks');
+  assert(await p.locator('.item').count() === 0, 'fresh account has no events');
+
+  // Quick add acceptance.
+  await p.locator('#quick-add').fill('draft intro wr39b due mon');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  const needs = p.locator('section[aria-label="Needs a day"]');
+  assert(await needs.getByText('Draft intro').isVisible(), 'task appears under Needs a day');
+  assert(await needs.getByText('Writing 39B').isVisible(), 'class set from alias');
+  assert(await needs.locator('.due').isVisible(), `due chip shows (${await needs.locator('.due').innerText()})`);
+
+  // Give it a do day: moves under Today, keeps due chip.
+  await needs.getByText('Draft intro').click();
+  await p.getByRole('button', { name: 'Today', exact: true }).last().click();
+  await p.waitForTimeout(300);
+  const today = p.locator('section[aria-label="Today"]');
+  assert(await today.getByText('Draft intro').isVisible(), 'do day moves it under Today');
+  assert(await today.locator('.due').isVisible(), 'due chip still shows');
+  assert(await p.locator('.crumb').innerText() === 'UCI › Writing 39B', 'breadcrumb Space › Class');
+
+  // Arabic note.
+  await p.locator('.ProseMirror').click();
+  await p.keyboard.type('English first line.');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('هذا نص عربي للتجربة');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('Back to English with a word عربي inside.');
+  await p.waitForTimeout(600);
+  const dirs = await p.$$eval('.ProseMirror p', (ps) => ps.map((x) => [x.getAttribute('dir'), getComputedStyle(x).direction]));
+  console.log('    paragraph dir/computed:', JSON.stringify(dirs));
+  assert(dirs.every(([d]) => d === 'auto'), 'every paragraph has dir="auto"');
+  const arabicP = p.locator('.ProseMirror p', { hasText: 'هذا' });
+  const box = await arabicP.boundingBox();
+  const range = await arabicP.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { right: b.right, left: b.left }; });
+  assert(Math.abs(range.right - (box.x + box.width)) < 4, 'Arabic paragraph is right-aligned (laid out right to left)');
+  await p.screenshot({ path: `${out}/e2e-task.png` });
+
+  // Slash command → checklist.
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('/check');
+  await p.waitForTimeout(200);
+  assert(await p.locator('.slash-menu').isVisible(), 'slash menu opens');
+  await p.keyboard.press('Enter');
+  await p.keyboard.type('Outline');
+  await p.waitForTimeout(200);
+  assert(await p.locator('.checkcount').innerText() === '0 of 1 done', 'checklist shows x of y');
+
+  // Pomodoro creates a time entry and tracked total updates.
+  await p.getByRole('button', { name: '▶ Pomodoro' }).click();
+  await p.waitForTimeout(2200);
+  assert(await p.locator('.timelog li').count() === 1, 'starting a pomodoro creates a time entry');
+  await p.getByRole('button', { name: 'Pause timer', exact: true }).click();
+  await p.waitForTimeout(300);
+  assert((await p.locator('.timelog li').first().innerText()).includes('m'), 'entry closed on pause');
+
+  // Space filter hides other spaces' tasks.
+  await p.getByRole('button', { name: 'Close' }).first().click();
+  await p.locator('#quick-add').fill('call home #personal');
+  await p.keyboard.press('Enter');
+  await p.getByRole('button', { name: 'Institute' }).click();
+  await p.waitForTimeout(200);
+  assert(await p.locator('.rail .card').count() === 0, 'Institute filter hides UCI and Personal tasks');
+  await p.getByRole('button', { name: 'All', exact: true }).click();
+
+  // Drag a task onto the calendar creates a block.
+  const card = p.locator('.rail .card', { hasText: 'Call home' });
+  const col = p.locator('.cal .col');
+  const cb = await col.boundingBox();
+  await card.dragTo(col, { targetPosition: { x: 200, y: 40 * 3 } });
+  await p.waitForTimeout(300);
+  assert(await p.locator('.item.block', { hasText: 'Call home' }).count() === 1, 'dragging a task onto the day creates a block');
+
+  // Reload: data persists from IndexedDB.
+  await p.reload();
+  await p.waitForTimeout(800);
+  assert(await p.locator('.rail .card').count() === 2, 'tasks survive a reload');
+  await p.screenshot({ path: `${out}/e2e-after.png` });
+  assert(errors.length === 0, 'no page errors ' + errors.join('; '));
+  await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,78 @@
+# Planner
+
+A personal planner: a one-line to-do list, a private calendar for time blocking, focus hours, and a pomodoro timer that logs time to tasks. It is a responsive web app (installable as a PWA) for laptop and phone, works offline, and syncs between devices.
+
+The full product spec, mockups and design tokens it was built from are in [`docs/handoff`](docs/handoff/README.md).
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. A fresh app starts empty and walks you through spaces, classes and focus hours (every step can be skipped).
+
+To see the sample week from the mockups (development only, never shipped):
+
+```
+http://localhost:5173/?seed=sample&now=2027-01-15T15:10
+```
+
+`now` freezes the app's clock at that moment in dev builds so the screens match the mockups. Use a private window, or clear site data, to go back to an empty app.
+
+## Sync (Supabase)
+
+Without configuration the app runs in **local-only mode**: everything is stored in this browser's IndexedDB. To sync between phone and laptop:
+
+1. Create a Supabase project.
+2. Run [`supabase/migrations/0001_records.sql`](supabase/migrations/0001_records.sql) in the SQL editor (or `supabase db push`). It creates the `records` table, row-level security, the `push_records` merge function, realtime, and the private `attachments` storage bucket.
+3. In Authentication → URL configuration, add your app's URL as a redirect URL. Enable the Email provider (magic links) and, if you want it, Google.
+4. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+
+Anything added before signing in is pushed once you sign in.
+
+### How sync works
+
+- Every record (task, event, block, time entry, settings, focus hours, the running timer…) is one row in `records`, with its fields in `data` and a timestamp **per field** in `clock`.
+- Writes land in memory, then IndexedDB, then an outbox. The outbox is pushed through `push_records`, which merges field by field (newer timestamp wins) inside one transaction, so two devices editing different fields of the same task both keep their change.
+- Devices pull rows newer than their cursor and listen on Supabase Realtime, so a change shows up on the other device within a second or two. Offline edits stay in the outbox (it survives reloads) and push when the connection returns.
+- Deletes are soft (`deletedAt`), so they sync too. Cleared fields are stored as `null`.
+- The timer is a synced record. Phase changes are computed from timestamps, so whichever device notices a pomodoro ended writes the same values.
+- Attachments go to Supabase Storage under `<user id>/…`. In local-only mode they are kept in IndexedDB on that device.
+
+## Quick add
+
+| Text | Meaning |
+| --- | --- |
+| `due wed`, `due jan 19`, `due 1/19`, `due fri 11:59pm` | Due date |
+| `do sun`, `do tomorrow` | Do day |
+| `fri 7:30pm`, `do fri 7:30pm for 30m` | Do day plus a time block (default length from settings) |
+| a class alias, e.g. `wr39b` | Class and its space |
+| `#personal`, `#iok` | Space (matches the start of a space's name or its initials) |
+| anything else | Title |
+
+Desktop shortcuts: `n` new task, `t` today, `w` day/week, `space` start or pause the timer.
+
+## Scripts
+
+- `npm test`: unit tests (quick-add parser, task grouping, focus-hours text, and two-device sync against an in-memory server that uses the same merge rule as the SQL function).
+- `npm run build`: type-check and production build (with service worker).
+- `node scripts/acceptance.cjs`: browser run of the spec's acceptance checks against a running dev server on an empty profile (needs Playwright).
+
+## Layout
+
+```
+src/
+  data/      types, per-field merge, local store + outbox, Supabase remote, auth, timer, attachments
+  lib/       dates (local-time only), quick-add parser, rail grouping, recurrence, focus-hours text
+  ui/        desktop (rail, day calendar, week board, side panel, task page), phone, settings, setup
+  dev/       sample data and seed (dev builds only)
+supabase/    database migration
+docs/handoff the spec, mockups, tokens and screenshots
+```
+
+## Decisions on the spec's open questions
+
+- **Past do days**: open tasks from a past do day roll into Today automatically, with a small "from Tue" note. Easy to switch to a prompt later.
+- **Per-date focus overrides**: not built yet (spec phase 5).
