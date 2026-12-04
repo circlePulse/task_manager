@@ -88,6 +88,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
           if (e.key === 'Escape') { setText(''); ref.current?.blur(); }
         }}
       />
+      {!text && !focused && <span className="kbd" aria-hidden>N</span>}
       {p && <ParseChips p={p} />}
       {!p && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed.</p>}
     </div>

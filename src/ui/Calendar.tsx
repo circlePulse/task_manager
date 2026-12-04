@@ -213,7 +213,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         if (e <= s) return null;
         return (
           <div key={r.start} className="focus-band" style={{ top: y(frame, s), height: y(frame, e) - y(frame, s) }} aria-hidden>
-            {!compact && <span>Focus</span>}
+            {!compact && !placed.some((p) => p.s < e && p.e > e - 25) && <span>Focus</span>}
           </div>
         );
       })}
@@ -275,7 +275,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         return <div key={en.id} className="stripe" style={{ top: y(frame, Math.max(s, frame.startMin)), height: Math.max(3, y(frame, Math.min(e, frame.endMin)) - y(frame, Math.max(s, frame.startMin)) - 2) }} aria-hidden />;
       })}
       {date === todayStr && nowMin >= frame.startMin && nowMin <= frame.endMin && (
-        <div className="nowline" style={{ top: y(frame, nowMin) }} aria-label={`Now ${localDT(at).slice(11)}`} />
+        <div className="nowline" style={{ top: y(frame, nowMin) }} aria-label={`Now ${localDT(at).slice(11)}`}>{!compact && <span>{fmtTime(localDT(at).slice(11), false)}</span>}</div>
       )}
     </div>
   );
@@ -286,11 +286,15 @@ export function DayView() {
   const data = useDayData(date, date);
   const scroller = useRef<HTMLDivElement>(null);
   const range = useRange(spanOf(data, [date]));
-  const PAD = 14 + 30; // .cal-inner top and bottom padding
+  const PAD = 14 + 30 + 41; // .cal-inner padding plus the sticky header
   const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, PAD);
   const frame: Frame = { ...range, hourH };
   useWheelZoom(scroller, hourH, '.col');
-  const hasAnything = data.occ.length || data.blocks.some((b) => b.start.startsWith(date) && data.taskMap.has(b.taskId));
+  const dayBlocks = data.blocks.filter((b) => b.start.startsWith(date) && data.taskMap.has(b.taskId));
+  const hasAnything = data.occ.length || dayBlocks.length;
+  const blockedMin = dayBlocks.reduce((a, b) => a + minutesOf(b.end) - minutesOf(b.start), 0);
+  const count = data.occ.length + dayBlocks.length;
+  const summary = count ? `${count} item${count > 1 ? 's' : ''}${blockedMin ? ` · ${fmtDuration(blockedMin * 60000)} blocked` : ''}` : 'Nothing scheduled';
   useEffect(() => {
     // Scroll so the current hour is in view.
     const el = scroller.current;
@@ -300,8 +304,12 @@ export function DayView() {
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="cal" ref={scroller} aria-label="Day calendar">
-      <ZoomControl current={hourH} className="zoom-float" />
+    <section className="cal dotted" ref={scroller} aria-label="Day calendar">
+      <div className="cal-head">
+        <span className="label">Calendar</span>
+        <span className="muted">{summary}</span>
+        <ZoomControl current={hourH} />
+      </div>
       {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
       <div className="cal-inner">
         <HourLabels frame={frame} />

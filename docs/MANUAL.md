@@ -32,6 +32,8 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
+**Finding your way (laptop).** The **icon bar** on the far left switches between Day, Week and Routine and opens the end-of-day review, Help and Settings. The **top bar** shows where you are (Planner / space / day), the day arrows, the view tabs, today's focus hours and the running timer.
+
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
 1. **Spaces**: separate areas of your life, such as UCI, the Institute and Personal.
@@ -55,7 +57,7 @@ A task can have either, both or neither. Only the title is required.
 
 **Classes** belong to a space. A class has a name, a quick-add alias (like `wr39b` for Writing 39B) and optional meeting times. A class with no meeting times works as a label, such as *Advising*.
 
-**Focus hours** are a background on the calendar, like a highlighter, never an event. They tell you when to do deep work, and the app gives you the exact text to copy into iPhone Screen Time.
+**Focus hours** are a background on the calendar, a faint green band, never an event. They tell you when to do deep work, and the app gives you the exact text to copy into iPhone Screen Time.
 
 **Time blocks** attach a task to a time slot on the calendar. A task can have several.
 
@@ -103,7 +105,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Later** | Tasks planned for a future day | By do day |
 | **Inbox** | Tasks with no dates at all | Newest first |
 
-- **Complete** a task with the round checkbox. An **Undo** appears for a few seconds.
+- **Complete** a task with its checkbox. An **Undo** appears for a few seconds.
 - **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
 - **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue".
 - **Reorder Today** by dragging a task up or down. Dragging a task from another group into Today plans it for today.
@@ -154,10 +156,11 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Shows your day's hours (8 AM–10 PM by default). It widens automatically if something is scheduled outside them.
 - **Classes** are tinted in their space's colour. **Routines** (like Jumuʿah) have a dashed outline. Other events are plain.
-- **Time blocks** have an orange outline and a dot in the task's space colour.
-- **Focus hours** are a pale yellow band behind everything.
-- **Tracked time** is a thin orange stripe on the right edge. The **red line** is now.
-- The **Focus** pill at the top shows today's focus hours; click it to edit them.
+- **Time blocks** are cards with a green edge on the left and a dot in the task's space colour. The one whose timer is running glows green.
+- **Focus hours** are a faint green band with a dashed edge, behind everything.
+- **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
+- The **Focus** button in the top bar shows today's focus hours; click it to edit them.
+- The bar above the calendar sums up the day (items and time blocked) and holds the zoom buttons.
 
 **Working with blocks**
 
@@ -223,7 +226,7 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 **Controls**
 
-- **The timer pill** in the top bar: the left half pauses or resumes; the right half opens the task (on a phone, the focus screen).
+- **The timer button** (green) in the top bar: the left half pauses or resumes; the right half opens the task (on a phone, the focus screen).
 - **The side panel** (laptop) shows a timer card with **Pause** and **Stop**.
 - **Space bar** pauses or resumes on a laptop.
 - **Done** on the phone's focus screen stops the timer and completes the task.
@@ -249,13 +252,13 @@ Four tabs along the bottom:
 
 | Tab | What it shows |
 | --- | --- |
-| **Today** | An agenda with large times. Focus hours wrap the items inside them in yellow. **Anytime** and **Needs a day** come last. |
+| **Today** | An agenda with large times. Focus hours wrap the items inside them in a green dashed box. **Anytime** and **Needs a day** come last. |
 | **Week** | The week's agendas, day by day. |
 | **Tasks** | The full task list. |
 | **Stats** | Today so far, this week, the end-of-day review and the routine view. |
 
 - **+** opens the quick-add sheet.
-- When a timer runs, a pill appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
+- When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
 
 ---
@@ -274,7 +277,7 @@ Four tabs along the bottom:
 
 ## Settings
 
-Open with the ⚙ icon.
+Open with the gear at the bottom of the icon bar on the left (on a phone, the gear at the top of Today and Tasks).
 
 | Section | What you can do |
 | --- | --- |

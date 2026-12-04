@@ -4,8 +4,8 @@ import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
-import { SpaceFilter } from './common';
-import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, Settings, ic } from './icons';
+import { Logo, SpaceFilter, shortSpace } from './common';
+import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TimerPill } from './Timer';
@@ -42,7 +42,7 @@ function AddTaskPopover() {
 }
 
 export function TopBar() {
-  const { date, view, openTask, showFocus, adding, sideOpen } = useUI();
+  const { date, view, openTask, showFocus, adding, sideOpen, filter } = useUI();
   const settings = useSettings();
   const ranges = useStore((s) => focusOnDate(date, s));
   const today = ymd(now());
@@ -56,9 +56,17 @@ export function TopBar() {
   const short = pillText(ranges).split(' · ');
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
   const boardOnly = view === 'week' && !openTask; // the task rail is hidden
+  const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
+  const scope = filterSpace ? shortSpace(filterSpace) : 'All spaces';
   return (
     <header className={`topbar${boardOnly ? ' has-tools' : ''}`}>
-      <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
+      <Logo />
+      <div className="breadcrumb">
+        <b>Planner</b><span className="sep">/</span>
+        {view !== 'routine' && <><span className="scope">{scope}</span><span className="sep">/</span></>}
+        <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
+        {view === 'day' && date === today && <span className="badge">Today</span>}
+      </div>
       {view !== 'routine' && (
         <div className="nav">
           <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
@@ -74,7 +82,7 @@ export function TopBar() {
             <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
             {adding && <AddTaskPopover />}
           </div>
-          <button className="pill-focus" aria-pressed={showFocus} onClick={() => setUI({ showFocus: !showFocus })} style={showFocus ? undefined : { background: 'transparent', borderColor: 'var(--line)', color: 'var(--muted)' }}>
+          <button className="pill-focus" aria-pressed={showFocus} onClick={() => setUI({ showFocus: !showFocus })}>
             {showFocus ? 'Hide focus hours' : 'Show focus hours'}
           </button>
         </div>
@@ -98,7 +106,6 @@ export function TopBar() {
         </button>
       )}
       <TimerPill />
-      <button className="iconbtn" aria-label="Settings" title="Settings" onClick={() => setUI({ settings: 'spaces' })}><Settings {...ic} size={19} /></button>
     </header>
   );
 }

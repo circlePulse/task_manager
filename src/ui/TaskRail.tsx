@@ -96,9 +96,12 @@ export function TaskGroups() {
 export function TaskRail() {
   return (
     <aside className="rail" aria-label="Tasks">
-      <SpaceFilter />
-      <QuickAdd />
-      <TaskGroups />
+      <div className="rail-head">
+        <h2>Tasks</h2>
+        <SpaceFilter />
+        <QuickAdd />
+      </div>
+      <div className="rail-body"><TaskGroups /></div>
     </aside>
   );
 }

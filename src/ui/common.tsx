@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
 import { darkOf } from './colors';
-import { X, ic } from './icons';
+import { Calendar, X, ic } from './icons';
 
 /** Space-colour CSS variables; the stylesheet picks the light or dark version per theme. */
 export const sc = (color?: string) =>
@@ -59,4 +59,9 @@ export function Check({ checked, onChange, label }: { checked: boolean; onChange
       {checked && <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden><path d="M2 6.5 5 9l5-6" fill="none" stroke="var(--on-accent)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
     </button>
   );
+}
+
+/** The app mark: a green tile with a calendar. */
+export function Logo() {
+  return <span className="logo" aria-hidden><Calendar {...ic} size={15} strokeWidth={2.4} /></span>;
 }

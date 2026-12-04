@@ -23,8 +23,8 @@ export default defineConfig(({ command, mode }) => {
         name: 'Planner',
         short_name: 'Planner',
         description: 'To-dos, time blocking, focus hours and time tracking.',
-        theme_color: '#e8702a',
-        background_color: '#eef3f1',
+        theme_color: '#121212',
+        background_color: '#121212',
         display: 'standalone',
         start_url: '/',
         icons: [

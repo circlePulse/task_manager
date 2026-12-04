@@ -69,15 +69,17 @@ export function TimerCard() {
   const inSet = ((round - 1) % every) + 1;
   return (
     <div className="panel" aria-live="off">
-      <div className="muted">{timerLabel(t)}</div>
-      <b dir="auto">{task?.title ?? 'No task'}</b>
-      <div className="timer-big" role="timer">{d.text}</div>
-      {t.mode === 'pomodoro' && (
-        <div className="rounds" aria-label={`Pomodoro ${inSet} of ${every}`}>
-          {Array.from({ length: every }, (_, i) => <i key={i} className={i < inSet - (t.phase === 'work' ? 0 : 0) ? 'on' : ''} />)}
-        </div>
-      )}
-      <TimerControls />
+      <h3>{timerLabel(t)}{t.mode === 'pomodoro' && t.phase === 'work' && <span className="badge">Pomodoro {inSet}/{every}</span>}</h3>
+      <div className="panel-body">
+        <b dir="auto" style={{ fontWeight: 500 }}>{task?.title ?? 'No task'}</b>
+        <div className="timer-big" role="timer">{d.text}</div>
+        {t.mode === 'pomodoro' && (
+          <div className="rounds" aria-label={`Pomodoro ${inSet} of ${every}`}>
+            {Array.from({ length: every }, (_, i) => <i key={i} className={i < inSet ? 'on' : ''} />)}
+          </div>
+        )}
+        <TimerControls />
+      </div>
     </div>
   );
 }

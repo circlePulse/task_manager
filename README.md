@@ -4,7 +4,7 @@ A personal planner: a one-line to-do list, a private calendar for time blocking,
 
 **How to use it:** see the [manual](docs/MANUAL.md), also in the app under Settings → Help.
 
-The full product spec, mockups and design tokens it was built from are in [`docs/handoff`](docs/handoff/README.md).
+The look is a Supabase-dashboard-style theme (neutral grays, one green accent, Inter and JetBrains Mono); its draft is in [`docs/theme-draft`](docs/theme-draft/supabase-style.html) and its tokens in `src/styles/tokens.css`. The original product spec and mockups are in [`docs/handoff`](docs/handoff/README.md); their orange Soft style has been replaced.
 
 ## Run it
 
@@ -110,4 +110,4 @@ Nunito covers the transliteration letters (ḥ ṣ ḍ ṭ ẓ ā ī ū and capi
 
 ## Accessibility notes
 
-Colour pairs were checked against WCAG AA (4.5:1 for text). The design tokens' accent and space colours are kept for fills, dots and borders; text uses slightly deeper shades (`--accent-ink`, `--due-ink`, and a 15% darker space colour in light mode). Text on orange buttons is dark, as in dark mode, because white on `#e8702a` is only 3.1:1.
+Colour pairs were checked against WCAG AA: 4.5:1 for text, 3:1 for marks such as checkboxes and the tracked stripe. Dark mode uses the bright green `#3ecf8e`; light mode uses a deeper `#1c9a62` for marks and `#0b7a4b` for green text and buttons, because the bright green on white is under 2:1. Light-mode space-coloured text is a 15% darker shade of the space colour.

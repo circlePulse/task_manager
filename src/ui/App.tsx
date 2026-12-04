@@ -7,7 +7,7 @@ import { isRunning, pauseTimer, resumeTimer } from '../data/timer';
 import { ymd } from '../lib/dates';
 import { now } from '../data/app';
 import { DayView } from './Calendar';
-import { Toast, useMedia } from './common';
+import { Logo, Toast, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
 import { SettingsModal, SignInForm } from './Settings';
@@ -18,6 +18,7 @@ import { TaskPage } from './TaskPage';
 import { TaskRail } from './TaskRail';
 import { TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
+import { CalendarDays, Columns3, Repeat, ClipboardCheck, CircleHelp, Settings as SettingsIcon, ic } from './icons';
 import { setZoom } from './zoom';
 import { WeekBoard } from './WeekBoard';
 import { RoutineView } from './RoutineView';
@@ -30,7 +31,7 @@ function useTheme() {
     if (theme === 'system') el.removeAttribute('data-theme');
     else el.setAttribute('data-theme', theme);
     const dark = theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#1a1f1e' : '#ffffff');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#121212' : '#fcfcfc');
   }, [theme]);
 }
 
@@ -67,6 +68,26 @@ function useShortcuts() {
   }, []);
 }
 
+/** The slim bar of views and tools on the left of the desktop layout. */
+function IconBar() {
+  const { view, settings } = useUI();
+  const item = (label: string, Icon: typeof CalendarDays, on: boolean, act: () => void, key?: string) => (
+    <button aria-label={label} title={key ? `${label} (${key})` : label} aria-current={on} onClick={act}><Icon {...ic} size={18} /></button>
+  );
+  return (
+    <nav className="iconbar" aria-label="Views">
+      {item('Day', CalendarDays, view === 'day', () => setUI({ view: 'day' }), 't')}
+      {item('Week', Columns3, view === 'week', () => setUI({ view: 'week' }), 'w')}
+      {item('Routine', Repeat, view === 'routine', () => setUI({ view: 'routine', openTask: undefined }), 'r')}
+      <span className="rule" />
+      {item('End-of-day review', ClipboardCheck, false, () => setUI({ review: true }))}
+      <span className="grow" />
+      {item('Help', CircleHelp, settings === 'help', () => setUI({ settings: 'help' }), '?')}
+      {item('Settings', SettingsIcon, !!settings && settings !== 'help', () => setUI({ settings: 'spaces' }))}
+    </nav>
+  );
+}
+
 function Desktop() {
   const { view, openTask, sideOpen } = useUI();
   useEffect(() => {
@@ -79,13 +100,15 @@ function Desktop() {
     return (
       <div className="shell">
         <TopBar />
-        <div className="main week"><RoutineView /></div>
+        <div className="workspace"><IconBar /><div className="main week"><RoutineView /></div></div>
       </div>
     );
   }
   return (
     <div className="shell">
       <TopBar />
+      <div className="workspace">
+      <IconBar />
       {view === 'week' && !openTask ? (
         <div className="main week"><WeekBoard /></div>
       ) : (
@@ -96,6 +119,7 @@ function Desktop() {
           {!openTask && sideOpen && <div className="side-scrim" onClick={() => setUI({ sideOpen: false })} aria-hidden />}
         </div>
       )}
+      </div>
     </div>
   );
 }
@@ -104,7 +128,7 @@ function SignInScreen({ onLocal }: { onLocal: () => void }) {
   return (
     <div className="center">
       <div className="auth">
-        <h1>Planner</h1>
+        <h1><Logo /> Planner</h1>
         <p className="muted">Sign in so your tasks, calendar and timers stay in sync between your phone and laptop.</p>
         <SignInForm />
         <hr className="sep" />

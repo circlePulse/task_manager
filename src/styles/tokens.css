@@ -1,11 +1,11 @@
-/* Planner design tokens: Soft (Original) style.
-   Font: Nunito via Google Fonts, weights 400, 600, 700, 800.
-   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-   Light is the default. Dark applies with [data-theme="dark"], or with the system setting when no data-theme is set. */
+/* Planner design tokens: a Supabase-dashboard-style theme.
+   Neutral near-black / off-white grays, hairline borders, small radii, one green accent,
+   Inter for text and JetBrains Mono for times, timers and uppercase labels.
+   Dark is the base design; light mirrors it. [data-theme] overrides the system setting.
+   Text pairs were checked to WCAG AA (4.5:1); fills and marks to 3:1. */
 
-/* Transliteration marks ʿ (ayn), ʾ (hamza) and ʻ. Nunito draws them with a wide gap after them
-   ("ʿ Aqīdah"); this 3 KB subset of Noto Sans (SIL OFL, see /fonts/OFL-NotoSans.txt) sits snug
-   against the next letter. unicode-range limits it to these three characters. */
+/* Transliteration marks ʿ (ayn), ʾ (hamza) and ʻ: a 3 KB subset of Noto Sans (SIL OFL,
+   see /fonts/OFL-NotoSans.txt) that sits snug against the next letter. */
 @font-face {
   font-family: 'Translit Marks';
   src: url('/fonts/translit-marks.woff2') format('woff2');
@@ -16,123 +16,132 @@
 
 :root {
   /* type */
-  --font: 'Translit Marks', Nunito, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
-  --font-nums: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif; /* use font-variant-numeric: tabular-nums for times */
-  --text-xs: 11.5px;   /* calendar hour labels, item times */
-  --text-sm: 12.5px;   /* task meta line */
-  --text-md: 14px;     /* task titles, body in app chrome */
-  --text-lg: 17px;     /* top bar date */
-  --text-title: 28px;  /* task page title, weight 800 */
-  --text-timer: 46px;  /* timer, weight 800 */
+  --font: 'Translit Marks', Inter, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-xs: 11.5px;
+  --text-sm: 12.5px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-title: 24px;
+  --text-timer: 40px;
 
   /* shape */
-  --radius-card: 16px;     /* task cards, side cards, links */
-  --radius-item: 12px;     /* calendar events and blocks */
-  --radius-focus: 16px;    /* focus-hours band ends */
-  --radius-pill: 999px;    /* chips, pills, buttons */
-  --radius-check-list: 50%;   /* round checkboxes in lists */
-  --radius-check-page: 7px;   /* rounded-square checkboxes in the task page */
+  --radius-card: 8px;
+  --radius-item: 6px;
+  --radius-btn: 6px;
+  --radius-focus: 6px;
+  --radius-pill: 999px;
+  --radius-check: 4px;
 
   /* layout */
-  --rail-width: 292px;
-  --side-width: 268px;
+  --iconbar-width: 52px;
+  --rail-width: 284px;
+  --side-width: 272px;
   --drawer-width: 520px;
-  --hour-height: 40px;     /* desktop day view; 36px in week board */
 
   /* colour: light */
-  --bg: #ffffff;           /* calendar, top bar */
-  --rail: #eef3f1;         /* the "desk" under task cards and side panel */
-  --surface: #f1f4f3;      /* recurring events, icon tiles */
+  --bg: #fcfcfc;
+  --rail: #f8f8f8;
   --card: #ffffff;
-  --drawer: #f7faf9;       /* task page drawer */
-  --ink: #1d2421;
-  --muted: #5d6863;
-  --line: #e5ebe8;
-  --grid: #edf1ef;         /* calendar hour lines */
-  --accent: #e8702a;       /* active task, blocks, timer, checks, tracked stripe */
-  --accent-ink: #b55721;   /* accent-coloured text on light surfaces (4.8:1, WCAG AA) */
-  --on-accent: #2a1405;    /* text on accent fills; white on #e8702a is only 3.1:1 */
-  --ring: rgba(232, 112, 42, 0.22);
-  --focus: #fff0c4;        /* focus-hours band */
-  --focus-ink: #7a5a00;    /* "Focus" label on the band */
-  --due: #cf2f4b;          /* due chips, current-time line */
-  --due-ink: #b02840;      /* due text on its own pale tint */
-  --space-uci: #2f6fd6;   --space-uci-bg: #e7effc;
-  --space-iok: #13897c;   --space-iok-bg: #ddf3ef;
-  --space-me: #6b7470;    --space-me-bg: #eef1f0;
-  --shadow-card: 0 1px 3px rgba(30, 60, 50, 0.08);
-  --shadow-window: 0 18px 40px rgba(30, 60, 50, 0.10);
+  --surface: #f1f1f1;
+  --raised: #f0f0f0;
+  --drawer: #fcfcfc;
+  --ink: #171717;
+  --muted: #5f5f5f;
+  --faint: #6e6e6e;
+  --line: #e4e4e4;
+  --line-strong: #d0d0d0;
+  --grid: #ececec;
+  --dot: #dcdcdc;
+  --accent: #1c9a62;        /* deeper than the dark-mode green: 3.5:1 on white for marks */
+  --accent-ink: #0b7a4b;    /* green text, 5.2:1 */
+  --on-accent: #ffffff;
+  --accent-border: rgba(28, 154, 98, .45);
+  --btn: #0b7a4b;
+  --btn-border: #096a41;
+  --on-btn: #ffffff;
+  --ring: rgba(28, 154, 98, .22);
+  --focus: rgba(62, 207, 142, .09);
+  --focus-border: rgba(16, 150, 95, .3);
+  --focus-ink: #0b7a4b;
+  --due: #c2283d;
+  --due-ink: #b02840;
+  --scrim: rgba(0, 0, 0, .3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, .04);
+  --shadow-window: 0 16px 40px rgba(0, 0, 0, .12);
 }
 
 :root[data-theme="dark"] {
-  --bg: #1a1f1e;
-  --rail: #141918;
-  --surface: #232a28;
-  --card: #222927;
-  --drawer: #171c1b;
-  --ink: #e8eeeb;
-  --muted: #9aa6a1;
-  --line: #2c3532;
-  --grid: #232a28;
-  --accent: #ff9a5c;
-  --accent-ink: #ff9a5c;
-  --on-accent: #2a1405;
-  --ring: rgba(255, 154, 92, 0.25);
-  --focus: rgba(255, 205, 110, 0.14);
-  --focus-ink: #f5cf80;
-  --due: #ff7a90;
-  --due-ink: #ff7a90;
-  --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
-  --space-iok: #5ed6c4;   --space-iok-bg: #143530;
-  --space-me: #a3aca8;    --space-me-bg: #252c2a;
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-  --shadow-window: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --bg: #121212;            /* app background, calendar, top bar */
+  --rail: #171717;          /* side panels: task list, right panel, settings nav */
+  --card: #1a1a1a;          /* cards and menus */
+  --surface: #1f1f1f;       /* subtle fills: chips, tiles */
+  --raised: #262626;        /* hover and selected rows, pressed tabs */
+  --drawer: #121212;
+  --ink: #ededed;
+  --muted: #a1a1a1;
+  --faint: #8f8f8f;         /* small labels (4.7:1 or better) */
+  --line: #2e2e2e;          /* hairline borders */
+  --line-strong: #3a3a3a;
+  --grid: #242424;          /* calendar hour lines */
+  --dot: #2a2a2a;           /* dotted canvas */
+  --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */
+  --accent-ink: #3ecf8e;    /* green text */
+  --on-accent: #0b2e1f;     /* marks drawn on an accent fill */
+  --accent-border: rgba(62, 207, 142, .35);
+  --btn: #006239;           /* primary buttons and the timer */
+  --btn-border: #10b26c;
+  --on-btn: #ffffff;
+  --ring: rgba(62, 207, 142, .25);
+  --focus: rgba(62, 207, 142, .07);         /* focus-hours band */
+  --focus-border: rgba(62, 207, 142, .28);
+  --focus-ink: #3ecf8e;
+  --due: #f87171;
+  --due-ink: #f87171;
+  --scrim: rgba(0, 0, 0, .55);
+  --shadow-card: none;
+  --shadow-window: 0 16px 40px rgba(0, 0, 0, .5);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --bg: #1a1f1e;
-    --rail: #141918;
-    --surface: #232a28;
-    --card: #222927;
-    --drawer: #171c1b;
-    --ink: #e8eeeb;
-    --muted: #9aa6a1;
-    --line: #2c3532;
-    --grid: #232a28;
-    --accent: #ff9a5c;
-    --on-accent: #2a1405;
-    --ring: rgba(255, 154, 92, 0.25);
-    --focus: rgba(255, 205, 110, 0.14);
-    --focus-ink: #f5cf80;
-    --due: #ff7a90;
-  --due-ink: #ff7a90;
-    --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
-    --space-iok: #5ed6c4;   --space-iok-bg: #143530;
-    --space-me: #a3aca8;    --space-me-bg: #252c2a;
-    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
-    --shadow-window: 0 18px 40px rgba(0, 0, 0, 0.4);
+    --bg: #121212;            /* app background, calendar, top bar */
+    --rail: #171717;          /* side panels: task list, right panel, settings nav */
+    --card: #1a1a1a;          /* cards and menus */
+    --surface: #1f1f1f;       /* subtle fills: chips, tiles */
+    --raised: #262626;        /* hover and selected rows, pressed tabs */
+    --drawer: #121212;
+    --ink: #ededed;
+    --muted: #a1a1a1;
+    --faint: #8f8f8f;         /* small labels (4.7:1 or better) */
+    --line: #2e2e2e;          /* hairline borders */
+    --line-strong: #3a3a3a;
+    --grid: #242424;          /* calendar hour lines */
+    --dot: #2a2a2a;           /* dotted canvas */
+    --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */
+    --accent-ink: #3ecf8e;    /* green text */
+    --on-accent: #0b2e1f;     /* marks drawn on an accent fill */
+    --accent-border: rgba(62, 207, 142, .35);
+    --btn: #006239;           /* primary buttons and the timer */
+    --btn-border: #10b26c;
+    --on-btn: #ffffff;
+    --ring: rgba(62, 207, 142, .25);
+    --focus: rgba(62, 207, 142, .07);         /* focus-hours band */
+    --focus-border: rgba(62, 207, 142, .28);
+    --focus-ink: #3ecf8e;
+    --due: #f87171;
+    --due-ink: #f87171;
+    --scrim: rgba(0, 0, 0, .55);
+    --shadow-card: none;
+    --shadow-window: 0 16px 40px rgba(0, 0, 0, .5);
   }
 }
-
-/* Component notes
-   - Task card: background var(--card); radius var(--radius-card); padding 10px 12px; margin 6px 0; shadow var(--shadow-card).
-     Selected/open task: box-shadow 0 0 0 2px var(--accent). Running task title in var(--accent), weight 700.
-   - Class event: background var(--space-*-bg); text var(--space-*); radius var(--radius-item).
-   - Recurring personal event (e.g. Jumu'ah): background var(--surface); 1px dashed var(--muted).
-   - Time block: background var(--card); 2px solid var(--accent); text var(--accent); 8px dot in the task's space colour before the title; shadow 0 2px 8px var(--ring).
-   - Live block (timer running): add box-shadow 0 0 0 3px var(--ring).
-   - Tracked stripe: 5px wide, var(--accent), radius 3px, on the right edge of the day column.
-   - Focus band: background var(--focus), full column width, rounded var(--radius-focus); label "Focus" bottom-right in var(--focus-ink), 11px, weight 700.
-   - Current time: 2px line in var(--due) with an 8px dot at the left end.
-   - Due chip/text: var(--due), weight 600, never wraps.
-*/
 
 /* Space colours: elements inherit --sc-l / --sc-d from an ancestor's inline style (see ui/colors.ts). */
 * {
   --sc: var(--sc-l, var(--muted));
   --sc-ink: color-mix(in srgb, var(--sc-l, var(--muted)) 85%, #000);
-  --sc-bg: color-mix(in srgb, var(--sc-l, var(--muted)) 12%, var(--bg));
+  --sc-bg: color-mix(in srgb, var(--sc-l, var(--muted)) 11%, var(--bg));
 }
 :root[data-theme="dark"] * {
   --sc: var(--sc-d, var(--muted));
