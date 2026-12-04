@@ -121,6 +121,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
+  // While the pointer is on a block's edge, the block isn't draggable, so pressing the edge
+  // resizes it instead of moving it (Safari starts a move otherwise).
+  const [onEdge, setOnEdge] = useState<string | null>(null);
+  const resizing = useRef(false);
+  // The click that ends a resize, move or drop isn't a click on an empty slot.
+  const lastDrag = useRef(0);
 
   const spaceOf = (spaceId?: string) => (spaceId ? store.get('spaces', spaceId) : undefined);
   const items: { item: Item; s: number; e: number }[] = [];
@@ -152,6 +158,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setGhost(null);
+    lastDrag.current = Date.now();
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
     const m = minAt(e.clientY - (drag.grabOffset ?? 0));
@@ -172,17 +179,22 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     }
   };
 
-  const startResize = (ev: React.PointerEvent, b: TimeBlock) => {
+  /** Drag a block's bottom edge to change its end, or its top edge to change its start. */
+  const startResize = (ev: React.PointerEvent, b: TimeBlock, edge: 'start' | 'end') => {
     ev.stopPropagation();
     ev.preventDefault();
-    const s = minutesOf(b.start);
-    const move = (e: PointerEvent) => setResize({ id: b.id, s, e: Math.max(s + SNAP, minAt(e.clientY)) });
+    resizing.current = true;
+    const s0 = minutesOf(b.start), e0 = minutesOf(b.end);
+    const at = (y: number) => (edge === 'end' ? { s: s0, e: Math.max(s0 + SNAP, minAt(y)) } : { s: Math.min(e0 - SNAP, minAt(y)), e: e0 });
+    const move = (e: PointerEvent) => setResize({ id: b.id, ...at(e.clientY) });
     const up = (e: PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      const end = Math.max(s + SNAP, minAt(e.clientY));
-      store.write('blocks', b.id, { end: `${date}T${fromMinutes(Math.min(end, 1439))}` });
+      const { s, e: end } = at(e.clientY);
+      store.write('blocks', b.id, edge === 'end' ? { end: `${date}T${fromMinutes(Math.min(end, 1439))}` } : { start: `${date}T${fromMinutes(s)}` });
       setResize(null);
+      resizing.current = false;
+      lastDrag.current = Date.now();
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -216,6 +228,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       onClick={(e) => {
         const t = e.target as HTMLElement;
         if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
+        if (Date.now() - lastDrag.current < 400) return;
         // The 15-minute slot under the pointer.
         const r = e.currentTarget.getBoundingClientRect();
         const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
@@ -266,18 +279,23 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const time = fmtRange(fromMinutes(s), fromMinutes(e));
         return (
           <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
-            draggable={!coarse}
+            draggable={!coarse && onEdge !== b.id}
             onDragStart={(ev) => {
+              if (resizing.current) { ev.preventDefault(); return; }
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
               startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top });
             }}
-            onDragEnd={() => { endDrag(); setGhost(null); }}
+            onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
             <b dir="auto"><i className="dot" style={sc(space?.color)} />{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
-            {!coarse && <div className="resize" onPointerDown={(ev) => startResize(ev, b)} onClick={(ev) => ev.stopPropagation()} aria-hidden />}
+            {!coarse && (['start', 'end'] as const).map((edge) => (
+              <div key={edge} className={`resize ${edge}`} aria-hidden title={edge === 'start' ? 'Drag to change the start' : 'Drag to change the end'}
+                onPointerEnter={() => setOnEdge(b.id)} onPointerLeave={() => { if (!resizing.current) setOnEdge(null); }}
+                onPointerDown={(ev) => startResize(ev, b, edge)} onClick={(ev) => ev.stopPropagation()} />
+            ))}
           </div>
         );
       })}

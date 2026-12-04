@@ -268,7 +268,8 @@ select.input { appearance: auto; }
 .item.block.live { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 3px var(--ring); }
 .item.block.done b { text-decoration: line-through; opacity: .7; }
 .item.dim { opacity: .35; }
-.item .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.item .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; z-index: 1; }
+.item .resize.start { top: 0; bottom: auto; height: 6px; }
 .item.ghost { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); pointer-events: none; z-index: 5; box-shadow: none; }
 .item.ghost small { color: var(--accent-ink); }
 .item.moving { opacity: .35; }

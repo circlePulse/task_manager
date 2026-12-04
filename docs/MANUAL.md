@@ -214,7 +214,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Drag a task** from the list onto the calendar to block time for it. The task moves from Today to **Scheduled**. Its first block also sets its do day; dragging it again to add time on another day leaves the do day where it is.
 - **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
-- **Resize a block** by dragging its bottom edge.
+- **Resize a block** by dragging its bottom edge (changes the end) or its top edge (changes the start). Drag anywhere else on the block to move it.
 - **Click a block** to open its task.
 
 **Zooming.** The Day, Week and Routine views fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
