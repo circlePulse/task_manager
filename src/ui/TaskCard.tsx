@@ -1,5 +1,5 @@
 import type { Task } from '../data/types';
-import { courseById, now, setDone, spaceById, trackedMs, useStore, useTimer } from '../data/app';
+import { courseById, now, setDone, spaceById, trackedMs, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
 import { startTimer } from '../data/timer';
 import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
 import { Check, sc } from './common';
@@ -23,11 +23,11 @@ interface Props {
 export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const { openTask } = useUI();
   const timer = useTimer();
-  const blocks = useStore((s) => s.all('blocks'));
-  const entries = useStore((s) => s.all('entries'));
+  const blocks = useTaskBlocks(task.id);
+  const entries = useTaskEntries(task.id);
   const space = spaceById(task.spaceId);
   const course = courseById(task.courseId);
-  const myBlocks = blocks.filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
+  const myBlocks = [...blocks].sort((a, b) => a.start.localeCompare(b.start));
   const block = myBlocks.find((b) => b.start.slice(0, 10) === (task.doDate ?? today)) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
   const tracked = trackedMs(task.id, now(), entries);
   const running = timer.mode !== 'idle' && timer.taskId === task.id;

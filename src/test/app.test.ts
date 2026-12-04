@@ -14,3 +14,15 @@ describe('repeating tasks', () => {
     expect(skipOccurrence('once')).toBeUndefined();
   });
 });
+
+describe('lookups by task', () => {
+  it('group blocks by task and refresh when data changes', async () => {
+    const { byTask } = await import('../data/app');
+    store.write('blocks', 'b1', { taskId: 'wr', start: '2027-01-24T19:00', end: '2027-01-24T20:00' });
+    expect(byTask('blocks').get('wr')?.map((b) => b.id)).toEqual(['b1']);
+    store.write('blocks', 'b2', { taskId: 'wr', start: '2027-01-25T19:00', end: '2027-01-25T20:00' });
+    expect(byTask('blocks').get('wr')?.length).toBe(2);
+    store.remove('blocks', 'b1');
+    expect(byTask('blocks').get('wr')?.map((b) => b.id)).toEqual(['b2']);
+  });
+});

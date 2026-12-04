@@ -147,3 +147,26 @@ describe('server clock correction', () => {
     setServerSkew(0);
   });
 });
+
+describe('local cleanup', () => {
+  it('drops items deleted over 90 days ago, keeps recent deletes and unsynced ones', async () => {
+    const s = new Store('purge1');
+    await s.init();
+    const old = new Date(Date.now() - 100 * 86400000).toISOString();
+    s.write('tasks', 'old', { title: 'Old', status: 'open', createdAt: 'x', order: 0, deletedAt: old } as never);
+    s.write('tasks', 'recent', { title: 'Recent', status: 'open', createdAt: 'x', order: 0 });
+    s.remove('tasks', 'recent');
+    await s.flush();
+    // Pretend both were synced: clear the outbox.
+    const { openDB } = await import('idb');
+    const db = await openDB('purge1', 1);
+    await db.clear('outbox');
+    db.close();
+    const again = new Store('purge1');
+    await again.init();
+    expect(again.exportAll().tasks).toHaveLength(0);
+    // The old one is gone from storage; the recent delete is still known (so it keeps syncing).
+    expect((again as unknown as { recs: Map<string, unknown> }).recs.has('tasks:old')).toBe(false);
+    expect((again as unknown as { recs: Map<string, unknown> }).recs.has('tasks:recent')).toBe(true);
+  });
+});

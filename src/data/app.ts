@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Store } from './store';
 import {
   DEFAULT_SETTINGS, EMPTY_FOCUS, SINGLETON,
-  type Course, type FocusTemplate, type Settings, type Space, type Task, type TimeEntry, type TimerState,
+  type Course, type FocusTemplate, type Settings, type Space, type Tables, type Task, type TimeBlock, type TimeEntry, type TimerState,
 } from './types';
 import { localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
@@ -182,3 +182,24 @@ export function trackedMs(taskId: string | undefined, at: Date, entries: TimeEnt
   }
   return ms;
 }
+
+// ---------- lookups by task (rebuilt only when data changes) ----------
+
+const EMPTY: never[] = [];
+const byTaskCache = new Map<string, { version: number; map: Map<string, unknown[]> }>();
+/** Blocks or time entries grouped by task id, so each task row reads its own list instead of scanning all. */
+export function byTask<K extends 'blocks' | 'entries'>(kind: K, s: Store = store): Map<string, Tables[K][]> {
+  const hit = byTaskCache.get(kind);
+  if (hit && hit.version === s.version) return hit.map as Map<string, Tables[K][]>;
+  const map = new Map<string, Tables[K][]>();
+  for (const r of s.all(kind)) {
+    const id = (r as { taskId?: string }).taskId;
+    if (!id) continue;
+    const list = map.get(id);
+    if (list) list.push(r); else map.set(id, [r]);
+  }
+  byTaskCache.set(kind, { version: s.version, map: map as Map<string, unknown[]> });
+  return map;
+}
+export const useTaskBlocks = (taskId: string) => useStore((s) => byTask('blocks', s).get(taskId) ?? (EMPTY as TimeBlock[]));
+export const useTaskEntries = (taskId: string) => useStore((s) => byTask('entries', s).get(taskId) ?? (EMPTY as TimeEntry[]));

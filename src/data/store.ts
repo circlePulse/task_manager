@@ -18,7 +18,8 @@ export type SyncStatus = 'local' | 'offline' | 'syncing' | 'synced' | 'error';
 
 type Listener = () => void;
 
-const PULL_OVERLAP = 200; // re-read a few rows behind the cursor; merging is idempotent
+const PULL_OVERLAP = 200;
+const PURGE_AFTER_DAYS = 90; // re-read a few rows behind the cursor; merging is idempotent
 
 export class Store {
   private db!: IDBPDatabase;
@@ -54,8 +55,21 @@ export class Store {
       this.db.getAllKeys('outbox'),
       this.db.get('meta', 'cursor'),
     ]);
-    for (const r of vals) this.recs.set(key(r.kind, r.id), r);
     for (const k of pending) this.outbox.add(String(k));
+    // Items deleted more than 90 days ago (and already synced) are dropped from this device too.
+    const cutoff = new Date(Date.now() - PURGE_AFTER_DAYS * 86400000).toISOString();
+    const purge: string[] = [];
+    for (const r of vals) {
+      const k = key(r.kind, r.id);
+      const del = r.data.deletedAt;
+      if (typeof del === 'string' && del < cutoff && !this.outbox.has(k)) { purge.push(k); continue; }
+      this.recs.set(k, r);
+    }
+    if (purge.length) {
+      const tx = this.db.transaction('records', 'readwrite');
+      for (const k of purge) void tx.store.delete(k);
+      await tx.done;
+    }
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel(`planner-store:${this.dbName}`);
       this.channel.onmessage = (e: MessageEvent) => {
