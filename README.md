@@ -26,7 +26,7 @@ http://localhost:5173/?seed=sample&now=2027-01-15T15:10
 Without configuration the app runs in **local-only mode**: everything is stored in this browser's IndexedDB. To sync between phone and laptop:
 
 1. Create a Supabase project.
-2. Run [`supabase/migrations/0001_records.sql`](supabase/migrations/0001_records.sql) in the SQL editor (or `supabase db push`). It creates the `records` table, row-level security, the `push_records` merge function, realtime, and the private `attachments` storage bucket.
+2. Run [`supabase/migrations/0001_records.sql`](supabase/migrations/0001_records.sql), then [`0002_grants.sql`](supabase/migrations/0002_grants.sql), in the SQL editor (or `supabase db push`). It creates the `records` table, row-level security, the `push_records` merge function, realtime, and the private `attachments` storage bucket.
 3. Create your account: Authentication → Users → Add user → Create new user, with your email and a password, and **Auto Confirm User** ticked. The app signs in with that email and password, so no sign-in emails are needed.
 4. Optional, for signing in with an emailed code instead: in Authentication → URL Configuration set the Site URL to your app's address, set up custom SMTP (Supabase requires it before templates can be edited), and add `{{ .Token }}` to the Magic Link template.
 5. Copy `.env.example` to `.env.local` (or set them on your host) and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Google sign-in is hidden unless `VITE_GOOGLE_SIGNIN=1` and the Google provider is set up.
