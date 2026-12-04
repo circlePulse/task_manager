@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { SmartInput } from './SmartInput';
 import { addTask, now, useActiveCourses, useSettings, useSpaces } from '../data/app';
 import { parseQuickAdd, type Parsed } from '../lib/parse';
 import { describeRepeat } from '../lib/repeat';
-import { doLabel, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
+import { doLabel, fmtMinutes, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
 import { sc } from './common';
 import { toast, useUI } from './state';
 import { Plus, ic } from './icons';
@@ -35,6 +36,7 @@ export function ParseChips({ p }: { p: Parsed | null }) {
       {p.dueAt && <span className="pchip due">Due {dayName(p.dueAt)} {+p.dueAt.slice(8, 10)}{p.dueAt.length > 10 ? ` · ${fmtTime(p.dueAt.slice(11))}` : ''}</span>}
       {p.doDate && <span className="pchip do">Do {doLabel(p.doDate, today) === 'Today' ? 'today' : `${dayName(p.doDate)} ${fmtMonthDay(p.doDate).split(' ')[1]}`}{p.doEnd ? ` – ${dayName(p.doEnd)} ${fmtMonthDay(p.doEnd).split(' ')[1]}` : ''}{p.block ? ` · ${fmtTime(p.block.start.slice(11))}–${fmtTime(p.block.end.slice(11))}` : ''}</span>}
       {p.recurrence && <span className="pchip do">↻ {describeRepeat(p)}</span>}
+      {p.estimate && !p.block && <span className="pchip">~{fmtMinutes(p.estimate)}</span>}
     </div>
   );
 }
@@ -57,38 +59,15 @@ export function submitQuickAdd(p: Parsed | null): boolean {
 export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
-  const ref = useRef<HTMLTextAreaElement>(null);
   const p = useParse(text);
   return (
     <div className="quickadd">
       <span className="plus" aria-hidden><Plus {...ic} size={16} strokeWidth={2.75} /></span>
-      <textarea
-        id="quick-add"
-        ref={ref}
-        rows={1}
-        value={text}
-        autoFocus={autoFocus}
-        dir="auto"
-        aria-label="Add a task"
-        placeholder="Add a task…"
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChange={(e) => {
-          setText(e.target.value.replace(/\n/g, ' '));
-          const el = e.target;
-          el.style.height = 'auto';
-          el.style.height = `${el.scrollHeight + 2}px`;
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            if (submitQuickAdd(p)) {
-              setText('');
-              if (ref.current) ref.current.style.height = 'auto';
-            }
-          }
-          if (e.key === 'Escape') { setText(''); ref.current?.blur(); }
-        }}
+      <SmartInput
+        id="quick-add" value={text} onChange={setText} autoFocus={autoFocus} ariaLabel="Add a task" placeholder="Add a task…"
+        onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+        onEnter={() => { if (submitQuickAdd(p)) setText(''); }}
+        onKeyDown={(e) => { if (e.key === 'Escape') { setText(''); e.currentTarget.blur(); } }}
       />
       {!text && !focused && <span className="kbd" aria-hidden>N</span>}
       {p && <ParseChips p={p} />}

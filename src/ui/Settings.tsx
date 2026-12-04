@@ -414,6 +414,8 @@ function SettingsModalBody() {
   let section = settings;
   let focusEvent: string | undefined;
   let skipDate: string | undefined;
+  let focusCourse: string | undefined;
+  if (settings.startsWith('class:')) { focusCourse = settings.slice(6); section = 'classes'; }
   if (settings.startsWith('event:')) {
     const [, id, date] = settings.split(':');
     const ev = store.get('events', id);
@@ -432,7 +434,7 @@ function SettingsModalBody() {
         <button className="modal-close" aria-label="Close settings" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <div className="content">
           {section === 'spaces' && <SpacesSection />}
-          {section === 'classes' && <ClassesSection focusEvent={focusEvent} skipDate={skipDate} />}
+          {section === 'classes' && <ClassesSection key={focusCourse} focusEvent={focusEvent} focusCourse={focusCourse} skipDate={skipDate} />}
           {section === 'events' && <EventsSection focusEvent={focusEvent} skipDate={skipDate} />}
           {section === 'focus' && <FocusSection />}
           {section === 'timer' && <TimerSection />}

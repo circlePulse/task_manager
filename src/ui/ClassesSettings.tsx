@@ -1,6 +1,7 @@
 // Settings → Classes: a timeline of every space's terms, then a tab per space with its terms as
 // cards, then the chosen term's classes. Planning the next term suggests its name and dates and
 // carries classes over (copied, or continued as year-long).
+import { aliasFor, classNameFor } from '../lib/alias';
 import { useEffect, useRef, useState } from 'react';
 import { newId, now, store, useAllSpaces, useCourses, useStore } from '../data/app';
 import { addMeeting, createTerm, deleteTerm, syncCourseMeetings, syncTerm, type CarryMode } from '../data/terms';
@@ -230,18 +231,6 @@ function PlanForm({ space, spaceTerms, courses, onDone }: { space: Space; spaceT
 
 // ---------- import and add ----------
 
-const MEETING_WORDS = ['lecture', 'lec', 'lab', 'laboratory', 'discussion', 'dis', 'seminar', 'section', 'tutorial', 'class'];
-/** The class's name without meeting-type words: "MATH 2B Discussion" → "MATH 2B". */
-export function classNameFor(title: string) {
-  const kept = title.split(/\s+/).filter((w) => !MEETING_WORDS.includes(w.toLowerCase().replace(/[^a-z]/g, '')));
-  return kept.join(' ').trim() || title;
-}
-/** A short quick-add alias from a class title: "ICS 33 Lecture" → "ics33". */
-export function aliasFor(title: string) {
-  const words = classNameFor(title).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return (words.slice(0, 2).join('') || title.toLowerCase().replace(/\s+/g, '')).slice(0, 12);
-}
-
 /** Import class meetings from a calendar file into a space (and term). */
 function IcsImport({ space, term, onClose }: { space: Space; term?: Term; onClose: () => void }) {
   const courses = useCourses();
@@ -337,13 +326,14 @@ function AddClass({ space, term }: { space: Space; term?: Term }) {
 
 // ---------- the section ----------
 
-export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; skipDate?: string }) {
+export function ClassesSection({ focusEvent, focusCourse: focusCourseId, skipDate }: { focusEvent?: string; focusCourse?: string; skipDate?: string }) {
   const spaces = useAllSpaces().filter((s) => !s.archived);
   const terms = useStore((s) => s.all('terms'));
   const courses = useCourses();
   const today = ymd(now());
   // Arriving from a class meeting on the calendar: open that class.
-  const focusCourse = focusEvent ? store.get('courses', store.get('events', focusEvent)?.courseId ?? '') : undefined;
+  // Or from search: open that class.
+  const focusCourse = focusCourseId ? store.get('courses', focusCourseId) : focusEvent ? store.get('courses', store.get('events', focusEvent)?.courseId ?? '') : undefined;
   const [spaceId, setSpaceId] = useState<string | undefined>(focusCourse?.spaceId);
   const [termId, setTermId] = useState<string | undefined>(() => {
     if (!focusCourse?.termIds?.length) return undefined;

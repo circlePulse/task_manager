@@ -92,7 +92,9 @@ A task can have either, both or neither. Only the title is required.
 
 ## Adding tasks
 
-Type one line in the **Add a task…** box at the top of the task list and press **Enter**. On a phone, tap the **+** button. As you type, chips under the box show what the app understood.
+Type one line in the **Add a task…** box at the top of the task list and press **Enter**. On a phone, tap the **+** button. You can also add from search: press **⌘K** and type **+** (see below). As you type, chips under the box show what the app understood.
+
+**Colours and suggestions.** Words the app understands change colour as you type: keywords like *do*, *due*, *for* and *every* in purple, days, times, lengths and schedules in green, a due date in red, a class alias or #space in blue. A small list under the word you're typing offers what it could be: class aliases (matched by alias or by class name, so `tah` offers `fiqh` for *Fiqh: Ṭahārah*), spaces after `#`, days after *do* or *due* (with the date), schedules after *every*, and lengths after *for*. **↑ ↓** choose, **Tab** (or a click) takes one, **Esc** hides the list. **Enter** always adds the task.
 
 | You type | It means |
 | --- | --- |
@@ -123,7 +125,13 @@ If a space filter is on, new tasks go into that space unless the text says other
 
 On a phone, **Add another** keeps the sheet open for the next task.
 
-**Finding a task.** Press **⌘K** (Ctrl+K on Windows), **/**, or click **Search tasks…** in the top bar (the magnifier on a phone). Type any words: every word must appear in the task's title, class, space or notes, including link and file names. Accents and transliteration marks are ignored, so `hadith` finds *Ḥadīth* and `aqidah` finds *ʿAqīdah*. Open tasks come first, then finished ones; a match inside the notes shows the surrounding text. Use **↑ ↓** and **Enter** to open a task, **Esc** to close. With nothing typed, the box lists your open tasks, soonest first.
+**Search, add and commands.** Press **⌘K** (Ctrl+K on Windows), **/**, or click **Search…** in the top bar (the magnifier on a phone). The box has three modes, shown as tabs at its top; **Tab** moves between them, or type **+** or **>** first. **Backspace** in an empty box goes back to search; **Esc** closes it.
+
+- **Search** (just type): tasks, classes, events and matching commands, grouped. Every word must appear in a task's title, class, space or notes (including link and file names); accents and transliteration marks are ignored, so `hadith` finds *Ḥadīth* and `aqidah` finds *ʿAqīdah*. Open tasks come first, and a match inside the notes shows the surrounding text. **↑ ↓** and **Enter** open a task, open a class in Settings › Classes, or show an event's details. With nothing typed, it offers **Add a task** and **Run a command**, then the things you opened recently. The last row is always **Add a task:** with what you typed.
+- **+ Add task**: the quick add above, with its colours and suggestions. With nothing typed, it lists everything you can type, with your own class aliases and spaces; click one to put it in the box. **Enter** adds the task, **⌘Enter** adds it and opens it, **⌘/** shows the full list again.
+- **> Command**: go somewhere (**Go to date…**, **Today**, **Week view**, **Routine**), create something (**Add task**, **Add class…**, **Add event…**, **Plan a term…**, **Add space…**), run the timer (**Start pomodoro on…**, a plain timer, pause, stop, skip a break), change a setting (**Theme**, **Show focus hours in Week view** and **Week starts on Monday** change right in the row; every Settings section opens by name), or open the review and help. Type an event's name for **Edit…** and **Skip today**.
+
+Commands that end in **…** ask their questions one at a time in the same box, with a preview of what they'll make. **Add class** asks for the name, the space, the quick-add alias (guessed from the name: just press Enter) and meeting times, typed like `mon wed 10am-11:20` or `tue thu 2-3:20pm` (Enter adds each one; Enter on an empty box creates the class, in the space's current term). **Add event** asks for the name, when (`fri 7pm-8pm` once, `every mon 6-7am` weekly, `dec 12 3-5pm`) and the space. **Go to date** takes `fri`, `next mon`, `dec 12` or `3/14`. **Backspace** in an empty box goes back a step, **⌘Enter** finishes early, **Esc** cancels.
 
 ---
 
@@ -396,14 +404,14 @@ On a laptop, when you're not typing in a box:
 | `t` | Jump to today |
 | `w` | Switch between Day and Week |
 | `r` | Open or close the Routine window |
-| `⌘K` / `Ctrl K` or `/` | Search tasks |
+| `⌘K` / `Ctrl K` or `/` | Search; type `+` to add a task or `>` for a command |
 | `?` | Open this manual |
 | `+` / `-` | Zoom the calendar in or out |
 | `0` | Fit the calendar to the screen |
 | `space` | Pause or resume the timer |
 | `Esc` | Close the open task, popup or panel |
 
-In the quick-add box, **Enter** adds the task and **Esc** clears it. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
+In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
 
 ---
 

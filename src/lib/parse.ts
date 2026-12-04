@@ -50,7 +50,7 @@ const MONTHS: Record<string, number> = {
 };
 
 /** Try to read a date at tokens[i]. Returns the date and how many tokens it used. */
-function readDate(tokens: string[], i: number, today: string): { date: string; used: number } | null {
+export function readDate(tokens: string[], i: number, today: string): { date: string; used: number } | null {
   const t = tokens[i]?.toLowerCase().replace(/[,.]$/, '');
   if (!t) return null;
   if (t === 'today' || t === 'tonight') return { date: today, used: 1 };
@@ -87,7 +87,7 @@ function resolveMonthDay(month: number, day: number, today: string): string {
 }
 
 /** Try to read a time ("7:30pm", "7pm", "19:30", "11:59 pm", "noon"). Returns HH:MM. */
-function readTime(tokens: string[], i: number): { time: string; used: number } | null {
+export function readTime(tokens: string[], i: number): { time: string; used: number } | null {
   const t = tokens[i]?.toLowerCase().replace(/[,.]$/, '');
   if (!t) return null;
   if (t === 'noon') return { time: '12:00', used: 1 };
@@ -130,6 +130,12 @@ function spaceKey(name: string): string[] {
   return [words.join(''), words.map((w) => w[0]).join('')];
 }
 
+/** How a space is written after #: "#uci", "#personal"; a long name by its first word ("#institute"). */
+export function spaceTag(name: string): string {
+  const joined = spaceKey(name)[0];
+  return joined.length <= 12 ? joined : name.toLowerCase().split(/[^a-z0-9À-ɏ]+/).filter(Boolean)[0] ?? joined;
+}
+
 export function matchSpace(tag: string, spaces: ParseCtx['spaces']): string | undefined {
   const t = tag.toLowerCase();
   if (!t) return undefined;
@@ -141,17 +147,40 @@ export function matchSpace(tag: string, spaces: ParseCtx['spaces']): string | un
 const LITERAL = '\u0001';
 
 /** Split into words, keeping each "quoted phrase" (straight or curly quotes) as one literal word. */
-function tokenize(input: string): string[] {
-  const out: string[] = [];
-  for (const m of input.trim().matchAll(/["“”]([^"“”]*)["“”]|\S+/g)) {
-    if (m[1] === undefined) out.push(m[0]);
-    else if (m[1].trim()) out.push(LITERAL + m[1].trim());
+function tokenize(input: string): { tokens: string[]; at: [number, number][] } {
+  const tokens: string[] = [];
+  const at: [number, number][] = [];
+  for (const m of input.matchAll(/["“”]([^"“”]*)["“”]|\S+/g)) {
+    if (m[1] === undefined) tokens.push(m[0]);
+    else if (m[1].trim()) tokens.push(LITERAL + m[1].trim());
+    else continue;
+    at.push([m.index, m.index + m[0].length]);
   }
-  return out;
+  return { tokens, at };
 }
 
+/** What a stretch of the typed text was read as, for colouring it in the box. */
+export type MarkKind = 'key' | 'when' | 'due' | 'repeat' | 'length' | 'class' | 'space' | 'quote';
+export interface Mark { from: number; to: number; kind: MarkKind }
+
+/** Words that introduce a value ("do fri", "for 1h"): coloured as keywords, the rest as the value. */
+const KEYWORDS = new Set(['due', 'by', 'do', 'for', 'every', 'and', '&', ...RANGE_WORDS]);
+
 export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
-  const tokens = tokenize(input);
+  return parseWithMarks(input, ctx).parsed;
+}
+
+/** Parse, and say which characters were read as what (dates, class, space…); the rest is title. */
+export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; marks: Mark[] } {
+  const { tokens, at } = tokenize(input);
+  const marks: Mark[] = [];
+  /** Tokens [from, from + n) were read as `kind`. */
+  const mark = (from: number, n: number, kind: MarkKind) => {
+    for (let k = from; k < from + n && k < tokens.length; k++) {
+      const key = KEYWORDS.has(tokens[k].toLowerCase()) || (kind === 'when' && /^[-–]$/.test(tokens[k]));
+      marks.push({ from: at[k][0], to: at[k][1], kind: key ? 'key' : kind });
+    }
+  };
   const titleParts: string[] = [];
   const out: Parsed = { title: '' };
   let blockTime: string | undefined;
@@ -172,12 +201,14 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       if (d) {
         const tm = readTime(tokens, i + 1 + d.used);
         out.dueAt = tm ? `${d.date}T${tm.time}` : d.date;
+        mark(i, 1 + d.used + (tm?.used ?? 0), 'due');
         i += 1 + d.used + (tm?.used ?? 0);
         continue;
       }
       const tm = readTime(tokens, i + 1);
       if (tm && low === 'due') {
         out.dueAt = `${ctx.today}T${tm.time}`;
+        mark(i, 1 + tm.used, 'due');
         i += 1 + tm.used;
         continue;
       }
@@ -208,6 +239,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
         if (last && last > first) out.doEnd = last;
         const tm = readTime(tokens, j);
         if (tm) blockTime = tm.time;
+        mark(i, j + (tm?.used ?? 0) - i, 'when');
         i = j + (tm?.used ?? 0);
         continue;
       }
@@ -218,6 +250,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       const rep = readRepeat(tokens, i);
       if (rep) {
         out.recurrence = rep.rule;
+        mark(i, rep.used, 'repeat');
         i += rep.used;
         continue;
       }
@@ -228,6 +261,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       const dur = readDuration(tokens[i + 1]);
       if (dur) {
         blockMinutes = dur;
+        mark(i, 2, 'length');
         i += 2;
         continue;
       }
@@ -241,6 +275,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
         if (tm) {
           out.doDate = d.date;
           blockTime = tm.time;
+          mark(i, d.used + tm.used, 'when');
           i += d.used + tm.used;
           continue;
         }
@@ -252,6 +287,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       const dur = readDuration(raw);
       if (dur) {
         blockMinutes = dur;
+        mark(i, 1, 'length');
         i += 1;
         continue;
       }
@@ -262,6 +298,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       const id = matchSpace(raw.slice(1), ctx.spaces);
       if (id) {
         out.spaceId = id;
+        mark(i, 1, 'space');
         i += 1;
         continue;
       }
@@ -272,10 +309,12 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
     if (course && !out.courseId) {
       out.courseId = course.id;
       out.spaceId = course.spaceId;
+      mark(i, 1, 'class');
       i += 1;
       continue;
     }
 
+    if (raw.startsWith(LITERAL)) mark(i, 1, 'quote');
     if (!titleParts.length) firstQuoted = raw.startsWith(LITERAL);
     titleParts.push(raw.startsWith(LITERAL) ? raw.slice(1) : raw);
     i += 1;
@@ -298,7 +337,7 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
   const title = titleParts.join(' ');
   // A title that starts with a quoted phrase stays exactly as typed.
   out.title = firstQuoted ? title : capitalize(title);
-  return out;
+  return { parsed: out, marks };
 }
 
 /**
