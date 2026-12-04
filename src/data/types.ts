@@ -89,6 +89,8 @@ export interface TimeBlock extends Meta {
   taskId: ID;
   start: string;
   end: string;
+  /** When it was ticked off as done (local YYYY-MM-DDTHH:MM). */
+  doneAt?: string;
 }
 
 export interface TimeEntry extends Meta {
@@ -98,6 +100,8 @@ export interface TimeEntry extends Meta {
   source: 'pomodoro' | 'timer' | 'manual';
   /** Set on the entry that finished a full pomodoro work phase. */
   completesPomodoro?: boolean;
+  /** Logged by ticking off this time block (so unticking it removes the entry). */
+  blockId?: ID;
 }
 
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
@@ -124,6 +128,8 @@ export interface Settings extends Meta {
   defaultBlockMinutes: number;
   pomodoro: { work: number; short: number; long: number; longEvery: number; sound: boolean };
   theme: 'system' | 'light' | 'dark';
+  /** Ticking a time block done logs its time as tracked, where no timer did. */
+  logBlockTime: boolean;
   setupDone?: boolean;
   notify?: NotifyPrefs;
 }
@@ -177,6 +183,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, keyof Meta> = {
   defaultBlockMinutes: 60,
   pomodoro: { work: 25, short: 5, long: 15, longEvery: 4, sound: true },
   theme: 'system',
+  logBlockTime: true,
 };
 
 export const EMPTY_FOCUS: FocusTemplate['ranges'] = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };

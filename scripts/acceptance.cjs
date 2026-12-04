@@ -160,6 +160,25 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(await p.locator('.sch-day.ok').count() === 1 && await p.getByRole('button', { name: 'Not done today' }).count() === 1, 'its Schedule shows today ticked, and the task is still open');
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
+  // Hovering a block shows its toolbar; D ticks it off, and its last block asks before finishing.
+  await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
+  await p.getByRole('button', { name: 'Today', exact: true }).first().click();
+  await p.locator('#quick-add').fill('Hover test today 9pm for 30m');
+  await p.keyboard.press('Enter');
+  await p.keyboard.press('Escape'); // leave the box: hover keys don't fire while typing
+  await p.waitForTimeout(300);
+  const hb = p.locator('.cal .item.block', { hasText: 'Hover test' });
+  await hb.hover();
+  await p.waitForTimeout(450);
+  assert(await p.locator('.btools-bar').getByRole('button', { name: 'Done' }).count() === 1, 'hovering a block shows Start, Done, Remove');
+  await p.keyboard.press('d');
+  await p.waitForTimeout(300);
+  assert(await p.locator('.ask', { hasText: 'Finish Hover test?' }).count() === 1, 'ticking a task\'s last block asks before finishing it');
+  await p.getByRole('button', { name: 'Keep open' }).click();
+  await p.waitForTimeout(200);
+  assert(await hb.evaluate((el) => el.classList.contains('bdone')), 'the block shows as done and the task stays open');
+  await p.mouse.move(5, 5);
+
   // Search window: "+" adds a task with suggestions as you type, search finds classes, ">" runs commands.
   await p.keyboard.press('Control+k');
   await p.keyboard.type('+Outline essay wr3');

@@ -1,6 +1,7 @@
 import type { Task } from '../data/types';
 import { courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { askConfirm } from './dialog';
+import { settleBlocks } from '../data/blocks';
 import { startTimer } from '../data/timer';
 import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
 import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/span';
@@ -26,21 +27,27 @@ export async function okToFinish(t: Task): Promise<boolean> {
  * The checkbox. On a multi-day task it means done for that day (`day`, today by default): the
  * task stays open for its other days. On its last day, or with `finish`, it finishes the task.
  */
-export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false }: { day?: string; finish?: boolean } = {}) {
+export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false }: { day?: string; finish?: boolean; asked?: boolean } = {}) {
   if (!finish && t.status === 'open' && isMultiDay(t) && onDoDay(t, day) && day !== t.doEnd) {
     const mark = !t.daysDone?.includes(day);
     setDayDone(t.id, day, mark);
+    if (!mark) return;
+    // Done for the day: blocks under way are ticked, the rest of the day's blocks go.
+    const undoBlocks = settleBlocks(t.id, { day });
     const next = addDays(day, 1);
     const back = next === addDays(ymd(now()), 1) ? 'tomorrow' : dayName(next);
-    if (mark) toast(`Done for ${day === ymd(now()) ? 'today' : dayName(day)}: ${t.title}. Back ${back}.`, () => setDayDone(t.id, day, false));
+    toast(`Done for ${day === ymd(now()) ? 'today' : dayName(day)}: ${t.title}. Back ${back}.`, () => { setDayDone(t.id, day, false); undoBlocks(); });
     return;
   }
   const done = t.status !== 'done';
-  if (done && !(await okToFinish(t))) return;
+  if (done && !asked && !(await okToFinish(t))) return;
+  // Finished early: blocks under way are ticked, blocks still to come go (a repeating task: today's).
+  const undoBlocks = done ? settleBlocks(t.id, isRepeating(t) ? { day: ymd(now()) } : 'task') : () => {};
   const next = setDone(t.id, done);
+  const undo = () => { setDone(t.id, false); undoBlocks(); };
   // A repeating task stays open and moves to its next date.
-  if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, () => setDone(t.id, false));
-  else if (done) toast(`Done: ${t.title}`, () => setDone(t.id, false));
+  if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, undo);
+  else if (done) toast(`Done: ${t.title}`, undo);
 }
 
 interface Props {
@@ -60,7 +67,10 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const myBlocks = [...blocks].sort((a, b) => a.start.localeCompare(b.start));
   // The block to show: on today while a multi-day task is in progress, else on the do day, else the next one.
   const blockDay = onDoDay(task, today) ? today : task.doDate ?? today;
-  const block = myBlocks.find((b) => b.start.slice(0, 10) === blockDay) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
+  // The next block not yet ticked off (on that day, else the next one ahead).
+  const dayBlocks = myBlocks.filter((b) => b.start.slice(0, 10) === blockDay);
+  const ticked = dayBlocks.filter((b) => b.doneAt).length;
+  const block = dayBlocks.find((b) => !b.doneAt) ?? myBlocks.find((b) => b.start.slice(0, 10) > blockDay && !b.doneAt);
   const span = spanDay(task, today);
   const kids = useSubtasks(task.id);
   const kidsDone = kids.filter((k) => k.status === 'done').length;
@@ -108,6 +118,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
           {block && !done && (
             <span className="num">{blockText(block, blockDay)}</span>
           )}
+          {ticked > 0 && dayBlocks.length > 1 && !done && <span className="num" title="Time blocks ticked off">{ticked} of {dayBlocks.length} blocks done</span>}
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
           {kids.length > 0 && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
           {parent && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}

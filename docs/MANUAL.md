@@ -219,7 +219,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Shows your day's hours (8 AM–10 PM by default). It widens automatically if something is scheduled outside them.
 - **Classes** are tinted in their space's colour. **Routines** (like Jumuʿah) have a dashed outline. Other events are plain.
-- **Time blocks** are cards with a green edge on the left and a dot in the task's space colour. The one whose timer is running glows green.
+- **Time blocks** are cards with a green edge on the left and a dot in the task's space colour. The one whose timer is running glows green. A block ticked off is faded and struck through, with a ✓.
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
 - Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** window edits them.
@@ -233,6 +233,14 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
 - **Resize a block** by dragging its bottom edge (changes the end) or its top edge (changes the start). Drag anywhere else on the block to move it.
 - **Click a block** to open its task.
+- **Hover a block** for a moment and a small toolbar appears above it (below it near the top of the view): **Start** (or **Pause** / **Resume** for that task's timer), **Done** (ticks this block off; **Not done** unticks it) and **Remove**. **⋯**, or a right-click on the block, opens a card with the task's class, which day of a multi-day task it is, time tracked in the block, subtasks and due date, plus **Done for today** or **Finish task**, **Move to tomorrow, same time**, **Duplicate block** (right after it) and **Open task**. While hovering a block (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** removes it. Everything has **Undo**.
+
+**Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
+
+- When the last of a task's blocks on a day is ticked: a multi-day task's day is done ("Day 1 of 3 done"); a one-day task, or a multi-day task on its last day, asks whether to **Finish task** or **Keep open** (in case you need to block more time); a repeating task asks whether it's done for today.
+- Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks the blocks already under way that day and removes the ones still to come, which frees the time. **Undo** brings them back.
+- Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
+- With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.
 
 **Zooming.** The Day and Week views and the Routine window fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
 
@@ -376,7 +384,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
 | **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
-| **Calendar** | Day start and end, first day of the week, default block length, and whether Week view shows focus hours (set per device). |
+| **Calendar** | Day start and end, first day of the week, default block length, whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 
@@ -414,6 +422,7 @@ On a laptop, when you're not typing in a box:
 | `+` / `-` | Zoom the calendar in or out |
 | `0` | Fit the calendar to the screen |
 | `space` | Pause or resume the timer |
+| `s` / `d` / `Backspace` | While hovering a time block: start its timer, tick it off, remove it |
 | `Esc` | Close the open task, popup or panel |
 
 In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.

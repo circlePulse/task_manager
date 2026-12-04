@@ -21,6 +21,7 @@ import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
 import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
+import { BlockChecker } from './BlockTools';
 
 function useTheme() {
   const { theme } = useSettings();
@@ -139,6 +140,7 @@ export function App() {
   return (
     <>
       <TimerTicker />
+      <BlockChecker />
       <ReminderTicker />
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}

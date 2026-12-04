@@ -1,0 +1,88 @@
+// What you can do to a time block on the calendar without opening its task: start the timer,
+// tick it off, remove it, move it to tomorrow, duplicate it. Each shows a toast with Undo.
+import { getTimer, moveBlock, newId, setDayDone, store, subtasksOf } from '../data/app';
+import { setBlockDone } from '../data/blocks';
+import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
+import type { TimeBlock } from '../data/types';
+import { addDays, fmtRange, fromMinutes, minutesOf } from '../lib/dates';
+import { dayBlocksDone } from '../lib/blocks';
+import { isRepeating } from '../lib/repeat';
+import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { askConfirm } from './dialog';
+import { toast } from './state';
+import { completeWithUndo } from './TaskCard';
+
+export const blockTime = (b: TimeBlock) => fmtRange(b.start.slice(11, 16), b.end.slice(11, 16));
+
+/** Start the task's timer, or pause / resume it if it's this task's. */
+export function toggleBlockTimer(taskId: string) {
+  const t = getTimer();
+  if (t.mode !== 'idle' && t.taskId === taskId) { if (isRunning(t)) pauseTimer(); else resumeTimer(); }
+  else startTimer(taskId);
+}
+
+/**
+ * Tick a block off. The last of the task's blocks that day rolls up: a multi-day task's day is
+ * done; a repeating task, or the task's last block on its last day, asks before finishing.
+ */
+export async function tickBlock(b: TimeBlock, { log = true } = {}) {
+  const t = store.get('tasks', b.taskId);
+  if (!t) return;
+  const undo = setBlockDone(b.id, true, { log });
+  const day = b.start.slice(0, 10);
+  toast(`Done: ${t.title} ${blockTime(b)}`, undo);
+  if (t.status === 'done' || !dayBlocksDone(store.all('blocks'), t.id, day)) return;
+  if (isMultiDay(t) && onDoDay(t, day) && day !== t.doEnd) {
+    setDayDone(t.id, day, true);
+    const sd = spanDay(t, day)!;
+    toast(`Done: ${t.title}. Day ${sd.n} of ${sd.of} done.`, () => { undo(); setDayDone(t.id, day, false); });
+    return;
+  }
+  const open = subtasksOf(t.id).filter((k) => k.status === 'open').length;
+  const ok = await askConfirm(isRepeating(t)
+    ? { title: `Done with ${t.title} for today?`, body: 'That was its last block today. It moves to its next day.', ok: 'Done for today', cancel: 'Not yet' }
+    : {
+      title: `Finish ${t.title}?`,
+      body: `That was its last block${isMultiDay(t) ? ' on its last day' : ''}. Finish it, or keep it open to block more time.${open ? ` ${open === 1 ? '1 subtask is' : `${open} subtasks are`} still open; finishing ticks ${open === 1 ? 'it' : 'them'} too.` : ''}`,
+      ok: 'Finish task', cancel: 'Keep open',
+    });
+  if (ok) completeWithUndo(store.get('tasks', t.id)!, { finish: true, asked: true });
+}
+
+/** Untick a block (and the day it completed, for a multi-day task). */
+export function untickBlock(b: TimeBlock) {
+  const t = store.get('tasks', b.taskId);
+  const day = b.start.slice(0, 10);
+  const wasDay = !!t?.daysDone?.includes(day);
+  const undo = setBlockDone(b.id, false);
+  if (wasDay && t) setDayDone(t.id, day, false);
+  toast(`Not done: ${t?.title ?? 'block'} ${blockTime(b)}`, () => { undo(); if (wasDay && t) setDayDone(t.id, day, true); });
+}
+
+export function removeBlock(b: TimeBlock) {
+  store.remove('blocks', b.id);
+  toast(`Removed the ${blockTime(b)} block`, () => store.write('blocks', b.id, { deletedAt: undefined }));
+}
+
+/** Same time tomorrow (the task's do day follows if it's the only block). */
+export function blockToTomorrow(b: TimeBlock) {
+  const t = store.get('tasks', b.taskId);
+  const before = { start: b.start, end: b.end, doDate: t?.doDate, doEnd: t?.doEnd };
+  moveBlock(b.id, addDays(b.start.slice(0, 10), 1) + b.start.slice(10), addDays(b.end.slice(0, 10), 1) + b.end.slice(10));
+  toast(`Moved to tomorrow, ${blockTime(b)}`, () => {
+    store.write('blocks', b.id, { start: before.start, end: before.end });
+    if (t) store.write('tasks', t.id, { doDate: before.doDate, doEnd: before.doEnd });
+  });
+}
+
+/** Another block of the same length right after this one. */
+export function duplicateBlock(b: TimeBlock) {
+  const len = minutesOf(b.end) - minutesOf(b.start);
+  const s = minutesOf(b.end), e = Math.min(s + len, 1439);
+  if (e <= s) return;
+  const id = newId();
+  const day = b.start.slice(0, 10);
+  store.write('blocks', id, { taskId: b.taskId, start: `${day}T${fromMinutes(s)}`, end: `${day}T${fromMinutes(e)}` });
+  toast(`Added ${fmtRange(fromMinutes(s), fromMinutes(e))}`, () => store.remove('blocks', id));
+}
+

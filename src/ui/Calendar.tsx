@@ -6,7 +6,9 @@ import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinut
 import { firstBlockOn, unscheduledOn } from '../lib/group';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
-import { Repeat, ic } from './icons';
+import { Check, Repeat, ic } from './icons';
+import { BlockCard, BlockToolbar } from './BlockTools';
+import { removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
@@ -132,6 +134,51 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const resizing = useRef(false);
   // The click that ends a resize, move or drop isn't a click on an empty slot.
   const lastDrag = useRef(0);
+  // Hovering a block: its toolbar shows after a short pause (so passing over the calendar doesn't
+  // flash toolbars), above it, or below it near the top. ⋯ or a right-click opens its card.
+  const [tools, setTools] = useState<{ id: string; below: boolean } | null>(null);
+  const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
+  const hovered = useRef<string | null>(null);
+  const cardOpen = useRef(false);
+  cardOpen.current = !!card;
+  const showT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const hideT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const enterBlock = (id: string, el: HTMLElement) => {
+    hovered.current = id;
+    clearTimeout(hideT.current);
+    clearTimeout(showT.current);
+    if (tools?.id === id) return;
+    showT.current = setTimeout(() => {
+      if (cardOpen.current || drag.blockId || drag.taskId || resizing.current || hovered.current !== id) return;
+      let top = 0;
+      for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { top = p.getBoundingClientRect().top; break; }
+      setTools({ id, below: el.getBoundingClientRect().top - 40 < top });
+    }, 250);
+  };
+  const leaveBlock = () => {
+    hovered.current = null;
+    clearTimeout(showT.current);
+    clearTimeout(hideT.current);
+    hideT.current = setTimeout(() => setTools(null), 180);
+  };
+  const keepTools = () => clearTimeout(hideT.current);
+  useEffect(() => () => { clearTimeout(showT.current); clearTimeout(hideT.current); }, []);
+  // While hovering a block: S starts its timer, D ticks it off, Backspace removes it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const id = hovered.current;
+      if (!id || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.scrim')) return;
+      const b = store.get('blocks', id);
+      if (!b) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') { e.preventDefault(); toggleBlockTimer(b.taskId); }
+      else if (k === 'd') { e.preventDefault(); if (b.doneAt) untickBlock(b); else tickBlock(b); }
+      else if (k === 'backspace' || k === 'delete') { e.preventDefault(); hovered.current = null; setTools(null); removeBlock(b); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const spaceOf = (spaceId?: string) => (spaceId ? store.get('spaces', spaceId) : undefined);
   const items: { item: Item; s: number; e: number }[] = [];
@@ -189,6 +236,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     ev.stopPropagation();
     ev.preventDefault();
     resizing.current = true;
+    setTools(null);
     const s0 = minutesOf(b.start), e0 = minutesOf(b.end);
     const at = (y: number) => (edge === 'end' ? { s: s0, e: Math.max(s0 + SNAP, minAt(y)) } : { s: Math.min(e0 - SNAP, minAt(y)), e: e0 });
     const move = (e: PointerEvent) => setResize({ id: b.id, ...at(e.clientY) });
@@ -285,9 +333,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const live = timer.mode !== 'idle' && timer.taskId === t.id && date === todayStr;
         const time = fmtRange(fromMinutes(s), fromMinutes(e));
         return (
-          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
+          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
+            data-block-id={b.id}
             draggable={!coarse && onEdge !== b.id}
+            onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
+            onMouseLeave={leaveBlock}
+            onContextMenu={(ev) => { if (coarse) return; ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); }}
             onDragStart={(ev) => {
+              setTools(null);
               if (resizing.current) { ev.preventDefault(); return; }
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
@@ -295,7 +348,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             }}
             onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
-            <b dir="auto"><i className="dot" style={sc(space?.color)} />{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+            <b dir="auto">{b.doneAt ? <Check {...ic} size={11} className="bdone-ck" /> : <i className="dot" style={sc(space?.color)} />}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
             {!coarse && (['start', 'end'] as const).map((edge) => (
@@ -306,6 +359,20 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           </div>
         );
       })}
+      {tools && !card && (() => {
+        const p = placed.find((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
+        const b = p && p.item.kind === 'block' ? p.item.block : undefined;
+        if (!p || !b) return null;
+        const inset = compact ? 2 : 14;
+        const pos = posStyle(p.s, p.e);
+        const style: CSSProperties = {
+          top: tools.below ? (pos.top as number) + (pos.height as number) + 4 : (pos.top as number) - 34,
+          left: `calc(${inset}px + (100% - ${inset * 2}px) * ${p.lane / p.lanes})`, width: `calc((100% - ${inset * 2}px) / ${p.lanes} - 2px)`,
+        };
+        return <BlockToolbar b={b} compact={!!compact} style={style} onEnter={keepTools} onLeave={leaveBlock}
+          onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
+      })()}
+      {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
       {create !== null && (
         <QuickCreate date={date} start={create} frame={frame} compact={compact} onClose={() => setCreate(null)} />
       )}

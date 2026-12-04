@@ -313,6 +313,8 @@ export function CalendarSection() {
       </div>
       <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={showFocus} onChange={(e) => setUI({ showFocus: e.target.checked })} /> Show focus hours in Week view</label>
       <p className="hint">Day view always shows them. This choice is for this device.</p>
+      <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={s.logBlockTime} onChange={(e) => saveSettings({ logBlockTime: e.target.checked })} /> Ticking a time block done logs its time</label>
+      <p className="hint">The part of the block that's passed and no timer tracked counts as tracked time on the task. Unticking it takes the time back off.</p>
     </>
   );
 }

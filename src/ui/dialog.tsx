@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useDialogFocus } from './common';
 
-interface ConfirmReq { kind: 'confirm'; title: string; body?: string; ok: string; danger?: boolean; resolve: (v: boolean) => void }
+interface ConfirmReq { kind: 'confirm'; title: string; body?: string; ok: string; cancel?: string; danger?: boolean; resolve: (v: boolean) => void }
 interface TextReq { kind: 'text'; title: string; label: string; initial?: string; placeholder?: string; ok: string; resolve: (v: string | null) => void }
 type Req = ConfirmReq | TextReq;
 
@@ -11,8 +11,11 @@ let current: Req | null = null;
 const subs = new Set<() => void>();
 const set = (r: Req | null) => { current = r; subs.forEach((f) => f()); };
 
+/** Is a question showing? (Don't ask another on top of it.) */
+export const asking = () => current !== null;
+
 /** Ask a yes/no question. Resolves true when confirmed. */
-export function askConfirm(o: { title: string; body?: string; ok?: string; danger?: boolean }): Promise<boolean> {
+export function askConfirm(o: { title: string; body?: string; ok?: string; cancel?: string; danger?: boolean }): Promise<boolean> {
   current?.kind === 'confirm' ? current.resolve(false) : current?.resolve(null);
   return new Promise((resolve) => set({ kind: 'confirm', ok: 'OK', ...o, resolve }));
 }
@@ -52,7 +55,7 @@ function AskDialog({ req }: { req: Req }) {
           </label>
         )}
         <div className="ask-actions">
-          <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
+          <button type="button" className="btn" onClick={() => finish(false)}>{req.kind === 'confirm' && req.cancel ? req.cancel : 'Cancel'}</button>
           <button type="submit" className={`btn ${req.kind === 'confirm' && req.danger ? 'danger-solid' : 'primary'}`} autoFocus={req.kind === 'confirm' && !req.danger}
             disabled={req.kind === 'text' && !text.trim()}>{req.ok}</button>
         </div>

@@ -1189,3 +1189,26 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .task-window.full { width: min(1080px, 100%); height: calc(95vh - 16px); max-height: none; }
 .task-window > .drawer { flex: 1; min-width: 0; border: 0; --dpx: 28px; }
 .task-window.full > .drawer { --dpx: max(28px, calc(50% - 380px)); }
+
+/* Time blocks: ticked off, the hover toolbar and the detail card (ui/BlockTools.tsx). */
+.item.block.bdone { opacity: .55; }
+.item.block.bdone b { text-decoration: line-through; }
+.item.block .bdone-ck { color: var(--accent-ink); margin-right: 4px; vertical-align: -1px; flex: none; }
+.btools { position: absolute; z-index: 25; display: flex; justify-content: flex-end; pointer-events: none; }
+.btools-bar { pointer-events: auto; display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; background: var(--card); border: 1px solid var(--line-strong); box-shadow: var(--shadow-window); white-space: nowrap; }
+.btools-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
+.btools-bar button:hover { background: var(--raised); }
+.btools-bar button.go { color: var(--accent-ink); }
+.btools-bar .sep { width: 1px; align-self: stretch; margin: 3px 2px; background: var(--line); }
+.bcard { position: fixed; z-index: 70; width: 260px; background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow-window); padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.bcard-h { display: flex; align-items: center; gap: 7px; } .bcard-h b { font-weight: 600; flex: 1; min-width: 0; }
+.bcard-done { font-size: 11.5px; color: var(--accent-ink); display: inline-flex; gap: 3px; align-items: center; }
+.bcard-m { font-size: 12px; color: var(--muted); }
+.bcard-acts { display: flex; gap: 6px; margin-top: 2px; }
+.bcard-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); padding-top: 4px; }
+.bcard-list button { display: flex; align-items: center; gap: 8px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12.5px; padding: 5px 4px; border-radius: 5px; text-align: start; cursor: pointer; }
+.bcard-list button:hover { background: var(--raised); }
+.bcard-list small { margin-left: auto; color: var(--faint); font-size: 11px; }
+.bcard-list kbd, .bcard-keys kbd { margin-left: auto; font: 500 10px var(--mono); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; color: var(--muted); }
+.bcard-keys { margin: 0; font-size: 11px; color: var(--faint); border-top: 1px solid var(--line); padding-top: 6px; }
+.bcard-keys kbd { margin: 0; }
