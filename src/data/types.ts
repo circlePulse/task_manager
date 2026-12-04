@@ -1,3 +1,5 @@
+import type { NotifyPrefs } from '../lib/reminders';
+
 export type ID = string;
 
 /** Fields every synced record carries. */
@@ -94,6 +96,7 @@ export interface Settings extends Meta {
   pomodoro: { work: number; short: number; long: number; longEvery: number; sound: boolean };
   theme: 'system' | 'light' | 'dark';
   setupDone?: boolean;
+  notify?: NotifyPrefs;
 }
 
 /** Shared timer state, so a timer started on one device shows on the other. */

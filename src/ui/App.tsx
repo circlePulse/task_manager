@@ -15,7 +15,7 @@ import { SignInForm } from './SignIn';
 import { SidePanel } from './SidePanel';
 import { getUI, setUI, useUI } from './state';
 import { TaskRail } from './TaskRail';
-import { TimerTicker } from './Timer';
+import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { CalendarDays, Columns3, Repeat, ClipboardCheck, CircleHelp, Settings as SettingsIcon, ic } from './icons';
 import { setZoom } from './zoom';
@@ -165,6 +165,7 @@ export function App() {
   return (
     <>
       <TimerTicker />
+      <ReminderTicker />
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
       <Suspense fallback={null}><SettingsModal /></Suspense>

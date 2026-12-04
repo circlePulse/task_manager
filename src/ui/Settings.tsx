@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useOverrides, useSettings, useStore } from '../data/app';
+import { disablePush, enablePush, notifyPrefs, permission, pushOnHere, pushSupported, show } from '../data/notify';
+import type { NotifyPrefs } from '../lib/reminders';
 import type { CalEvent, Course, Space } from '../data/types';
 import { WEEKDAY_SHORT, addDays, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
@@ -465,7 +467,6 @@ export function TimerSection() {
   const s = useSettings();
   const p = s.pomodoro;
   const set = (patch: Partial<typeof p>) => saveSettings({ pomodoro: { ...p, ...patch } });
-  const [perm, setPerm] = useState(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   return (
     <>
       <h2>Timer</h2>
@@ -477,8 +478,60 @@ export function TimerSection() {
         <Num label="Rounds before a long break" value={p.longEvery} max={12} onChange={(n) => set({ longEvery: n })} />
       </div>
       <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={p.sound} onChange={(e) => set({ sound: e.target.checked })} /> Play a sound when a phase ends</label>
-      {perm === 'default' && <button className="btn" style={{ marginTop: 10 }} onClick={() => Notification.requestPermission().then(setPerm)}>Notify me when a timer ends</button>}
-      {perm === 'granted' && <p className="muted">Notifications are on for when the app is in the background.</p>}
+      <p className="hint">A notification when a phase ends: turn it on under Notifications.</p>
+    </>
+  );
+}
+
+export function NotificationsSection() {
+  const s = useSettings();
+  const n = notifyPrefs(s);
+  const set = (patch: Partial<NotifyPrefs>) => saveSettings({ notify: { ...n, ...patch } });
+  const [perm, setPerm] = useState(permission());
+  const [push, setPush] = useState(pushOnHere());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const standalone = typeof matchMedia !== 'undefined' && matchMedia('(display-mode: standalone)').matches;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const togglePush = async () => {
+    setBusy(true); setErr('');
+    try {
+      if (push) { await disablePush(); setPush(false); } else { await enablePush(); setPush(true); }
+    } catch (e) { setErr((e as Error).message); }
+    setPerm(permission());
+    setBusy(false);
+  };
+  return (
+    <>
+      <h2>Notifications</h2>
+      <p className="lead">Reminders for focus hours, time blocks, what's due tomorrow, and the timer.</p>
+      <div className="subcard">
+        {perm === 'unsupported' && <p className="muted">{ios && !standalone ? 'On iPhone and iPad, notifications work once Planner is on your Home Screen: Share → Add to Home Screen, then open it from there.' : "This browser can't show notifications."}</p>}
+        {perm === 'denied' && <p className="muted">Notifications are blocked for this site. Allow them in your browser's site settings (or System Settings → Notifications), then come back.</p>}
+        {perm === 'default' && <><p className="muted" style={{ marginTop: 0 }}>Planner can remind you while it's open in a tab or window.</p><button className="btn primary" onClick={() => void Notification.requestPermission().then(setPerm)}>Turn on notifications</button></>}
+        {perm === 'granted' && <p className="muted" style={{ marginTop: 0 }}>{push ? 'On, including when Planner is closed. This device gets them from the server.' : 'On while Planner is open on this device.'}</p>}
+        {perm !== 'unsupported' && perm !== 'denied' && (pushSupported() ? (
+          <div className="row" style={{ marginTop: 10 }}>
+            <button className="btn" disabled={busy} onClick={() => void togglePush()}>{push ? 'Stop reminders when closed' : 'Also remind me when Planner is closed'}</button>
+            {perm === 'granted' && <button className="btn" onClick={() => void show({ key: `test:${Date.now()}`, title: 'Planner', body: 'Notifications work on this device.' })}>Send a test</button>}
+          </div>
+        ) : (
+          <p className="hint">{import.meta.env.VITE_VAPID_PUBLIC_KEY ? 'Sign in to get reminders when Planner is closed.' : "Reminders when Planner is closed need the push setup on the server (docs/NOTIFICATIONS.md). Until then, they come while it's open."}</p>
+        ))}
+        {err && <p className="error">{err}</p>}
+      </div>
+      <h3>Remind me about</h3>
+      <label className="row"><input type="checkbox" checked={n.focus} onChange={(e) => set({ focus: e.target.checked })} /> Focus hours starting</label>
+      <label className="row"><input type="checkbox" checked={n.blocks} onChange={(e) => set({ blocks: e.target.checked })} /> Time blocks starting</label>
+      <label className="row"><input type="checkbox" checked={n.due} onChange={(e) => set({ due: e.target.checked })} /> What's due tomorrow, each evening at
+        <input className="input" type="time" style={{ width: 120 }} value={n.dueAt} disabled={!n.due} onChange={(e) => e.target.value && set({ dueAt: e.target.value })} />
+      </label>
+      <label className="field" style={{ maxWidth: 260, marginTop: 12 }}><span>How early</span>
+        <select className="input" value={n.lead} onChange={(e) => set({ lead: +e.target.value })}>
+          {[0, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m ? `${m} minutes before` : 'When they start'}</option>)}
+        </select>
+      </label>
+      <p className="hint">Pomodoro phases ending are announced too, when the app is in the background or closed. These choices sync to all your devices; whether a device shows notifications is set on each one.</p>
     </>
   );
 }
@@ -582,7 +635,7 @@ export function AccountSection() {
 
 const SECTIONS = [
   ['spaces', 'Spaces'], ['classes', 'Classes'], ['events', 'Events'], ['focus', 'Focus hours'],
-  ['timer', 'Timer'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
+  ['timer', 'Timer'], ['notifications', 'Notifications'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
 ] as const;
 
 export function SettingsModal() {
@@ -620,6 +673,7 @@ function SettingsModalBody() {
           {section === 'events' && <EventsSection focusEvent={focusEvent} skipDate={skipDate} />}
           {section === 'focus' && <FocusSection />}
           {section === 'timer' && <TimerSection />}
+          {section === 'notifications' && <NotificationsSection />}
           {section === 'calendar' && <CalendarSection />}
           {section === 'appearance' && <AppearanceSection />}
           {section === 'account' && <AccountSection />}

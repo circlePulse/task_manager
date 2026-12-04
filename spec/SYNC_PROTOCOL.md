@@ -63,7 +63,7 @@ The TypeScript types in `src/data/types.ts` are the source of truth. Dates are l
 | `entries` | `taskId?`, `start`, `end?` (missing: running), `source` (`pomodoro` \| `timer` \| `manual`), `completesPomodoro?` |
 | `focus` | singleton: `ranges` = `{ "0": [{ "start": "HH:MM", "end": "HH:MM" }], … "6": […] }`, 0 = Sunday |
 | `overrides` | `label`, `from`, `to` (inclusive dates), `ranges` (as `focus`). On those dates they replace `focus`; the latest-starting, then shortest, wins. |
-| `settings` | singleton: `dayStart`, `dayEnd`, `weekStart` (0 \| 1), `defaultBlockMinutes`, `pomodoro` `{ work, short, long, longEvery, sound }`, `theme`, `setupDone?`. Clients write only fields the user changed, never defaults. |
+| `settings` | singleton: `dayStart`, `dayEnd`, `weekStart` (0 \| 1), `defaultBlockMinutes`, `pomodoro` `{ work, short, long, longEvery, sound }`, `theme`, `setupDone?`, `notify?` `{ focus, blocks, due, dueAt (HH:MM), lead (minutes) }` (reminder choices, read by the server's `notify` function; the reminder rules are `src/lib/reminders.ts`). Clients write only fields the user changed, never defaults. |
 | `timer` | singleton: `mode` (`idle` \| `pomodoro` \| `stopwatch`), `taskId?`, `phase?` (`work` \| `short` \| `long`), `round?`, `phaseStartedAt?` (UTC instant), `pausedAt?`, `elapsedBeforeMs?`, `entryId?` |
 | `attachments` | `taskId`, `name`, `size`, `mime`, `path`: a Supabase Storage path in the private `attachments` bucket, `<user id>/<attachment id>/<file name>`, or `local/<id>` for a file kept on one device only |
 

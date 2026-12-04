@@ -14,12 +14,13 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 6. [The calendar](#the-calendar)
 7. [Routine view and focus hours](#routine-view-and-focus-hours)
 8. [Timer and time tracking](#timer-and-time-tracking)
-9. [End-of-day review and stats](#end-of-day-review-and-stats)
-10. [On your phone](#on-your-phone)
-11. [Sync, offline and your data](#sync-offline-and-your-data)
-12. [Settings](#settings)
-13. [Keyboard shortcuts](#keyboard-shortcuts)
-14. [Troubleshooting](#troubleshooting)
+9. [Notifications](#notifications)
+10. [End-of-day review and stats](#end-of-day-review-and-stats)
+11. [On your phone](#on-your-phone)
+12. [Sync, offline and your data](#sync-offline-and-your-data)
+13. [Settings](#settings)
+14. [Keyboard shortcuts](#keyboard-shortcuts)
+15. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -239,6 +240,27 @@ The timer syncs: start it on your laptop and it's running on your phone.
 
 ---
 
+## Notifications
+
+Planner can remind you about:
+
+- **Focus hours starting**, a few minutes before (5 to start; choose 0 to 30).
+- **Time blocks starting**, with the same warning. Tap the notification to open the task.
+- **What's due tomorrow**, as one summary each evening (8 PM to start).
+- **The pomodoro timer** finishing a work phase or a break.
+
+**Turn them on** in **Settings → Notifications** with **Turn on notifications**, then allow them when the browser asks. What you're reminded about syncs to all your devices; whether a device shows notifications is set on each one.
+
+**While Planner is open** (a tab or window, even in the background), the app sends the reminders itself.
+
+**When Planner is closed**, reminders come from the server. Press **Also remind me when Planner is closed** on each device that should get them, and **Send a test** to check. This needs you to be signed in, and the server side set up once (see `docs/NOTIFICATIONS.md`).
+
+- **iPhone and iPad:** notifications only work in the Home Screen app (iOS 16.4 or later), not in a Safari tab. Add Planner to the Home Screen, open it from there, then turn them on.
+- **Mac:** allow notifications for your browser in System Settings → Notifications.
+- **Travelling:** each device's reminders follow its own time zone; opening the app updates it.
+
+---
+
 ## End-of-day review and stats
 
 **Today so far** (side panel on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space), and **Last 8 weeks** shows the weekly totals.
@@ -292,7 +314,8 @@ Open with the gear at the bottom of the icon bar on the left (on a phone, the ge
 | **Classes** | Add classes with an alias, space and term dates; add meeting times (days, start, end, location). Changing a term updates its meetings. **Import from a calendar file…** reads a .ics schedule (from your university portal or a calendar app): a lecture, lab and discussion of one course become one class with all its meeting times. **Start a new term…** sets the new term's dates on the classes you tick as continuing (their meetings move too) and moves the rest to **Past classes**: they stop meeting, drop out of quick add and the class picker, and their tasks keep them. **Bring back** restores one. |
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
 | **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
-| **Timer** | Pomodoro lengths, rounds before a long break, sound, and background notifications. |
+| **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
+| **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
 | **Calendar** | Day start and end, first day of the week, default block length. |
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
@@ -327,6 +350,7 @@ In the quick-add box, **Enter** adds the task and **Esc** clears it. In task not
 - **A new version is out.** A notice offers **Reload**; or close the app and open it again.
 - **The app shows "Something went wrong".** Choose **Reload**. **Download a backup** on that screen saves your data first if you're worried.
 - **Change your password** in Settings → Account. **Forgot it?** Set a new one for your user in the Supabase dashboard under Authentication → Users.
+- **No notifications.** Check Settings → Notifications on that device: it says whether they're on, blocked, or only while the app is open. On iPhone, they only work from the Home Screen app. Focus modes (Do Not Disturb) can hide them.
 - **A file won't open on my other device.** It was attached while signed out; open the app signed in on the device that added it, and it uploads.
 
 ---

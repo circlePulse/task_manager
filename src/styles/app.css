@@ -698,3 +698,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .modal .content { padding-right: 16px; }
   .modal-close { top: 8px; right: 8px; }
 }
+
+/* Notifications settings */
+.modal h3 { margin: 22px 0 8px; font-size: var(--text-md); font-weight: 600; }
+.modal .content > label.row { margin: 6px 0; flex-wrap: wrap; }
+.error { color: var(--due, #e5484d); font-size: var(--text-sm); margin: 8px 0 0; }

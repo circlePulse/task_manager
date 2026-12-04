@@ -1,0 +1,124 @@
+// Notifications: reminders while the app is open (checked here), and push subscriptions so the
+// Supabase "notify" function can send the same reminders when it's closed.
+import { DEFAULT_NOTIFY, dueReminders, type NotifyPrefs, type Reminder, type ReminderData } from '../lib/reminders';
+import { ymd } from '../lib/dates';
+import { getFocus, getSettings, getTimer, now, store } from './app';
+import { currentUserId } from './auth';
+import { supabase } from './supabase';
+
+export const VAPID_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
+const PUSH_FLAG = 'planner:push';
+const SENT_KEY = 'planner:notified';
+
+export const notifyPrefs = (s = getSettings()): NotifyPrefs => ({ ...DEFAULT_NOTIFY, ...s.notify });
+export const notificationsSupported = () => typeof Notification !== 'undefined';
+export const permission = (): NotificationPermission | 'unsupported' => (notificationsSupported() ? Notification.permission : 'unsupported');
+export const pushSupported = () => !!VAPID_KEY && !!supabase && 'serviceWorker' in navigator && 'PushManager' in window;
+
+function readFlag(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
+function writeFlag(key: string, v: string | null) { try { if (v === null) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch { /* private mode */ } }
+/** This device gets push notifications, so the server sends the reminders instead of the app. */
+export const pushOnHere = () => readFlag(PUSH_FLAG) === '1';
+
+export function reminderData(): ReminderData {
+  const s = getSettings();
+  return {
+    tasks: store.all('tasks'),
+    blocks: store.all('blocks'),
+    focus: getFocus(),
+    overrides: store.all('overrides'),
+    timer: getTimer(),
+    pomodoro: s.pomodoro,
+    notify: notifyPrefs(s),
+  };
+}
+
+export async function show(r: Reminder) {
+  if (permission() !== 'granted') return;
+  const opts: NotificationOptions = { body: r.body, tag: r.key, icon: '/icon-192.png', data: { url: r.url ?? '/' } };
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+  if (reg) return reg.showNotification(r.title, opts);
+  const n = new Notification(r.title, opts);
+  n.onclick = () => { window.focus(); if (r.url) openUrl(r.url); n.close(); };
+}
+
+/** Open what a notification points at (a task, for now). */
+export function openUrl(url: string, open: (taskId: string) => void = openHandler) {
+  const id = new URL(url, location.origin).searchParams.get('task');
+  if (id && store.get('tasks', id)) open(id);
+}
+let openHandler: (taskId: string) => void = () => {};
+export const onOpenTask = (f: (taskId: string) => void) => { openHandler = f; };
+
+function sentKeys(): Record<string, number> {
+  try { return JSON.parse(readFlag(SENT_KEY) ?? '{}'); } catch { return {}; }
+}
+
+let last: { date: string; minutes: number } | undefined;
+/** Fire reminders due since the last check. Called every 20 seconds while the app is open. */
+export function checkReminders() {
+  const at = now();
+  const date = ymd(at);
+  const minutes = at.getHours() * 60 + at.getMinutes();
+  // Cover the minutes since the last check (a throttled background tab), but never more than 10.
+  const from = last && last.date === date && last.minutes <= minutes && minutes - last.minutes <= 10 ? last.minutes : minutes;
+  last = { date, minutes: minutes + 1 };
+  if (permission() !== 'granted' || pushOnHere()) return;
+  const data = reminderData();
+  data.timer = undefined; // the timer announces its own phase changes while the app is open
+  const due = dueReminders(data, date, from, at.getTime(), minutes + 1 - from);
+  if (!due.length) return;
+  const sent = sentKeys();
+  const cutoff = Date.now() - 2 * 86400000;
+  for (const k of Object.keys(sent)) if (sent[k] < cutoff) delete sent[k];
+  for (const r of due) {
+    if (sent[r.key]) continue;
+    sent[r.key] = Date.now();
+    void show(r);
+  }
+  writeFlag(SENT_KEY, JSON.stringify(sent));
+}
+
+// ---------- push ----------
+
+function keyBytes(b64: string) {
+  const s = atob((b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+async function saveSubscription(sub: PushSubscription) {
+  const j = sub.toJSON();
+  const { error } = await supabase!.from('push_subscriptions').upsert({
+    endpoint: sub.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, user_agent: navigator.userAgent.slice(0, 200),
+  }, { onConflict: 'endpoint' });
+  if (error) throw new Error(error.message);
+}
+
+export async function enablePush() {
+  if (!pushSupported()) throw new Error('Push notifications aren’t set up for this app yet.');
+  if (!currentUserId()) throw new Error('Sign in first: reminders are sent from your account.');
+  if (permission() !== 'granted' && (await Notification.requestPermission()) !== 'granted') throw new Error('Notifications are blocked for this site. Allow them in your browser or system settings.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_KEY!) }));
+  await saveSubscription(sub);
+  writeFlag(PUSH_FLAG, '1');
+}
+
+export async function disablePush() {
+  writeFlag(PUSH_FLAG, null);
+  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub) return;
+  if (supabase) await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+  await sub.unsubscribe();
+}
+
+/** On launch: keep the server's copy current (time zone after travel), or notice a lost subscription. */
+export async function refreshPush() {
+  if (!pushOnHere() || !pushSupported() || !currentUserId()) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub || permission() !== 'granted') { writeFlag(PUSH_FLAG, null); return; }
+  await saveSubscription(sub).catch(() => {});
+}

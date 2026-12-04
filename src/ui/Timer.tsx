@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { getTimer, now, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { getTimer, now, store, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { checkReminders, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, stopTimer } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
@@ -29,12 +30,16 @@ export function TimerTicker() {
     if (t.mode !== 'pomodoro' || !isRunning(t)) return;
     const tick = () => {
       // Catch up every phase that has already run out (say, after the app was closed for hours).
+      const before = getTimer();
       let ended: ReturnType<typeof advanceTimer> = null;
       for (let i = 0; i < 4; i++) { const e = advanceTimer(); if (!e) break; ended = e; }
       if (ended) {
         chime();
-        if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-          new Notification(ended === 'work' ? 'Pomodoro done. Take a break.' : 'Break over. Ready for the next round?');
+        // Same tag as the push from the server, so a device that gets both shows one.
+        if (document.hidden) {
+          void show(ended === 'work'
+            ? { key: `timer:${before.phaseStartedAt}`, title: 'Pomodoro done. Take a break.', body: (before.taskId && store.get('tasks', before.taskId)?.title) || 'Nice work.' }
+            : { key: `timer:${before.phaseStartedAt}`, title: 'Break over', body: 'Ready for the next round?' });
         }
       }
     };
@@ -42,6 +47,22 @@ export function TimerTicker() {
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [t]);
+  return null;
+}
+
+/** Reminders while the app is open, and opening a task from a notification. */
+export function ReminderTicker() {
+  useEffect(() => {
+    onOpenTask((id) => setUI({ openTask: id }));
+    const q = new URLSearchParams(location.search).get('task');
+    if (q) { openUrl(location.href); history.replaceState(null, '', location.pathname); }
+    const onMessage = (e: MessageEvent) => { if (e.data?.type === 'open') openUrl(e.data.url); };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    void refreshPush();
+    checkReminders();
+    const id = setInterval(checkReminders, 20000);
+    return () => { clearInterval(id); navigator.serviceWorker?.removeEventListener('message', onMessage); };
+  }, []);
   return null;
 }
 

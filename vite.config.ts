@@ -37,6 +37,8 @@ export default defineConfig(({ command, mode }) => {
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        // Push notifications and taps on them (public/push-handler.js).
+        importScripts: ['push-handler.js'],
       },
     }),
   ],
