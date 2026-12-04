@@ -4,7 +4,7 @@ import type { CalEvent, Course, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { cloudConfigured } from '../data/supabase';
-import { googleEnabled, sendMagicLink, signInWithGoogle, signOut, useSession, verifyCode } from '../data/auth';
+import { googleEnabled, sendMagicLink, signInWithGoogle, signInWithPassword, signOut, useSession, verifyCode } from '../data/auth';
 import { sc, shortSpace } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
@@ -338,7 +338,9 @@ export function AppearanceSection() {
 // ---------- account ----------
 
 export function SignInForm() {
+  const [mode, setMode] = useState<'password' | 'code'>('password');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -347,6 +349,20 @@ export function SignInForm() {
     setErr(''); setBusy(true);
     p.then(() => after?.(), (x) => setErr(x.message)).finally(() => setBusy(false));
   };
+  if (mode === 'password') {
+    return (
+      <>
+        <form style={{ display: 'grid', gap: 10 }} onSubmit={(e) => { e.preventDefault(); run(signInWithPassword(email, password)); }}>
+          <input className="input" type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
+          <input className="input" type="password" autoComplete="current-password" required placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" />
+          <button className="btn primary" disabled={busy}>Sign in</button>
+        </form>
+        <button className="btn ghost small" style={{ paddingLeft: 0, marginTop: 6 }} onClick={() => { setErr(''); setMode('code'); }}>Email me a code instead</button>
+        {googleEnabled && <button className="btn" style={{ marginTop: 10 }} onClick={() => signInWithGoogle().catch((x) => setErr(x.message))}>Continue with Google</button>}
+        {err && <p className="due">{err}</p>}
+      </>
+    );
+  }
   if (sent) {
     return (
       <>
@@ -368,7 +384,7 @@ export function SignInForm() {
         <input className="input" style={{ flex: 1, minWidth: 200 }} type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
         <button className="btn primary" disabled={busy}>Email me a code</button>
       </form>
-      {googleEnabled && <button className="btn" style={{ marginTop: 10 }} onClick={() => signInWithGoogle().catch((x) => setErr(x.message))}>Continue with Google</button>}
+      <button className="btn ghost small" style={{ paddingLeft: 0, marginTop: 6 }} onClick={() => { setErr(''); setMode('password'); }}>Use a password instead</button>
       {err && <p className="due">{err}</p>}
     </>
   );

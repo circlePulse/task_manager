@@ -59,6 +59,13 @@ export async function verifyCode(email: string, code: string) {
   if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code didn't work or has expired. Check it, or send a new one." : error.message);
 }
 
+/** Email and password: the account is created once in the Supabase dashboard, so no emails are needed. */
+export async function signInWithPassword(email: string, password: string) {
+  if (!supabase) throw new Error('Sync is not set up');
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(/invalid login/i.test(error.message) ? 'That email and password don\'t match an account.' : error.message);
+}
+
 /** Google sign-in needs a Google OAuth client set up in Supabase, so it is off unless enabled. */
 export const googleEnabled = import.meta.env.VITE_GOOGLE_SIGNIN === '1';
 
