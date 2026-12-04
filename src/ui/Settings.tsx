@@ -4,7 +4,7 @@ import type { CalEvent, Course, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { cloudConfigured } from '../data/supabase';
-import { sendMagicLink, signInWithGoogle, signOut, useSession } from '../data/auth';
+import { googleEnabled, sendMagicLink, signInWithGoogle, signOut, useSession, verifyCode } from '../data/auth';
 import { sc, shortSpace } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
@@ -340,15 +340,35 @@ export function AppearanceSection() {
 export function SignInForm() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  if (sent) return <p>Check <b>{email}</b> for a sign-in link. Open it on this device.</p>;
+  const run = (p: Promise<unknown>, after?: () => void) => {
+    setErr(''); setBusy(true);
+    p.then(() => after?.(), (x) => setErr(x.message)).finally(() => setBusy(false));
+  };
+  if (sent) {
+    return (
+      <>
+        <p>We emailed <b>{email}</b>. Type the 6-digit code here, or open the link on this device.</p>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); run(verifyCode(email, code)); }}>
+          <input className="input" style={{ width: 150, letterSpacing: 4, fontVariantNumeric: 'tabular-nums' }} inputMode="numeric" autoComplete="one-time-code"
+            pattern="[0-9 ]{6,8}" maxLength={8} required autoFocus placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Sign-in code" />
+          <button className="btn primary" disabled={busy}>Sign in</button>
+          <button type="button" className="btn ghost" onClick={() => { setSent(false); setCode(''); }}>Use a different email</button>
+        </form>
+        <button className="btn ghost small" style={{ paddingLeft: 0 }} disabled={busy} onClick={() => run(sendMagicLink(email))}>Send a new code</button>
+        {err && <p className="due">{err}</p>}
+      </>
+    );
+  }
   return (
     <>
-      <form className="row" onSubmit={(e) => { e.preventDefault(); setErr(''); sendMagicLink(email).then(() => setSent(true), (x) => setErr(x.message)); }}>
-        <input className="input" style={{ flex: 1, minWidth: 200 }} type="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-        <button className="btn primary">Email me a link</button>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); run(sendMagicLink(email), () => setSent(true)); }}>
+        <input className="input" style={{ flex: 1, minWidth: 200 }} type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
+        <button className="btn primary" disabled={busy}>Email me a code</button>
       </form>
-      <button className="btn" style={{ marginTop: 10 }} onClick={() => signInWithGoogle().catch((x) => setErr(x.message))}>Continue with Google</button>
+      {googleEnabled && <button className="btn" style={{ marginTop: 10 }} onClick={() => signInWithGoogle().catch((x) => setErr(x.message))}>Continue with Google</button>}
       {err && <p className="due">{err}</p>}
     </>
   );

@@ -27,8 +27,17 @@ Without configuration the app runs in **local-only mode**: everything is stored 
 
 1. Create a Supabase project.
 2. Run [`supabase/migrations/0001_records.sql`](supabase/migrations/0001_records.sql) in the SQL editor (or `supabase db push`). It creates the `records` table, row-level security, the `push_records` merge function, realtime, and the private `attachments` storage bucket.
-3. In Authentication → URL configuration, add your app's URL as a redirect URL. Enable the Email provider (magic links) and, if you want it, Google.
-4. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+3. In Authentication → URL Configuration, set the Site URL to your app's address and add it under Redirect URLs.
+4. In Authentication → Emails → Magic Link, add the code to the template so the email carries both a link and a code, for example:
+
+   ```html
+   <h2>Sign in to Planner</h2>
+   <p>Your code: <b>{{ .Token }}</b></p>
+   <p>Or <a href="{{ .ConfirmationURL }}">sign in on this device</a>.</p>
+   ```
+
+   On iPhone, type the code into the installed app: a home-screen app doesn't share its login with Safari, so the link would only sign Safari in.
+5. Copy `.env.example` to `.env.local` (or set them on your host) and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Google sign-in is hidden unless `VITE_GOOGLE_SIGNIN=1` and the Google provider is set up.
 
 Anything added before signing in is pushed once you sign in.
 

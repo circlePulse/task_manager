@@ -49,6 +49,19 @@ export async function sendMagicLink(email: string) {
   if (error) throw error;
 }
 
+/**
+ * Sign in with the 6-digit code from the same email. On iPhone a home-screen app doesn't share
+ * its login with Safari, so tapping the link would sign Safari in, not the app; the code works anywhere.
+ */
+export async function verifyCode(email: string, code: string) {
+  if (!supabase) throw new Error('Sync is not set up');
+  const { error } = await supabase.auth.verifyOtp({ email, token: code.replace(/\D/g, ''), type: 'email' });
+  if (error) throw new Error(/expired|invalid/i.test(error.message) ? "That code didn't work or has expired. Check it, or send a new one." : error.message);
+}
+
+/** Google sign-in needs a Google OAuth client set up in Supabase, so it is off unless enabled. */
+export const googleEnabled = import.meta.env.VITE_GOOGLE_SIGNIN === '1';
+
 export async function signInWithGoogle() {
   if (!supabase) throw new Error('Sync is not set up');
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin } });
