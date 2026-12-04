@@ -670,3 +670,9 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .trend > div i { align-self: end; display: block; background: color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 3px 3px 0 0; }
 .trend > div.now i { background: var(--accent); }
 .trend > div span { font: 400 10px/1 var(--mono); color: var(--faint); text-align: center; }
+.block-time { border: none; background: transparent; font: inherit; color: inherit; padding: 0; width: 6.5em; }
+.block-time:focus { outline: 1px solid var(--accent); border-radius: 4px; }
+.phone-day { height: calc(100vh - 230px); min-height: 420px; border: 1px solid var(--line); border-radius: var(--radius-card); overflow: hidden; display: grid; }
+.phone-day .cal { height: 100%; }
+.phone-day .cal-head .label { display: none; }
+.phone-main .filters { margin-bottom: 0; }

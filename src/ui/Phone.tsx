@@ -3,7 +3,7 @@ import { focusOnDate, now, spaceById, trackedMs, useNow, useSettings, useStore, 
 import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
 import { nextChange } from '../lib/focus';
 import { groupTasks } from '../lib/group';
-import { useDayData } from './Calendar';
+import { DayView, useDayData } from './Calendar';
 import { SpaceFilter, sc, useDialogFocus } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
 import { setUI, useUI } from './state';
@@ -209,6 +209,8 @@ export function PhoneApp() {
   const { phoneTab, sheet, view } = useUI();
   const timer = useTimer();
   const [focusOpen, setFocusOpen] = useState(false);
+  const [grid, setGridState] = useState(() => { try { return localStorage.getItem('phone-grid') === '1'; } catch { return false; } });
+  const setGrid = (v: boolean) => { setGridState(v); setUI({ date: today }); try { localStorage.setItem('phone-grid', v ? '1' : '0'); } catch { /* ignore */ } };
   const openFocus = useCallback(() => setFocusOpen(true), []);
   const closeFocus = useCallback(() => setFocusOpen(false), []);
   useNow(30000);
@@ -229,8 +231,14 @@ export function PhoneApp() {
         {phoneTab === 'today' && (
           <>
             <PhoneHead sub={fmtLongDate(today)} title="Today" onTimer={openFocus} right={settingsBtn} />
-            <SpaceFilter />
-            <Agenda date={today} />
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+              <SpaceFilter />
+              <div className="seg" role="group" aria-label="Show as">
+                <button aria-pressed={!grid} onClick={() => setGrid(false)}>Agenda</button>
+                <button aria-pressed={grid} onClick={() => setGrid(true)}>Day</button>
+              </div>
+            </div>
+            {grid ? <div className="phone-day"><DayView /></div> : <Agenda date={today} />}
           </>
         )}
         {phoneTab === 'week' && <WeekList onTimer={openFocus} />}

@@ -124,7 +124,7 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 **At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
 
 - **Space** and **Class**.
-- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day.
+- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
 - **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
@@ -256,7 +256,7 @@ Four tabs along the bottom:
 
 | Tab | What it shows |
 | --- | --- |
-| **Today** | An agenda with large times. Focus hours wrap the items inside them in a green dashed box. **Anytime** and **Needs a day** come last. |
+| **Today** | **Agenda** or **Day** (switch at the top). Day is the calendar grid: tap an empty slot to add a task or event there, tap a block to open its task. Agenda is a list with large times. Focus hours wrap the items inside them in a green dashed box. **Anytime** and **Needs a day** come last. |
 | **Week** | The week's agendas, day by day. |
 | **Tasks** | The full task list. |
 | **Stats** | Today so far, this week, the end-of-day review and the routine view. |

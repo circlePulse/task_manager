@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { deleteTask, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { deleteTask, moveBlock, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, dayName, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
@@ -91,7 +91,18 @@ function DoEditor({ task, today }: { task: Task; today: string }) {
       <div className="muted small-h">Time blocks</div>
       {blocks.map((b) => (
         <div key={b.id} className="row block-row">
-          <span className="num">{b.start.slice(0, 10) !== day ? `${dayName(b.start)} ${fmtMonthDay(b.start)} · ` : ''}{fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}</span>
+          <span className="num row" style={{ gap: 6 }}>
+            {b.start.slice(0, 10) !== day ? `${dayName(b.start)} ${fmtMonthDay(b.start)} · ` : ''}
+            <input className="block-time" type="time" value={b.start.slice(11, 16)} aria-label="Block start (moves the block)"
+              onChange={(e) => {
+                const t = e.target.value;
+                if (!t) return;
+                const len = toMinutes(b.end.slice(11, 16)) - toMinutes(b.start.slice(11, 16));
+                const d = b.start.slice(0, 10);
+                moveBlock(b.id, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + len, 1439))}`);
+              }} />
+            – {fmtTime(b.end.slice(11, 16))}
+          </span>
           <button className="iconbtn" aria-label={`Remove block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} onClick={() => store.remove('blocks', b.id)}><X {...ic} size={14} /></button>
         </div>
       ))}

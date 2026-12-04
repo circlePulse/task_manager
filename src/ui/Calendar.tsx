@@ -3,7 +3,7 @@ import { addTask, focusOnDate, getSettings, moveBlock, newId, now, store, update
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
-import { sc } from './common';
+import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, toast, useUI } from './state';
 import { parseQuickAdd } from '../lib/parse';
@@ -117,6 +117,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
   /** Clicking an empty slot opens a small box to add a task or event there. */
   const [create, setCreate] = useState<number | null>(null);
+  // Touch screens move blocks by editing their time on the task page, so blocks are only
+  // draggable and resizable with a mouse or trackpad.
+  const coarse = useMedia('(pointer: coarse)');
 
   const spaceOf = (spaceId?: string) => (spaceId ? store.get('spaces', spaceId) : undefined);
   const items: { item: Item; s: number; e: number }[] = [];
@@ -259,7 +262,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const time = fmtRange(fromMinutes(s), fromMinutes(e));
         return (
           <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
-            draggable
+            draggable={!coarse}
             onDragStart={(ev) => {
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
@@ -269,7 +272,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
             <b dir="auto"><i className="dot" style={sc(space?.color)} />{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
-            <div className="resize" onPointerDown={(ev) => startResize(ev, b)} onClick={(ev) => ev.stopPropagation()} aria-hidden />
+            {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
+            {!coarse && <div className="resize" onPointerDown={(ev) => startResize(ev, b)} onClick={(ev) => ev.stopPropagation()} aria-hidden />}
           </div>
         );
       })}
