@@ -15,9 +15,19 @@ export interface WireRecord {
 }
 
 let last = 0;
-/** Monotonic ISO timestamp for this device. */
+let skew = 0;
+/**
+ * How far this device's clock is behind the server's, in ms. Edits are stamped with server time
+ * so a device whose clock runs fast can't win over a genuinely newer edit from another device.
+ * Differences under 2 seconds are network noise and ignored.
+ */
+export function setServerSkew(ms: number) {
+  skew = Math.abs(ms) < 2000 ? 0 : Math.round(ms);
+}
+export const serverSkew = () => skew;
+/** Monotonic ISO timestamp for this device, corrected to server time. */
 export function stamp(): string {
-  const now = Math.max(Date.now(), last + 1);
+  const now = Math.max(Date.now() + skew, last + 1);
   last = now;
   return new Date(now).toISOString();
 }

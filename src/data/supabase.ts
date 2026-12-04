@@ -1,7 +1,7 @@
 // Supabase backend: auth (magic link / Google), the records table, realtime and storage.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Remote } from './store';
-import type { WireRecord } from './merge';
+import { setServerSkew, type WireRecord } from './merge';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -23,9 +23,14 @@ const toWire = (r: Row): WireRecord => ({ kind: r.kind, id: r.id, data: r.data, 
 export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
   return {
     async push(items) {
+      const t0 = Date.now();
       const { data, error } = await client.rpc('push_records', { items });
       if (error) throw new Error(error.message);
-      return (data as Row[]).map(toWire);
+      const rows = data as (Row & { updated_at?: string })[];
+      // The server stamps updated_at with its own clock: estimate this device's offset from it.
+      const server = rows[0]?.updated_at ? Date.parse(rows[0].updated_at) : NaN;
+      if (Number.isFinite(server)) setServerSkew(server - (t0 + Date.now()) / 2);
+      return rows.map(toWire);
     },
     async pull(since) {
       const out: WireRecord[] = [];

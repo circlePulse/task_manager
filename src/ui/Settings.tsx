@@ -9,6 +9,7 @@ import { sc, shortSpace } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
 import { Manual } from './Manual';
+import { applyBackup, downloadBackup, readBackup } from '../data/backup';
 import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
@@ -400,14 +401,18 @@ export function SignInForm() {
 export function AccountSection() {
   const session = useSession();
   const error = useStore((s) => s.lastError);
-  const exportJson = async () => {
-    await store.flush();
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...store.exportAll() }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `planner-export-${ymd(now())}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const restore = async (f?: File) => {
+    if (!f) return;
+    try {
+      const { plan, data } = readBackup(await f.text());
+      const when = plan.exportedAt ? ` from ${new Date(plan.exportedAt).toLocaleString()}` : '';
+      const parts = Object.entries(plan.counts).map(([k, n]) => `${n} ${k}`).join(', ');
+      if (!confirm(`Restore this backup${when}?\n\n${parts}.\n\nEach item goes back to how it was in the backup, on all your devices. Anything created since stays.`)) return;
+      toast(`Restored ${applyBackup(data)} items`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
   };
   return (
     <>
@@ -425,7 +430,12 @@ export function AccountSection() {
         </div>
       )}
       <hr className="sep" />
-      <button className="btn" onClick={exportJson}>Export all data as JSON</button>
+      <div className="row">
+        <button className="btn" onClick={() => void downloadBackup()}>Download a backup</button>
+        <button className="btn" onClick={() => fileRef.current?.click()}>Restore from a backup…</button>
+        <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ''; }} />
+      </div>
+      <p className="hint">A backup is one JSON file with everything: tasks, notes, classes, events, focus hours and settings. Attached files themselves aren't included.</p>
     </>
   );
 }

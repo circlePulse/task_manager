@@ -32,6 +32,8 @@ export class Store {
   private pushTimer?: ReturnType<typeof setTimeout>;
   private syncing?: Promise<void>;
   private cursor = 0;
+  /** Other tabs of the app on this device: they share every local edit so none overwrites another. */
+  private channel?: BroadcastChannel;
   version = 0;
   status: SyncStatus = 'local';
   lastError?: string;
@@ -54,6 +56,19 @@ export class Store {
     ]);
     for (const r of vals) this.recs.set(key(r.kind, r.id), r);
     for (const k of pending) this.outbox.add(String(k));
+    if (typeof BroadcastChannel !== 'undefined') {
+      this.channel = new BroadcastChannel(`planner-store:${this.dbName}`);
+      this.channel.onmessage = (e: MessageEvent) => {
+        const msg = e.data as { type: 'write'; rec: WireRecord } | { type: 'wipe' };
+        if (msg.type === 'wipe') { this.recs.clear(); this.outbox.clear(); this.emit(); return; }
+        const k = key(msg.rec.kind, msg.rec.id);
+        this.recs.set(k, mergeRecord(this.recs.get(k), msg.rec, false));
+        // The other tab already saved it and queued it; queue it here too in case that tab closes first.
+        this.outbox.add(k);
+        this.emit();
+        this.schedulePush();
+      };
+    }
     this.cursor = typeof cursor === 'number' ? cursor : 0;
     this.emit();
   }
@@ -110,6 +125,7 @@ export class Store {
     this.recs.set(k, merged);
     this.outbox.add(k);
     this.persist([merged], [k], []);
+    this.channel?.postMessage({ type: 'write', rec: { kind, id, data, clock } });
     this.emit();
     this.schedulePush();
   }
@@ -251,6 +267,7 @@ export class Store {
     const tx = this.db.transaction(['records', 'outbox', 'meta', 'blobs'], 'readwrite');
     await Promise.all(['records', 'outbox', 'meta', 'blobs'].map((s) => tx.objectStore(s as 'records').clear()));
     await tx.done;
+    this.channel?.postMessage({ type: 'wipe' });
     this.emit();
   }
 

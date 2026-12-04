@@ -174,6 +174,9 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   const [menu, setMenu] = useState<{ query: string; from: number; to: number; x: number; y: number } | null>(null);
   const [sel, setSel] = useState(0);
   const [isEmpty, setIsEmpty] = useState(true);
+  const [conflict, setConflict] = useState(false);
+  /** The other device's version, while you decide (undefined: no conflict). */
+  const conflictRef = useRef<unknown>(undefined);
   const lastSaved = useRef<string>(JSON.stringify(doc ?? null));
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commands = useMemo(() => slashCommands(() => fileInput.current?.click()), []);
@@ -232,6 +235,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       } else setMenu(null);
       clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
+        if (conflictRef.current !== undefined) return; // wait for a decision before saving
         const json = e.getJSON();
         lastSaved.current = JSON.stringify(json);
         onChange(json);
@@ -244,21 +248,41 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
 
   // Save pending edits when the page closes.
   useEffect(() => () => {
-    if (saveTimer.current && editorRef.current && !editorRef.current.isDestroyed) {
+    // With an undecided conflict, leave the other device's version in place.
+    if (saveTimer.current && editorRef.current && !editorRef.current.isDestroyed && conflictRef.current === undefined) {
       clearTimeout(saveTimer.current);
       onChange(editorRef.current.getJSON());
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A change from another device: apply it unless the user is typing here.
+  // A change from another device: apply it if you're not typing here. If you are, hold your
+  // saves and ask which version to keep, so neither edit silently overwrites the other.
   useEffect(() => {
     if (!editor) return;
     const incoming = JSON.stringify(doc ?? null);
-    if (incoming !== lastSaved.current && !editor.isFocused) {
+    if (incoming === lastSaved.current) return;
+    if (!editor.isFocused && !conflictRef.current) {
       lastSaved.current = incoming;
       editor.commands.setContent((doc as object) ?? '', { emitUpdate: false });
+    } else {
+      conflictRef.current = doc ?? null;
+      setConflict(true);
     }
   }, [doc, editor]);
+  const resolve = (keep: 'mine' | 'theirs') => {
+    const theirs = conflictRef.current;
+    conflictRef.current = undefined;
+    setConflict(false);
+    if (!editor) return;
+    if (keep === 'theirs') {
+      lastSaved.current = JSON.stringify(theirs);
+      editor.commands.setContent((theirs as object) ?? '', { emitUpdate: false });
+    } else {
+      const json = editor.getJSON();
+      lastSaved.current = JSON.stringify(json);
+      onChange(json);
+    }
+  };
 
   const onFile = async (files: FileList | null) => {
     if (!files || !editor) return;
@@ -278,6 +302,15 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
     <div className="editor" ref={wrap} style={{ position: 'relative' }}
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
       onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void onFile(e.dataTransfer.files); } }}>
+      {conflict && (
+        <div className="conflict" role="alert">
+          <span>These notes changed on another device while you were editing. Your edits here aren't saved until you choose.</span>
+          <div className="row">
+            <button className="btn small" onClick={() => resolve('theirs')}>Use the other version</button>
+            <button className="btn small primary" onClick={() => resolve('mine')}>Keep mine</button>
+          </div>
+        </div>
+      )}
       <EditorContent editor={editor} />
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void onFile(e.target.files); e.target.value = ''; }} />
       {menu && filtered.length > 0 && (

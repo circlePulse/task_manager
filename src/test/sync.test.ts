@@ -114,3 +114,36 @@ describe('sync', () => {
     expect(b.all('tasks')).toHaveLength(0);
   });
 });
+
+describe('two tabs on one device', () => {
+  it('share edits so neither overwrites the other', async () => {
+    const a = new Store('tabs1');
+    const b = new Store('tabs1');
+    await a.init();
+    await b.init();
+    a.write('tasks', 't', { title: 'From tab A', status: 'open', createdAt: 'x', order: 0 });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(b.get('tasks', 't')?.title).toBe('From tab A');
+    b.write('tasks', 't', { doDate: '2027-01-17' });
+    await new Promise((r) => setTimeout(r, 50));
+    a.write('tasks', 't', { title: 'Renamed in A' });
+    await Promise.all([a.flush(), b.flush()]);
+    await new Promise((r) => setTimeout(r, 50));
+    const fresh = new Store('tabs1');
+    await fresh.init();
+    expect(fresh.get('tasks', 't')).toMatchObject({ title: 'Renamed in A', doDate: '2027-01-17' });
+  });
+});
+
+describe('server clock correction', () => {
+  it('stamps edits with server time when the device clock is off', async () => {
+    const { setServerSkew, stamp } = await import('../data/merge');
+    setServerSkew(60_000); // this device's clock is a minute slow
+    expect(Math.abs(Date.parse(stamp()) - (Date.now() + 60_000))).toBeLessThan(1000);
+    // Stamps never go backwards in a session, even after the correction shrinks.
+    const before = stamp();
+    setServerSkew(300); // under 2 s: noise, ignored
+    expect(stamp() > before).toBe(true);
+    setServerSkew(0);
+  });
+});

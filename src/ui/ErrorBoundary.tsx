@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react';
-import { store } from '../data/app';
+import { downloadBackup } from '../data/backup';
 
 /** If any screen throws while rendering, show a way out instead of a blank page. Your data is untouched. */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: Error }> {
@@ -10,14 +10,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error?: 
   componentDidCatch(error: Error) {
     console.error('Planner crashed while rendering', error);
   }
-  private exportData = async () => {
-    await store.flush();
-    const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ...store.exportAll() }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `planner-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-  };
+  private exportData = () => void downloadBackup();
   render() {
     if (!this.state.error) return this.props.children;
     return (

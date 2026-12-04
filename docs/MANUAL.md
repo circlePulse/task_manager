@@ -272,7 +272,10 @@ Four tabs along the bottom:
 - **Both devices edited the same task?** Each field keeps its latest change, so a title changed on the phone and a do day changed on the laptop both survive.
 - **Deleting** something syncs too, and most deletes have Undo.
 - **Status** only appears in the top bar when something needs attention (offline, a sync error, or signed out). **Settings → Account** always shows it.
-- **Backup:** **Settings → Account → Export all data as JSON** downloads everything.
+- **Backup:** **Settings → Account → Download a backup** saves everything (except attached files) as one JSON file. **Restore from a backup…** puts each item back as it was in the file, on all your devices; anything created since stays.
+- **Notes edited on two devices at once:** if your notes change on another device while you're typing, a red notice asks which version to keep. Nothing is saved over the other edit until you choose.
+- **Several tabs** of the app on one device share every change instantly.
+- **Device clocks:** edits are timed by the server's clock, so a phone whose clock is wrong can't override a newer change.
 - **Attachments** are stored in the cloud when you're signed in. Files added while not signed in stay on that device only.
 
 ---
@@ -290,7 +293,7 @@ Open with the gear at the bottom of the icon bar on the left (on a phone, the ge
 | **Timer** | Pomodoro lengths, rounds before a long break, sound, and background notifications. |
 | **Calendar** | Day start and end, first day of the week, default block length. |
 | **Appearance** | Follow the system, Light or Dark. |
-| **Account** | Sign in or out, sync status, export your data. **Sign out and clear this device** removes the local copy. |
+| **Account** | Sign in or out, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 
 ---
 
@@ -319,7 +322,8 @@ In the quick-add box, **Enter** adds the task and **Esc** clears it. In task not
 
 - **My phone and laptop don't match.** Check the top bar for **Offline** or **Sync error**, then open Settings → Account. Signing out and back in forces a full refresh.
 - **The installed iPhone app is signed out but Safari is signed in.** Home-screen apps keep their own sign-in. Sign in inside the installed app.
-- **The app looks out of date after an update.** Close it and open it again.
+- **A new version is out.** A notice offers **Reload**; or close the app and open it again.
+- **The app shows "Something went wrong".** Choose **Reload**. **Download a backup** on that screen saves your data first if you're worried.
 - **Forgot your password.** Set a new one for your user in the Supabase dashboard under Authentication → Users.
 - **A file won't open on my other device.** It was attached while signed out, so it's stored only on the device that added it.
 
