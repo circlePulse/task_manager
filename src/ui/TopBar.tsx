@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react';
-import { focusOnDate, now, useSettings, useStore } from '../data/app';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { focusOnDate, now, useSettings, useSpaces, useStore } from '../data/app';
 import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
-import { Logo, SpaceFilter, shortSpace } from './common';
-import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
+import { Logo, SpaceFilter, sc, shortSpace } from './common';
+import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
+import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TimerPill } from './Timer';
@@ -42,6 +43,67 @@ function AddTaskPopover() {
   return <div className="add-pop" ref={ref}><QuickAdd autoFocus /></div>;
 }
 
+/** "All spaces ▾": pick which space the lists and calendar show. */
+function ScopeMenu({ label }: { label: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const spaces = useSpaces();
+  const { filter } = useUI();
+  const pick = (id?: string) => { setUI({ filter: id }); setOpen(false); };
+  return (
+    <span className="crumb-pop scope" ref={ref}>
+      <button className="crumb-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title="Choose which space to show">
+        {label}<ChevronDown {...ic} size={13} />
+      </button>
+      {open && <ScopeList spaces={spaces} filter={filter} pick={pick} anchor={ref} close={close} />}
+    </span>
+  );
+}
+function ScopeList({ spaces, filter, pick, anchor, close }: { spaces: ReturnType<typeof useSpaces>; filter?: string; pick: (id?: string) => void; anchor: React.RefObject<HTMLSpanElement | null>; close: () => void }) {
+  useDismiss(anchor, close);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => { list.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus(); }, []);
+  return (
+    <div className="menu crumb-menu" role="menu" ref={list}
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const items = [...(list.current?.querySelectorAll<HTMLElement>('button') ?? [])];
+        const i = items.indexOf(document.activeElement as HTMLElement);
+        items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+      }}>
+      <button role="menuitemradio" aria-checked={!filter} onClick={() => pick(undefined)}>
+        <span className="dot" style={{ background: 'var(--muted)' }} /> All spaces{!filter && <Check {...ic} size={14} className="tick" />}
+      </button>
+      {spaces.map((sp) => (
+        <button key={sp.id} role="menuitemradio" aria-checked={filter === sp.id} style={sc(sp.color)} onClick={() => pick(sp.id)}>
+          <span className="dot" /> <span dir="auto">{sp.name}</span>{filter === sp.id && <Check {...ic} size={14} className="tick" />}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The date (or week) in the title: click for a month calendar. */
+function DateTitle({ children, title, value, today, week, weekStart }: { children: React.ReactNode; title: string; value: string; today: string; week: boolean; weekStart: 0 | 1 }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  return (
+    <span className="crumb-pop" ref={ref}>
+      <button className="crumb-btn date-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} title={`${title} · choose a date`}>
+        {children}
+      </button>
+      {open && <DatePop anchor={ref} close={close} value={value} today={today} week={week} weekStart={weekStart} />}
+    </span>
+  );
+}
+function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElement | null>; close: () => void; value: string; today: string; week: boolean; weekStart: 0 | 1 }) {
+  useDismiss(anchor, close);
+  return <div className="date-pop"><MonthPicker {...p} onPick={(d) => { setUI({ date: d }); close(); }} /></div>;
+}
+
 export function TopBar() {
   const { date, view, openTask, showFocus, adding, sideOpen, filter } = useUI();
   const settings = useSettings();
@@ -64,25 +126,32 @@ export function TopBar() {
   return (
     <header className={`topbar${boardOnly ? ' has-tools' : ''}`}>
       <Logo />
-      <div className="breadcrumb">
-        <b>Planner</b><span className="sep">/</span>
-        {view !== 'routine' && <><span className="scope">{scope}</span><span className="sep">/</span></>}
-        {relative ? (
-          <>
-            <h1 title={title}>{relative}</h1>
-            <span className="date-sub">{shortTitle}</span>
-          </>
-        ) : (
-          <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
-        )}
-      </div>
+      {/* First, so the arrows never move as the title changes length: click them repeatedly. */}
       {view !== 'routine' && (
         <div className="nav">
           <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
-          <button onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
+          <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
           <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
         </div>
       )}
+      <div className="breadcrumb">
+        <b>Planner</b><span className="sep">/</span>
+        {view !== 'routine' && <><ScopeMenu label={scope} /><span className="sep">/</span></>}
+        {view === 'routine' ? (
+          <h1 title={title}>{title}</h1>
+        ) : (
+          <h1>
+            <DateTitle title={title} value={date} today={today} week={view === 'week'} weekStart={settings.weekStart}>
+              {relative ? (
+                <><span className="rel">{relative}</span><span className="date-sub">{shortTitle}</span></>
+              ) : (
+                <><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></>
+              )}
+              <ChevronDown {...ic} size={13} className="caret" />
+            </DateTitle>
+          </h1>
+        )}
+      </div>
       {boardOnly && (
         <div className="week-tools">
           <SpaceFilter />

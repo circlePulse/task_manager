@@ -33,7 +33,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
-**Finding your way (laptop).** The **icon bar** on the far left switches between Day, Week and Routine and opens the end-of-day review, Help and Settings. The **top bar** shows where you are (Planner / space / day; **Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those), the day arrows with **Today** between them (green when you're on today), the view tabs, today's focus hours and the running timer.
+**Finding your way (laptop).** The **icon bar** on the far left switches between Day, Week and Routine and opens the end-of-day review, Help and Settings. The **top bar** starts with the day arrows and **Today** (green when you're on today); they stay in the same place, so you can click them repeatedly. Then it shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs, today's focus hours and the running timer.
 
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
