@@ -1,0 +1,11 @@
+// Cloudflare Workers: serve the built app as static files (no server code).
+// "name" must match the Worker's name in the Cloudflare dashboard.
+{
+  "name": "planner",
+  "compatibility_date": "2026-12-04",
+  "assets": {
+    "directory": "./dist",
+    // Any path that isn't a file gets index.html, as a single-page app expects.
+    "not_found_handling": "single-page-application"
+  }
+}

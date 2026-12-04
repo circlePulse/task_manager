@@ -42,6 +42,14 @@ Anything added before signing in is pushed once you sign in.
 - The timer is a synced record. Phase changes are computed from timestamps, so whichever device notices a pomodoro ended writes the same values.
 - Attachments go to Supabase Storage under `<user id>/…`. In local-only mode they are kept in IndexedDB on that device.
 
+## Hosting (Cloudflare Workers)
+
+The app is static files, served by Cloudflare Workers with `wrangler.jsonc` (assets from `dist/`, single-page-app fallback). `.nvmrc` pins Node 22.
+
+1. Cloudflare dashboard → **Workers & Pages** → **Create application** → connect GitHub → pick this repository. Name the Worker `planner` (it must match `name` in `wrangler.jsonc`). Build command `npm run build`; deploy command `npx wrangler deploy`; choose the branch to deploy.
+2. Worker → **Settings → Build → Build variables and secrets**: add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. They are inlined at build time, so redeploy after changing them.
+3. The site is at `planner.<your-subdomain>.workers.dev`; set that (or your own domain) as the Site URL in Supabase.
+
 ## Quick add
 
 | Text | Meaning |
