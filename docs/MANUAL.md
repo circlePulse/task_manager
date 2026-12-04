@@ -197,7 +197,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Seven days side by side, with multi-day tasks as a bar across their days and due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
-- **Add task**, the space filter and **Show/Hide focus hours** sit in the top bar.
+- **Add task** and **Show/Hide focus hours** sit in the top bar. To show one space, click the space name in the title (**All spaces**).
 - Click a day's number to open it in Day view.
 
 ---

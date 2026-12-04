@@ -562,8 +562,6 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .topbar { padding: 8px 12px; gap: 8px; }
   .breadcrumb .long { display: none; }
   .breadcrumb .short { display: inline; }
-  .breadcrumb .scope { display: none; }
-  .breadcrumb .scope + .sep { display: none; }
 }
 /* Below 1100, an open task takes the task list's place so the calendar keeps room. */
 @media (max-width: 1099px) {
@@ -801,3 +799,14 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .add-override { position: relative; }
 .preset-menu { left: 0; right: auto; min-width: 250px; }
 .preset-menu .preset-custom { border-top: 1px solid var(--line); border-radius: 0 0 5px 5px; margin-top: 4px; padding-top: 9px; }
+
+/* Narrower laptop windows: Day view has the filter chips above the task list, so the breadcrumb
+   drops the space there to keep the bar on one row; Week view keeps it, since it's that view's
+   only space filter. */
+@media (max-width: 1179px) {
+  .topbar:not(.has-tools) .breadcrumb .scope, .topbar:not(.has-tools) .breadcrumb .scope + .sep { display: none; }
+}
+/* Week view, narrow: the tools share the second row with the timer instead of taking a third. */
+@media (max-width: 899px) {
+  .topbar.has-tools .week-tools { flex-basis: auto; margin-left: auto; }
+}

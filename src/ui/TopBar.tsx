@@ -4,7 +4,7 @@ import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
-import { Logo, SpaceFilter, sc, shortSpace } from './common';
+import { Logo, sc, shortSpace } from './common';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
@@ -153,7 +153,6 @@ export function TopBar() {
       )}
       {boardOnly && (
         <div className="week-tools">
-          <SpaceFilter />
           <span className="spacer" />
           <div style={{ position: 'relative' }}>
             <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
