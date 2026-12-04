@@ -5,7 +5,7 @@ import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
 import { Logo, SpaceFilter, sc, shortSpace } from './common';
-import { AlertCircle, Check, ChevronDown, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
@@ -54,7 +54,7 @@ function ScopeMenu({ label }: { label: string }) {
   return (
     <span className="crumb-pop scope" ref={ref}>
       <button className="crumb-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title="Choose which space to show">
-        {label}<ChevronDown {...ic} size={13} />
+        {label}
       </button>
       {open && <ScopeList spaces={spaces} filter={filter} pick={pick} anchor={ref} close={close} />}
     </span>
@@ -139,7 +139,6 @@ export function TopBar() {
               ) : (
                 <><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></>
               )}
-              <ChevronDown {...ic} size={13} className="caret" />
             </DateTitle>
           </h1>
         )}
