@@ -1,0 +1,78 @@
+# Planner sync protocol
+
+How every Planner client (the web app today; iOS, iPadOS and macOS apps later) stores data and keeps it in sync through Supabase. A client that follows this document can share data with the others.
+
+Reference implementation: `src/data/merge.ts`, `src/data/store.ts`, `src/data/supabase.ts`, and the SQL in `supabase/migrations/`.
+
+## 1. Records
+
+All data is a set of **records**. A record is identified by `(kind, id)` and holds:
+
+| Field | Meaning |
+| --- | --- |
+| `kind` | The record type (see §5). |
+| `id` | A string, unique within its kind. New ids are random UUIDs; singletons use the id `singleton`. |
+| `data` | A JSON object of the record's fields. A cleared field is stored as `null`, never removed, so the clear itself syncs. |
+| `clock` | A JSON object with one timestamp per field in `data`: ISO 8601 UTC with milliseconds (`2027-01-15T22:10:03.512Z`). |
+| `seq` | Server-assigned, increasing on every change. Used only for pulling. |
+
+There are no deletions: deleting sets the field `deletedAt` (an ISO timestamp). Readers treat a record with a non-null `deletedAt` as gone. Restoring sets `deletedAt` to `null`.
+
+## 2. Writing and merging (per-field last-write-wins)
+
+A local edit changes one or more fields. The client stamps **every changed field with the same new timestamp** and sets those fields in `data` and `clock`.
+
+Merging an incoming record into a stored one, field by field, for each field `f` in the incoming `clock`:
+
+- if the stored record has no stamp for `f`, or the incoming stamp is **newer** (string comparison of the ISO timestamps), take the incoming value and stamp;
+- if the stamps are **equal**: the server keeps its own value; a client applying a row from the server takes the server's value;
+- otherwise keep the stored value.
+
+Fields the incoming record doesn't mention are left alone. So two devices editing different fields of the same record both keep their edit, and the same field resolves to the latest edit.
+
+The value of a field is opaque to merging: a task's notes (`doc`, the editor's JSON) is one field, so concurrent notes edits resolve as a whole. Clients must not silently overwrite: the web app holds its saves and asks the user which version to keep when the notes change remotely while they type.
+
+## 3. Timestamps
+
+- **Monotonic per device:** a new stamp is always at least 1 ms later than the previous one from that device, even if the clock goes backwards.
+- **Server-corrected:** each push (§4) returns rows whose `updated_at` is the server's clock. A client estimates `offset = updated_at − (request start + response end) / 2`, ignores offsets under 2 seconds, and adds the offset to its clock when stamping. A device with a wrong clock therefore can't override newer edits.
+
+## 4. Talking to the server
+
+The table `public.records (user_id, kind, id, data, clock, seq, updated_at)` is protected by row-level security: a signed-in user sees only their own rows.
+
+**Push** local changes with the RPC `push_records(items jsonb)`. `items` is an array of `{ "kind", "id", "data", "clock" }`. The server merges each item into its row with the rule in §2 (incoming must be strictly newer), in one transaction, assigns a new `seq`, and returns the merged rows. The client applies the returned rows (server wins ties) and only then removes those records from its outbox, unless they changed again locally meanwhile. Push in batches of up to 200.
+
+**Pull** with `select kind, id, data, clock, seq from records where seq > :cursor order by seq limit 1000`, repeating until fewer than 1000 rows return. Apply each row with the §2 rule and keep the highest `seq` as the new cursor. Because transactions can commit out of `seq` order, pull from `cursor − 200`; merging is idempotent, so re-reading rows is harmless.
+
+**Live updates:** subscribe to Supabase Realtime `postgres_changes` on `public.records` with the filter `user_id=eq.<user id>`, and merge each new row as it arrives. Pull again whenever the subscription (re)connects.
+
+**When to sync:** after local edits (debounced about 250 ms), on reconnecting to the network, when the app returns to the foreground, and when Realtime connects.
+
+## 5. Kinds and fields
+
+The TypeScript types in `src/data/types.ts` are the source of truth. Dates are local calendar dates as `YYYY-MM-DD`; local times as `YYYY-MM-DDTHH:MM` (no zone: wall-clock time wherever the user is).
+
+| Kind | Fields |
+| --- | --- |
+| `spaces` | `name`, `short?`, `color` (hex), `order`, `archived?` |
+| `courses` | `spaceId`, `name`, `alias` (quick-add word, lowercase), `termStart?`, `termEnd?` |
+| `events` | `spaceId`, `courseId?`, `kind` (`class` \| `recurring` \| `custom`), `title`, `location?`, `start`, `end` (first occurrence), `rrule?` (RFC 5545, e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), `exdates?` (skipped dates) |
+| `tasks` | `title`, `spaceId?`, `courseId?`, `doDate?`, `dueAt?` (date or local datetime), `status` (`open` \| `done`), `completedAt?`, `doc?` (TipTap/ProseMirror JSON), `recurrence?` (rrule), `createdAt`, `order` |
+| `blocks` | `taskId`, `start`, `end` |
+| `entries` | `taskId?`, `start`, `end?` (missing: running), `source` (`pomodoro` \| `timer` \| `manual`), `completesPomodoro?` |
+| `focus` | singleton: `ranges` = `{ "0": [{ "start": "HH:MM", "end": "HH:MM" }], … "6": […] }`, 0 = Sunday |
+| `overrides` | `label`, `from`, `to` (inclusive dates), `ranges` (as `focus`). On those dates they replace `focus`; the latest-starting, then shortest, wins. |
+| `settings` | singleton: `dayStart`, `dayEnd`, `weekStart` (0 \| 1), `defaultBlockMinutes`, `pomodoro` `{ work, short, long, longEvery, sound }`, `theme`, `setupDone?`. Clients write only fields the user changed, never defaults. |
+| `timer` | singleton: `mode` (`idle` \| `pomodoro` \| `stopwatch`), `taskId?`, `phase?` (`work` \| `short` \| `long`), `round?`, `phaseStartedAt?` (UTC instant), `pausedAt?`, `elapsedBeforeMs?`, `entryId?` |
+| `attachments` | `taskId`, `name`, `size`, `mime`, `path`: a Supabase Storage path in the private `attachments` bucket, `<user id>/<attachment id>/<file name>`, or `local/<id>` for a file kept on one device only |
+
+Clients must keep fields they don't understand when merging (they're just entries in `data` and `clock`), so newer clients can add fields without breaking older ones.
+
+## 6. The running timer
+
+The timer is a synced record, so starting it on one device shows it on all. Phase changes are computed from timestamps, never from a device's own tick: when a work phase's length has passed since `phaseStartedAt` (plus `elapsedBeforeMs`), any client may end it and write the same values (the entry's `end` = start + length; the break's `phaseStartedAt` = that same instant). Because every client computes identical values, concurrent writes agree.
+
+## 7. Shared test cases
+
+`spec/fixtures/` holds language-neutral cases for rules every client must match, starting with the quick-add parser (`quick-add.json`). The web app runs them in `src/test/fixtures.test.ts`; a native client should run the same files.

@@ -1,0 +1,172 @@
+{
+  "about": "Quick-add parser cases, shared by every client. Each input is parsed with this context and must produce exactly the expected object (fields left out must be absent).",
+  "context": {
+    "today": "2027-01-15",
+    "defaultBlockMinutes": 60,
+    "spaces": [
+      {
+        "id": "uci",
+        "name": "UCI"
+      },
+      {
+        "id": "iok",
+        "name": "Institute of Knowledge, Year 2"
+      },
+      {
+        "id": "me",
+        "name": "Personal"
+      }
+    ],
+    "courses": [
+      {
+        "id": "wr39b",
+        "alias": "wr39b",
+        "spaceId": "uci",
+        "name": "Writing 39B"
+      },
+      {
+        "id": "ics33",
+        "alias": "ics33",
+        "spaceId": "uci",
+        "name": "ICS 33"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "input": "draft intro wr39b due mon",
+      "expect": {
+        "title": "Draft intro",
+        "courseId": "wr39b",
+        "spaceId": "uci",
+        "dueAt": "2027-01-18"
+      }
+    },
+    {
+      "input": "read ch 3 wr39b due wed do sun",
+      "expect": {
+        "title": "Read ch 3",
+        "courseId": "wr39b",
+        "spaceId": "uci",
+        "dueAt": "2027-01-20",
+        "doDate": "2027-01-17"
+      }
+    },
+    {
+      "input": "essay due jan 19",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-19"
+      }
+    },
+    {
+      "input": "essay due fri 11:59pm",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-15T23:59"
+      }
+    },
+    {
+      "input": "essay due 1/20 5 pm",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-20T17:00"
+      }
+    },
+    {
+      "input": "call home fri 7:30pm",
+      "expect": {
+        "title": "Call home",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T19:30",
+          "end": "2027-01-15T20:30"
+        }
+      }
+    },
+    {
+      "input": "lab prep do tomorrow 9am for 30m",
+      "expect": {
+        "title": "Lab prep",
+        "doDate": "2027-01-16",
+        "block": {
+          "start": "2027-01-16T09:00",
+          "end": "2027-01-16T09:30"
+        }
+      }
+    },
+    {
+      "input": "buy dates #personal",
+      "expect": {
+        "title": "Buy dates",
+        "spaceId": "me"
+      }
+    },
+    {
+      "input": "review #iok",
+      "expect": {
+        "title": "Review",
+        "spaceId": "iok"
+      }
+    },
+    {
+      "input": "monday meeting notes",
+      "expect": {
+        "title": "Monday meeting notes"
+      }
+    },
+    {
+      "input": "do laundry",
+      "expect": {
+        "title": "Do laundry"
+      }
+    },
+    {
+      "input": "x due nov 3",
+      "expect": {
+        "title": "X",
+        "dueAt": "2027-11-03"
+      }
+    },
+    {
+      "input": "x due dec 20",
+      "expect": {
+        "title": "X",
+        "dueAt": "2027-12-20"
+      }
+    },
+    {
+      "input": "ʿaqīdah review due fri",
+      "expect": {
+        "title": "ʿAqīdah review",
+        "dueAt": "2027-01-15"
+      }
+    },
+    {
+      "input": "ʾijāza notes",
+      "expect": {
+        "title": "ʾIjāza notes"
+      }
+    },
+    {
+      "input": "ḥadīth: ṣaḥīḥ al-bukhārī ch 2",
+      "expect": {
+        "title": "Ḥadīth: ṣaḥīḥ al-bukhārī ch 2"
+      }
+    },
+    {
+      "input": "‘umar biography",
+      "expect": {
+        "title": "‘Umar biography"
+      }
+    },
+    {
+      "input": "ics33 lab report next mon",
+      "expect": {
+        "title": "Lab report next mon",
+        "courseId": "ics33",
+        "spaceId": "uci"
+      }
+    }
+  ]
+}
