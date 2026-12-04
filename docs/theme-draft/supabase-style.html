@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planner theme draft</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Draft: Planner in a Supabase-dashboard-style theme. Neutral grays, one green accent,
+   hairline borders, small radii, monospace uppercase section labels, dotted canvas. */
+:root[data-theme="dark"] {
+  --page: #0f0f0f; --app: #121212; --panel: #171717; --surface: #1f1f1f; --raised: #262626;
+  --border: #2e2e2e; --border-strong: #3a3a3a; --dot: #2a2a2a;
+  --ink: #ededed; --muted: #a1a1a1; --faint: #6f6f6f;
+  --green: #3ecf8e; --green-ink: #3ecf8e; --green-bg: rgba(62,207,142,.10); --green-border: rgba(62,207,142,.35);
+  --btn-green: #006239; --btn-green-border: #10b26c; --on-green: #ffffff;
+  --focus-bg: rgba(62,207,142,.07); --focus-border: rgba(62,207,142,.22);
+  --due: #f87171; --due-bg: rgba(248,113,113,.10);
+  --uci: #5aa9f5; --uci-bg: rgba(90,169,245,.12); --iok: #f5c542; --iok-bg: rgba(245,197,66,.12); --me: #a1a1a1; --me-bg: rgba(161,161,161,.12);
+  --shadow: 0 8px 30px rgba(0,0,0,.45);
+}
+:root[data-theme="light"] {
+  --page: #f1f1f1; --app: #fcfcfc; --panel: #f8f8f8; --surface: #f3f3f3; --raised: #ffffff;
+  --border: #e4e4e4; --border-strong: #d4d4d4; --dot: #dcdcdc;
+  --ink: #171717; --muted: #646464; --faint: #8f8f8f;
+  --green: #3ecf8e; --green-ink: #0b7a4b; --green-bg: rgba(62,207,142,.12); --green-border: rgba(16,178,108,.45);
+  --btn-green: #0e8a56; --btn-green-border: #0b7a4b; --on-green: #ffffff;
+  --focus-bg: rgba(62,207,142,.09); --focus-border: rgba(16,178,108,.25);
+  --due: #c2283d; --due-bg: rgba(194,40,61,.08);
+  --uci: #1f6fd1; --uci-bg: rgba(31,111,209,.09); --iok: #946200; --iok-bg: rgba(212,160,23,.14); --me: #5f5f5f; --me-bg: rgba(95,95,95,.09);
+  --shadow: 0 8px 30px rgba(0,0,0,.08);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+.label { font: 500 11px/1 "JetBrains Mono", ui-monospace, monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.num { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.muted { color: var(--muted); }
+
+/* page chrome */
+.intro { max-width: 1440px; margin: 0 auto; padding: 36px 32px 8px; display: flex; gap: 24px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+.intro h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+.intro p { margin: 0; color: var(--muted); max-width: 720px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: none; padding: 6px 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); }
+.section { max-width: 1440px; margin: 0 auto; padding: 24px 32px; }
+.section > h2 { margin: 0 0 12px; }
+.frame { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--app); box-shadow: var(--shadow); }
+
+/* app shell */
+.app { display: grid; grid-template-columns: 52px 268px 1fr 280px; grid-template-rows: 48px 1fr; height: 760px; }
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); background: var(--app); }
+.logo { width: 24px; height: 24px; border-radius: 6px; background: var(--green); display: grid; place-items: center; }
+.crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.crumb b { color: var(--ink); font-weight: 500; }
+.crumb .sep { color: var(--border-strong); }
+.badge { font: 500 10px/1 "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; padding: 4px 7px; border-radius: 999px; border: 1px solid var(--green-border); color: var(--green-ink); background: var(--green-bg); }
+.spacer { flex: 1; }
+.btn { border: 1px solid var(--border); background: var(--panel); border-radius: 6px; padding: 5px 11px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.btn:hover { border-color: var(--border-strong); }
+.btn.primary { background: var(--btn-green); border-color: var(--btn-green-border); color: var(--on-green); }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); }
+.kbd { font: 500 10px/1 "JetBrains Mono", monospace; color: var(--faint); border: 1px solid var(--border); border-radius: 4px; padding: 3px 5px; }
+.search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px 5px 10px; color: var(--faint); min-width: 180px; background: var(--panel); }
+.tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.tabs span { padding: 5px 12px; color: var(--muted); font-size: 13px; }
+.tabs span.on { background: var(--raised); color: var(--ink); }
+.iconbar { grid-row: 2; border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; background: var(--app); }
+.iconbar i { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
+.iconbar i.on { background: var(--raised); color: var(--ink); }
+.iconbar .rule { width: 22px; height: 1px; background: var(--border); margin: 6px 0; }
+svg.ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* task sidebar */
+.side { grid-row: 2; border-right: 1px solid var(--border); background: var(--panel); overflow: hidden; display: flex; flex-direction: column; }
+.side-head { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); }
+.side-head h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); background: var(--app); }
+.chip.on { color: var(--ink); border-color: var(--border-strong); background: var(--raised); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.add { margin-top: 10px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; color: var(--faint); background: var(--app); }
+.add .kbd { margin-left: auto; }
+.group { padding: 12px 8px 2px; }
+.group .label { padding: 0 8px 6px; display: flex; justify-content: space-between; }
+.task { display: flex; gap: 10px; padding: 7px 8px; border-radius: 6px; align-items: flex-start; }
+.task:hover, .task.open { background: var(--raised); }
+.task.open { box-shadow: inset 2px 0 0 var(--green); }
+.check { width: 15px; height: 15px; border-radius: 4px; border: 1.5px solid var(--border-strong); flex: none; margin-top: 2px; display: grid; place-items: center; }
+.check.done { background: var(--green); border-color: var(--green); }
+.task .t { font-size: 13.5px; line-height: 1.35; }
+.task .m { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.task.done .t { color: var(--faint); text-decoration: line-through; }
+.task.running .t { color: var(--green-ink); font-weight: 500; }
+.due { color: var(--due); font-family: "JetBrains Mono", monospace; font-size: 11.5px; }
+.time { font-family: "JetBrains Mono", monospace; font-size: 11.5px; color: var(--muted); }
+
+/* calendar */
+.cal { grid-row: 2; position: relative; overflow: hidden; background-color: var(--app);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 18px 18px; }
+.cal-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--app); }
+.cal-head .label { margin-right: 4px; }
+.zoom { margin-left: auto; display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.zoom span { padding: 3px 9px; font: 500 11px/1.4 "JetBrains Mono", monospace; color: var(--muted); }
+.zoom span + span { border-left: 1px solid var(--border); }
+.grid { position: relative; margin: 10px 14px 0 64px; height: 616px; }
+.hour { position: absolute; left: -64px; right: 0; border-top: 1px solid var(--border); }
+.hour span { position: absolute; left: 0; top: -8px; width: 52px; text-align: right; font: 400 11px/1 "JetBrains Mono", monospace; color: var(--faint); background: var(--app); padding-right: 6px; }
+.band { position: absolute; left: 0; right: 0; background: var(--focus-bg); border: 1px dashed var(--focus-border); border-radius: 6px; }
+.band .label { position: absolute; right: 26px; top: 6px; color: var(--green-ink); font-size: 10px; }
+.ev { position: absolute; left: 10px; right: 18px; border-radius: 6px; padding: 3px 10px; line-height: 1.3; font-size: 12.5px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.ev b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev .time { font-size: 11px; }
+.ev.class { border-color: transparent; }
+.ev.uci { background: var(--uci-bg); color: var(--uci); }
+.ev.iok { background: var(--iok-bg); color: var(--iok); }
+.ev.routine { border-style: dashed; border-color: var(--border-strong); background: transparent; }
+.ev.block { background: var(--raised); border-color: var(--green-border); box-shadow: inset 3px 0 0 var(--green); }
+.ev.block b { display: flex; align-items: center; gap: 7px; }
+.ev.live { border-color: var(--green); box-shadow: inset 3px 0 0 var(--green), 0 0 0 3px var(--green-bg); }
+.stripe { position: absolute; right: 4px; width: 4px; border-radius: 2px; background: var(--green); }
+.now { position: absolute; left: -6px; right: 0; height: 1px; background: var(--due); }
+.now::before { content: ''; position: absolute; left: -3px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--due); }
+.now span { position: absolute; right: 0; top: -16px; font: 500 10.5px/1 "JetBrains Mono", monospace; color: var(--due); background: var(--app); padding: 2px 4px; border-radius: 3px; }
+
+/* right panel */
+.panel { grid-row: 2; border-left: 1px solid var(--border); background: var(--panel); padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.card { border: 1px solid var(--border); border-radius: 8px; background: var(--app); }
+.card-h { padding: 10px 12px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.card-b { padding: 12px; }
+.timer { font: 500 40px/1.1 "JetBrains Mono", monospace; letter-spacing: -1px; margin: 4px 0 10px; }
+.rounds { display: flex; gap: 5px; margin-bottom: 12px; }
+.rounds i { width: 22px; height: 4px; border-radius: 2px; background: var(--border-strong); }
+.rounds i.on { background: var(--green); }
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 13px; }
+.rows li:first-child { border-top: 0; }
+.rows li span:last-child { font-family: "JetBrains Mono", monospace; font-size: 12.5px; }
+.note { border: 1px solid var(--green-border); background: var(--green-bg); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.note b { color: var(--green-ink); font-weight: 500; display: block; }
+
+/* task page */
+.app.task-open { grid-template-columns: 52px 268px 1fr 520px; }
+.drawer { grid-row: 2; border-left: 1px solid var(--border); background: var(--app); overflow: hidden; display: flex; flex-direction: column; }
+.drawer-top { display: flex; align-items: center; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+.drawer-body { padding: 18px 24px; overflow: hidden; }
+.drawer h2 { margin: 6px 0 14px; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.props { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 18px; }
+.prop { display: grid; grid-template-columns: 110px 1fr; border-top: 1px solid var(--border); font-size: 13px; }
+.prop:first-child { border-top: 0; }
+.prop > span:first-child { padding: 8px 12px; background: var(--panel); border-right: 1px solid var(--border); }
+.prop > span:last-child { padding: 8px 12px; display: flex; align-items: center; gap: 8px; }
+.doc h4 { margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.doc p { margin: 0 0 8px; color: var(--ink); font-size: 13.5px; }
+.link { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+.link .src { margin-left: auto; }
+.tile { width: 24px; height: 24px; border-radius: 5px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); }
+.cl { display: flex; align-items: center; gap: 9px; padding: 3px 0; font-size: 13.5px; }
+.cl.done span { color: var(--faint); text-decoration: line-through; }
+
+/* week */
+.week { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: 48px 1fr; height: 640px; }
+.wk { grid-row: 2; display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); grid-template-rows: 58px 1fr 40px; background-color: var(--app);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 18px 18px; }
+.wh { border-left: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 8px 10px; background: var(--app); }
+.wh .label { display: block; margin-bottom: 4px; }
+.wh b { font: 500 18px/1 Inter; }
+.wh.today b { color: var(--green-ink); }
+.wh .duechip { display: block; margin-top: 4px; font: 500 10.5px/1.4 "JetBrains Mono", monospace; color: var(--due); }
+.wcol { position: relative; border-left: 1px solid var(--border); }
+.wcol .ev { left: 4px; right: 4px; padding: 3px 7px; font-size: 11.5px; }
+.wcol .band { left: 2px; right: 2px; border-radius: 4px; }
+.wtimes { position: relative; }
+.wtimes span { position: absolute; right: 8px; font: 400 10.5px/1 "JetBrains Mono", monospace; color: var(--faint); transform: translateY(-50%); }
+.wf { border-left: 1px solid var(--border); border-top: 1px solid var(--border); padding: 6px 10px; font: 400 10.5px/1.5 "JetBrains Mono", monospace; color: var(--muted); background: var(--app); }
+
+/* phone */
+.phones { display: flex; gap: 28px; flex-wrap: wrap; }
+.phone { width: 360px; height: 740px; border: 1px solid var(--border); border-radius: 28px; overflow: hidden; background: var(--app); box-shadow: var(--shadow); display: grid; grid-template-rows: 1fr 58px; }
+.ph-main { padding: 22px 18px; overflow: hidden; }
+.ph-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+.ph-head h3 { margin: 2px 0 0; font-size: 24px; font-weight: 600; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--green-border); background: var(--green-bg); color: var(--green-ink); border-radius: 999px; padding: 4px 10px; font: 500 12px/1 "JetBrains Mono", monospace; }
+.agenda { list-style: none; padding: 0; margin: 0; }
+.agenda li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+.agenda .at { font: 500 13px/1.4 "JetBrains Mono", monospace; }
+.agenda .what b { font-weight: 500; display: block; }
+.agenda .what small { color: var(--muted); font-size: 12px; }
+.fwrap { border: 1px dashed var(--focus-border); background: var(--focus-bg); border-radius: 8px; padding: 6px 8px 0; margin: 8px 0; }
+.fwrap .label { color: var(--green-ink); padding: 2px 2px 4px; display: block; }
+.fwrap li:last-child { border-bottom: 0; }
+.ph-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); background: var(--panel); }
+.ph-tabs span { display: grid; place-items: center; font-size: 12px; color: var(--faint); }
+.ph-tabs span.on { color: var(--green-ink); }
+.fab { position: relative; }
+.fab i { position: absolute; right: 18px; bottom: 18px; width: 48px; height: 48px; border-radius: 12px; background: var(--btn-green); border: 1px solid var(--btn-green-border); color: var(--on-green); display: grid; place-items: center; }
+.ring { width: 230px; height: 230px; margin: 22px auto; position: relative; }
+.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring div { position: absolute; inset: 0; display: grid; place-items: center; font: 500 46px/1 "JetBrains Mono", monospace; letter-spacing: -1px; }
+.ph-actions { display: flex; gap: 8px; justify-content: center; }
+
+.notes { max-width: 1440px; margin: 0 auto; padding: 8px 32px 48px; color: var(--muted); }
+.notes ul { margin: 6px 0 0; padding-left: 18px; }
+.notes li { margin: 4px 0; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.sw { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--panel); font-size: 12px; }
+.sw i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<header class="intro">
+  <div>
+    <h1>Planner, in a Supabase-style theme</h1>
+    <p>A draft of the same app in the look you liked from the Supabase dashboard: near-black and off-white neutrals, hairline borders, small corners, one green accent, and monospace uppercase labels. Same sample week as the original mockups.</p>
+  </div>
+  <div class="seg" role="group" aria-label="Theme">
+    <button type="button" aria-pressed="true" data-set="dark">Dark</button>
+    <button type="button" aria-pressed="false" data-set="light">Light</button>
+  </div>
+</header>
+
+<!-- 1. Day view -->
+<section class="section" aria-labelledby="s1">
+  <h2 id="s1" class="label">01 · Day view</h2>
+  <div class="frame">
+    <div class="app">
+      <div class="topbar">
+        <span class="logo" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" style="stroke:#0b2e1f;width:14px;height:14px"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+        <div class="crumb"><b>Planner</b><span class="sep">/</span><span>All spaces</span><span class="sep">/</span><b>Friday, Jan 15</b><span class="badge">Today</span></div>
+        <span class="spacer"></span>
+        <div class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Search tasks…<span class="kbd" style="margin-left:auto">⌘K</span></div>
+        <div class="tabs"><span class="on">Day</span><span>Week</span><span>Routine</span></div>
+        <span class="btn"><span class="dot" style="background:var(--green)"></span><span class="mono" style="font-size:12px">Focus 2:00–4:30 · 7:30–9:00</span></span>
+        <span class="btn primary"><svg class="ic" viewBox="0 0 24 24" style="width:14px;height:14px"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><span class="mono">18:38</span> Project 1</span>
+      </div>
+
+      <nav class="iconbar" aria-label="Sections">
+        <i class="on" title="Day"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>
+        <i title="Week"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M9 5v15M15 5v15"/></svg></i>
+        <i title="Routine"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></i>
+        <span class="rule"></span>
+        <i title="Tasks"><svg class="ic" viewBox="0 0 24 24"><path d="m4 7 2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></svg></i>
+        <i title="Stats"><svg class="ic" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></i>
+        <span style="flex:1"></span>
+        <i title="Help"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.5v.01"/></svg></i>
+        <i title="Settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4.4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4.4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg></i>
+      </nav>
+
+      <aside class="side" aria-label="Tasks">
+        <div class="side-head">
+          <h3>Tasks</h3>
+          <div class="chips">
+            <span class="chip on">All</span>
+            <span class="chip"><i class="dot" style="background:var(--uci)"></i>UCI</span>
+            <span class="chip"><i class="dot" style="background:var(--iok)"></i>IOK</span>
+            <span class="chip"><i class="dot" style="background:var(--me)"></i>Personal</span>
+          </div>
+          <div class="add"><svg class="ic" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M12 5v14M5 12h14"/></svg>Add a task…<span class="kbd">N</span></div>
+        </div>
+        <div class="group">
+          <div class="label"><span>Today</span><span>4 left</span></div>
+          <div class="task running open"><span class="check"></span><div><div class="t">Project 1: parse input</div><div class="m"><span><i class="dot" style="background:var(--uci)"></i> ICS 33</span><span class="due">Due Tue</span><span class="time">2:00–3:30 PM</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Draft intro paragraph</div><div class="m"><span><i class="dot" style="background:var(--uci)"></i> Writing 39B</span><span class="due">Due Mon</span><span class="time">7:30 PM</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Khan Academy: unit circle</div><div class="m"><span><i class="dot" style="background:var(--me)"></i> Precalc prep</span><span class="time">8:30 PM</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Call home</div><div class="m"><span><i class="dot" style="background:var(--me)"></i> Personal</span><span>Anytime</span></div></div></div>
+          <div class="task done"><span class="check done"><svg viewBox="0 0 12 12" width="9" height="9"><path d="M2 6.5 5 9l5-6" fill="none" stroke="#0b2e1f" stroke-width="2.2" stroke-linecap="round"/></svg></span><div><div class="t">Email ICS counselor about summer retake</div></div></div>
+        </div>
+        <div class="group">
+          <div class="label"><span>Needs a day</span><span>by due</span></div>
+          <div class="task"><span class="check"></span><div><div class="t">Read chapter 3</div><div class="m"><span><i class="dot" style="background:var(--uci)"></i> Writing 39B</span><span class="due">Due Wed · 5d</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Fiqh: review lesson 8</div><div class="m"><span><i class="dot" style="background:var(--iok)"></i> Fiqh</span><span class="due">Due Thu · 6d</span></div></div></div>
+        </div>
+        <div class="group">
+          <div class="label"><span>Later</span><span>by do day</span></div>
+          <div class="task"><span class="check"></span><div><div class="t">Naḥw: lesson 12 exercises</div><div class="m"><span><i class="dot" style="background:var(--iok)"></i> Sun</span><span class="due">Due Tue</span></div></div></div>
+        </div>
+      </aside>
+
+      <section class="cal" aria-label="Friday calendar">
+        <div class="cal-head"><span class="label">Calendar</span><span class="muted" style="font-size:13px">5 items · 3h blocked</span>
+          <div class="zoom"><span>−</span><span style="color:var(--green-ink)">FIT</span><span>+</span></div></div>
+        <div class="grid">
+          <div class="hour" style="top:0"><span>8 AM</span></div><div class="hour" style="top:44px"><span>9 AM</span></div><div class="hour" style="top:88px"><span>10 AM</span></div><div class="hour" style="top:132px"><span>11 AM</span></div><div class="hour" style="top:176px"><span>12 PM</span></div><div class="hour" style="top:220px"><span>1 PM</span></div><div class="hour" style="top:264px"><span>2 PM</span></div><div class="hour" style="top:308px"><span>3 PM</span></div><div class="hour" style="top:352px"><span>4 PM</span></div><div class="hour" style="top:396px"><span>5 PM</span></div><div class="hour" style="top:440px"><span>6 PM</span></div><div class="hour" style="top:484px"><span>7 PM</span></div><div class="hour" style="top:528px"><span>8 PM</span></div><div class="hour" style="top:572px"><span>9 PM</span></div><div class="hour" style="top:616px"><span>10 PM</span></div>
+          <div class="band" style="top:264px;height:110px"><span class="label">Focus</span></div>
+          <div class="band" style="top:506px;height:66px"></div>
+          <div class="ev class uci" style="top:88px;height:36px"><b>ICS 33 lecture</b><span class="time" style="color:inherit;opacity:.8">10:00–10:50 · SSL 270</span></div>
+          <div class="ev routine" style="top:198px;height:42px"><b>Jumuʿah</b><span class="time">12:30–1:30</span></div>
+          <div class="ev block live" style="top:265px;height:64px"><b><i class="dot" style="background:var(--uci)"></i>Project 1: parse input</b><span class="time">2:00–3:30</span></div>
+          <div class="ev block" style="top:507px;height:41px"><b><i class="dot" style="background:var(--uci)"></i>Draft intro paragraph</b><span class="time">7:30–8:30</span></div>
+          <div class="ev block" style="top:550px;height:21px;padding-top:1px"><b><i class="dot" style="background:var(--me)"></i>Khan: unit circle <span class="time">8:30–9:00</span></b></div>
+          <div class="stripe" style="top:265px;height:18px"></div><div class="stripe" style="top:287px;height:18px"></div><div class="stripe" style="top:310px;height:5px"></div>
+          <div class="now" style="top:315px"><span>3:10</span></div>
+        </div>
+      </section>
+
+      <aside class="panel" aria-label="Today">
+        <div class="card">
+          <div class="card-h"><span class="label">Focusing on</span><span class="badge">Pomodoro 3/4</span></div>
+          <div class="card-b">
+            <div style="font-weight:500">Project 1: parse input</div>
+            <div class="timer">18:38</div>
+            <div class="rounds"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>
+            <div style="display:flex;gap:8px"><span class="btn primary">Pause</span><span class="btn">Stop</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><span class="label">Today so far</span></div>
+          <ul class="rows"><li><span>Focus hours</span><span>4h 00m</span></li><li><span>Blocks planned</span><span>3h 00m</span></li><li><span>Tracked</span><span>57m</span></li><li><span>Pomodoros</span><span>2 done</span></li></ul>
+        </div>
+        <div class="note"><b>Focus hours end at 4:30</b>Screen Time should match.</div>
+        <span class="btn" style="justify-content:center">End-of-day review</span>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Task page -->
+<section class="section" aria-labelledby="s2">
+  <h2 id="s2" class="label">02 · Task page</h2>
+  <div class="frame">
+    <div class="app task-open">
+      <div class="topbar">
+        <span class="logo" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" style="stroke:#0b2e1f;width:14px;height:14px"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+        <div class="crumb"><b>Planner</b><span class="sep">/</span><span>UCI</span><span class="sep">/</span><span>ICS 33</span><span class="sep">/</span><b>Project 1: parse input</b></div>
+        <span class="spacer"></span>
+        <div class="tabs"><span class="on">Day</span><span>Week</span><span>Routine</span></div>
+      </div>
+      <nav class="iconbar" aria-label="Sections"><i class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M9 5v15M15 5v15"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></i></nav>
+      <aside class="side" aria-label="Tasks">
+        <div class="side-head"><h3>Tasks</h3><div class="add">Add a task…<span class="kbd">N</span></div></div>
+        <div class="group"><div class="label"><span>Today</span><span>4 left</span></div>
+          <div class="task running open"><span class="check"></span><div><div class="t">Project 1: parse input</div><div class="m"><span class="due">Due Tue</span><span class="time">2:00–3:30 PM</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Draft intro paragraph</div><div class="m"><span class="due">Due Mon</span></div></div></div>
+          <div class="task"><span class="check"></span><div><div class="t">Khan Academy: unit circle</div></div></div>
+        </div>
+      </aside>
+      <section class="cal" aria-label="Calendar"><div class="cal-head"><span class="label">Calendar</span></div>
+        <div class="grid">
+          <div class="hour" style="top:220px"><span>1 PM</span></div><div class="hour" style="top:264px"><span>2 PM</span></div><div class="hour" style="top:308px"><span>3 PM</span></div><div class="hour" style="top:352px"><span>4 PM</span></div><div class="hour" style="top:396px"><span>5 PM</span></div>
+          <div class="band" style="top:264px;height:110px"></div>
+          <div class="ev block live" style="top:265px;height:64px;right:10px"><b>Project 1</b><span class="time">2:00–3:30</span></div>
+          <div class="now" style="top:315px"><span>3:10</span></div>
+        </div>
+      </section>
+      <aside class="drawer" aria-label="Task page">
+        <div class="drawer-top"><span class="btn ghost">Close</span><span class="btn ghost">Open as page</span><span class="spacer"></span><span class="btn primary"><span class="mono">❚❚ 18:37</span></span></div>
+        <div class="drawer-body">
+          <span class="label">UCI / ICS 33</span>
+          <h2>Project 1: parse input</h2>
+          <div class="props">
+            <div class="prop"><span class="label">Space</span><span><i class="dot" style="background:var(--uci)"></i>UCI</span></div>
+            <div class="prop"><span class="label">Class</span><span>ICS 33</span></div>
+            <div class="prop"><span class="label">Do</span><span>Fri, Jan 15 <span class="time">block 2:00–3:30 PM</span></span></div>
+            <div class="prop"><span class="label">Due</span><span class="due" style="font-size:12.5px">Tue, Jan 19 · 11:59 PM · 4 days</span></div>
+            <div class="prop"><span class="label">Tracked</span><span><span class="mono" style="font-size:12.5px">57m</span> · 2 pomodoros, 1 running</span></div>
+            <div class="prop"><span class="label">Status</span><span><span class="badge">In progress</span></span></div>
+          </div>
+          <div class="doc">
+            <h4>Notes</h4>
+            <p>The parser reads the input file line by line and builds the graph. Keep it separate from the search code so it can be tested on its own.</p>
+            <h4>Links</h4>
+            <div class="link"><span class="tile">↗</span>Project 1 spec<span class="src label">Course site</span></div>
+            <div class="link"><span class="tile">↗</span>Input format thread<span class="src label">Ed Discussion</span></div>
+            <h4>Checklist <span class="mono muted" style="font-size:12px;font-weight:400">2/4</span></h4>
+            <div class="cl done"><span class="check done"></span><span>Read the spec twice</span></div>
+            <div class="cl done"><span class="check done"></span><span>Write three small test inputs</span></div>
+            <div class="cl"><span class="check"></span><span>Handle blank and comment lines</span></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Week -->
+<section class="section" aria-labelledby="s3">
+  <h2 id="s3" class="label">03 · Week board</h2>
+  <div class="frame">
+    <div class="week">
+      <div class="topbar" style="grid-column:1/-1">
+        <span class="logo" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" style="stroke:#0b2e1f;width:14px;height:14px"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+        <div class="crumb"><b>Planner</b><span class="sep">/</span><b>Jan 11 – 17</b></div>
+        <div class="chips" style="margin-left:12px"><span class="chip on">All</span><span class="chip"><i class="dot" style="background:var(--uci)"></i>UCI</span><span class="chip"><i class="dot" style="background:var(--iok)"></i>IOK</span><span class="chip"><i class="dot" style="background:var(--me)"></i>Personal</span></div>
+        <span class="spacer"></span>
+        <span class="btn">+ Add task</span>
+        <div class="tabs"><span>Day</span><span class="on">Week</span><span>Routine</span></div>
+      </div>
+      <nav class="iconbar"><i><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i><i class="on"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M9 5v15M15 5v15"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg></i></nav>
+      <div class="wk">
+        <div class="wh" style="border-left:0"></div>
+        <div class="wh"><span class="label">Mon</span><b>11</b></div>
+        <div class="wh"><span class="label">Tue</span><b>12</b></div>
+        <div class="wh"><span class="label">Wed</span><b>13</b></div>
+        <div class="wh"><span class="label">Thu</span><b>14</b></div>
+        <div class="wh today"><span class="label">Fri</span><b>15</b></div>
+        <div class="wh"><span class="label">Sat</span><b>16</b></div>
+        <div class="wh"><span class="label">Sun</span><b>17</b></div>
+        <div class="wtimes"><span style="top:0">8a</span><span style="top:66px">10a</span><span style="top:132px">12p</span><span style="top:198px">2p</span><span style="top:264px">4p</span><span style="top:330px">6p</span><span style="top:396px">8p</span><span style="top:462px">10p</span></div>
+        <div class="wcol"><div class="band" style="top:231px;height:82px"></div><div class="band" style="top:379px;height:66px"></div><div class="ev class uci" style="top:66px;height:28px"><b>ICS 33 lecture</b></div><div class="ev" style="top:322px;height:33px"><b>Gym</b></div></div>
+        <div class="wcol"><div class="band" style="top:264px;height:66px"></div><div class="band" style="top:396px;height:49px"></div><div class="ev class uci" style="top:49px;height:44px"><b>Writing 39B</b></div><div class="ev class uci" style="top:198px;height:60px"><b>ICS 33 lab</b></div><div class="ev class iok" style="top:338px;height:49px"><b>Naḥw, Year 2</b></div></div>
+        <div class="wcol"><div class="band" style="top:231px;height:82px"></div><div class="band" style="top:379px;height:66px"></div><div class="ev class uci" style="top:66px;height:28px"><b>ICS 33 lecture</b></div><div class="ev" style="top:322px;height:33px"><b>Gym</b></div></div>
+        <div class="wcol"><div class="band" style="top:264px;height:66px"></div><div class="band" style="top:396px;height:49px"></div><div class="ev class uci" style="top:49px;height:44px"><b>Writing 39B</b></div><div class="ev class uci" style="top:198px;height:60px"><b>ICS 33 lab</b></div><div class="ev class iok" style="top:338px;height:49px"><b>Fiqh, Year 2</b></div></div>
+        <div class="wcol"><div class="band" style="top:198px;height:82px"></div><div class="band" style="top:379px;height:49px"></div><div class="ev class uci" style="top:66px;height:28px"><b>ICS 33 lecture</b></div><div class="ev routine" style="top:148px;height:33px"><b>Jumuʿah</b></div><div class="ev block live" style="top:199px;height:48px"><b>Project 1</b></div><div class="ev block" style="top:380px;height:31px"><b>Draft intro</b></div><div class="now" style="top:236px"></div></div>
+        <div class="wcol"><div class="band" style="top:115px;height:66px"></div><div class="ev class iok" style="top:33px;height:66px"><b>Ḥadīth, Year 2</b></div><div class="ev block" style="top:116px;height:48px"><b>Project 1: finish</b></div></div>
+        <div class="wcol"><div class="band" style="top:363px;height:66px"></div><div class="ev" style="top:165px;height:66px"><b>Family lunch</b></div><div class="ev block" style="top:364px;height:25px"><b>Weekly review</b></div><div class="ev block" style="top:390px;height:33px"><b>Naḥw exercises</b></div></div>
+        <div class="wf" style="border-left:0"></div>
+        <div class="wf">FOCUS 4h30<br>TRACKED —</div><div class="wf">FOCUS 3h30<br>TRACKED —</div><div class="wf">FOCUS 4h30<br>TRACKED —</div><div class="wf">FOCUS 3h30<br>TRACKED —</div><div class="wf" style="color:var(--green-ink)">FOCUS 4h00<br>TRACKED 57m</div><div class="wf">FOCUS 2h00<br>TRACKED —</div><div class="wf">FOCUS 2h00<br>TRACKED —</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Phone -->
+<section class="section" aria-labelledby="s4">
+  <h2 id="s4" class="label">04 · Phone</h2>
+  <div class="phones">
+    <div class="phone">
+      <div class="ph-main fab">
+        <div class="ph-head"><div><span class="label">Friday, Jan 15</span><h3>Today</h3></div><span class="pill">❚❚ 18:39</span></div>
+        <ul class="agenda">
+          <li><span class="at">10:00</span><span class="what"><b style="color:var(--uci)">ICS 33 lecture</b><small>SSL 270 · class</small></span></li>
+          <li><span class="at">12:30</span><span class="what"><b>Jumuʿah</b><small>Every Friday</small></span></li>
+        </ul>
+        <div class="fwrap"><span class="label">Focus · 2:00–4:30</span><ul class="agenda">
+          <li><span class="at">2:00</span><span class="what"><b style="color:var(--green-ink)">Project 1: parse input</b><small>18:39 left · due Tue</small></span></li></ul></div>
+        <div class="fwrap"><span class="label">Focus · 7:30–9:00</span><ul class="agenda">
+          <li><span class="at">7:30</span><span class="what"><b>Draft intro paragraph</b><small><span class="due">Due Mon</span> · 1 hr</small></span></li>
+          <li><span class="at">8:30</span><span class="what"><b>Khan Academy: unit circle</b><small>30 min</small></span></li></ul></div>
+        <ul class="agenda"><li><span class="label" style="align-self:center">Anytime</span><span class="what"><b>Call home</b></span></li></ul>
+        <i aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i>
+      </div>
+      <div class="ph-tabs"><span class="on">Today</span><span>Week</span><span>Tasks</span><span>Stats</span></div>
+    </div>
+    <div class="phone">
+      <div class="ph-main">
+        <span class="label">Focusing · pomodoro 3 of 4</span>
+        <h3 style="margin:4px 0 0;font-size:20px;font-weight:600">Project 1: parse input</h3>
+        <div class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--border-strong)" stroke-width="3"/><circle cx="50" cy="50" r="45" fill="none" stroke="var(--green)" stroke-width="3" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="72"/></svg><div>18:39</div></div>
+        <div class="ph-actions"><span class="btn primary">Pause</span><span class="btn">Done</span><span class="btn">Stop</span></div>
+        <div class="card" style="margin-top:22px"><ul class="rows"><li><span>Tracked today</span><span>57m</span></li><li><span>Focus hours end</span><span>4:30 PM</span></li><li><span>Block ends</span><span>3:30 PM</span></li></ul></div>
+      </div>
+      <div class="ph-tabs"><span class="on">Today</span><span>Week</span><span>Tasks</span><span>Stats</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="notes" aria-labelledby="s5">
+  <h2 id="s5" class="label">What changes from the current theme</h2>
+  <ul>
+    <li><b>Colour:</b> the warm orange accent becomes one green, used for focus, the running timer, primary buttons and done checks. Focus hours turn from a yellow highlighter into a faint green band with a dashed edge.</li>
+    <li><b>Shape:</b> rounded cards and pills give way to hairline borders, 6–8px corners and flat panels. Calendar and week board sit on a dotted canvas.</li>
+    <li><b>Type:</b> Nunito becomes Inter, with JetBrains Mono for times, timers and the small uppercase section labels.</li>
+    <li><b>Layout:</b> a slim icon bar on the left for views; a breadcrumb top bar (Planner / space / day); the timer becomes a green button in the top bar.</li>
+    <li><b>Space colours:</b> UCI blue, IOK yellow and Personal gray, matching what you've set. Teal would be too close to the green accent.</li>
+  </ul>
+  <div class="swatches">
+    <span class="sw"><i style="background:var(--app)"></i>App</span><span class="sw"><i style="background:var(--panel)"></i>Panel</span><span class="sw"><i style="background:var(--raised)"></i>Raised</span><span class="sw"><i style="background:var(--border-strong)"></i>Border</span><span class="sw"><i style="background:var(--green)"></i>Accent</span><span class="sw"><i style="background:var(--btn-green)"></i>Button</span><span class="sw"><i style="background:var(--due)"></i>Due</span><span class="sw"><i style="background:var(--uci)"></i>UCI</span><span class="sw"><i style="background:var(--iok)"></i>IOK</span>
+  </div>
+</section>
+
+<script>
+  document.querySelectorAll('[data-set]').forEach((b) => b.addEventListener('click', () => {
+    document.documentElement.dataset.theme = b.dataset.set;
+    document.querySelectorAll('[data-set]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  const t = new URLSearchParams(location.search).get('theme');
+  if (t) document.querySelector(`[data-set="${t}"]`)?.click();
+</script>
+</body>
+</html>
