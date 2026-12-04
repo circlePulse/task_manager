@@ -4,7 +4,7 @@ import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, 
 import { nextChange } from '../lib/focus';
 import { groupTasks } from '../lib/group';
 import { useDayData } from './Calendar';
-import { SpaceFilter, sc } from './common';
+import { SpaceFilter, sc, useDialogFocus } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TaskGroups } from './TaskRail';
@@ -99,13 +99,14 @@ function Agenda({ date }: { date: string }) {
 }
 
 function QuickAddSheet() {
+  const dialog = useDialogFocus<HTMLDivElement>();
   const [text, setText] = useState('');
   const p = useParse(text);
   const close = () => setUI({ sheet: false });
   const add = (again: boolean) => { if (submitQuickAdd(p)) { setText(''); if (!again) close(); } };
   return (
     <div className="sheet-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="sheet" role="dialog" aria-label="New task">
+      <div ref={dialog} className="sheet" role="dialog" aria-label="New task">
         <h2>New task</h2>
         <div className="quickadd">
           <textarea autoFocus rows={2} dir="auto" value={text} aria-label="Task" style={{ paddingLeft: 14 }} placeholder="read ch 3 wr39b due wed do sun"

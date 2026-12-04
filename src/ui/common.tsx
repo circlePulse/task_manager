@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
 import { darkOf } from './colors';
@@ -64,4 +64,34 @@ export function Check({ checked, onChange, label }: { checked: boolean; onChange
 /** The app mark: a green tile with a calendar. */
 export function Logo() {
   return <span className="logo" aria-hidden><Calendar {...ic} size={15} strokeWidth={2.4} /></span>;
+}
+
+/**
+ * Keep keyboard focus inside an open dialog: Tab and Shift+Tab cycle through its controls, focus
+ * moves in when it opens (unless something inside already took it) and returns where it was on close.
+ */
+export function useDialogFocus<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const before = document.activeElement as HTMLElement | null;
+    const focusables = () => [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]')]
+      .filter((x) => x.offsetParent !== null || x === document.activeElement);
+    if (!el.contains(document.activeElement)) (focusables()[0] ?? el).focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return;
+      const f = focusables();
+      if (!f.length) return;
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !el.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !el.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (before && document.contains(before)) before.focus();
+    };
+  }, []);
+  return ref;
 }

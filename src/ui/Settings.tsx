@@ -6,7 +6,7 @@ import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
-import { sc, shortSpace } from './common';
+import { sc, shortSpace, useDialogFocus } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
 import { Manual } from './Manual';
@@ -415,6 +415,12 @@ const SECTIONS = [
 
 export function SettingsModal() {
   const { settings } = useUI();
+  return settings ? <SettingsModalBody /> : null;
+}
+
+function SettingsModalBody() {
+  const dialog = useDialogFocus<HTMLDivElement>();
+  const { settings } = useUI();
   if (!settings) return null;
   let section = settings;
   let focusEvent: string | undefined;
@@ -429,7 +435,7 @@ export function SettingsModal() {
   const close = () => setUI({ settings: undefined });
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Settings">
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Settings">
         <nav>
           {SECTIONS.map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
           <span style={{ flex: 1 }} />

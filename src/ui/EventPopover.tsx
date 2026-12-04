@@ -2,12 +2,18 @@ import { useEffect } from 'react';
 import { courseById, spaceById, store, useStore } from '../data/app';
 import { WEEKDAY_SHORT, dayName, fmtLongDate, fmtMonthDay, fmtRange } from '../lib/dates';
 import { ruleUntil, ruleWeekdays } from '../lib/recur';
-import { sc } from './common';
+import { sc, useDialogFocus } from './common';
 import { Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from './icons';
 import { setUI, toast, useUI } from './state';
 
 /** Details for one calendar event, with the common actions. Full editing lives in Settings. */
 export function EventPopover() {
+  const { eventPop } = useUI();
+  return eventPop ? <EventPopoverBody /> : null;
+}
+
+function EventPopoverBody() {
+  const dialog = useDialogFocus<HTMLDivElement>();
   const { eventPop } = useUI();
   const ev = useStore((s) => (eventPop ? s.get('events', eventPop.id) : undefined));
   const close = () => setUI({ eventPop: undefined });
@@ -31,7 +37,7 @@ export function EventPopover() {
 
   return (
     <div className="scrim pop-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="pop" role="dialog" aria-modal="true" aria-label={ev.title} style={sc(space?.color)}>
+      <div ref={dialog} className="pop" role="dialog" aria-modal="true" aria-label={ev.title} style={sc(space?.color)}>
         <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           <i className="dot" style={{ marginTop: 8 }} />
           <h2 dir="auto" style={{ flex: 1 }}>{ev.title}</h2>

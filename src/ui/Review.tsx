@@ -1,3 +1,4 @@
+import { useDialogFocus } from './common';
 import { addDays, fmtDuration, minutesOf, ymd } from '../lib/dates';
 import { now, trackedMs, updateTask, useStore } from '../data/app';
 import { setUI, toast, useUI } from './state';
@@ -5,6 +6,12 @@ import { X, ic } from './icons';
 
 /** End-of-day review: planned vs tracked, and one-tap moves for unfinished tasks (spec §5.4). */
 export function Review() {
+  const { review } = useUI();
+  return review ? <ReviewBody /> : null;
+}
+
+function ReviewBody() {
+  const dialog = useDialogFocus<HTMLDivElement>();
   const { review } = useUI();
   const tasks = useStore((s) => s.all('tasks'));
   const blocks = useStore((s) => s.all('blocks'));
@@ -25,7 +32,7 @@ export function Review() {
   const move = (id: string, patch: Parameters<typeof updateTask>[1], msg: string) => { updateTask(id, patch); toast(msg); };
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label="End-of-day review" style={{ gridTemplateColumns: '1fr', width: 'min(640px, 100%)' }}>
+      <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="End-of-day review" style={{ gridTemplateColumns: '1fr', width: 'min(640px, 100%)' }}>
         <div className="content">
           <div className="row" style={{ justifyContent: 'space-between' }}><h2>End of day</h2><button className="btn ghost" onClick={close}><X {...ic} /> Close</button></div>
           <p className="lead">Planned (light) vs tracked (solid) for today.</p>

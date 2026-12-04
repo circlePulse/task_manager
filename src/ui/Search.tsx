@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { now, useStore } from '../data/app';
 import { searchTasks, type SearchItem } from '../lib/search';
 import { doLabel, dueLabel, ymd } from '../lib/dates';
-import { sc } from './common';
+import { sc, useDialogFocus } from './common';
 import { Search as SearchIcon, X, ic } from './icons';
 import { getUI, setUI, useUI } from './state';
 
@@ -45,6 +45,7 @@ export function SearchDialog() {
 }
 
 function SearchPanel() {
+  const dialog = useDialogFocus<HTMLDivElement>();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const list = useRef<HTMLUListElement>(null);
@@ -82,7 +83,7 @@ function SearchPanel() {
 
   return (
     <div className="scrim search-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="search-pop" role="dialog" aria-modal="true" aria-label="Search tasks">
+      <div ref={dialog} className="search-pop" role="dialog" aria-modal="true" aria-label="Search tasks">
         <div className="search-input">
           <SearchIcon {...ic} size={16} />
           <input
