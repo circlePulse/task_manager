@@ -58,7 +58,7 @@ The TypeScript types in `src/data/types.ts` are the source of truth. Dates are l
 | `spaces` | `name`, `short?`, `color` (hex), `order`, `archived?` |
 | `courses` | `spaceId`, `name`, `alias` (quick-add word, lowercase), `termStart?`, `termEnd?` |
 | `events` | `spaceId`, `courseId?`, `kind` (`class` \| `recurring` \| `custom`), `title`, `location?`, `start`, `end` (first occurrence), `rrule?` (RFC 5545, e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), `exdates?` (skipped dates) |
-| `tasks` | `title`, `spaceId?`, `courseId?`, `doDate?`, `dueAt?` (date or local datetime), `status` (`open` \| `done`), `completedAt?`, `doc?` (TipTap/ProseMirror JSON), `recurrence?` (rrule), `createdAt`, `order` |
+| `tasks` | `title`, `spaceId?`, `courseId?`, `doDate?`, `doEnd?` (last do day of a multi-day task, inclusive; moving `doDate` shifts it by the same number of days), `dueAt?` (date or local datetime), `status` (`open` \| `done`), `completedAt?`, `doc?` (TipTap/ProseMirror JSON), `recurrence?` (rrule), `createdAt`, `order` |
 | `blocks` | `taskId`, `start`, `end` |
 | `entries` | `taskId?`, `start`, `end?` (missing: running), `source` (`pomodoro` \| `timer` \| `manual`), `completesPomodoro?` |
 | `focus` | singleton: `ranges` = `{ "0": [{ "start": "HH:MM", "end": "HH:MM" }], … "6": […] }`, 0 = Sunday |

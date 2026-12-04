@@ -32,7 +32,7 @@ export function ParseChips({ p }: { p: Parsed | null }) {
       <span className="pchip" dir="auto">{p.title || <em className="muted">Title needed</em>}</span>
       {(course || space) && <span className="pchip space" style={sc(space?.color)}>{course?.name ?? space?.name}</span>}
       {p.dueAt && <span className="pchip due">Due {dayName(p.dueAt)} {+p.dueAt.slice(8, 10)}{p.dueAt.length > 10 ? ` · ${fmtTime(p.dueAt.slice(11))}` : ''}</span>}
-      {p.doDate && <span className="pchip do">Do {doLabel(p.doDate, today) === 'Today' ? 'today' : `${dayName(p.doDate)} ${fmtMonthDay(p.doDate).split(' ')[1]}`}{p.block ? ` · ${fmtTime(p.block.start.slice(11))}–${fmtTime(p.block.end.slice(11))}` : ''}</span>}
+      {p.doDate && <span className="pchip do">Do {doLabel(p.doDate, today) === 'Today' ? 'today' : `${dayName(p.doDate)} ${fmtMonthDay(p.doDate).split(' ')[1]}`}{p.doEnd ? ` – ${dayName(p.doEnd)} ${fmtMonthDay(p.doEnd).split(' ')[1]}` : ''}{p.block ? ` · ${fmtTime(p.block.start.slice(11))}–${fmtTime(p.block.end.slice(11))}` : ''}</span>}
     </div>
   );
 }

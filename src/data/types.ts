@@ -47,6 +47,8 @@ export interface Task extends Meta {
   spaceId?: ID;
   courseId?: ID;
   doDate?: string; // YYYY-MM-DD
+  /** Last day of a multi-day task (inclusive); missing for a one-day task. */
+  doEnd?: string;
   dueAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:MM
   status: 'open' | 'done';
   completedAt?: string;

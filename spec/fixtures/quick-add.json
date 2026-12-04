@@ -167,6 +167,34 @@
         "courseId": "ics33",
         "spaceId": "uci"
       }
+    },
+    {
+      "input": "essay do mon-wed",
+      "expect": {
+        "title": "Essay",
+        "doDate": "2027-01-18",
+        "doEnd": "2027-01-20"
+      }
+    },
+    {
+      "input": "study for final do fri through tue",
+      "expect": {
+        "title": "Study for final",
+        "doDate": "2027-01-15",
+        "doEnd": "2027-01-19"
+      }
+    },
+    {
+      "input": "trip prep do sat to mon 9am",
+      "expect": {
+        "title": "Trip prep",
+        "doDate": "2027-01-16",
+        "doEnd": "2027-01-18",
+        "block": {
+          "start": "2027-01-16T09:00",
+          "end": "2027-01-16T10:00"
+        }
+      }
     }
   ]
 }

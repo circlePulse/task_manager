@@ -8,6 +8,7 @@ import {
 import { localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
 import { focusOn } from '../lib/focus';
+import { moveSpan, onDoDay } from '../lib/span';
 import type { Parsed } from '../lib/parse';
 
 export const store = new Store('planner');
@@ -98,7 +99,7 @@ export function addTask(p: Parsed): string {
   const id = newId();
   const minOrder = Math.min(0, ...store.all('tasks').map((t) => t.order));
   store.write('tasks', id, {
-    title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate, dueAt: p.dueAt,
+    title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt,
     status: 'open', createdAt: localDT(now()), order: minOrder - 1,
   });
   if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
@@ -106,6 +107,11 @@ export function addTask(p: Parsed): string {
 }
 
 export function updateTask(id: string, patch: Partial<Task>) {
+  // Moving a multi-day task's first day moves the whole range; clearing it clears the range.
+  if ('doDate' in patch && !('doEnd' in patch)) {
+    const t = store.get('tasks', id);
+    if (t?.doEnd) patch = { ...patch, ...moveSpan(t, patch.doDate) };
+  }
   store.write('tasks', id, patch);
 }
 
@@ -116,7 +122,8 @@ export function moveBlock(blockId: string, start: string, end: string) {
   store.write('blocks', blockId, { start, end });
   const t = store.get('tasks', b.taskId);
   const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
-  if (t && !others.length && t.doDate !== start.slice(0, 10)) store.write('tasks', t.id, { doDate: start.slice(0, 10) });
+  // A multi-day task keeps its range while the block stays inside it.
+  if (t && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) });
 }
 
 /** Place a task between two neighbours in a list (either may be missing). */
@@ -142,7 +149,7 @@ export function setDone(id: string, done: boolean) {
         const nid = newId();
         store.write('tasks', nid, {
           title: t.title, spaceId: t.spaceId, courseId: t.courseId, recurrence: t.recurrence,
-          doDate: next, status: 'open', createdAt: localDT(now()), order: t.order,
+          ...moveSpan(t, next), status: 'open', createdAt: localDT(now()), order: t.order,
         });
         // Remember the spawned copy so "undo" can remove it again.
         store.write('tasks', id, { recurrence: undefined, nextId: nid } as Partial<Task>);
@@ -166,7 +173,7 @@ export function skipOccurrence(id: string): string | undefined {
   if (!t?.recurrence) return undefined;
   const base = t.doDate ?? ymd(now());
   const next = nextDate(t.recurrence, base, base);
-  if (next) store.write('tasks', id, { doDate: next });
+  if (next) updateTask(id, { doDate: next });
   return next;
 }
 

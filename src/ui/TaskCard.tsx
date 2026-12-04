@@ -2,6 +2,7 @@ import type { Task } from '../data/types';
 import { courseById, now, setDone, spaceById, trackedMs, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
 import { startTimer } from '../data/timer';
 import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
+import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
@@ -28,7 +29,10 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const space = spaceById(task.spaceId);
   const course = courseById(task.courseId);
   const myBlocks = [...blocks].sort((a, b) => a.start.localeCompare(b.start));
-  const block = myBlocks.find((b) => b.start.slice(0, 10) === (task.doDate ?? today)) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
+  // The block to show: on today while a multi-day task is in progress, else on the do day, else the next one.
+  const blockDay = onDoDay(task, today) ? today : task.doDate ?? today;
+  const block = myBlocks.find((b) => b.start.slice(0, 10) === blockDay) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
+  const span = spanDay(task, today);
   const tracked = trackedMs(task.id, now(), entries);
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   const done = task.status === 'done';
@@ -51,7 +55,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       <div className="body">
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
-          {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{doLabel(task.doDate, today)}</span>}
+          {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
+          {span && !done && <span className="num" title={`Day ${span.n} of ${span.of} you planned for this`}>Day {span.n} of {span.of}</span>}
           {!showDoDay && (course || space) && (
             <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
           )}
@@ -60,9 +65,9 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
             ? <span className="due" title="Rolled over for several days: reschedule it or let it go">from {dayName(rolledFrom)} · {daysBetween(rolledFrom, today)} days</span>
             : <span>from {dayName(rolledFrom)}</span>)}
           {block && !done && (
-            <span className="num">{blockText(block, task.doDate ?? today)}</span>
+            <span className="num">{blockText(block, blockDay)}</span>
           )}
-          {isToday && !block && !done && !task.dueAt && !rolledFrom && <span>Anytime</span>}
+          {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
           {task.recurrence && <span>repeats</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>

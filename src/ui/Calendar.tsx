@@ -3,6 +3,7 @@ import { addTask, focusOnDate, getSettings, moveBlock, newId, now, store, update
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
+import { onDoDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, toast, useUI } from './state';
@@ -159,7 +160,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       const len = getSettings().defaultBlockMinutes;
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
-      if (t && t.doDate !== date) updateTask(taskId, { doDate: date });
+      if (t && !onDoDay(t, date)) updateTask(taskId, { doDate: date });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

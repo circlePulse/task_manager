@@ -7,6 +7,7 @@ import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { setUI, useUI } from './state';
 import { groupTasks } from '../lib/group';
+import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 
 export function WeekBoard() {
   const { date, filter, showFocus } = useUI();
@@ -44,6 +45,7 @@ export function WeekBoard() {
           <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
+            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter));
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id')) e.preventDefault(); }}
@@ -51,6 +53,13 @@ export function WeekBoard() {
                 <div className="wd">{dayName(d)}</div>
                 <button className="dn" style={{ border: 'none', background: 'none', padding: 0, font: 'inherit', fontWeight: 800, fontSize: 20, color: 'inherit' }}
                   onClick={() => setUI({ date: d, view: 'day' })} aria-label={`Open ${d}`}>{parseLocal(d).getDate()}</button>
+                {spans.map((t) => {
+                  const s = spanDay(t, d)!;
+                  return (
+                    <span key={t.id} className={`span-chip${s.n === 1 ? ' first' : ''}${s.n === s.of ? ' last' : ''}`} style={sc(spaceColor(t.spaceId))}
+                      onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}`}>{s.n === 1 || d === days[0] ? t.title : `${t.title} · ${s.n}/${s.of}`}</span>
+                  );
+                })}
                 {due.map((t) => (
                   <span key={t.id} className="due-chip" onClick={() => setUI({ openTask: t.id })} title={`${dueLabel(t.dueAt!, today)}: ${t.title}`}>Due: {t.title}</span>
                 ))}

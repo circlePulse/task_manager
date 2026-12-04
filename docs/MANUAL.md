@@ -72,6 +72,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | --- | --- |
 | `due wed`, `due jan 19`, `due 1/19`, `due fri 11:59pm` | Due date (and time) |
 | `do sun`, `do tomorrow`, `do today` | Do day |
+| `do mon-wed`, `do today to sun`, `do fri through tue` | Several do days (a multi-day task) |
 | `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
 | `for 30m`, `for 1.5h` | Length of that block (default: your setting, 1 hour to start) |
 | a class alias, e.g. `wr39b` | Sets the class and its space |
@@ -85,6 +86,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 - `draft intro wr39b due mon` → "Draft intro", Writing 39B, due Monday, goes to **Needs a day**.
 - `read ch 3 wr39b due wed do sun` → the same, planned for Sunday.
 - `call home fri 7pm for 30m` → planned for Friday with a 7:00–7:30 PM block.
+- `study for midterm do mon-thu` → planned for Monday through Thursday.
 - `ʿaqīdah review #iok` → "ʿAqīdah review" in the Institute space. Titles are capitalized past a leading ʿ or ʾ.
 
 A word that only looks like a date stays in the title: `monday meeting notes` is just a title.
@@ -110,6 +112,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 - **Complete** a task with its checkbox. An **Undo** appears for a few seconds.
 - **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
+- **Multi-day tasks** sit in Today on each of their days, marked "Day 2 of 4". They only roll over once the last day has passed.
 - **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue". After 3 days the note turns red ("from Tue · 4 days"), and a line above Today offers the end-of-day review to reschedule them.
 - **Done** at the bottom of the list (folded) shows what you finished in the past two weeks, by day. Untick one to reopen it.
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
@@ -125,7 +128,7 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 **At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
 
 - **Space** and **Class**.
-- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day.
+- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day. **Several days? Until…** makes it a multi-day task: pick the last day (the summary then shows "Day 2 of 4"); **Just one day** undoes it. Changing the first day moves the whole range, and while it's in progress new blocks go on today.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
 - **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
@@ -171,7 +174,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Click an empty slot** to add something at that time: type a title and press **Enter** (or **Task**) for a task with a block there, or choose **Event** for a one-off event. Quick-add words work too (`ics33`, `due fri`). **Esc** cancels.
 - **Drag a task** from the list onto the calendar to block time for it. It also sets the task's do day.
 - **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
-- **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it.
+- **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
 - **Resize a block** by dragging its bottom edge.
 - **Click a block** to open its task.
 
@@ -181,7 +184,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Week view**
 
-- Seven days side by side, with due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
+- Seven days side by side, with multi-day tasks as a bar across their days and due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
 - **Add task**, the space filter and **Show/Hide focus hours** sit in the top bar.
 - Click a day's number to open it in Day view.

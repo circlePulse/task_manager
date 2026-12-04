@@ -1,6 +1,7 @@
 // One-line quick add. Grammar (spec §4):
 //   due <date> [time]        due date
 //   do <date> [time]         do day (a time also makes a block)
+//   do <date> to <date>      several do days: "do mon-wed", "do fri through tue"
 //   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
 //   for 30m | for 1h | 1.5h  block length
 //   <class alias>            class and its space
@@ -20,6 +21,7 @@ export interface Parsed {
   courseId?: string;
   spaceId?: string;
   doDate?: string;
+  doEnd?: string;
   dueAt?: string;
   block?: { start: string; end: string };
 }
@@ -33,6 +35,7 @@ const WEEKDAYS: Record<string, number> = {
   fri: 5, friday: 5,
   sat: 6, saturday: 6,
 };
+const RANGE_WORDS = new Set(['to', 'through', 'thru', 'until', 'till', '-', '–']);
 const MONTHS: Record<string, number> = {
   jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4,
   jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8,
@@ -157,14 +160,32 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       }
     }
 
-    // do <date> [time]
+    // do <date> [to <date>] [time]
     if (low === 'do' && i + 1 < tokens.length) {
-      const d = readDate(tokens, i + 1, ctx.today);
-      if (d) {
-        out.doDate = d.date;
-        const tm = readTime(tokens, i + 1 + d.used);
+      let j = i + 1;
+      let first: string | undefined, last: string | undefined;
+      const dash = /^([a-z]+)[-–]([a-z]+)$/i.exec(tokens[j]);
+      const a = dash && readDate([dash[1]], 0, ctx.today), b = dash && readDate([dash[2]], 0, ctx.today);
+      if (a && b) { first = a.date; last = b.date; j += 1; }
+      else {
+        const d = readDate(tokens, j, ctx.today);
+        if (d) {
+          first = d.date;
+          j += d.used;
+          if (RANGE_WORDS.has(tokens[j]?.toLowerCase())) {
+            const e = readDate(tokens, j + 1, ctx.today);
+            if (e) { last = e.date; j += 1 + e.used; }
+          }
+        }
+      }
+      if (first) {
+        out.doDate = first;
+        // "fri-mon": a weekday that comes before the start means the next one after it.
+        while (last && last < first) last = addDays(last, 7);
+        if (last && last > first) out.doEnd = last;
+        const tm = readTime(tokens, j);
         if (tm) blockTime = tm.time;
-        i += 1 + d.used + (tm?.used ?? 0);
+        i = j + (tm?.used ?? 0);
         continue;
       }
     }

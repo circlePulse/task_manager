@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { groupTasks } from '../lib/group';
+import { moveSpan, spanDay } from '../lib/span';
+import type { Task } from '../data/types';
+
+const task = (p: Partial<Task>): Task => ({ id: 'a', title: 'A', status: 'open', createdAt: '2027-01-01T00:00', order: 0, updatedAt: '', ...p });
+
+describe('multi-day tasks', () => {
+  const t = task({ doDate: '2027-01-14', doEnd: '2027-01-17' });
+  it('numbers the days', () => {
+    expect(spanDay(t, '2027-01-15')).toEqual({ n: 2, of: 4 });
+    expect(spanDay(t, '2027-01-18')).toBeUndefined();
+    expect(spanDay(task({ doDate: '2027-01-15' }), '2027-01-15')).toBeUndefined();
+  });
+  it('stays in Today without rolling over until the last day passes', () => {
+    expect(groupTasks([t], '2027-01-15').today[0].rolledFrom).toBeUndefined();
+    expect(groupTasks([t], '2027-01-19').today[0].rolledFrom).toBe('2027-01-17');
+  });
+  it('moves as a whole', () => {
+    expect(moveSpan(t, '2027-01-20')).toEqual({ doDate: '2027-01-20', doEnd: '2027-01-23' });
+    expect(moveSpan(t, undefined)).toEqual({ doDate: undefined, doEnd: undefined });
+  });
+});

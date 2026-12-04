@@ -1,6 +1,8 @@
 import { useDialogFocus } from './common';
 import { addDays, fmtDuration, minutesOf, ymd } from '../lib/dates';
 import { now, trackedMs, updateTask, useStore } from '../data/app';
+import { isMultiDay, lastDoDay } from '../lib/span';
+import type { Task } from '../data/types';
 import { setUI, toast, useUI } from './state';
 import { X, ic } from './icons';
 
@@ -27,7 +29,11 @@ function ReviewBody() {
     })
     .filter((r) => r.planned || r.tracked || (r.t.status === 'open' && r.t.doDate && r.t.doDate <= today));
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.tracked)));
-  const unfinished = tasks.filter((t) => t.status === 'open' && t.doDate && t.doDate <= today);
+  // A multi-day task counts once its last day is today or past.
+  const unfinished = tasks.filter((t) => t.status === 'open' && t.doDate && lastDoDay(t)! <= today);
+  const tomorrow = addDays(today, 1);
+  // Moving a multi-day task to tomorrow gives it one more day rather than restarting it.
+  const toTomorrow = (t: Task) => (isMultiDay(t) ? { doEnd: tomorrow } : { doDate: tomorrow });
   const close = () => setUI({ review: false });
   const move = (id: string, patch: Parameters<typeof updateTask>[1], msg: string) => { updateTask(id, patch); toast(msg); };
   return (
@@ -40,9 +46,9 @@ function ReviewBody() {
             <div className="subcard row" style={{ justifyContent: 'space-between' }}>
               <span>{unfinished.length} tasks left for today</span>
               <button className="btn primary small" onClick={() => {
-                const ids = unfinished.map((t) => [t.id, t.doDate] as const);
-                ids.forEach(([id]) => updateTask(id, { doDate: addDays(today, 1) }));
-                toast(`Moved ${ids.length} tasks to tomorrow`, () => ids.forEach(([id, d]) => updateTask(id, { doDate: d })));
+                const was = unfinished.map((t) => [t.id, { doDate: t.doDate, doEnd: t.doEnd }] as const);
+                unfinished.forEach((t) => updateTask(t.id, toTomorrow(t)));
+                toast(`Moved ${was.length} tasks to tomorrow`, () => was.forEach(([id, p]) => updateTask(id, p)));
               }}>Move all to tomorrow</button>
             </div>
           )}
@@ -59,7 +65,7 @@ function ReviewBody() {
               </div>
               {t.status === 'open' && (
                 <div className="row">
-                  <button className="btn small" onClick={() => move(t.id, { doDate: addDays(today, 1) }, 'Moved to tomorrow')}>Move to tomorrow</button>
+                  {lastDoDay(t)! <= today && <button className="btn small" onClick={() => move(t.id, toTomorrow(t), isMultiDay(t) ? 'One more day: through tomorrow' : 'Moved to tomorrow')}>{isMultiDay(t) ? 'Add tomorrow' : 'Move to tomorrow'}</button>}
                   <label className="btn small" style={{ position: 'relative' }}>Pick a day
                     <input type="date" style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => e.target.value && move(t.id, { doDate: e.target.value }, 'Moved')} />
                   </label>

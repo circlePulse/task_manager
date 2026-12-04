@@ -703,3 +703,10 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .modal h3 { margin: 22px 0 8px; font-size: var(--text-md); font-weight: 600; }
 .modal .content > label.row { margin: 6px 0; flex-wrap: wrap; }
 .error { color: var(--due, #e5484d); font-size: var(--text-sm); margin: 8px 0 0; }
+
+/* Multi-day tasks: one bar per day across the week header */
+.week-head .span-chip { display: block; margin: 4px -10px 0; padding: 1px 10px; background: var(--sc-bg, var(--surface)); color: var(--sc-ink, var(--ink)); font: 500 10.5px/1.5 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.week-head .span-chip.first { margin-left: 0; padding-left: 7px; border-left: 3px solid var(--sc, var(--accent)); border-radius: 4px 0 0 4px; }
+.week-head .span-chip.last { margin-right: 0; border-radius: 0 4px 4px 0; }
+.week-head .span-chip.first.last { border-radius: 4px; }
+.until-row { margin-top: 6px; }

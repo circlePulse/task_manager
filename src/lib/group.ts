@@ -1,6 +1,7 @@
 // The task rail groups (spec §3.3). Lists are organised by do day.
 import type { Task } from '../data/types';
 import { daysBetween } from './dates';
+import { lastDoDay } from './span';
 
 export interface RailItem {
   task: Task;
@@ -33,8 +34,10 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
     if (t.doDate) {
       const d = daysBetween(todayStr, t.doDate);
       if (d <= 0) {
-        // A done task from an earlier do day only shows if it was completed today.
-        g.today.push({ task: t, rolledFrom: d < 0 && t.status === 'open' ? t.doDate : undefined });
+        // A done task from an earlier do day only shows if it was completed today. A multi-day
+        // task only rolls over once its last day has passed.
+        const last = lastDoDay(t)!;
+        g.today.push({ task: t, rolledFrom: last < todayStr && t.status === 'open' ? last : undefined });
       } else g.later.push({ task: t });
     } else if (t.dueAt) g.needsDay.push({ task: t });
     else g.inbox.push({ task: t });

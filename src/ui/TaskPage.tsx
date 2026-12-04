@@ -3,6 +3,7 @@ import { deleteTask, moveBlock, skipOccurrence, getSettings, newId, now, store, 
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, dayName, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
+import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { ruleWeekdays, weeklyRule } from '../lib/recur';
 import { sc } from './common';
 import { DocEditor } from './Editor';
@@ -70,13 +71,15 @@ function DayChips({ value, today, onPick, onClear, clearLabel }: { value?: strin
 }
 
 const LENGTHS = [30, 60, 90, 120];
+const spanLength = (t: Task) => spanDay(t, t.doEnd!)!.of;
 
 function DoEditor({ task, today }: { task: Task; today: string }) {
   const settings = useSettings();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
   const [time, setTime] = useState('');
   const [len, setLen] = useState(settings.defaultBlockMinutes);
-  const day = task.doDate ?? today;
+  // New blocks go on today while a multi-day task is in progress, else on its first day.
+  const day = onDoDay(task, today) ? today : task.doDate ?? today;
   const add = () => {
     if (!time) return;
     store.write('blocks', newId(), { taskId: task.id, start: `${day}T${time}`, end: `${day}T${fromMinutes(Math.min(toMinutes(time) + len, 1439))}` });
@@ -88,6 +91,16 @@ function DoEditor({ task, today }: { task: Task; today: string }) {
       <div className="muted small-h">Day I'll work on it</div>
       <DayChips value={task.doDate} today={today} onPick={(d) => updateTask(task.id, { doDate: d })}
         onClear={() => updateTask(task.id, { doDate: undefined })} clearLabel={task.dueAt ? 'Back to Needs a day' : 'Back to Inbox'} />
+      {task.doDate && (
+        <div className="row until-row">
+          <label className="chip" aria-pressed={isMultiDay(task)} style={{ position: 'relative', cursor: 'pointer' }}>
+            {isMultiDay(task) ? `Until ${dayName(task.doEnd!)} ${fmtMonthDay(task.doEnd!)} · ${spanLength(task)} days` : 'Several days? Until…'}
+            <input type="date" className="date-overlay" min={addDays(task.doDate, 1)} value={task.doEnd ?? ''} aria-label="Last day to work on it"
+              onChange={(e) => e.target.value && updateTask(task.id, { doEnd: e.target.value > task.doDate! ? e.target.value : undefined })} />
+          </label>
+          {isMultiDay(task) && <button className="btn ghost small" onClick={() => updateTask(task.id, { doEnd: undefined })}>Just one day</button>}
+        </div>
+      )}
       <div className="muted small-h">Time blocks</div>
       {blocks.map((b) => (
         <div key={b.id} className="row block-row">
@@ -271,7 +284,7 @@ export function TaskPage({ id }: { id: string }) {
   const dayBlocks = blocks.filter((b) => b.start.slice(0, 10) === doDay);
   const otherBlocks = blocks.filter((b) => b.start.slice(0, 10) !== doDay);
   const doText = doDay
-    ? [fmtLongDate(doDay).replace(/^(\w{3})\w*/, '$1'), ...dayBlocks.map((b) => `block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`),
+    ? [fmtLongDate(doDay).replace(/^(\w{3})\w*/, '$1') + (isMultiDay(task) ? ` – ${fmtLongDate(task.doEnd!).replace(/^(\w{3})\w*/, '$1')}${spanDay(task, today) ? ` (day ${spanDay(task, today)!.n} of ${spanDay(task, today)!.of})` : ''}` : ''), ...dayBlocks.map((b) => `block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`),
       ...otherBlocks.map((b) => `${dayName(b.start)} ${fmtTime(b.start.slice(11, 16))}`)].join(' · ')
     : blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : task.dueAt ? 'Not planned · Needs a day' : 'Not planned';
   const dueDays = task.dueAt ? daysBetween(today, task.dueAt) : 0;
