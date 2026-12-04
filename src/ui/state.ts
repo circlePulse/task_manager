@@ -3,7 +3,15 @@ import { useSyncExternalStore } from 'react';
 
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
-  view: 'day' | 'week';
+  view: 'day' | 'week' | 'routine';
+  /** Week board: paint focus hours behind the calendar. */
+  showFocus: boolean;
+  /** Event details popover. */
+  eventPop?: { id: string; date?: string };
+  /** Week view: the add-task popover. */
+  adding: boolean;
+  /** Routine view: 'weekly' or a date override's id. */
+  routineSel: string;
   filter?: string; // space id
   openTask?: string;
   fullPage: boolean;
@@ -14,16 +22,16 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
-  state = { ...state, view: saved.view ?? 'day', filter: saved.filter };
+  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true };
 } catch { /* storage unavailable */ }
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
   state = { ...state, ...patch };
-  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter })); } catch { /* ignore */ }
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
 export function useUI(): UIState {

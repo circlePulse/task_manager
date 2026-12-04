@@ -52,7 +52,13 @@ Anything added before signing in is pushed once you sign in.
 | `#personal`, `#iok` | Space (matches the start of a space's name or its initials) |
 | anything else | Title |
 
-Desktop shortcuts: `n` new task, `t` today, `w` day/week, `space` start or pause the timer.
+Desktop shortcuts: `n` new task, `t` today, `w` day/week, `r` routine view, `space` start or pause the timer.
+
+## Views
+
+- **Day**: task rail, the day's calendar, and the timer and stats panel. Opening a task replaces the panel with its page.
+- **Week**: seven days with due chips, focus and tracked totals, and a Needs a day tray to drag from.
+- **Routine**: only the repeating week (classes, routines and focus hours), without tasks. Paint focus hours straight onto it. **Hours for specific dates** adds an override (finals, Ramadan, travel) with its own painted week; on those dates it replaces the weekly hours everywhere, including the Screen Time text.
 
 ## Scripts
 
@@ -75,4 +81,8 @@ docs/handoff the spec, mockups, tokens and screenshots
 ## Decisions on the spec's open questions
 
 - **Past do days**: open tasks from a past do day roll into Today automatically, with a small "from Tue" note. Easy to switch to a prompt later.
-- **Per-date focus overrides**: not built yet (spec phase 5).
+- **Per-date focus overrides**: built as date-range overrides in the routine view.
+
+## Accessibility notes
+
+Colour pairs were checked against WCAG AA (4.5:1 for text). The design tokens' accent and space colours are kept for fills, dots and borders; text uses slightly deeper shades (`--accent-ink`, `--due-ink`, and a 15% darker space colour in light mode). Text on orange buttons is dark, as in dark mode, because white on `#e8702a` is only 3.1:1.

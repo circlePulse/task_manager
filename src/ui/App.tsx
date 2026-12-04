@@ -19,6 +19,8 @@ import { TaskRail } from './TaskRail';
 import { TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { WeekBoard } from './WeekBoard';
+import { RoutineView } from './RoutineView';
+import { EventPopover } from './EventPopover';
 
 function useTheme() {
   const { theme } = useSettings();
@@ -37,9 +39,16 @@ function useShortcuts() {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"], .ProseMirror')) return;
-      if (e.key === 'n') { e.preventDefault(); document.getElementById('quick-add')?.focus(); }
+      if (e.key === 'n') {
+        e.preventDefault();
+        const input = document.getElementById('quick-add');
+        if (input) input.focus();
+        else if (getUI().view === 'week') setUI({ adding: true });
+        else setUI({ view: 'day' });
+      }
       else if (e.key === 't') setUI({ date: ymd(now()) });
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
+      else if (e.key === 'r') setUI({ view: 'routine', openTask: undefined });
       else if (e.key === ' ' && !el.closest('button')) {
         const t = getTimer();
         if (t.mode === 'idle') return;
@@ -54,6 +63,14 @@ function useShortcuts() {
 
 function Desktop() {
   const { view, openTask } = useUI();
+  if (view === 'routine') {
+    return (
+      <div className="shell">
+        <TopBar />
+        <div className="main week"><RoutineView /></div>
+      </div>
+    );
+  }
   return (
     <div className="shell">
       <TopBar />
@@ -114,6 +131,7 @@ export function App() {
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <TaskPage key={openTask} id={openTask} />}
       <SettingsModal />
+      <EventPopover />
       <Review />
       <Toast />
     </>

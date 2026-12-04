@@ -9,6 +9,8 @@ export interface Meta {
 
 export interface Space extends Meta {
   name: string;
+  /** Label for filter chips; defaults to the first word of the name. */
+  short?: string;
   color: string;
   order: number;
   archived?: boolean;
@@ -74,6 +76,14 @@ export interface FocusTemplate extends Meta {
   ranges: Record<Weekday, Range[]>;
 }
 
+/** Different focus hours for a date range (finals, Ramadan, travel). Replaces the weekly hours on those dates. */
+export interface FocusOverride extends Meta {
+  label: string;
+  from: string; // YYYY-MM-DD
+  to: string; // YYYY-MM-DD, inclusive
+  ranges: Record<Weekday, Range[]>;
+}
+
 export interface Settings extends Meta {
   dayStart: string;
   dayEnd: string;
@@ -112,13 +122,14 @@ export interface Tables {
   blocks: TimeBlock;
   entries: TimeEntry;
   focus: FocusTemplate;
+  overrides: FocusOverride;
   settings: Settings;
   timer: TimerState;
   attachments: Attachment;
 }
 export type Kind = keyof Tables;
 export const KINDS: Kind[] = [
-  'spaces', 'courses', 'events', 'tasks', 'blocks', 'entries', 'focus', 'settings', 'timer', 'attachments',
+  'spaces', 'courses', 'events', 'tasks', 'blocks', 'entries', 'focus', 'overrides', 'settings', 'timer', 'attachments',
 ];
 
 /** IDs of singleton records. */

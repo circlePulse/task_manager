@@ -1,23 +1,24 @@
-import { useState } from 'react';
-import { now, spaceById, trackedMs, useFocus, useNow, useSettings, useStore, useTimer } from '../data/app';
-import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, weekday, ymd } from '../lib/dates';
-import { normalize, nextChange } from '../lib/focus';
+import { useCallback, useEffect, useState } from 'react';
+import { focusOnDate, now, spaceById, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
+import { nextChange } from '../lib/focus';
 import { groupTasks } from '../lib/group';
 import { useDayData } from './Calendar';
 import { SpaceFilter, sc } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TaskGroups } from './TaskRail';
-import { TodayStats } from './SidePanel';
+import { TodayStats, WeekStats } from './SidePanel';
 import { SyncBadge } from './TopBar';
-import { TimerControls, timerDisplay, timerLabel } from './Timer';
-import { isRunning } from '../data/timer';
+import { TimerControls, TimerPill, timerDisplay, timerLabel } from './Timer';
+import { RoutineView } from './RoutineView';
+import { ChevronLeft, ChevronRight, Play, Plus, Settings, ic } from './icons';
 
 interface Row { key: string; min: number; time: string; title: string; sub: string; kind: 'class' | 'event' | 'block'; color?: string; onClick: () => void; dim: boolean; running?: boolean; done?: boolean }
 
 function Agenda({ date }: { date: string }) {
   const data = useDayData(date, date);
-  const focus = useFocus();
+  const ranges = useStore((s) => focusOnDate(date, s));
   const tasks = useStore((s) => s.all('tasks'));
   const timer = useTimer();
   const { filter } = useUI();
@@ -30,7 +31,7 @@ function Agenda({ date }: { date: string }) {
       key: `${ev.id}-${o.date}`, min: minutesOf(o.start), time: o.start.slice(11, 16), title: ev.title,
       sub: [ev.location, ev.kind === 'class' ? 'class' : ev.rrule ? `Every ${dayNameLong(date)}` : fmtRange(o.start.slice(11), o.end.slice(11))].filter(Boolean).join(' · '),
       kind: ev.kind === 'class' ? 'class' : 'event', color: spaceById(ev.spaceId)?.color,
-      onClick: () => setUI({ settings: `event:${ev.id}:${o.date}` }), dim: !!filter && ev.spaceId !== filter,
+      onClick: () => setUI({ eventPop: { id: ev.id, date: o.date } }), dim: !!filter && ev.spaceId !== filter,
     });
   }
   for (const b of data.blocks) {
@@ -46,7 +47,6 @@ function Agenda({ date }: { date: string }) {
     });
   }
   rows.sort((a, b) => a.min - b.min);
-  const ranges = normalize(focus[weekday(date) as 0] ?? []);
   const inRange = (m: number) => ranges.find((r) => m >= toMinutes(r.start) && m < toMinutes(r.end));
 
   // Group consecutive rows that fall inside the same focus range.
@@ -66,7 +66,7 @@ function Agenda({ date }: { date: string }) {
     <li className={r.kind === 'class' ? 'is-class' : r.kind === 'block' ? 'is-block' : ''} style={{ ...sc(r.color), opacity: r.dim ? 0.4 : 1, cursor: 'pointer' }} onClick={r.onClick}>
       <span className="t">{fmtTime(r.time, false).replace(/^(\d+)$/, '$1:00')}</span>
       <span className="what">
-        <b dir="auto" style={r.done ? { textDecoration: 'line-through' } : r.kind !== 'block' && r.kind !== 'class' ? { color: 'var(--ink)' } : undefined}>{r.running ? '▶ ' : ''}{r.title}</b>
+        <b dir="auto" style={r.done ? { textDecoration: 'line-through' } : r.kind !== 'block' && r.kind !== 'class' ? { color: 'var(--ink)' } : undefined}>{r.running && <Play {...ic} size={13} fill="currentColor" style={{ marginRight: 4, verticalAlign: '-1px' }} />}{r.title}</b>
         <small className={r.sub.startsWith('Due') ? 'due' : ''}>{r.sub}</small>
       </span>
     </li>
@@ -128,20 +128,21 @@ function FocusScreen({ onClose }: { onClose: () => void }) {
   useNow(1000);
   const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
   const entries = useStore((s) => s.all('entries'));
-  const focus = useFocus();
-  const blocks = useStore((s) => s.all('blocks'));
-  if (t.mode === 'idle') { onClose(); return null; }
-  const d = timerDisplay(t);
   const at = now();
   const today = ymd(at);
-  const nc = nextChange(focus[weekday(today) as 0] ?? [], at.getHours() * 60 + at.getMinutes());
+  const ranges = useStore((s) => focusOnDate(today, s));
+  const blocks = useStore((s) => s.all('blocks'));
+  useEffect(() => { if (t.mode === 'idle') onClose(); }, [t.mode, onClose]);
+  if (t.mode === 'idle') return null;
+  const d = timerDisplay(t);
+  const nc = nextChange(ranges, at.getHours() * 60 + at.getMinutes());
   const block = blocks.find((b) => b.taskId === t.taskId && b.start.startsWith(today));
   const R = 46, C = 2 * Math.PI * R;
   const every = settings.pomodoro.longEvery;
   return (
     <div className="phone-main focus-screen" style={{ position: 'fixed', inset: 0, bottom: 'calc(49px + env(safe-area-inset-bottom))', zIndex: 30, background: 'var(--bg)', paddingBottom: 24 }}>
       <div style={{ textAlign: 'left' }}>
-        <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={onClose}>‹ Back</button>
+        <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={onClose}><ChevronLeft {...ic} /> Back</button>
         <div className="muted">{timerLabel(t)}{t.mode === 'pomodoro' && t.phase === 'work' ? ` · pomodoro ${(((t.round ?? 1) - 1) % every) + 1} of ${every}` : ''}</div>
         <h1 style={{ margin: '2px 0 0', fontSize: 22, fontWeight: 800 }} dir="auto" onClick={() => task && setUI({ openTask: task.id })}>{task?.title ?? 'Timer'}</h1>
       </div>
@@ -165,30 +166,36 @@ function FocusScreen({ onClose }: { onClose: () => void }) {
   );
 }
 
-function TimerTaskName() {
-  const t = useTimer();
-  const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
-  return <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.phase === 'short' || t.phase === 'long' ? timerLabel(t) : task?.title ?? timerLabel(t)}</span>;
+/** Page heading with the running-timer pill, which opens the focus screen. */
+function PhoneHead({ sub, title, right, onTimer }: { sub?: string; title: string; right?: React.ReactNode; onTimer: () => void }) {
+  return (
+    <div className="phone-head">
+      <div style={{ minWidth: 0 }}>{sub && <div className="muted">{sub}</div>}<h1>{title}</h1></div>
+      <div className="row" style={{ flexWrap: 'nowrap', justifyContent: 'flex-end', minWidth: 0 }}>
+        <TimerPill onOpen={onTimer} />
+        <SyncBadge />
+        {right}
+      </div>
+    </div>
+  );
 }
 
-function WeekList() {
+function WeekList({ onTimer }: { onTimer: () => void }) {
   const settings = useSettings();
   const { date } = useUI();
   const start = startOfWeek(date, settings.weekStart);
   const today = ymd(now());
   return (
     <>
-      <div className="phone-head">
-        <div><div className="muted">Week of {fmtMonthDay(start)}</div><h1>Week</h1></div>
-        <div className="row">
-          <button className="iconbtn" aria-label="Previous week" onClick={() => setUI({ date: addDays(date, -7) })}>‹</button>
-          <button className="iconbtn" onClick={() => setUI({ date: today })}>This week</button>
-          <button className="iconbtn" aria-label="Next week" onClick={() => setUI({ date: addDays(date, 7) })}>›</button>
-        </div>
+      <PhoneHead sub={`Week of ${fmtMonthDay(start)}`} title="Week" onTimer={onTimer} />
+      <div className="row" style={{ marginBottom: 6 }}>
+        <button className="iconbtn" aria-label="Previous week" onClick={() => setUI({ date: addDays(date, -7) })}><ChevronLeft {...ic} size={18} /></button>
+        <button className="btn small" onClick={() => setUI({ date: today })}>This week</button>
+        <button className="iconbtn" aria-label="Next week" onClick={() => setUI({ date: addDays(date, 7) })}><ChevronRight {...ic} size={18} /></button>
       </div>
       {Array.from({ length: 7 }, (_, i) => addDays(start, i)).map((d) => (
         <section key={d} style={{ marginBottom: 10 }}>
-          <div className="group-h"><h2 style={d === today ? { color: 'var(--accent)' } : undefined}>{fmtLongDate(d)}</h2></div>
+          <div className="group-h"><h2 style={d === today ? { color: 'var(--accent-ink)' } : undefined}>{fmtLongDate(d)}</h2></div>
           <Agenda date={d} />
         </section>
       ))}
@@ -197,55 +204,51 @@ function WeekList() {
 }
 
 export function PhoneApp() {
-  const { phoneTab, sheet } = useUI();
+  const { phoneTab, sheet, view } = useUI();
   const timer = useTimer();
   const [focusOpen, setFocusOpen] = useState(false);
+  const openFocus = useCallback(() => setFocusOpen(true), []);
+  const closeFocus = useCallback(() => setFocusOpen(false), []);
   useNow(30000);
   const today = ymd(now());
   const tab = (id: typeof phoneTab, label: string) => (
-    <button aria-current={phoneTab === id} onClick={() => { setUI({ phoneTab: id, date: id === 'week' ? today : today }); setFocusOpen(false); }}>{label}</button>
+    <button aria-current={phoneTab === id} onClick={() => { setUI({ phoneTab: id, date: today, view: 'day' }); setFocusOpen(false); }}>{label}</button>
   );
   const timerOn = timer.mode !== 'idle';
+  const settingsBtn = <button className="iconbtn" aria-label="Settings" onClick={() => setUI({ settings: 'spaces' })}><Settings {...ic} size={19} /></button>;
   return (
     <div className="phone">
       <main className={`phone-main${phoneTab === 'tasks' ? ' rail' : ''}`}>
-        {timerOn && !focusOpen && (
-          <button className="pill-timer" style={{ width: '100%', justifyContent: 'center', marginBottom: 12, maxWidth: 'none' }} onClick={() => setFocusOpen(true)}>
-            {isRunning(timer) ? '▶' : '❚❚'} {timerDisplay(timer).text} · <TimerTaskName />
-          </button>
-        )}
         {phoneTab === 'today' && (
           <>
-            <div className="phone-head">
-              <div><div className="muted">{fmtLongDate(today)}</div><h1>Today</h1></div>
-              <button className="iconbtn" aria-label="Settings" onClick={() => setUI({ settings: 'spaces' })}>⚙</button>
-            </div>
+            <PhoneHead sub={fmtLongDate(today)} title="Today" onTimer={openFocus} right={settingsBtn} />
             <SpaceFilter />
             <Agenda date={today} />
           </>
         )}
-        {phoneTab === 'week' && <WeekList />}
+        {phoneTab === 'week' && <WeekList onTimer={openFocus} />}
         {phoneTab === 'tasks' && (
           <>
-            <div className="phone-head"><h1>Tasks</h1><SyncBadge /></div>
+            <PhoneHead title="Tasks" onTimer={openFocus} right={settingsBtn} />
             <SpaceFilter />
             <TaskGroups />
           </>
         )}
         {phoneTab === 'stats' && (
           <>
-            <div className="phone-head"><h1>Stats</h1><SyncBadge /></div>
+            <PhoneHead title="Stats" onTimer={openFocus} right={settingsBtn} />
             <div className="panel"><h3>Today so far</h3><TodayStats date={today} /></div>
+            <div className="panel"><h3>This week</h3><WeekStats /></div>
             <div className="row">
               <button className="btn" onClick={() => setUI({ review: true })}>End-of-day review</button>
-              <button className="btn" onClick={() => setUI({ settings: 'focus' })}>Focus hours</button>
-              <button className="btn" onClick={() => setUI({ settings: 'spaces' })}>Settings</button>
+              <button className="btn" onClick={() => setUI({ view: 'routine' })}>Weekly routine and focus hours</button>
             </div>
           </>
         )}
       </main>
-      {focusOpen && timerOn && <FocusScreen onClose={() => setFocusOpen(false)} />}
-      {!focusOpen && <button className="fab" aria-label="New task" onClick={() => setUI({ sheet: true })}>+</button>}
+      {view === 'routine' && <RoutineView onBack={() => setUI({ view: 'day' })} />}
+      {focusOpen && timerOn && <FocusScreen onClose={closeFocus} />}
+      {!focusOpen && view !== 'routine' && <button className="fab" aria-label="New task" onClick={() => setUI({ sheet: true })}><Plus {...ic} size={26} /></button>}
       <nav className="tabs" aria-label="Sections">
         {tab('today', 'Today')}{tab('week', 'Week')}{tab('tasks', 'Tasks')}{tab('stats', 'Stats')}
       </nav>

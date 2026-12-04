@@ -1,6 +1,7 @@
 import { addDays, fmtDuration, minutesOf, ymd } from '../lib/dates';
 import { now, trackedMs, updateTask, useStore } from '../data/app';
 import { setUI, toast, useUI } from './state';
+import { X, ic } from './icons';
 
 /** End-of-day review: planned vs tracked, and one-tap moves for unfinished tasks (spec §5.4). */
 export function Review() {
@@ -19,14 +20,25 @@ export function Review() {
     })
     .filter((r) => r.planned || r.tracked || (r.t.status === 'open' && r.t.doDate && r.t.doDate <= today));
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.tracked)));
+  const unfinished = tasks.filter((t) => t.status === 'open' && t.doDate && t.doDate <= today);
   const close = () => setUI({ review: false });
   const move = (id: string, patch: Parameters<typeof updateTask>[1], msg: string) => { updateTask(id, patch); toast(msg); };
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="modal" role="dialog" aria-modal="true" aria-label="End-of-day review" style={{ gridTemplateColumns: '1fr', width: 'min(640px, 100%)' }}>
         <div className="content">
-          <div className="row" style={{ justifyContent: 'space-between' }}><h2>End of day</h2><button className="btn ghost" onClick={close}>✕ Close</button></div>
+          <div className="row" style={{ justifyContent: 'space-between' }}><h2>End of day</h2><button className="btn ghost" onClick={close}><X {...ic} /> Close</button></div>
           <p className="lead">Planned (light) vs tracked (solid) for today.</p>
+          {unfinished.length > 1 && (
+            <div className="subcard row" style={{ justifyContent: 'space-between' }}>
+              <span>{unfinished.length} tasks left for today</span>
+              <button className="btn primary small" onClick={() => {
+                const ids = unfinished.map((t) => [t.id, t.doDate] as const);
+                ids.forEach(([id]) => updateTask(id, { doDate: addDays(today, 1) }));
+                toast(`Moved ${ids.length} tasks to tomorrow`, () => ids.forEach(([id, d]) => updateTask(id, { doDate: d })));
+              }}>Move all to tomorrow</button>
+            </div>
+          )}
           {!rows.length && <p className="empty">Nothing planned or tracked today.</p>}
           {rows.map(({ t, planned, tracked }) => (
             <div key={t.id} className="review-row">

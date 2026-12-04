@@ -39,7 +39,12 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
     } else if (t.dueAt) g.needsDay.push({ task: t });
     else g.inbox.push({ task: t });
   }
-  g.today.sort(byOrder);
+  // Open tasks in their order; finished ones sink to the bottom, most recent first.
+  g.today.sort((a, b) => {
+    const da = a.task.status === 'done', db = b.task.status === 'done';
+    if (da !== db) return da ? 1 : -1;
+    return da ? (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') : byOrder(a, b);
+  });
   g.needsDay.sort((a, b) => a.task.dueAt!.localeCompare(b.task.dueAt!) || byOrder(a, b));
   g.later.sort((a, b) => a.task.doDate!.localeCompare(b.task.doDate!) || byOrder(a, b));
   g.inbox.sort(byOrder);

@@ -7,6 +7,7 @@ import {
 } from './types';
 import { localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
+import { focusOn } from '../lib/focus';
 import type { Parsed } from '../lib/parse';
 
 export const store = new Store('planner');
@@ -61,6 +62,11 @@ export function getFocus(s: Store = store): FocusTemplate['ranges'] {
   return s.get('focus', SINGLETON)?.ranges ?? EMPTY_FOCUS;
 }
 export const useFocus = () => useStore(getFocus);
+/** Focus ranges on a date, with any date override applied. */
+export function focusOnDate(date: string, s: Store = store) {
+  return focusOn(date, getFocus(s), s.all('overrides'));
+}
+export const useOverrides = () => useStore((s) => [...s.all('overrides')].sort((a, b) => a.from.localeCompare(b.from)));
 export function saveFocus(ranges: FocusTemplate['ranges']) {
   store.write('focus', SINGLETON, { ranges });
 }
@@ -99,6 +105,26 @@ export function addTask(p: Parsed): string {
 
 export function updateTask(id: string, patch: Partial<Task>) {
   store.write('tasks', id, patch);
+}
+
+/** Move a block. If it is the task's only block, the task's do day follows it. */
+export function moveBlock(blockId: string, start: string, end: string) {
+  const b = store.get('blocks', blockId);
+  if (!b) return;
+  store.write('blocks', blockId, { start, end });
+  const t = store.get('tasks', b.taskId);
+  const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
+  if (t && !others.length && t.doDate !== start.slice(0, 10)) store.write('tasks', t.id, { doDate: start.slice(0, 10) });
+}
+
+/** Place a task between two neighbours in a list (either may be missing). */
+export function placeTask(id: string, before?: Task, after?: Task, patch: Partial<Task> = {}) {
+  let order: number;
+  if (before && after) order = (before.order + after.order) / 2;
+  else if (before) order = before.order + 1;
+  else if (after) order = after.order - 1;
+  else order = 0;
+  store.write('tasks', id, { ...patch, order });
 }
 
 /** Complete or reopen. Completing a repeating task schedules its next occurrence. */

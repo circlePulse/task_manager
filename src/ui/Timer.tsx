@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
-import { getSettings, now, store, useNow, useSettings, useStore, useTimer } from '../data/app';
-import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer } from '../data/timer';
+import { getSettings, now, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, stopTimer } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
 import { completeWithUndo } from './TaskCard';
+import { Pause, Play, SkipForward, Square, Check, ic } from './icons';
+import { setUI } from './state';
 
 /** Moves a pomodoro on when a phase runs out (on whichever device is open). */
 export function TimerTicker() {
@@ -41,16 +43,16 @@ export function timerLabel(t: TimerState) {
 export function TimerControls({ big }: { big?: boolean }) {
   const t = useTimer();
   const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
-  const cls = big ? 'btn' : 'btn';
+  const cls = 'btn';
   if (t.mode === 'idle') return null;
   const onBreak = t.phase === 'short' || t.phase === 'long';
   return (
     <div className="row" style={big ? { justifyContent: 'center' } : undefined}>
-      {isRunning(t) && !onBreak && <button className={`${cls} primary`} onClick={pauseTimer}>Pause</button>}
-      {t.pausedAt && <button className={`${cls} primary`} onClick={resumeTimer}>{(t.elapsedBeforeMs ?? 0) === 0 && t.mode === 'pomodoro' ? 'Start' : 'Resume'}</button>}
-      {onBreak && <button className={`${cls} primary`} onClick={skipBreak}>Skip break</button>}
-      {big && task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}>Done</button>}
-      <button className={cls} onClick={stopTimer}>Stop</button>
+      {isRunning(t) && !onBreak && <button className={`${cls} primary`} onClick={pauseTimer}><Pause {...ic} fill="currentColor" /> Pause</button>}
+      {t.pausedAt && <button className={`${cls} primary`} onClick={resumeTimer}><Play {...ic} fill="currentColor" /> {(t.elapsedBeforeMs ?? 0) === 0 && t.mode === 'pomodoro' ? 'Start' : 'Resume'}</button>}
+      {onBreak && !t.pausedAt && <button className={`${cls} primary`} onClick={skipBreak}><SkipForward {...ic} /> Skip break</button>}
+      {big && task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}><Check {...ic} /> Done</button>}
+      <button className={cls} onClick={stopTimer}><Square {...ic} size={13} fill="currentColor" /> Stop</button>
     </div>
   );
 }
@@ -80,19 +82,28 @@ export function TimerCard() {
   );
 }
 
-export function TimerPill() {
+/**
+ * The running-timer pill: a pause/resume button (it shows the action, like a media player)
+ * joined to a label that opens the task (or, on a phone, the focus screen).
+ */
+export function TimerPill({ onOpen }: { onOpen?: () => void }) {
   const t = useTimer();
   useNow(1000);
   const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
   if (t.mode === 'idle') return null;
   const d = timerDisplay(t);
   const running = isRunning(t);
+  const onBreak = t.phase === 'short' || t.phase === 'long';
+  const label = onBreak ? timerLabel(t) : task?.title.split(':')[0] ?? 'Timer';
   return (
-    <button className="pill-timer" onClick={() => (running && t.phase === 'work' ? pauseTimer() : t.pausedAt ? resumeTimer() : task && store.get('tasks', task.id) && startTimer(task.id))}
-      title={running ? 'Pause' : 'Resume'} aria-label={`${running ? 'Pause' : 'Resume'} timer, ${d.text} left`}>
-      <span aria-hidden>{running ? '❚❚' : '▶'}</span> <span className="num">{d.text}</span>
-      {task && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{task.title.split(':')[0]}</span>}
-    </button>
+    <div className="pill-timer split" role="group" aria-label="Running timer">
+      <button className="pt-act" onClick={() => (running ? pauseTimer() : resumeTimer())} aria-label={running ? 'Pause timer' : 'Resume timer'} title={running ? 'Pause' : 'Resume'}>
+        {running ? <Pause {...ic} fill="currentColor" /> : <Play {...ic} fill="currentColor" />}
+      </button>
+      <button className="pt-open" onClick={() => (onOpen ? onOpen() : task && setUI({ openTask: task.id }))} title={task ? `Open ${task.title}` : undefined}>
+        <span className="num">{d.text}</span> <span className="pt-label" dir="auto">{label}</span>
+      </button>
+    </div>
   );
 }
 

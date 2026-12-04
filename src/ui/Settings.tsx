@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useSettings, useStore } from '../data/app';
-import type { CalEvent, Course, Space, Weekday } from '../data/types';
-import { EMPTY_FOCUS } from '../data/types';
-import { WEEKDAY_SHORT, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
+import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useOverrides, useSettings, useStore } from '../data/app';
+import type { CalEvent, Course, Space } from '../data/types';
+import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
-import { SLOT, cellsToRanges, copyText, downtimeLines, exactLines, rangesToCells, weeklyMinutes } from '../lib/focus';
 import { cloudConfigured } from '../data/supabase';
 import { sendMagicLink, signInWithGoogle, signOut, useSession } from '../data/auth';
-import { sc } from './common';
+import { sc, shortSpace } from './common';
+import { PALETTE } from './colors';
+import { FocusEditor } from './FocusEditor';
+import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
 
-export const PALETTE = ['#2f6fd6', '#13897c', '#6b7470', '#3d8b3d', '#b7791f', '#c2416b', '#8a5a3c', '#0e7490'];
 
 // ---------- spaces ----------
 
@@ -26,7 +26,7 @@ export function SpacesSection() {
   const [name, setName] = useState('');
   const add = (n: string, color?: string) => {
     if (!n.trim()) return;
-    store.write('spaces', newId(), { name: n.trim(), color: color ?? PALETTE[spaces.length % PALETTE.length], order: spaces.length });
+    store.write('spaces', newId(), { name: n.trim(), color: color ?? PALETTE[spaces.length % PALETTE.length].light, order: spaces.length });
   };
   const move = (s: Space, dir: -1 | 1) => {
     const i = spaces.findIndex((x) => x.id === s.id);
@@ -39,16 +39,18 @@ export function SpacesSection() {
   return (
     <>
       <h2>Spaces</h2>
-      <p className="lead">Keep school, seminary and personal work apart. The filter hides other spaces' tasks and dims their calendar items.</p>
+      <p className="lead">Keep school, seminary and personal work apart. The filter hides other spaces' tasks and dims their calendar items. The short name is what the filter chips show.</p>
       {spaces.map((s, i) => (
         <div key={s.id} className="list-row" style={sc(s.color)}>
           <i className="dot" />
           <input className="input grow" value={s.name} aria-label="Space name" dir="auto" onChange={(e) => store.write('spaces', s.id, { name: e.target.value })} />
+          <input className="input" style={{ width: 110 }} value={s.short ?? ''} placeholder={shortSpace({ name: s.name })} aria-label="Short name for filter chips" title="Short name for filter chips" dir="auto"
+            onChange={(e) => store.write('spaces', s.id, { short: e.target.value || undefined })} />
           <div className="swatches" role="group" aria-label="Colour">
-            {PALETTE.map((c) => <button key={c} className="swatch" style={sc(c)} aria-pressed={s.color === c} aria-label={c} onClick={() => store.write('spaces', s.id, { color: c })} />)}
+            {PALETTE.map((c) => <button key={c.light} className="swatch" style={sc(c.light)} aria-pressed={s.color === c.light} aria-label={c.name} title={c.name} onClick={() => store.write('spaces', s.id, { color: c.light })} />)}
           </div>
-          <button className="iconbtn" disabled={i === 0} onClick={() => move(s, -1)} aria-label="Move up">↑</button>
-          <button className="iconbtn" disabled={i === spaces.length - 1} onClick={() => move(s, 1)} aria-label="Move down">↓</button>
+          <button className="iconbtn" disabled={i === 0} onClick={() => move(s, -1)} aria-label="Move up"><ArrowUp {...ic} /></button>
+          <button className="iconbtn" disabled={i === spaces.length - 1} onClick={() => move(s, 1)} aria-label="Move down"><ArrowDown {...ic} /></button>
           <button className="btn small" onClick={() => store.write('spaces', s.id, { archived: !s.archived })}>{s.archived ? 'Unarchive' : 'Archive'}</button>
         </div>
       ))}
@@ -136,7 +138,7 @@ function EventRow({ ev, showTitle, highlight, skipDate }: { ev: CalEvent; showTi
         <div className="row" style={{ marginTop: 8 }}>
           <span className="muted">Skipped:</span>
           {ev.exdates.map((d) => (
-            <span key={d} className="chip">{fmtMonthDay(d)}<button className="iconbtn" style={{ padding: '0 2px' }} aria-label={`Restore ${d}`} onClick={() => store.write('events', ev.id, { exdates: ev.exdates!.filter((x) => x !== d) })}>✕</button></span>
+            <span key={d} className="chip">{fmtMonthDay(d)}<button className="iconbtn" style={{ padding: '0 2px' }} aria-label={`Restore ${d}`} onClick={() => store.write('events', ev.id, { exdates: ev.exdates!.filter((x) => x !== d) })}><X {...ic} size={13} /></button></span>
           ))}
         </div>
       )}
@@ -199,7 +201,7 @@ export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; 
   return (
     <>
       <h2>Classes</h2>
-      <p className="lead">Each class has a short alias for quick add, like <b>wr39b</b> or <b>ics33</b>, and its meeting times. Typing the alias in a task sets the class and space.</p>
+      <p className="lead">Each class has a short alias for quick add, like <b>wr39b</b> or <b>ics33</b>, and its meeting times. Typing the alias in a task sets the class and space. A class with no meeting times works as a label, such as <b>Advising</b> or <b>Precalc prep</b>.</p>
       {!spaces.length && <p className="empty">Add a space first.</p>}
       {[...courses].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <CourseCard key={c.id} c={c} focusEvent={focusEvent} skipDate={skipDate} />)}
       {spaces.length > 0 && (
@@ -247,72 +249,23 @@ export function EventsSection({ focusEvent, skipDate }: { focusEvent?: string; s
 
 // ---------- focus hours ----------
 
-export function FocusSection() {
+export function FocusSection({ inSetup }: { inSetup?: boolean }) {
   const focus = useFocus();
-  const settings = useSettings();
-  const [draft, setDraft] = useState(focus);
-  useEffect(() => setDraft(focus), [focus]);
-  const paint = useRef<{ on: boolean } | null>(null);
-  const startSlot = Math.floor(toMinutes(settings.dayStart) / SLOT);
-  const endSlot = Math.ceil(toMinutes(settings.dayEnd) / SLOT);
-  const order = (settings.weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6]) as Weekday[];
-  const cells = Object.fromEntries(order.map((d) => [d, rangesToCells(draft[d] ?? [])])) as Record<Weekday, Set<number>>;
-
-  const set = (d: Weekday, slot: number, on: boolean) => {
-    const c = new Set(cells[d]);
-    if (on) c.add(slot); else c.delete(slot);
-    setDraft((x) => ({ ...x, [d]: cellsToRanges(c) }));
-  };
-  const commit = () => { if (paint.current) { paint.current = null; saveFocus(draft); } };
-  const cellAt = (x: number, yy: number) => {
-    const el = document.elementFromPoint(x, yy) as HTMLElement | null;
-    const d = el?.dataset.d, s = el?.dataset.s;
-    return d !== undefined && s !== undefined ? { d: +d as Weekday, s: +s } : null;
-  };
-  const text = copyText(draft, settings.weekStart);
-
+  const overrides = useOverrides();
   return (
     <>
       <h2>Focus hours</h2>
       <p className="lead">Drag across the grid to paint focus time, and drag over painted cells to erase. Focus hours show as a background on the calendar, never as events.</p>
-      <div className="fe">
-        <div className="fe-grid" onPointerUp={commit} onPointerLeave={commit}
-          onPointerMove={(e) => { if (!paint.current) return; const c = cellAt(e.clientX, e.clientY); if (c) set(c.d, c.s, paint.current.on); }}>
-          <div />
-          {order.map((d) => <div key={d} className="h">{WEEKDAY_SHORT[d]}</div>)}
-          {Array.from({ length: endSlot - startSlot }, (_, i) => startSlot + i).map((slot) => (
-            <FocusRow key={slot} slot={slot} order={order} cells={cells}
-              onDown={(d, on) => { paint.current = { on }; set(d, slot, on); }} />
-          ))}
+      <FocusEditor ranges={focus} onCommit={saveFocus} />
+      {!inSetup && (
+        <div className="subcard row" style={{ marginTop: 16 }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            <b>Different hours for some dates?</b><br />
+            <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in the routine view, beside your classes.</span>
+          </span>
+          <button className="btn" onClick={() => setUI({ settings: undefined, view: 'routine' })}>Open routine view</button>
         </div>
-        <div className="fe-out panel" style={{ margin: 0 }}>
-          <h3>For Screen Time</h3>
-          <div className="muted">Exact hours</div>
-          <ul>{exactLines(draft, settings.weekStart).map((l) => <li key={l.label}><b>{l.label}</b>: {l.text}</li>)}</ul>
-          <div className="muted">As one downtime window per day</div>
-          <ul>{downtimeLines(draft, settings.weekStart).map((l) => <li key={l.label}><b>{l.label}</b>: {l.text}</li>)}</ul>
-          {!weeklyMinutes(draft) && <p className="empty">Nothing painted yet.</p>}
-          <div className="row">
-            <button className="btn primary" onClick={() => navigator.clipboard.writeText(text).then(() => toast('Focus hours copied'), () => toast("Couldn't copy"))}>Copy hours</button>
-            <button className="btn" onClick={() => { if (confirm('Clear all focus hours?')) { setDraft(EMPTY_FOCUS); saveFocus(EMPTY_FOCUS); } }}>Reset</button>
-          </div>
-          <ul className="stats" style={{ marginTop: 12 }}><li><span>Focus hours this week</span><b>{fmtH(weeklyMinutes(draft))}</b></li></ul>
-        </div>
-      </div>
-    </>
-  );
-}
-const fmtH = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
-
-function FocusRow({ slot, order, cells, onDown }: { slot: number; order: Weekday[]; cells: Record<Weekday, Set<number>>; onDown: (d: Weekday, on: boolean) => void }) {
-  const onHour = (slot * SLOT) % 60 === 0;
-  return (
-    <>
-      <div className="t">{onHour ? fmtTime(fromMinutes(slot * SLOT)).replace(':00', '').replace(' AM', 'a').replace(' PM', 'p') : ''}</div>
-      {order.map((d) => (
-        <div key={d} data-d={d} data-s={slot} className={`c${onHour ? ' hr' : ''}${cells[d].has(slot) ? ' on' : ''}`}
-          onPointerDown={(e) => { e.preventDefault(); (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); onDown(d, !cells[d].has(slot)); }} />
-      ))}
+      )}
     </>
   );
 }
@@ -416,7 +369,7 @@ export function AccountSection() {
   return (
     <>
       <h2>Account</h2>
-      <p className="row"><SyncBadge /> {error && <span className="due">{error}</span>}</p>
+      <p className="row"><SyncBadge always /> {error && <span className="due">{error}</span>}</p>
       {!cloudConfigured && (
         <p className="lead">Sync isn't set up for this copy of the app, so your data stays in this browser. To sync between phone and laptop, add the Supabase settings described in the README.</p>
       )}
@@ -461,7 +414,7 @@ export function SettingsModal() {
         <nav>
           {SECTIONS.map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
           <span style={{ flex: 1 }} />
-          <button onClick={close}>✕ Close</button>
+          <button onClick={close}><X {...ic} /> Close</button>
         </nav>
         <div className="content">
           {section === 'spaces' && <SpacesSection />}

@@ -11,6 +11,7 @@ import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { fmtSize, openAttachment, uploadAttachment } from '../data/files';
 import { toast } from './state';
+import { ArrowUpRight, FileText, ic } from './icons';
 
 // ---------- link cards ----------
 
@@ -48,7 +49,7 @@ function LinkCardView({ node, updateAttributes, selected }: NodeViewProps) {
           const t = prompt('Link title', title);
           if (t !== null) updateAttributes({ title: t });
         }}>
-        <span aria-hidden>↗</span>
+        <span className="tile" aria-hidden><ArrowUpRight {...ic} size={15} /></span>
         <span className="t" dir="auto">{title || href}</span>
         <span className="s">{source}</span>
         {selected && <span className="s">double-click to rename</span>}
@@ -76,7 +77,7 @@ function FileCardView({ node }: NodeViewProps) {
     <NodeViewWrapper>
       <div className="filecard" contentEditable={false} role="button" tabIndex={0}
         onClick={() => attachmentId ? openAttachment(attachmentId).catch((e) => toast(String(e.message ?? e))) : toast('Sample file: nothing to open.')}>
-        <span aria-hidden>📄</span>
+        <span className="tile" aria-hidden><FileText {...ic} size={15} /></span>
         <span className="t">{name}</span>
         <span className="s">{size}</span>
       </div>
@@ -108,13 +109,17 @@ const ChecklistCount = Extension.create({
             if (node.type.name !== 'taskList') return true;
             let done = 0, all = 0;
             node.forEach((item) => { all++; if (item.attrs.checked) done++; });
-            decos.push(Decoration.widget(pos, () => {
-              const el = document.createElement('div');
-              el.className = 'checkcount';
-              el.textContent = `${done} of ${all} done`;
+            // Like "Checklist 2 of 4": put the count after a heading right above the list.
+            const $pos = state.doc.resolve(pos);
+            const prev = $pos.index() > 0 ? $pos.parent.child($pos.index() - 1) : null;
+            const inline = prev?.type.name === 'heading';
+            decos.push(Decoration.widget(inline ? pos - 1 : pos, () => {
+              const el = document.createElement(inline ? 'span' : 'div');
+              el.className = inline ? 'checkcount-inline' : 'checkcount';
+              el.textContent = inline ? `${done} of ${all}` : `${done} of ${all} done`;
               el.contentEditable = 'false';
               return el;
-            }, { side: -1, key: `cc-${pos}-${done}-${all}` }));
+            }, { side: inline ? 1 : -1, key: `cc-${pos}-${done}-${all}-${inline}` }));
             return false;
           });
           return DecorationSet.create(state.doc, decos);
@@ -188,7 +193,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: true, autolink: true } }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: 'Type / to add a heading, link, checklist, file or quote' }),
+      Placeholder.configure({ placeholder: 'Type / to add a heading, link, checklist, file, table or quote' }),
       Table.configure({ resizable: false }),
       TableRow, TableHeader, TableCell,
       LinkCard, FileCard, ChecklistCount,
@@ -283,7 +288,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       )}
       <button className="slash" style={{ width: '100%', textAlign: 'left', background: 'none' }}
         onClick={() => { editor?.chain().focus('end').run(); if (editor && editor.state.selection.$from.parent.textContent) editor.chain().focus('end').createParagraphNear().run(); editor?.chain().insertContent('/').run(); }}>
-        Type / to add a heading, link, checklist, file or quote
+        Type / to add a heading, link, checklist, file, table or quote
       </button>
     </div>
   );

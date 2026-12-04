@@ -1,5 +1,5 @@
 // Focus hours: a weekly template of ranges. Never an event (spec §3.6).
-import type { FocusTemplate, Range, Weekday } from '../data/types';
+import type { FocusOverride, FocusTemplate, Range, Weekday } from '../data/types';
 import { fmtTimeFull, fromMinutes, toMinutes } from './dates';
 
 export const SLOT = 30; // minutes per cell in the editor
@@ -104,4 +104,21 @@ export function nextChange(ranges: Range[], nowMin: number): { kind: 'start' | '
     if (nowMin < b) return { kind: 'end', at: r.end };
   }
   return null;
+}
+
+/** The override that applies on a date: the one starting latest, then the shortest. */
+export function overrideOn(date: string, overrides: FocusOverride[]): FocusOverride | undefined {
+  let best: FocusOverride | undefined;
+  for (const o of overrides) {
+    if (o.deletedAt || date < o.from || date > o.to) continue;
+    if (!best || o.from > best.from || (o.from === best.from && o.to < best.to)) best = o;
+  }
+  return best;
+}
+
+/** Focus ranges on a specific date: a date override if one covers it, else the weekly hours. */
+export function focusOn(date: string, template: FocusTemplate['ranges'], overrides: FocusOverride[]): Range[] {
+  const wd = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).getDay() as Weekday;
+  const o = overrideOn(date, overrides);
+  return normalize((o ? o.ranges : template)[wd] ?? []);
 }

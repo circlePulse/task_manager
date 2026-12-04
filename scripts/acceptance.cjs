@@ -18,7 +18,7 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.getByRole('button', { name: 'Add class' }).click();
   await p.getByRole('button', { name: 'Next' }).click();
   // Paint focus hours: drag across Mon 3pm..5:30pm
-  const cell = (d, s) => p.locator(`.fe-grid .c[data-d="${d}"][data-s="${s}"]`);
+  const cell = (d, s) => p.locator(`.fp-col .c[data-d="${d}"][data-s="${s}"]`);
   const a = await cell(1, 30).boundingBox(), z = await cell(1, 34).boundingBox();
   await p.mouse.move(a.x + 5, a.y + 5); await p.mouse.down();
   await p.mouse.move(z.x + 5, z.y + 5, { steps: 8 }); await p.mouse.up();
@@ -40,7 +40,8 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
 
   // Give it a do day: moves under Today, keeps due chip.
   await needs.getByText('Draft intro').click();
-  await p.getByRole('button', { name: 'Today', exact: true }).last().click();
+  await p.locator('.propval', { hasText: 'Not planned' }).click();
+  await p.locator('.prop-edit').getByRole('button', { name: 'Today', exact: true }).click();
   await p.waitForTimeout(300);
   const today = p.locator('section[aria-label="Today"]');
   assert(await today.getByText('Draft intro').isVisible(), 'do day moves it under Today');
@@ -75,10 +76,10 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(await p.locator('.checkcount').innerText() === '0 of 1 done', 'checklist shows x of y');
 
   // Pomodoro creates a time entry and tracked total updates.
-  await p.getByRole('button', { name: '▶ Pomodoro' }).click();
+  await p.locator('.drawer').getByRole('button', { name: 'Start timer' }).click();
   await p.waitForTimeout(2200);
   assert(await p.locator('.timelog li').count() === 1, 'starting a pomodoro creates a time entry');
-  await p.getByRole('button', { name: 'Pause timer', exact: true }).click();
+  await p.locator('.drawer').getByRole('button', { name: 'Pause timer', exact: true }).click();
   await p.waitForTimeout(300);
   assert((await p.locator('.timelog li').first().innerText()).includes('m'), 'entry closed on pause');
 
@@ -98,6 +99,43 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await card.dragTo(col, { targetPosition: { x: 200, y: 40 * 3 } });
   await p.waitForTimeout(300);
   assert(await p.locator('.item.block', { hasText: 'Call home' }).count() === 1, 'dragging a task onto the day creates a block');
+
+  // Reorder Today: drag the second task above the first.
+  const first = p.locator('section[aria-label="Today"] .card').first();
+  const second = p.locator('section[aria-label="Today"] .card').nth(1);
+  const secondTitle = await second.locator('.title').innerText();
+  await second.dragTo(first, { targetPosition: { x: 100, y: 5 } });
+  await p.waitForTimeout(300);
+  assert(await p.locator('section[aria-label="Today"] .card .title').first().innerText() === secondTitle, 'drag to reorder Today');
+
+  // Moving the only block to another day moves the do day with it (week view).
+  await p.getByRole('button', { name: 'Week', exact: true }).click();
+  await p.waitForTimeout(300);
+  const blk = p.locator('.item.block', { hasText: 'Call home' });
+  const cols = p.locator('.week-col .col');
+  const todayIdx = await p.$$eval('.week-head', (hs) => hs.findIndex((h) => h.classList.contains('today'))) - 1;
+  const target = todayIdx < 6 ? todayIdx + 1 : todayIdx - 1;
+  await blk.dragTo(cols.nth(target), { targetPosition: { x: 40, y: 36 * 4 } });
+  await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Day', exact: true }).click();
+  await p.waitForTimeout(200);
+  assert(!(await p.locator('section[aria-label="Today"]').getByText('Call home').count()), 'moving the only block to another day moves the do day');
+
+  // Focus hours for specific dates replace the weekly hours on those dates.
+  await p.getByRole('button', { name: 'Routine', exact: true }).click();
+  await p.getByRole('button', { name: 'Hours for specific dates' }).click();
+  const now = await p.evaluate(() => { const d = new Date(); return { ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, wd: d.getDay() }; });
+  await p.getByLabel('From').fill(now.ymd);
+  await p.getByLabel('to', { exact: true }).fill(now.ymd);
+  await p.waitForTimeout(200);
+  const c1 = await cell(now.wd, 22).boundingBox(), c2 = await cell(now.wd, 25).boundingBox();
+  await p.mouse.move(c1.x + 5, c1.y + 3); await p.mouse.down();
+  await p.mouse.move(c2.x + 5, c2.y + 3, { steps: 6 }); await p.mouse.up();
+  await p.waitForTimeout(200);
+  await p.getByRole('button', { name: 'Day', exact: true }).click();
+  await p.getByRole('button', { name: 'Today', exact: true }).first().click();
+  await p.waitForTimeout(300);
+  assert(await p.locator('.cal .focus-band').count() === 1 && (await p.locator('.pill-focus').innerText()).includes('11:00–1:00'), `a date override paints today's focus band (${await p.locator('.pill-focus').innerText().catch(() => 'none')})`);
 
   // Reload: data persists from IndexedDB.
   await p.reload();

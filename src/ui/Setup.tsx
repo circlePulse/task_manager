@@ -15,7 +15,7 @@ export function Setup() {
         <div className="steps" aria-label={`Step ${i + 1} of 3`}>{STEPS.map((s, k) => <i key={s} className={k <= i ? 'on' : ''} />)}</div>
         {step === 'spaces' && <SpacesSection />}
         {step === 'classes' && <ClassesSection />}
-        {step === 'focus' && <FocusSection />}
+        {step === 'focus' && <FocusSection inSetup />}
         <div className="row" style={{ marginTop: 20, justifyContent: 'space-between' }}>
           <button className="btn ghost" onClick={finish}>Skip setup</button>
           <div className="row">

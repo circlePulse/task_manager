@@ -1,20 +1,19 @@
-import { now, trackedMs, updateTask, useFocus, useSettings, useStore } from '../data/app';
-import { addDays, dayName, fmtDuration, startOfWeek, weekday, ymd, parseLocal, dueLabel } from '../lib/dates';
-import { normalize } from '../lib/focus';
-import { toMinutes } from '../lib/dates';
-import { DayColumn, HourLabels, useDayData, useFrame } from './Calendar';
+import { focusOnDate, now, trackedMs, updateTask, useSettings, useStore } from '../data/app';
+import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
+import { DayColumn, HourLabels, spanOf, useDayData, useFrame } from './Calendar';
+import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { setUI, useUI } from './state';
 import { groupTasks } from '../lib/group';
 
 export function WeekBoard() {
-  const { date, filter } = useUI();
+  const { date, filter, showFocus } = useUI();
   const settings = useSettings();
-  const focus = useFocus();
-  const frame = useFrame(36);
   const start = startOfWeek(date, settings.weekStart);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const data = useDayData(days[0], days[6]);
+  const frame = useFrame(36, spanOf(data, days));
+  const focusMins = useStore((st) => days.map((d) => focusOnDate(d, st).reduce((a, r) => a + toMinutes(r.end) - toMinutes(r.start), 0)));
   const tasks = useStore((s) => s.all('tasks'));
   const spaces = useStore((s) => s.all('spaces'));
   const today = ymd(now());
@@ -52,12 +51,12 @@ export function WeekBoard() {
           <div style={{ paddingTop: 10 }}><HourLabels frame={frame} /></div>
           {days.map((d) => (
             <div key={d} className="week-col" style={{ paddingTop: 10 }}>
-              <DayColumn date={d} frame={frame} data={data} compact />
+              <DayColumn date={d} frame={frame} data={data} compact showFocus={showFocus} />
             </div>
           ))}
           <div />
-          {days.map((d) => {
-            const fm = normalize(focus[weekday(d) as 0] ?? []).reduce((a, r) => a + toMinutes(r.end) - toMinutes(r.start), 0);
+          {days.map((d, i) => {
+            const fm = focusMins[i];
             const tr = trackedMs(undefined, now(), data.entries, d);
             return (
               <div key={d} className="week-foot">
@@ -74,7 +73,8 @@ export function WeekBoard() {
         {tray.length === 0 && <span className="muted">Nothing waiting.</span>}
         {tray.map(({ task: t }) => (
           <span key={t.id} className="tray-item" draggable
-            onDragStart={(e) => e.dataTransfer.setData('text/task-id', t.id)}
+            onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id }); }}
+            onDragEnd={endDrag}
             onClick={() => setUI({ openTask: t.id })} style={sc(spaceColor(t.spaceId))}>
             <i className="dot" /> <span dir="auto">{t.title}</span>
             {t.dueAt ? <span className="due">· {dayName(t.dueAt)} {parseLocal(t.dueAt).getDate()}</span> : <span className="muted">· no due</span>}

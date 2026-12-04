@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { getSettings, newId, now, store, updateTask, useFocus, useNow, useSettings, useStore, useTimer } from '../data/app';
-import type { CalEvent, TimeBlock } from '../data/types';
+import { focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
-import { fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, weekday, ymd } from '../lib/dates';
-import { normalize } from '../lib/focus';
+import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
 import { sc } from './common';
+import { drag, endDrag, startDrag } from './drag';
 import { setUI, useUI } from './state';
 
 export interface Frame {
@@ -14,10 +14,15 @@ export interface Frame {
 }
 export const y = (f: Frame, min: number) => ((min - f.startMin) / 60) * f.hourH;
 
-export function useFrame(hourH: number): Frame {
+/** The day's hours from settings, widened to the hour to fit anything scheduled outside them. */
+export function useFrame(hourH: number, span?: { min: number; max: number } | null): Frame {
   const s = useSettings();
-  const a = toMinutes(s.dayStart);
-  const b = Math.max(a + 60, toMinutes(s.dayEnd));
+  let a = toMinutes(s.dayStart);
+  let b = Math.max(a + 60, toMinutes(s.dayEnd));
+  if (span) {
+    a = Math.min(a, Math.floor(span.min / 60) * 60);
+    b = Math.max(b, Math.min(24 * 60, Math.ceil(span.max / 60) * 60));
+  }
   return { startMin: a, endMin: b, hourH };
 }
 
@@ -63,29 +68,54 @@ export function useDayData(from: string, to: string) {
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   return { occ, blocks, taskMap, entries };
 }
+type DayData = ReturnType<typeof useDayData>;
+
+/** Earliest start and latest end of events and blocks on these dates. */
+export function spanOf(data: DayData, dates: string[]): { min: number; max: number } | null {
+  let min = Infinity, max = -Infinity;
+  for (const o of data.occ) if (dates.includes(o.date)) { min = Math.min(min, minutesOf(o.start)); max = Math.max(max, minutesOf(o.end)); }
+  for (const b of data.blocks) if (dates.includes(b.start.slice(0, 10)) && data.taskMap.has(b.taskId)) { min = Math.min(min, minutesOf(b.start)); max = Math.max(max, minutesOf(b.end)); }
+  return min === Infinity ? null : { min, max };
+}
+
+/** Free focus minutes left in the focus stretch that contains `s`, if the block [s, e] is added. */
+export function focusLeft(ranges: Range[], busy: [number, number][], s: number, e: number): number | null {
+  const r = ranges.find((x) => s >= toMinutes(x.start) && s < toMinutes(x.end));
+  if (!r) return null;
+  const a = toMinutes(r.start), b = toMinutes(r.end);
+  const iv = [...busy, [s, e] as [number, number]]
+    .map(([x, z]) => [Math.max(a, x), Math.min(b, z)] as [number, number])
+    .filter(([x, z]) => z > x)
+    .sort((p, q) => p[0] - q[0]);
+  let used = 0, cur: [number, number] | null = null;
+  for (const v of iv) {
+    if (cur && v[0] <= cur[1]) cur[1] = Math.max(cur[1], v[1]);
+    else { if (cur) used += cur[1] - cur[0]; cur = [...v]; }
+  }
+  if (cur) used += cur[1] - cur[0];
+  return b - a - used;
+}
 
 type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlock };
 
 const SNAP = 15;
 
-export function DayColumn({ date, frame, compact, data }: { date: string; frame: Frame; compact?: boolean; data: ReturnType<typeof useDayData> }) {
+export function DayColumn({ date, frame, compact, data, showFocus = true }: { date: string; frame: Frame; compact?: boolean; data: DayData; showFocus?: boolean }) {
   const { filter } = useUI();
-  const focus = useFocus();
+  const focusRanges = useStore((s) => focusOnDate(date, s));
   const timer = useTimer();
   const at = useNow(30000);
   const ref = useRef<HTMLDivElement>(null);
-  const [dropping, setDropping] = useState(false);
-  const [drag, setDrag] = useState<{ id: string; s: number; e: number } | null>(null);
+  const [ghost, setGhost] = useState<{ s: number; e: number } | null>(null);
+  const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
 
   const spaceOf = (spaceId?: string) => (spaceId ? store.get('spaces', spaceId) : undefined);
   const items: { item: Item; s: number; e: number }[] = [];
   for (const o of data.occ) if (o.date === date) items.push({ item: { kind: 'event', occ: o }, s: minutesOf(o.start), e: Math.max(minutesOf(o.end), minutesOf(o.start) + 15) });
-  for (const b of data.blocks) {
-    if (b.start.slice(0, 10) !== date) continue;
-    const t = data.taskMap.get(b.taskId);
-    if (!t) continue;
-    const s = drag?.id === b.id ? drag.s : minutesOf(b.start);
-    const e = drag?.id === b.id ? drag.e : Math.max(minutesOf(b.end), s + 10);
+  const dayBlocks = data.blocks.filter((b) => b.start.slice(0, 10) === date && data.taskMap.has(b.taskId));
+  for (const b of dayBlocks) {
+    const s = resize?.id === b.id ? resize.s : minutesOf(b.start);
+    const e = resize?.id === b.id ? resize.e : Math.max(minutesOf(b.end), s + 10);
     items.push({ item: { kind: 'block', block: b }, s, e });
   }
   const placed = layout(items);
@@ -95,14 +125,24 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
     const m = frame.startMin + ((clientY - r.top) / frame.hourH) * 60;
     return Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.round(m / SNAP) * SNAP));
   };
+  const dragging = (e: React.DragEvent) => e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id');
+
+  const onDragOver = (e: React.DragEvent) => {
+    if (!dragging(e)) return;
+    e.preventDefault();
+    const len = drag.minutes ?? getSettings().defaultBlockMinutes;
+    const s = minAt(e.clientY - (drag.grabOffset ?? 0));
+    const end = Math.min(s + len, 24 * 60 - 1);
+    if (!ghost || ghost.s !== s || ghost.e !== end) setGhost({ s, e: end });
+  };
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    setDropping(false);
+    setGhost(null);
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
-    const grab = Number(e.dataTransfer.getData('text/grab-offset') || 0);
-    const m = minAt(e.clientY - grab);
+    const m = minAt(e.clientY - (drag.grabOffset ?? 0));
+    endDrag();
     if (taskId) {
       const len = getSettings().defaultBlockMinutes;
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
@@ -112,7 +152,7 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
       const b = store.get('blocks', blockId);
       if (!b) return;
       const len = (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000;
-      store.write('blocks', blockId, { start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
+      moveBlock(blockId, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + len, 1439))}`);
     }
   };
 
@@ -120,13 +160,13 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
     ev.stopPropagation();
     ev.preventDefault();
     const s = minutesOf(b.start);
-    const move = (e: PointerEvent) => setDrag({ id: b.id, s, e: Math.max(s + SNAP, minAt(e.clientY)) });
+    const move = (e: PointerEvent) => setResize({ id: b.id, s, e: Math.max(s + SNAP, minAt(e.clientY)) });
     const up = (e: PointerEvent) => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       const end = Math.max(s + SNAP, minAt(e.clientY));
       store.write('blocks', b.id, { end: `${date}T${fromMinutes(Math.min(end, 1439))}` });
-      setDrag(null);
+      setResize(null);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -134,7 +174,6 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
 
   const todayStr = ymd(at);
   const nowMin = at.getHours() * 60 + at.getMinutes();
-  const focusRanges = normalize(focus[weekday(date) as 0] ?? []);
   const dayEntries = data.entries.filter((e) => e.start.slice(0, 10) === date);
 
   const posStyle = (s: number, e: number): CSSProperties => {
@@ -143,20 +182,27 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
     return { top, height: Math.max(compact ? 16 : 20, bottom - top - 2) };
   };
 
+  let ghostNote = '';
+  if (ghost) {
+    const busy = dayBlocks.filter((b) => b.id !== drag.blockId).map((b) => [minutesOf(b.start), minutesOf(b.end)] as [number, number]);
+    const left = focusLeft(focusRanges, busy, ghost.s, ghost.e);
+    if (left !== null) ghostNote = left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
+  }
+
   return (
     <div
       ref={ref}
-      className={`col${dropping ? ' dropping' : ''}`}
+      className={`col${ghost ? ' dropping' : ''}`}
       style={{ height: y(frame, frame.endMin) }}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id')) { e.preventDefault(); setDropping(true); } }}
-      onDragLeave={() => setDropping(false)}
+      onDragOver={onDragOver}
+      onDragLeave={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setGhost(null); }}
       onDrop={onDrop}
       aria-label={`Calendar for ${date}`}
     >
       {Array.from({ length: Math.floor((frame.endMin - frame.startMin) / 60) + 1 }, (_, i) => (
         <div key={i} className="gridline" style={{ top: y(frame, Math.ceil(frame.startMin / 60) * 60 + i * 60) }} />
       ))}
-      {focusRanges.map((r) => {
+      {showFocus && focusRanges.map((r) => {
         const s = Math.max(toMinutes(r.start), frame.startMin), e = Math.min(toMinutes(r.end), frame.endMin);
         if (e <= s) return null;
         return (
@@ -166,20 +212,24 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
         );
       })}
       {placed.map(({ item, s, e, lane, lanes }) => {
-        if (e <= frame.startMin || s >= frame.endMin) return null;
         const inset = compact ? 2 : 14;
         const width = `calc((100% - ${inset * 2}px) / ${lanes} - 2px)`;
         const left = `calc(${inset}px + (100% - ${inset * 2}px) * ${lane / lanes})`;
         const base = { ...posStyle(s, e), left, width };
+        const showTime = !compact && e - s >= 45;
         if (item.kind === 'event') {
           const ev: CalEvent = item.occ.event;
           const space = spaceOf(ev.spaceId);
           const dim = filter && ev.spaceId !== filter;
+          const time = fmtRange(item.occ.start.slice(11), item.occ.end.slice(11));
           return (
             <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}`} style={{ ...base, ...sc(space?.color) }}
-              onClick={() => setUI({ settings: `event:${ev.id}:${item.occ.date}` })} title={`${ev.title} ${fmtRange(item.occ.start.slice(11), item.occ.end.slice(11))}`}>
-              <b dir="auto">{ev.title}</b>
-              {!compact && e - s >= 40 && <small>{fmtRange(item.occ.start.slice(11), item.occ.end.slice(11)).replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
+              role="button" tabIndex={0}
+              onClick={() => setUI({ eventPop: { id: ev.id, date: item.occ.date } })}
+              onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
+              title={`${ev.title} ${time}`}>
+              <b dir="auto">{ev.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+              {showTime && <small>{time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
             </div>
           );
         }
@@ -188,20 +238,29 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
         const space = spaceOf(t.spaceId);
         const dim = filter && t.spaceId !== filter;
         const live = timer.mode !== 'idle' && timer.taskId === t.id && date === todayStr;
+        const time = fmtRange(fromMinutes(s), fromMinutes(e));
         return (
-          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}`} style={base}
+          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
             draggable
             onDragStart={(ev) => {
+              const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
-              ev.dataTransfer.setData('text/grab-offset', String(ev.clientY - (ev.currentTarget.getBoundingClientRect().top)));
+              startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top });
             }}
-            onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${fmtRange(fromMinutes(s), fromMinutes(e))}`}>
-            <b dir="auto"><i className="dot" style={sc(space?.color)} />{t.title}</b>
-            {!compact && e - s >= 40 && <small>{fmtRange(fromMinutes(s), fromMinutes(e)).replace(/ [AP]M$/, '')}</small>}
+            onDragEnd={() => { endDrag(); setGhost(null); }}
+            onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
+            <b dir="auto"><i className="dot" style={sc(space?.color)} />{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+            {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             <div className="resize" onPointerDown={(ev) => startResize(ev, b)} onClick={(ev) => ev.stopPropagation()} aria-hidden />
           </div>
         );
       })}
+      {ghost && (
+        <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+          <b>{fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
+          {ghostNote && <small>{ghostNote}</small>}
+        </div>
+      )}
       {dayEntries.map((en) => {
         const s = minutesOf(en.start);
         const e = en.end ? minutesOf(en.end) : date === todayStr ? nowMin : s;
@@ -217,10 +276,10 @@ export function DayColumn({ date, frame, compact, data }: { date: string; frame:
 
 export function DayView() {
   const { date } = useUI();
-  const frame = useFrame(40);
   const data = useDayData(date, date);
+  const frame = useFrame(40, spanOf(data, [date]));
   const scroller = useRef<HTMLDivElement>(null);
-  const hasAnything = data.occ.length || data.blocks.some((b) => b.start.startsWith(date));
+  const hasAnything = data.occ.length || data.blocks.some((b) => b.start.startsWith(date) && data.taskMap.has(b.taskId));
   useEffect(() => {
     // Scroll so the current hour is in view.
     const el = scroller.current;
@@ -231,9 +290,7 @@ export function DayView() {
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal" ref={scroller} aria-label="Day calendar">
-      {!hasAnything && (
-        <div className="cal-empty">Drag a task here to block time for it. Add classes and events in Settings.</div>
-      )}
+      {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
       <div className="cal-inner">
         <HourLabels frame={frame} />
         <DayColumn date={date} frame={frame} data={data} />

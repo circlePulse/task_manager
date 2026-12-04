@@ -4,6 +4,8 @@ import { startTimer } from '../data/timer';
 import { dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
+import { endDrag, startDrag } from './drag';
+import { Play, ic } from './icons';
 
 export function completeWithUndo(t: Task) {
   const done = t.status !== 'done';
@@ -37,7 +39,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}`}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
-      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; }}
+      onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: task.id }); }}
+      onDragEnd={endDrag}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setUI({ openTask: task.id }); }}
@@ -47,11 +50,11 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       <div className="body">
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
-          {(course || space) && (
+          {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{doLabel(task.doDate, today)}</span>}
+          {!showDoDay && (course || space) && (
             <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
           )}
           {task.dueAt && !done && <span className="due">{dueLabel(task.dueAt, today)}</span>}
-          {showDoDay && task.doDate && <span>{doLabel(task.doDate, today)}</span>}
           {rolledFrom && <span>from {dayName(rolledFrom)}</span>}
           {block && !done && (
             <span className="num">{blockText(block, task.doDate ?? today)}</span>
@@ -62,7 +65,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
         </div>
       </div>
       {!done && !running && (
-        <button className="play" aria-label={`Start timer for ${task.title}`} title="Start a pomodoro" onClick={(e) => { e.stopPropagation(); startTimer(task.id); }}>▶</button>
+        <button className="play" aria-label={`Start timer for ${task.title}`} title="Start a pomodoro" onClick={(e) => { e.stopPropagation(); startTimer(task.id); }}><Play {...ic} size={14} fill="currentColor" /></button>
       )}
     </div>
   );

@@ -21,3 +21,20 @@ describe('focus hours text', () => {
     expect(cellsToRanges(rangesToCells(tpl[1]))).toEqual(tpl[1]);
   });
 });
+
+describe('date overrides', () => {
+  const base = { updatedAt: '', ranges: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [{ start: '09:00', end: '12:00' }], 6: [] } };
+  const finals = { ...base, id: 'f', label: 'Finals', from: '2027-03-15', to: '2027-03-19' };
+  const day = { ...base, id: 'd', label: 'Trip', from: '2027-03-19', to: '2027-03-19', ranges: { ...base.ranges, 5: [] } };
+  it('uses the weekly hours outside any override', async () => {
+    const { focusOn } = await import('../lib/focus');
+    expect(focusOn('2027-01-15', tpl, [finals])).toEqual(tpl[5]);
+  });
+  it('an override replaces the weekly hours on its dates, the most specific wins', async () => {
+    const { focusOn, overrideOn } = await import('../lib/focus');
+    expect(focusOn('2027-03-19', tpl, [finals])).toEqual([{ start: '09:00', end: '12:00' }]);
+    expect(overrideOn('2027-03-19', [finals, day])?.id).toBe('d');
+    expect(focusOn('2027-03-19', tpl, [finals, day])).toEqual([]);
+    expect(focusOn('2027-03-20', tpl, [finals, day])).toEqual(tpl[6]);
+  });
+});

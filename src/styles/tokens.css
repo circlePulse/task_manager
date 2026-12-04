@@ -39,11 +39,13 @@
   --line: #e5ebe8;
   --grid: #edf1ef;         /* calendar hour lines */
   --accent: #e8702a;       /* active task, blocks, timer, checks, tracked stripe */
-  --on-accent: #ffffff;
+  --accent-ink: #b55721;   /* accent-coloured text on light surfaces (4.8:1, WCAG AA) */
+  --on-accent: #2a1405;    /* text on accent fills; white on #e8702a is only 3.1:1 */
   --ring: rgba(232, 112, 42, 0.22);
   --focus: #fff0c4;        /* focus-hours band */
   --focus-ink: #7a5a00;    /* "Focus" label on the band */
   --due: #cf2f4b;          /* due chips, current-time line */
+  --due-ink: #b02840;      /* due text on its own pale tint */
   --space-uci: #2f6fd6;   --space-uci-bg: #e7effc;
   --space-iok: #13897c;   --space-iok-bg: #ddf3ef;
   --space-me: #6b7470;    --space-me-bg: #eef1f0;
@@ -62,11 +64,13 @@
   --line: #2c3532;
   --grid: #232a28;
   --accent: #ff9a5c;
+  --accent-ink: #ff9a5c;
   --on-accent: #2a1405;
   --ring: rgba(255, 154, 92, 0.25);
   --focus: rgba(255, 205, 110, 0.14);
   --focus-ink: #f5cf80;
   --due: #ff7a90;
+  --due-ink: #ff7a90;
   --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
   --space-iok: #5ed6c4;   --space-iok-bg: #143530;
   --space-me: #a3aca8;    --space-me-bg: #252c2a;
@@ -91,6 +95,7 @@
     --focus: rgba(255, 205, 110, 0.14);
     --focus-ink: #f5cf80;
     --due: #ff7a90;
+  --due-ink: #ff7a90;
     --space-uci: #7fb0ff;   --space-uci-bg: #1c2a40;
     --space-iok: #5ed6c4;   --space-iok-bg: #143530;
     --space-me: #a3aca8;    --space-me-bg: #252c2a;
@@ -111,3 +116,22 @@
    - Current time: 2px line in var(--due) with an 8px dot at the left end.
    - Due chip/text: var(--due), weight 600, never wraps.
 */
+
+/* Space colours: elements inherit --sc-l / --sc-d from an ancestor's inline style (see ui/colors.ts). */
+* {
+  --sc: var(--sc-l, var(--muted));
+  --sc-ink: color-mix(in srgb, var(--sc-l, var(--muted)) 85%, #000);
+  --sc-bg: color-mix(in srgb, var(--sc-l, var(--muted)) 12%, var(--bg));
+}
+:root[data-theme="dark"] * {
+  --sc: var(--sc-d, var(--muted));
+  --sc-ink: var(--sc-d, var(--muted));
+  --sc-bg: color-mix(in srgb, var(--sc-l, var(--muted)) 17%, var(--bg));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) * {
+    --sc: var(--sc-d, var(--muted));
+    --sc-ink: var(--sc-d, var(--muted));
+    --sc-bg: color-mix(in srgb, var(--sc-l, var(--muted)) 17%, var(--bg));
+  }
+}

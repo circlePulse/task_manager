@@ -4,6 +4,7 @@ import { parseQuickAdd, type Parsed } from '../lib/parse';
 import { doLabel, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
 import { sc } from './common';
 import { toast, useUI } from './state';
+import { Plus, ic } from './icons';
 
 export function useParse(text: string): Parsed | null {
   const courses = useCourses();
@@ -57,7 +58,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
   const p = useParse(text);
   return (
     <div className="quickadd">
-      <span className="plus" aria-hidden>+</span>
+      <span className="plus" aria-hidden><Plus {...ic} size={16} strokeWidth={2.75} /></span>
       <textarea
         id="quick-add"
         ref={ref}

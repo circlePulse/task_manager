@@ -1,8 +1,12 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
+import { darkOf } from './colors';
+import { X, ic } from './icons';
 
-export const sc = (color?: string) => ({ '--sc': color ?? 'var(--muted)' }) as CSSProperties;
+/** Space-colour CSS variables; the stylesheet picks the light or dark version per theme. */
+export const sc = (color?: string) =>
+  (color ? { '--sc-l': color, '--sc-d': darkOf(color) } : {}) as CSSProperties;
 
 export function useMedia(q: string) {
   const [m, setM] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);
@@ -16,7 +20,7 @@ export function useMedia(q: string) {
 }
 
 /** Short label for a space chip: first word, e.g. "Institute". */
-export const shortSpace = (name: string) => name.split(/[\s,]+/)[0];
+export const shortSpace = (s: { name: string; short?: string }) => s.short?.trim() || s.name.split(/[\s,]+/)[0];
 
 export function SpaceFilter() {
   const spaces = useSpaces();
@@ -27,7 +31,7 @@ export function SpaceFilter() {
       <button className="chip" aria-pressed={!filter} onClick={() => setUI({ filter: undefined })}>All</button>
       {spaces.map((s) => (
         <button key={s.id} className="chip" aria-pressed={filter === s.id} style={sc(s.color)} onClick={() => setUI({ filter: filter === s.id ? undefined : s.id })} title={s.name}>
-          <span className="dot" /> {shortSpace(s.name)}
+          <span className="dot" /> {shortSpace(s)}
         </button>
       ))}
     </div>
@@ -41,7 +45,7 @@ export function Toast() {
     <div className="toast" role="status">
       <span>{toast.text}</span>
       {toast.undo && <button onClick={() => { toast.undo!(); setUI({ toast: undefined }); }}>Undo</button>}
-      <button aria-label="Dismiss" onClick={() => setUI({ toast: undefined })} style={{ color: 'inherit', opacity: .6 }}>✕</button>
+      <button aria-label="Dismiss" onClick={() => setUI({ toast: undefined })} style={{ color: 'inherit', opacity: .6, display: 'flex' }}><X {...ic} /></button>
     </div>
   );
 }
