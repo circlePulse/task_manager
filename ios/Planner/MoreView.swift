@@ -1,0 +1,205 @@
+// More: search on top, Routine, stats and review, the Settings sections, and Help.
+// Routine is the phone version: focus hours as a list of days (no painting), hours for specific
+// dates, repeating tasks, and the week's classes and events to look at.
+import SwiftUI
+
+struct MoreView: View {
+    @Environment(Store.self) private var store
+    @State private var searching = false
+
+    var body: some View {
+        @Bindable var store = store
+        NavigationStack {
+            List {
+                Section {
+                    Button { searching = true } label: {
+                        HStack { Image(systemName: "magnifyingglass"); Text("Search"); Spacer(); Image(systemName: "plus.circle.fill") }.foregroundStyle(.secondary)
+                    }
+                }
+                Section {
+                    NavigationLink("Routine") { RoutineView() }
+                    NavigationLink("Stats") { Placeholder(text: "Today so far and this week: focus hours, blocks, tracked time, pomodoros.") }
+                    NavigationLink("End-of-day review") { Placeholder(text: "What you planned, what you did, and what to move.") }
+                }
+                Section("Settings") {
+                    NavigationLink("Spaces & classes") {
+                        List { ForEach(store.spaces) { s in Section(s.name) { ForEach(store.courses.filter { $0.spaceId == s.id }) { c in LabeledContent(c.name, value: c.alias) } } } }
+                            .navigationTitle("Spaces & classes")
+                    }
+                    NavigationLink("Timer") { Form { Stepper("Pomodoro: \(Int(store.pomodoroLength / 60)) min", value: Binding(get: { store.pomodoroLength / 60 }, set: { store.pomodoroLength = $0 * 60 }), in: 5...90, step: 5) }.navigationTitle("Timer") }
+                    NavigationLink("Notifications") { Placeholder(text: "Focus hours, time blocks and due dates.") }
+                    NavigationLink("Calendar") { Placeholder(text: "Day start and end, week start, default block length.") }
+                    NavigationLink("Account & sync") { Placeholder(text: "Sign in and sync come after the prototype.") }
+                }
+                Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }
+            }
+            .navigationTitle("More")
+            .navigationDestination(isPresented: $store.showRoutine) { RoutineView() }
+            .fullScreenCover(isPresented: $searching) {
+                SearchScreen().environment(store)
+                    .overlay(alignment: .topTrailing) { Button("Close") { searching = false }.padding() }
+            }
+        }
+    }
+}
+
+struct Placeholder: View {
+    let text: String
+    var body: some View { Text(text).foregroundStyle(.secondary).padding().multilineTextAlignment(.center) }
+}
+
+// MARK: - Routine
+
+private let weekOrder = [2, 3, 4, 5, 6, 7, 1] // Mon … Sun
+private let dayNames = [1: "Sun", 2: "Mon", 3: "Tue", 4: "Wed", 5: "Thu", 6: "Fri", 7: "Sat"]
+
+func rangesText(_ r: [FocusRange]) -> String {
+    r.isEmpty ? "—" : r.map { "\(fmtTime(at(Date(), $0.start)))–\(fmtTime(at(Date(), $0.end)))" }.joined(separator: " · ")
+}
+
+struct RoutineView: View {
+    @Environment(Store.self) private var store
+    @State private var sel = "weekly"
+    @State private var editingDay: Int?
+    @State private var editingDate: Date?
+    @State private var newRepeat = ""
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Which hours", selection: $sel) {
+                    Text("Every week").tag("weekly")
+                    ForEach(store.dateHours) { Text($0.name).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                Menu {
+                    Button("This week") { addDates("This week", 0, 6) }
+                    Button("Next week") { addDates("Next week", 7, 13) }
+                    Button("This weekend") { addDates("This weekend", 1, 2) }
+                } label: { Label("Hours for specific dates", systemImage: "plus") }
+            }
+            if sel == "weekly" {
+                let total = store.focus.values.flatMap { $0 }.reduce(0) { $0 + $1.end - $1.start }
+                Section("Focus hours · \(fmtMinutes(total)) a week") {
+                    ForEach(weekOrder, id: \.self) { wd in
+                        Button { editingDay = wd } label: {
+                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); Text(rangesText(store.focus[wd] ?? [])).foregroundStyle((store.focus[wd] ?? []).isEmpty ? .secondary : .primary); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+            } else if let o = store.dateHours.first(where: { $0.id == sel }) {
+                Section {
+                    LabeledContent(o.name, value: "\(fmtDay(o.from)) – \(fmtDay(o.to))")
+                    Button("Delete these hours", role: .destructive) { store.dateHours.removeAll { $0.id == o.id }; sel = "weekly" }
+                } footer: { Text("These replace the weekly hours on these dates.") }
+                Section("Focus hours · these dates") {
+                    ForEach(0...daysBetween(o.from, o.to), id: \.self) { i in
+                        let d = addDays(startOfDay(o.from), i)
+                        Button { editingDate = d } label: {
+                            HStack { Text(fmtDay(d)).bold().frame(width: 90, alignment: .leading); Text(rangesText(o.hours[d] ?? [])); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                        }
+                        .foregroundStyle(.primary)
+                    }
+                }
+            }
+            Section("Repeating tasks") {
+                ForEach(store.tasks.filter { $0.repeats != nil }) { t in
+                    Button { store.openTask = t.id } label: {
+                        VStack(alignment: .leading) { Text(t.title).foregroundStyle(.primary); Text("\(t.repeats!) · next \(t.doDate.map { doLabel($0) } ?? "—")").font(.caption).foregroundStyle(.secondary) }
+                    }
+                }
+                TextField("Add: workout every 3 days, anki every day…", text: $newRepeat)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .onSubmit {
+                        var p = parseQuickAdd(newRepeat, store: store)
+                        if p.repeats == nil { p.repeats = "Every day"; p.doDate = startOfDay(Date()) }
+                        if !p.title.isEmpty { store.add(p) }
+                        newRepeat = ""
+                    }
+            }
+            Section { NavigationLink("Your week") { WeekList() } } footer: { Text("Classes and terms are edited on the laptop.") }
+        }
+        .navigationTitle("Routine")
+        .sheet(item: Binding(get: { editingDay.map { DayRef(id: "\($0)") } }, set: { editingDay = $0.flatMap { Int($0.id) } })) { ref in
+            let wd = Int(ref.id)!
+            DayEditor(title: ["", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wd],
+                      ranges: Binding(get: { store.focus[wd] ?? [] }, set: { store.focus[wd] = $0 }),
+                      copyToWeekdays: { let r = store.focus[wd] ?? []; for d in 2...6 { store.focus[d] = r.map { FocusRange(start: $0.start, end: $0.end) } } })
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(item: Binding(get: { editingDate.map { DayRef(id: "\($0.timeIntervalSince1970)") } }, set: { if $0 == nil { editingDate = nil } })) { _ in
+            if let d = editingDate, let i = store.dateHours.firstIndex(where: { $0.id == sel }) {
+                DayEditor(title: fmtDay(d), ranges: Binding(get: { store.dateHours[i].hours[d] ?? [] }, set: { store.dateHours[i].hours[d] = $0 }), copyToWeekdays: nil)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    private func addDates(_ name: String, _ a: Int, _ b: Int) {
+        let from = addDays(startOfDay(Date()), a), to = addDays(startOfDay(Date()), b)
+        var hours: [Date: [FocusRange]] = [:]
+        for i in 0...daysBetween(from, to) { let d = addDays(from, i); hours[d] = (store.focus[cal.component(.weekday, from: d)] ?? []).map { FocusRange(start: $0.start, end: $0.end) } }
+        let o = DateHours(id: UUID().uuidString, name: name, from: from, to: to, hours: hours)
+        store.dateHours.append(o)
+        sel = o.id
+    }
+}
+
+struct DayRef: Identifiable { let id: String }
+
+/// One day's focus stretches, each with time pickers.
+struct DayEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    @Binding var ranges: [FocusRange]
+    var copyToWeekdays: (() -> Void)?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Focus hours") {
+                    ForEach($ranges) { $r in
+                        HStack {
+                            DatePicker("", selection: time($r.start), displayedComponents: .hourAndMinute).labelsHidden()
+                            Text("–")
+                            DatePicker("", selection: time($r.end), displayedComponents: .hourAndMinute).labelsHidden()
+                        }
+                    }
+                    .onDelete { ranges.remove(atOffsets: $0) }
+                    Button { let s = ranges.last.map { $0.end + 60 } ?? 540; ranges.append(FocusRange(start: s, end: min(s + 120, 1439))) } label: { Label("Add a stretch", systemImage: "plus") }
+                }
+                Section {
+                    if let copy = copyToWeekdays { Button("Copy to weekdays") { copy(); dismiss() } }
+                    Button("Clear day", role: .destructive) { ranges = [] }
+                }
+            }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+        }
+    }
+
+    private func time(_ m: Binding<Int>) -> Binding<Date> {
+        Binding(get: { at(Date(), m.wrappedValue) }, set: { m.wrappedValue = minutesOf($0) / 30 * 30 })
+    }
+}
+
+/// The week's shape, read-only: classes, weekly events and focus hours by weekday.
+struct WeekList: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        List {
+            ForEach(weekOrder, id: \.self) { wd in
+                let evs = store.events.filter { cal.component(.weekday, from: $0.start) == wd }.sorted { minutesOf($0.start) < minutesOf($1.start) }
+                let f = store.focus[wd] ?? []
+                if !evs.isEmpty || !f.isEmpty {
+                    Section(dayNames[wd]!) {
+                        ForEach(evs) { e in VStack(alignment: .leading) { Text("\(fmtTime(e.start)) \(e.title)"); Text("\(store.space(e.spaceId)?.name ?? "") · \(e.isClass ? "class" : "event")").font(.caption).foregroundStyle(.secondary) } }
+                        ForEach(f) { r in Text("\(rangesText([r])) Focus hours").foregroundStyle(.green) }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Your week")
+    }
+}

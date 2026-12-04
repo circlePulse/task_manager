@@ -1,0 +1,26 @@
+# XcodeGen spec: `xcodegen` in this folder writes Planner.xcodeproj (not committed).
+name: Planner
+options:
+  bundleIdPrefix: io.circlepulse
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Planner:
+    type: application
+    platform: iOS
+    sources: [Planner]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Planner
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"

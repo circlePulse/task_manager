@@ -1,0 +1,299 @@
+// The app's data for the prototype: sample spaces, classes, events, tasks and blocks, kept in
+// memory. Screens only talk to `Store`, so real sync can replace it later.
+import SwiftUI
+import Observation
+
+// MARK: - Dates
+
+let cal = Calendar.current
+func startOfDay(_ d: Date) -> Date { cal.startOfDay(for: d) }
+func addDays(_ d: Date, _ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: d)! }
+func at(_ day: Date, _ minutes: Int) -> Date { cal.date(byAdding: .minute, value: minutes, to: startOfDay(day))! }
+func minutesOf(_ d: Date) -> Int { cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d) }
+func daysBetween(_ a: Date, _ b: Date) -> Int { cal.dateComponents([.day], from: startOfDay(a), to: startOfDay(b)).day ?? 0 }
+func sameDay(_ a: Date, _ b: Date) -> Bool { cal.isDate(a, inSameDayAs: b) }
+
+func fmtTime(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
+func fmtDay(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+func fmtWeekday(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated)) }
+func fmtMinutes(_ m: Int) -> String { m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m" }
+func doLabel(_ d: Date, today: Date = Date()) -> String {
+    let n = daysBetween(today, d)
+    return n == 0 ? "Today" : n == 1 ? "Tomorrow" : n == -1 ? "Yesterday" : fmtDay(d)
+}
+
+// MARK: - Model
+
+struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String }
+struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String }
+struct CalEvent: Identifiable, Hashable { let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String }
+
+struct PTask: Identifiable, Hashable {
+    let id: String
+    var title: String
+    var spaceId: String?
+    var courseId: String?
+    var doDate: Date?
+    /// Last day of a multi-day task.
+    var doEnd: Date?
+    var due: Date?
+    var done = false
+    /// Days of a multi-day task marked done for that day.
+    var daysDone: Set<Date> = []
+    /// "Every day", "Every 3 days"…; nil when it doesn't repeat.
+    var repeats: String?
+    var estimate: Int?
+    var parentId: String?
+    var notes = ""
+    var order = 0
+
+    var isMultiDay: Bool { if let s = doDate, let e = doEnd { return e > s } else { return false } }
+    func onDay(_ d: Date) -> Bool {
+        guard let s = doDate else { return false }
+        return startOfDay(d) >= startOfDay(s) && startOfDay(d) <= startOfDay(doEnd ?? s)
+    }
+    func doneOn(_ d: Date) -> Bool { done || (isMultiDay && daysDone.contains(startOfDay(d))) }
+    /// "Day 2 of 5" while it's under way.
+    func spanDay(_ d: Date) -> (n: Int, of: Int)? {
+        guard isMultiDay, onDay(d), let s = doDate, let e = doEnd else { return nil }
+        return (daysBetween(s, d) + 1, daysBetween(s, e) + 1)
+    }
+}
+
+struct Block: Identifiable, Hashable { let id: String; var taskId: String; var start: Date; var end: Date; var done = false }
+struct FocusRange: Identifiable, Hashable { var id = UUID(); var start: Int; var end: Int }
+struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
+
+enum TimerPhase { case idle, running, paused }
+
+// MARK: - Store
+
+@Observable final class Store {
+    var spaces: [Space] = []
+    var courses: [Course] = []
+    var events: [CalEvent] = []
+    var tasks: [PTask] = []
+    var blocks: [Block] = []
+    /// Weekday (1 = Sunday … 7 = Saturday) → focus stretches.
+    var focus: [Int: [FocusRange]] = [:]
+    var dateHours: [DateHours] = []
+    var filter: String?
+
+    // UI state shared across tabs
+    var day = startOfDay(Date())
+    var weekView = false
+    var showRoutine = false
+    var openTask: String?
+    var toast: String?
+    var tab = 0
+
+    // Timer
+    var timerTask: String?
+    var timerPhase: TimerPhase = .idle
+    var timerEnds = Date()
+    var timerLeft: TimeInterval = 25 * 60
+    var pomodoroLength: TimeInterval = 25 * 60
+
+    init() { loadSample() }
+
+    func space(_ id: String?) -> Space? { spaces.first { $0.id == id } }
+    func course(_ id: String?) -> Course? { courses.first { $0.id == id } }
+    func task(_ id: String?) -> PTask? { tasks.first { $0.id == id } }
+    func index(_ id: String) -> Int? { tasks.firstIndex { $0.id == id } }
+    func subtasks(_ id: String) -> [PTask] { tasks.filter { $0.parentId == id } }
+    func blocks(of id: String) -> [Block] { blocks.filter { $0.taskId == id }.sorted { $0.start < $1.start } }
+    func blocks(on day: Date) -> [Block] { blocks.filter { sameDay($0.start, day) && task($0.taskId) != nil } }
+    func events(on day: Date) -> [CalEvent] { events.filter { sameDay($0.start, day) } }
+    func focus(on day: Date) -> [FocusRange] {
+        if let o = dateHours.first(where: { startOfDay(day) >= startOfDay($0.from) && startOfDay(day) <= startOfDay($0.to) }) {
+            return o.hours[startOfDay(day)] ?? []
+        }
+        return focus[cal.component(.weekday, from: day)] ?? []
+    }
+    func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? .gray }
+
+    func say(_ text: String) {
+        toast = text
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if self.toast == text { self.toast = nil } }
+    }
+
+    // MARK: Lists
+
+    struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = [] }
+
+    func groups(_ today: Date = Date()) -> Groups {
+        var g = Groups()
+        for t in tasks where t.parentId == nil && (filter == nil || t.spaceId == filter) {
+            if t.done && !(t.doDate.map { sameDay($0, today) } ?? false) { continue }
+            if let d = t.doDate {
+                if startOfDay(d) <= startOfDay(today) {
+                    let hasBlock = blocks(of: t.id).contains { sameDay($0.start, today) && !$0.done }
+                    if hasBlock && !t.doneOn(today) { g.scheduled.append(t) } else { g.today.append(t) }
+                } else { g.later.append(t) }
+            } else if t.due != nil { g.needsDay.append(t) } else { g.inbox.append(t) }
+        }
+        g.today.sort { ($0.doneOn(today) ? 1 : 0, $0.order) < ($1.doneOn(today) ? 1 : 0, $1.order) }
+        g.scheduled.sort { (blocks(of: $0.id).first?.start ?? .distantFuture) < (blocks(of: $1.id).first?.start ?? .distantFuture) }
+        g.later.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
+        g.needsDay.sort { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
+        return g
+    }
+
+    /// A row's second line: class, day of a span, block, due.
+    func meta(_ t: PTask, today: Date = Date()) -> String {
+        var parts: [String] = []
+        if let c = course(t.courseId) { parts.append(c.name) } else if let s = space(t.spaceId) { parts.append(s.name) }
+        if t.isMultiDay && t.daysDone.contains(startOfDay(today)) { parts.append("Done for today · back tomorrow") }
+        else if let sd = t.spanDay(today) { parts.append(sd.n == sd.of ? "Last day" : "Day \(sd.n) of \(sd.of)") }
+        if let b = blocks(of: t.id).first(where: { sameDay($0.start, today) && !$0.done }) { parts.append(fmtTime(b.start)) }
+        if let r = t.repeats { parts.append(r.lowercased()) }
+        if let e = t.estimate { parts.append("~\(fmtMinutes(e))") }
+        if let d = t.due, !t.done { parts.append("due \(doLabel(d).lowercased())") }
+        if let d = t.doDate, startOfDay(d) > startOfDay(today), !t.isMultiDay { parts.append(doLabel(d)) }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: Changes
+
+    @discardableResult
+    func add(_ p: Parsed, parent: String? = nil) -> String {
+        let id = UUID().uuidString
+        var t = PTask(id: id, title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate.map(startOfDay), due: p.due, repeats: p.repeats, estimate: p.estimate, parentId: parent, order: (tasks.map(\.order).min() ?? 0) - 1)
+        if let s = parent.flatMap(task) { t.spaceId = t.spaceId ?? s.spaceId; t.courseId = t.courseId ?? s.courseId }
+        if let e = p.doEnd { t.doEnd = startOfDay(e) }
+        tasks.append(t)
+        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString, taskId: id, start: s, end: s.addingTimeInterval(Double((p.estimate ?? 60) * 60)))) }
+        return id
+    }
+
+    func update(_ id: String, _ change: (inout PTask) -> Void) { if let i = index(id) { change(&tasks[i]) } }
+
+    /// The checkbox: a multi-day task is done for that day; anything else is finished (or reopened).
+    func toggle(_ id: String, on day: Date = Date()) {
+        guard let t = task(id) else { return }
+        if t.isMultiDay && t.onDay(day) && !sameDay(day, t.doEnd!) && !t.done {
+            let d = startOfDay(day)
+            update(id) { if $0.daysDone.contains(d) { $0.daysDone.remove(d) } else { $0.daysDone.insert(d) } }
+            if task(id)!.daysDone.contains(d) { settle(id, day: day); say("Done for today: \(t.title). Back tomorrow.") }
+            return
+        }
+        if t.repeats != nil && !t.done {
+            update(id) { $0.doDate = addDays(startOfDay(Date()), 1) }
+            for k in subtasks(id) { update(k.id) { $0.done = false } }
+            say("Done: \(t.title). Next: tomorrow")
+            return
+        }
+        let finishing = !t.done
+        update(id) { $0.done.toggle() }
+        if finishing { settle(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
+    }
+
+    /// Finishing early: blocks under way are ticked, later ones go (that day, or from now on).
+    func settle(_ id: String, day: Date?) {
+        let now = Date()
+        for i in blocks.indices.reversed() where blocks[i].taskId == id && !blocks[i].done {
+            if let d = day, !sameDay(blocks[i].start, d) { continue }
+            if blocks[i].start <= now { blocks[i].done = true } else { blocks.remove(at: i) }
+        }
+    }
+
+    func tomorrow(_ id: String) {
+        update(id) { t in
+            let len = t.isMultiDay ? daysBetween(t.doDate!, t.doEnd!) : 0
+            t.doDate = addDays(startOfDay(Date()), 1)
+            if len > 0 { t.doEnd = addDays(t.doDate!, len) }
+        }
+        say("Moved to tomorrow")
+    }
+
+    func delete(_ id: String) {
+        let title = task(id)?.title ?? "task"
+        tasks.removeAll { $0.id == id || $0.parentId == id }
+        blocks.removeAll { $0.taskId == id }
+        if openTask == id { openTask = nil }
+        say("Deleted \(title)")
+    }
+
+    // Blocks
+    func tickBlock(_ id: String) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        blocks[i].done.toggle()
+        let b = blocks[i]
+        guard b.done, let t = task(b.taskId) else { return }
+        let day = blocks.filter { $0.taskId == t.id && sameDay($0.start, b.start) }
+        say("Done: \(t.title) \(fmtTime(b.start))")
+        if day.allSatisfy(\.done) {
+            if t.isMultiDay && !sameDay(b.start, t.doEnd!) { update(t.id) { $0.daysDone.insert(startOfDay(b.start)) }; say("Done: \(t.title). Day done.") }
+            else { pendingFinish = t.id }
+        }
+    }
+    /// Set when a task's last block was ticked: the UI asks whether to finish it.
+    var pendingFinish: String?
+
+    func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
+    func blockTomorrow(_ id: String) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        blocks[i].start = addDays(blocks[i].start, 1); blocks[i].end = addDays(blocks[i].end, 1); say("Moved to tomorrow")
+    }
+    func duplicateBlock(_ id: String) {
+        guard let b = blocks.first(where: { $0.id == id }) else { return }
+        let len = b.end.timeIntervalSince(b.start)
+        blocks.append(Block(id: UUID().uuidString, taskId: b.taskId, start: b.end, end: b.end.addingTimeInterval(len))); say("Added a block after it")
+    }
+    func addBlock(_ taskId: String, start: Date) {
+        let len = Double((task(taskId)?.estimate ?? 60) * 60)
+        blocks.append(Block(id: UUID().uuidString, taskId: taskId, start: start, end: start.addingTimeInterval(len)))
+        if task(taskId)?.doDate == nil { update(taskId) { $0.doDate = startOfDay(start) } }
+    }
+
+    // Timer
+    func start(_ id: String) { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength); tab = 1 }
+    func pause() { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerPhase = .paused }
+    func resume() { timerEnds = Date().addingTimeInterval(timerLeft); timerPhase = .running }
+    func stop() { timerPhase = .idle; timerTask = nil }
+    func remaining(at now: Date = Date()) -> TimeInterval { timerPhase == .paused ? timerLeft : max(0, timerEnds.timeIntervalSince(now)) }
+
+    // MARK: Sample data
+
+    private func loadSample() {
+        let today = startOfDay(Date())
+        spaces = [
+            Space(id: "uci", name: "UCI", color: .blue, tag: "uci"),
+            Space(id: "iok", name: "Institute", color: .orange, tag: "institute"),
+            Space(id: "me", name: "Personal", color: .gray, tag: "personal"),
+        ]
+        courses = [
+            Course(id: "wr", name: "WR 39C", alias: "wr39", spaceId: "uci"),
+            Course(id: "rel", name: "World Religions II", alias: "rel2", spaceId: "uci"),
+            Course(id: "ics", name: "ICS 33", alias: "ics33", spaceId: "uci"),
+            Course(id: "fiqh", name: "Fiqh: Ṭahārah", alias: "fiqh", spaceId: "iok"),
+        ]
+        events = [
+            CalEvent(id: "e1", title: "ICS 33 lecture", start: at(today, 600), end: at(today, 650), isClass: true, spaceId: "uci"),
+            CalEvent(id: "e2", title: "Juma", start: at(today, 750), end: at(today, 810), isClass: false, spaceId: "me"),
+            CalEvent(id: "e3", title: "Fiqh class", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720), isClass: true, spaceId: "iok"),
+        ]
+        tasks = [
+            PTask(id: "t1", title: "Final Paper", spaceId: "uci", courseId: "rel", doDate: today, doEnd: addDays(today, 4), due: at(addDays(today, 4), 1439), estimate: 120, notes: "Thesis ideas\nCompare ritual purity in the two traditions.\n☐ Find 3 primary sources\n• Chapter 4 of Smith", order: 0),
+            PTask(id: "t1a", title: "Choose thesis", spaceId: "uci", courseId: "rel", done: true, parentId: "t1"),
+            PTask(id: "t1b", title: "Skeleton outline", spaceId: "uci", courseId: "rel", parentId: "t1"),
+            PTask(id: "t1c", title: "Compile sources", spaceId: "uci", courseId: "rel", parentId: "t1"),
+            PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, repeats: "Every day", estimate: 30, order: 1),
+            PTask(id: "t3", title: "Call home", spaceId: "me", doDate: today, estimate: 15, order: 2),
+            PTask(id: "t4", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: today, estimate: 90, order: 3),
+            PTask(id: "t5", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: at(addDays(today, 3), 1080), order: 4),
+            PTask(id: "t6", title: "Midterm review", spaceId: "uci", courseId: "ics", doDate: addDays(today, 3), order: 5),
+            PTask(id: "t7", title: "Buy notebook", spaceId: "me", order: 6),
+            PTask(id: "t8", title: "Fiqh: review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: today, order: 7),
+            PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), repeats: "3 days after done", estimate: 60, order: 8),
+        ]
+        blocks = [
+            Block(id: "b1", taskId: "t1", start: at(today, 900), end: at(today, 1020)),
+            Block(id: "b2", taskId: "t4", start: at(today, 840), end: at(today, 900)),
+            Block(id: "b3", taskId: "t3", start: at(today, 1140), end: at(today, 1155)),
+            Block(id: "b4", taskId: "t1", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720)),
+        ]
+        let weekday = [FocusRange(start: 540, end: 660), FocusRange(start: 840, end: 960)]
+        focus = [2: [FocusRange(start: 900, end: 1050)], 3: weekday, 4: [], 5: weekday, 6: [FocusRange(start: 900, end: 1050)], 7: [FocusRange(start: 600, end: 720)], 1: []]
+    }
+}
