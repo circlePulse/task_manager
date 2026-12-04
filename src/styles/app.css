@@ -146,9 +146,11 @@ select.input { appearance: auto; }
 .breadcrumb b { color: var(--ink); font-weight: 500; }
 .breadcrumb h1 { margin: 0; font-size: var(--text-lg); font-weight: 500; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .breadcrumb .sep { color: var(--line-strong); }
+.breadcrumb .date-sub { color: var(--muted); font-size: var(--text-sm); }
 .topbar .short { display: none; }
 .topbar .nav { display: flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-btn); overflow: hidden; }
-.topbar .nav button { border: none; background: none; color: var(--muted); padding: 4px 7px; display: inline-flex; align-items: center; font-size: 12.5px; }
+.topbar .nav button { border: none; background: none; color: var(--muted); padding: 4px 8px; display: inline-flex; align-items: center; font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .02em; }
+.topbar .nav button[aria-current="true"] { color: var(--accent-ink); }
 .topbar .nav button + button { border-left: 1px solid var(--line); }
 .topbar .nav button:hover { color: var(--ink); background: var(--raised); }
 .week-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }

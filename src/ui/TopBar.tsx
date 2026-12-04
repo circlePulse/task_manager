@@ -55,6 +55,8 @@ export function TopBar() {
   // Narrow screens get "Wed, Jan 13" instead of "Wednesday, Jan 13".
   const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
   const short = pillText(ranges).split(' · ');
+  // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
+  const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
   const boardOnly = view === 'week' && !openTask; // the task rail is hidden
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
@@ -65,8 +67,14 @@ export function TopBar() {
       <div className="breadcrumb">
         <b>Planner</b><span className="sep">/</span>
         {view !== 'routine' && <><span className="scope">{scope}</span><span className="sep">/</span></>}
-        <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
-        {view === 'day' && date === today && <span className="badge">Today</span>}
+        {relative ? (
+          <>
+            <h1 title={title}>{relative}</h1>
+            <span className="date-sub">{shortTitle}</span>
+          </>
+        ) : (
+          <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
+        )}
       </div>
       {view !== 'routine' && (
         <div className="nav">
