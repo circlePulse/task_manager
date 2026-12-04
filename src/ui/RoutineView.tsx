@@ -1,9 +1,9 @@
 // The routine view: only the repeating week — classes, routines and focus hours — with tasks
 // left out. Focus hours are painted straight onto the week, and date overrides (finals,
 // Ramadan, travel) get their own painted week that replaces the usual hours on those dates.
-import { newId, now, saveFocus, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
+import { newId, now, saveFocus, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { sc } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
@@ -11,6 +11,51 @@ import { CalendarRange, ChevronLeft, Plus, Trash2, ic } from './icons';
 import { setUI, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
+import { useDismiss } from './DatePicker';
+import { useCallback, useRef, useState } from 'react';
+
+/** Ready-made date ranges for date-specific hours, plus "Pick dates…" to set your own. */
+export function overridePresets(today: string, weekStart: 0 | 1): { label: string; from: string; to: string; hint: string }[] {
+  const ws = startOfWeek(today, weekStart);
+  const span = (a: string, b: string) => (a === b ? `${WEEKDAY_SHORT[weekday(a)]} ${fmtMonthDay(a)}` : `${fmtMonthDay(a)} – ${fmtMonthDay(b)}`);
+  // This weekend: today if it's already Saturday or Sunday, else the coming one.
+  const wd = weekday(today);
+  const sat = wd === 6 ? today : wd === 0 ? addDays(today, -1) : addDays(today, 6 - wd);
+  const weekendFrom = wd === 0 ? today : sat;
+  const list = [
+    { label: 'Today', from: today, to: today },
+    { label: 'Tomorrow', from: addDays(today, 1), to: addDays(today, 1) },
+    { label: 'This week', from: today, to: addDays(ws, 6) },
+    { label: 'Next week', from: addDays(ws, 7), to: addDays(ws, 13) },
+    { label: 'This weekend', from: weekendFrom, to: addDays(sat, 1) },
+  ];
+  return list.map((p) => ({ ...p, hint: span(p.from, p.to) }));
+}
+
+function AddOverrideMenu({ today, weekStart, onAdd }: { today: string; weekStart: 0 | 1; onAdd: (label: string, from: string, to: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  const pick = (label: string, from: string, to: string) => { setOpen(false); onAdd(label, from, to); };
+  return (
+    <div className="add-override" ref={ref}>
+      <button className="chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Plus {...ic} size={14} /> Hours for specific dates</button>
+      {open && <PresetMenu anchor={ref} close={close} today={today} weekStart={weekStart} pick={pick} />}
+    </div>
+  );
+}
+function PresetMenu({ anchor, close, today, weekStart, pick }: { anchor: React.RefObject<HTMLDivElement | null>; close: () => void; today: string; weekStart: 0 | 1; pick: (label: string, from: string, to: string) => void }) {
+  useDismiss(anchor, close);
+  const custom = addDays(today, 1);
+  return (
+    <div className="menu preset-menu" role="menu">
+      {overridePresets(today, weekStart).map((p) => (
+        <button key={p.label} role="menuitem" onClick={() => pick(p.label, p.from, p.to)}>{p.label}<small>{p.hint}</small></button>
+      ))}
+      <button role="menuitem" className="preset-custom" onClick={() => pick('Special dates', custom, addDays(custom, 6))}>Pick dates…<small>set them next</small></button>
+    </div>
+  );
+}
 
 /** Weekly and daily events that are still running, placed on their weekdays. */
 function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day: Weekday; start: number; end: number }[] {
@@ -35,6 +80,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
   const today = ymd(now());
   const sel = overrides.find((o) => o.id === routineSel);
   const zoom = useZoom();
+  const { weekStart } = useSettings();
 
   const placed = sel
     ? expandEvents(events, sel.from, daysBetween(sel.from, sel.to) > 6 ? addDays(sel.from, 6) : sel.to)
@@ -61,10 +107,9 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
     };
   }
 
-  const addOverride = () => {
+  const addOverride = (label: string, from: string, to: string) => {
     const id = newId();
-    const from = addDays(today, 1);
-    store.write('overrides', id, { label: 'Special dates', from, to: addDays(from, 6), ranges: template ?? EMPTY_FOCUS });
+    store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
     setUI({ routineSel: id });
   };
   const addRoutine = () => {
@@ -92,7 +137,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
             <CalendarRange {...ic} size={14} /> <span dir="auto">{o.label}</span> <span className="muted">· {fmtSpan(o)}</span>
           </button>
         ))}
-        <button className="chip" onClick={addOverride}><Plus {...ic} size={14} /> Hours for specific dates</button>
+        <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} />
         <span style={{ flex: 1 }} />
         <ZoomControl current={zoom ?? 36} />
       </div>

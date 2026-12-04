@@ -221,8 +221,8 @@ The **Routine** view shows only your repeating week (classes, routines and focus
 
 **Hours for specific dates.** Finals week, Ramadan or travel can have different focus hours:
 
-1. Tap **Hours for specific dates**. It starts as a copy of your weekly hours.
-2. Name it and set **From** and **to** dates.
+1. Tap **Hours for specific dates** and choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
+2. Rename it or change its **From** and **to** dates if you like.
 3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
 
 On those dates these hours replace your weekly ones everywhere: calendar, phone agenda, stats and the Screen Time text. If two overlap, the one that starts later wins. **Delete** brings back the weekly hours.
