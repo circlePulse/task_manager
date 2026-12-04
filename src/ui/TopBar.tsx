@@ -9,6 +9,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic 
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TimerPill } from './Timer';
+import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
 export function SyncBadge({ always }: { always?: boolean }) {
@@ -89,6 +90,7 @@ export function TopBar() {
       )}
       <span className="spacer" />
       <SyncBadge />
+      <SearchButton />
       <div className="seg" role="group" aria-label="View">
         <button aria-pressed={view === 'day'} onClick={() => setUI({ view: 'day' })}>Day</button>
         <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>

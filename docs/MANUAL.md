@@ -92,6 +92,8 @@ If a space filter is on, new tasks go into that space unless the text says other
 
 On a phone, **Add another** keeps the sheet open for the next task.
 
+**Finding a task.** Press **⌘K** (Ctrl+K on Windows), **/**, or click **Search tasks…** in the top bar (the magnifier on a phone). Type any words: every word must appear in the task's title, class, space or notes, including link and file names. Accents and transliteration marks are ignored, so `hadith` finds *Ḥadīth* and `aqidah` finds *ʿAqīdah*. Open tasks come first, then finished ones; a match inside the notes shows the surrounding text. Use **↑ ↓** and **Enter** to open a task, **Esc** to close. With nothing typed, the box lists your open tasks, soonest first.
+
 ---
 
 ## Task lists
@@ -302,6 +304,7 @@ On a laptop, when you're not typing in a box:
 | `t` | Jump to today |
 | `w` | Switch between Day and Week |
 | `r` | Open the Routine view |
+| `⌘K` / `Ctrl K` or `/` | Search tasks |
 | `?` | Open this manual |
 | `+` / `-` | Zoom the calendar in or out |
 | `0` | Fit the calendar to the screen |

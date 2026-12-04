@@ -20,6 +20,7 @@ import { TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { CalendarDays, Columns3, Repeat, ClipboardCheck, CircleHelp, Settings as SettingsIcon, ic } from './icons';
 import { setZoom } from './zoom';
+import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
 import { RoutineView } from './RoutineView';
 import { EventPopover } from './EventPopover';
@@ -141,6 +142,7 @@ function SignInScreen({ onLocal }: { onLocal: () => void }) {
 export function App() {
   useTheme();
   useShortcuts();
+  useSearchShortcut();
   const phone = useMedia('(max-width: 760px)');
   const { openTask, date } = useUI();
   const session = useSession();
@@ -169,6 +171,7 @@ export function App() {
       {phone && openTask && <TaskPage key={openTask} id={openTask} />}
       <SettingsModal />
       <EventPopover />
+      <SearchDialog />
       <Review />
       <Toast />
     </>

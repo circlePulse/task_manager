@@ -12,7 +12,7 @@ import { TodayStats, WeekStats } from './SidePanel';
 import { SyncBadge } from './TopBar';
 import { TimerControls, TimerPill, timerDisplay, timerLabel } from './Timer';
 import { RoutineView } from './RoutineView';
-import { ChevronLeft, ChevronRight, Play, Plus, Settings, ic } from './icons';
+import { ChevronLeft, ChevronRight, Play, Plus, Search as SearchIcon, Settings, ic } from './icons';
 
 interface Row { key: string; min: number; time: string; title: string; sub: string; kind: 'class' | 'event' | 'block'; color?: string; onClick: () => void; dim: boolean; running?: boolean; done?: boolean }
 
@@ -215,7 +215,12 @@ export function PhoneApp() {
     <button aria-current={phoneTab === id} onClick={() => { setUI({ phoneTab: id, date: today, view: 'day' }); setFocusOpen(false); }}>{label}</button>
   );
   const timerOn = timer.mode !== 'idle';
-  const settingsBtn = <button className="iconbtn" aria-label="Settings" onClick={() => setUI({ settings: 'spaces' })}><Settings {...ic} size={19} /></button>;
+  const settingsBtn = (
+    <>
+      <button className="iconbtn" aria-label="Search tasks" onClick={() => setUI({ search: true })}><SearchIcon {...ic} size={19} /></button>
+      <button className="iconbtn" aria-label="Settings" onClick={() => setUI({ settings: 'spaces' })}><Settings {...ic} size={19} /></button>
+    </>
+  );
   return (
     <div className="phone">
       <main className={`phone-main${phoneTab === 'tasks' ? ' rail' : ''}`}>
