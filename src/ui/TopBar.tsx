@@ -92,7 +92,7 @@ function DateTitle({ children, title, value, today, week, weekStart }: { childre
   const close = useCallback(() => setOpen(false), []);
   return (
     <span className="crumb-pop" ref={ref}>
-      <button className="crumb-btn date-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} title={`${title} · choose a date`}>
+      <button className={`crumb-btn date-btn${week ? ' is-week' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} title={`${title} · choose a date`}>
         {children}
       </button>
       {open && <DatePop anchor={ref} close={close} value={value} today={today} week={week} weekStart={weekStart} />}
@@ -126,14 +126,6 @@ export function TopBar() {
   return (
     <header className={`topbar${boardOnly ? ' has-tools' : ''}`}>
       <Logo />
-      {/* First, so the arrows never move as the title changes length: click them repeatedly. */}
-      {view !== 'routine' && (
-        <div className="nav">
-          <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
-          <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
-          <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
-        </div>
-      )}
       <div className="breadcrumb">
         <b>Planner</b><span className="sep">/</span>
         {view !== 'routine' && <><ScopeMenu label={scope} /><span className="sep">/</span></>}
@@ -152,6 +144,14 @@ export function TopBar() {
           </h1>
         )}
       </div>
+      {/* The title keeps a minimum width, so these stay put while you click through days. */}
+      {view !== 'routine' && (
+        <div className="nav">
+          <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
+          <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
+          <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
+        </div>
+      )}
       {boardOnly && (
         <div className="week-tools">
           <SpaceFilter />

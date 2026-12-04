@@ -771,6 +771,9 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .crumb-btn > svg { align-self: center; color: var(--faint); flex: none; }
 .crumb-btn:hover, .crumb-btn[aria-expanded="true"] { background: var(--raised); }
 .date-btn { overflow: hidden; }
+/* Room for the longest title ("Yesterday Wed, Nov 28"; "Dec 28 – Jan 3"), so the arrows after it stay put. */
+.date-btn { min-width: 192px; }
+.date-btn.is-week { min-width: 150px; }
 .date-btn .long, .date-btn .rel { overflow: hidden; text-overflow: ellipsis; }
 .breadcrumb .scope .crumb-btn { color: var(--muted); }
 .breadcrumb .scope .crumb-btn:hover { color: var(--ink); }
