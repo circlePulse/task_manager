@@ -11,7 +11,8 @@ import { TaskGroups } from './TaskRail';
 import { TodayStats, WeekStats } from './SidePanel';
 import { SyncBadge } from './TopBar';
 import { TimerControls, TimerPill, timerDisplay, timerLabel } from './Timer';
-import { RoutineView } from './RoutineView';
+import { RoutineView } from './lazy';
+import { Suspense } from 'react';
 import { ChevronLeft, ChevronRight, Play, Plus, Search as SearchIcon, Settings, ic } from './icons';
 
 interface Row { key: string; min: number; time: string; title: string; sub: string; kind: 'class' | 'event' | 'block'; color?: string; onClick: () => void; dim: boolean; running?: boolean; done?: boolean }
@@ -252,7 +253,7 @@ export function PhoneApp() {
           </>
         )}
       </main>
-      {view === 'routine' && <RoutineView onBack={() => setUI({ view: 'day' })} />}
+      {view === 'routine' && <Suspense fallback={null}><RoutineView onBack={() => setUI({ view: 'day' })} /></Suspense>}
       {focusOpen && timerOn && <FocusScreen onClose={closeFocus} />}
       {!focusOpen && view !== 'routine' && <button className="fab" aria-label="New task" onClick={() => setUI({ sheet: true })}><Plus {...ic} size={26} /></button>}
       <nav className="tabs" aria-label="Sections">

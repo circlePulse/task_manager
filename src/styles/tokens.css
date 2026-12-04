@@ -16,8 +16,8 @@
 
 :root {
   /* type */
-  --font: 'Translit Marks', Inter, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font: 'Translit Marks', 'Inter Variable', Inter, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --text-xs: 11.5px;
   --text-sm: 12.5px;
   --text-md: 14px;

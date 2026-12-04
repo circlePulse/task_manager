@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { RoutineView, SettingsModal, Setup, TaskPage } from './lazy';
 import { useSettings, useStore } from '../data/app';
 import { LOCAL_ONLY_KEY, useAuthReady, useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
@@ -10,11 +11,9 @@ import { DayView } from './Calendar';
 import { Logo, Toast, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
-import { SettingsModal, SignInForm } from './Settings';
-import { Setup } from './Setup';
+import { SignInForm } from './SignIn';
 import { SidePanel } from './SidePanel';
 import { getUI, setUI, useUI } from './state';
-import { TaskPage } from './TaskPage';
 import { TaskRail } from './TaskRail';
 import { TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
@@ -22,7 +21,6 @@ import { CalendarDays, Columns3, Repeat, ClipboardCheck, CircleHelp, Settings as
 import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
-import { RoutineView } from './RoutineView';
 import { EventPopover } from './EventPopover';
 
 function useTheme() {
@@ -101,7 +99,7 @@ function Desktop() {
     return (
       <div className="shell">
         <TopBar />
-        <div className="workspace"><IconBar /><div className="main week"><RoutineView /></div></div>
+        <div className="workspace"><IconBar /><div className="main week"><Suspense fallback={null}><RoutineView /></Suspense></div></div>
       </div>
     );
   }
@@ -116,7 +114,7 @@ function Desktop() {
         <div className={`main${openTask ? ' drawer-open' : ''}`}>
           <TaskRail />
           {view === 'week' ? <WeekBoard /> : <DayView />}
-          {openTask ? <TaskPage key={openTask} id={openTask} /> : <SidePanel />}
+          {openTask ? <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense> : <SidePanel />}
           {!openTask && sideOpen && <div className="side-scrim" onClick={() => setUI({ sideOpen: false })} aria-hidden />}
         </div>
       )}
@@ -161,15 +159,15 @@ export function App() {
   // Setup starts on an empty app and stays until finished or skipped (or another device finished it).
   if (!settings.setupDone && (empty || setupStarted)) {
     if (!setupStarted) setSetupStarted(true);
-    return <><Setup /><Toast /></>;
+    return <Suspense fallback={null}><Setup /><Toast /></Suspense>;
   }
 
   return (
     <>
       <TimerTicker />
       {phone ? <PhoneApp /> : <Desktop />}
-      {phone && openTask && <TaskPage key={openTask} id={openTask} />}
-      <SettingsModal />
+      {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
+      <Suspense fallback={null}><SettingsModal /></Suspense>
       <EventPopover />
       <SearchDialog />
       <Review />

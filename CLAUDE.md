@@ -3,6 +3,6 @@
 - The user manual is `docs/MANUAL.md`. The app shows the same file under Settings → Help, the `?` key, and Stats → Help on a phone.
 - **Every change that adds a feature or changes how something behaves must update `docs/MANUAL.md` in the same commit**: the right section, the Settings table, and Keyboard shortcuts if keys change. Keep its headings stable, since the contents links depend on them.
 - Product spec, mockups and design tokens: `docs/handoff/`.
-- Checks: `npx tsc -b`, `npm test`, `npm run build` (fails without the Supabase build variables unless `ALLOW_LOCAL_ONLY=1`).
+- Checks (also run by `.github/workflows/ci.yml` on every push): `npx tsc -b`, `npm test`, `npm run build` (fails without the Supabase build variables unless `ALLOW_LOCAL_ONLY=1`).
 - Browser acceptance run: start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite`, then `node scripts/acceptance.cjs`.
 - Live sync check against Supabase: `LIVE_EMAIL=... LIVE_PASSWORD=... npx vitest run src/test/live.sync.test.ts` with a throwaway user.

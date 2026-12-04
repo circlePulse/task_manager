@@ -1,0 +1,31 @@
+# Checks every push: types, unit tests, a production build, and the browser acceptance run.
+name: Checks
+on:
+  push:
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc -b
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          ALLOW_LOCAL_ONLY: '1'
+      - name: Browser acceptance run
+        run: |
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5173 --strictPort &
+          npx --yes wait-on@8 -t 60000 http://localhost:5173
+          node scripts/acceptance.cjs
