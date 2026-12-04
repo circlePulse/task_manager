@@ -539,6 +539,7 @@ export function NotificationsSection() {
 
 export function CalendarSection() {
   const s = useSettings();
+  const { showFocus } = useUI();
   return (
     <>
       <h2>Calendar</h2>
@@ -552,6 +553,8 @@ export function CalendarSection() {
         </label>
         <Num label="Default block length (min)" value={s.defaultBlockMinutes} min={5} max={480} onChange={(n) => saveSettings({ defaultBlockMinutes: n })} />
       </div>
+      <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={showFocus} onChange={(e) => setUI({ showFocus: e.target.checked })} /> Show focus hours in Week view</label>
+      <p className="hint">Day view always shows them. This choice is for this device.</p>
     </>
   );
 }

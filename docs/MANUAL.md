@@ -197,7 +197,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Seven days side by side, with multi-day tasks as a bar across their days and due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
-- **Add task** and **Show/Hide focus hours** sit in the top bar. To show one space, click the space name in the title (**All spaces**).
+- **Add task** sits in the top bar. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
 - Click a day's number to open it in Day view.
 
 ---
@@ -330,7 +330,7 @@ Open with the gear at the bottom of the icon bar on the left (on a phone, the ge
 | **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
 | **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
-| **Calendar** | Day start and end, first day of the week, default block length. |
+| **Calendar** | Day start and end, first day of the week, default block length, and whether Week view shows focus hours (set per device). |
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 

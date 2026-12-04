@@ -105,7 +105,7 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
 }
 
 export function TopBar() {
-  const { date, view, openTask, showFocus, adding, sideOpen, filter } = useUI();
+  const { date, view, openTask, adding, sideOpen, filter } = useUI();
   const settings = useSettings();
   const ranges = useStore((s) => focusOnDate(date, s));
   const today = ymd(now());
@@ -158,9 +158,6 @@ export function TopBar() {
             <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
             {adding && <AddTaskPopover />}
           </div>
-          <button className="pill-focus" aria-pressed={showFocus} onClick={() => setUI({ showFocus: !showFocus })}>
-            {showFocus ? 'Hide focus hours' : 'Show focus hours'}
-          </button>
         </div>
       )}
       <span className="spacer" />
