@@ -24,7 +24,7 @@ struct RootView: View {
             MoreView().tabItem { Label("More", systemImage: "ellipsis.circle") }.tag(2)
         }
         .sheet(item: Binding(get: { store.openTask.map(TaskRef.init) }, set: { store.openTask = $0?.id })) { ref in
-            TaskPage(id: ref.id).environment(store)
+            TaskPage(id: ref.id).environment(store).presentationDragIndicator(.visible)
         }
         .alert(finishTitle, isPresented: Binding(get: { store.pendingFinish != nil }, set: { if !$0 { store.pendingFinish = nil } })) {
             Button("Finish task") { if let id = store.pendingFinish { store.update(id) { $0.done = true }; store.say("Done: \(store.task(id)?.title ?? "")") }; store.pendingFinish = nil }

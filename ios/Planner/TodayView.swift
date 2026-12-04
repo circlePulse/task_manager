@@ -5,21 +5,35 @@ import SwiftUI
 
 enum SheetStop { case low, half, full }
 
+func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
+
 struct TodayView: View {
     @Environment(Store.self) private var store
     @State private var stop: SheetStop = .low
+    /// Pages are counted from today.
+    private let base = startOfDay(Date())
 
     var body: some View {
         @Bindable var store = store
         NavigationStack {
             ZStack(alignment: .bottom) {
+                // Swipe sideways between days (or weeks): iOS's own paging.
                 Group {
-                    if store.weekView { WeekCalendar() } else { DayCalendar(day: store.day) }
+                    if store.weekView {
+                        TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
+                            ForEach(-26...52, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                        }
+                    } else {
+                        TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
+                            ForEach(-90...180, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
+                        }
+                    }
                 }
-                .padding(.bottom, 120)
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                .padding(.bottom, 110)
                 TaskSheet(stop: $stop)
             }
-            .navigationTitle(store.weekView ? "This week" : doLabel(store.day))
+            .navigationTitle(store.weekView ? "Week of \(fmtDay(weekOf(store.day)))" : sameDay(store.day, Date()) ? fmtDay(store.day) : doLabel(store.day))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
@@ -48,8 +62,12 @@ struct TaskSheet: View {
 
     var body: some View {
         GeometryReader { geo in
-            let heights: [SheetStop: CGFloat] = [.low: 120, .half: geo.size.height * 0.5, .full: geo.size.height - 8]
-            let h = max(100, min(geo.size.height, (heights[stop] ?? 120) - drag))
+            let full = geo.size.height - 6
+            let stops: [SheetStop: CGFloat] = [.low: 112, .half: geo.size.height * 0.5, .full: full]
+            let rest = stops[stop] ?? 112
+            // How much shows: follows the finger, and stretches (with resistance) past the ends.
+            let raw = rest - drag
+            let shown = raw > full ? full + (raw - full) * 0.25 : raw < 112 ? 112 - (112 - raw) * 0.25 : raw
             VStack(spacing: 0) {
                 VStack(spacing: 8) {
                     Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 6)
@@ -57,32 +75,45 @@ struct TaskSheet: View {
                 }
                 .padding(.horizontal, 14).padding(.bottom, 8)
                 .contentShape(Rectangle())
-                .gesture(DragGesture()
-                    .onChanged { drag = $0.translation.height }
-                    .onEnded { v in
-                        let target = (heights[stop] ?? 120) - v.predictedEndTranslation.height
-                        stop = [SheetStop.low, .half, .full].min { abs((heights[$0] ?? 0) - target) < abs((heights[$1] ?? 0) - target) }!
-                        drag = 0
-                        if stop != .full { focused = false }
-                    })
+                .onTapGesture { if stop == .low { setStop(.half, velocity: 0, stops: stops) } }
 
                 if focused || !query.isEmpty || mode != .search {
                     SearchResults(query: $query, mode: $mode, focused: $focused)
-                } else if stop == .low {
+                } else if stop == .low && drag == 0 {
                     Text(summary).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
                     Spacer(minLength: 0)
                 } else {
-                    TaskLists(showAll: stop == .full)
+                    TaskLists(showAll: stop == .full || shown > geo.size.height * 0.6).scrollDisabled(stop != .full)
                 }
             }
-            .frame(width: geo.size.width, height: h, alignment: .top)
-            .background(.background, in: UnevenRoundedRectangle(topLeadingRadius: 18, topTrailingRadius: 18))
+            .frame(width: geo.size.width, height: full, alignment: .top)
+            .background(.background, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
             .shadow(color: .black.opacity(0.15), radius: 10, y: -2)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .animation(.snappy, value: stop)
-            .onChange(of: focused) { _, f in if f { stop = .full } }
+            // Slide it, as iOS sheets do, rather than resize it.
+            .offset(y: geo.size.height - shown)
+            .gesture(DragGesture(minimumDistance: 6)
+                .onChanged { v in if abs(v.translation.height) > abs(v.translation.width) { drag = v.translation.height } }
+                .onEnded { v in
+                    let target = rest - v.predictedEndTranslation.height
+                    let next = [SheetStop.low, .half, .full].min { abs((stops[$0] ?? 0) - target) < abs((stops[$1] ?? 0) - target) }!
+                    setStop(next, velocity: -v.velocity.height, stops: stops, from: shown)
+                })
+            .onChange(of: focused) { _, f in if f { setStop(.full, velocity: 0, stops: stops) } }
         }
+        .clipped()
         .ignoresSafeArea(.keyboard)
+    }
+
+    /// Settle on a stop with a spring that carries on the flick's speed.
+    private func setStop(_ next: SheetStop, velocity: CGFloat, stops: [SheetStop: CGFloat], from shown: CGFloat? = nil) {
+        let start = shown ?? (stops[stop] ?? 112)
+        let distance = (stops[next] ?? 0) - start
+        let v = abs(distance) > 1 ? velocity / distance : 0
+        withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0.12, initialVelocity: v)) {
+            stop = next
+            drag = 0
+        }
+        if next != .full { focused = false }
     }
 
     private var summary: String {
@@ -272,8 +303,8 @@ struct ItemView: View {
 /// The week: seven narrow columns of blocks and events; tap a day to open it.
 struct WeekCalendar: View {
     @Environment(Store.self) private var store
+    let start: Date
     var body: some View {
-        let start = cal.dateInterval(of: .weekOfYear, for: store.day)?.start ?? store.day
         ScrollView {
             HStack(alignment: .top, spacing: 2) {
                 ForEach(0..<7, id: \.self) { i in

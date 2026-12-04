@@ -4,7 +4,7 @@ import SwiftUI
 
 enum SearchMode: String, CaseIterable { case search = "Search", add = "Add", command = "Command" }
 
-/// The search box with its + button (straight into Add). No autocorrect, spellcheck or capitals.
+/// The search box. No autocorrect, spellcheck or capitals; the mode switch shows while searching.
 struct SearchField: View {
     @Environment(Store.self) private var store
     @Binding var query: String
@@ -32,10 +32,6 @@ struct SearchField: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 8)
                 .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                if !focused.wrappedValue && query.isEmpty {
-                    Button { mode = .add; focused.wrappedValue = true } label: { Image(systemName: "plus").font(.headline).frame(width: 36, height: 36) }
-                        .buttonStyle(.borderedProminent).clipShape(Circle()).accessibilityLabel("Add a task")
-                }
             }
             if focused.wrappedValue || !query.isEmpty || mode != .search {
                 Picker("Mode", selection: $mode) {
