@@ -10,6 +10,41 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Planner" />
     <title>Planner</title>
+    <script>
+      // Self-repair. If this page's code or styles fail to load (an old copy of the page, from the
+      // offline cache, pointing at files a newer version replaced), clear the offline copy and
+      // reload, once per tab. Only the cached app files are cleared: tasks and settings live in
+      // IndexedDB and are not touched.
+      (function () {
+        var KEY = 'planner:repaired';
+        function repair() {
+          try { if (sessionStorage.getItem(KEY)) return giveUp(); sessionStorage.setItem(KEY, '1'); } catch (e) { return giveUp(); }
+          var jobs = [];
+          if ('serviceWorker' in navigator) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        }
+        // Already repaired once in this tab and still broken: say so rather than show a blank page.
+        function giveUp() {
+          var root = document.getElementById('root');
+          if (!root || root.childElementCount) return;
+          root.innerHTML = '<div style="font:15px/1.5 system-ui,sans-serif;max-width:420px;margin:20vh auto;padding:0 16px;color:#888">' +
+            '<p style="color:inherit;font-weight:600;margin:0 0 6px">Planner couldn’t load.</p>' +
+            '<p style="margin:0 0 14px">Check your connection, then reload. Your data is safe on this device and in your account.</p>' +
+            '<button onclick="try{sessionStorage.removeItem(\'planner:repaired\')}catch(e){};location.reload()" style="font:inherit;padding:6px 14px;border-radius:6px;border:1px solid #888;background:none;color:inherit;cursor:pointer">Reload</button></div>';
+        }
+        window.__plannerRepair = repair;
+        // A script or stylesheet of the app that didn't load.
+        window.addEventListener('error', function (e) {
+          var t = e.target, url = t && (t.src || t.href);
+          if (url && /\/assets\//.test(url) && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) repair();
+        }, true);
+        // A part of the app loaded later (task page, settings) that a newer version replaced.
+        window.addEventListener('vite:preloadError', function (e) { e.preventDefault(); repair(); });
+        // The app's code never started at all.
+        window.addEventListener('load', function () { setTimeout(function () { if (!window.__plannerStarted) repair(); }, 10000); });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

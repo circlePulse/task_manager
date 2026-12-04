@@ -362,6 +362,7 @@ In the quick-add box, **Enter** adds the task and **Esc** clears it. In task not
 - **My phone and laptop don't match.** Check the top bar for **Offline** or **Sync error**, then open Settings → Account. Signing out and back in forces a full refresh.
 - **The installed iPhone app is signed out but Safari is signed in.** Home-screen apps keep their own sign-in. Sign in inside the installed app.
 - **A new version is out.** A notice offers **Reload**; or close the app and open it again.
+- **A blank page.** The app repairs this itself: if its files don't load (usually an old offline copy after an update), it clears that copy and reloads once. Your data isn't affected. If it still can't load, it says so with a **Reload** button.
 - **The app shows "Something went wrong".** Choose **Reload**. **Download a backup** on that screen saves your data first if you're worried.
 - **Change your password** in Settings → Account. **Forgot it?** Set a new one for your user in the Supabase dashboard under Authentication → Users.
 - **No notifications.** Check Settings → Notifications on that device: it says whether they're on, blocked, or only while the app is open. On iPhone, they only work from the Home Screen app. Focus modes (Do Not Disturb) can hide them.

@@ -13,6 +13,8 @@ import { ErrorBoundary } from './ui/ErrorBoundary';
 import { toast } from './ui/state';
 
 async function boot() {
+  // Tell the self-repair check in index.html that the code loaded.
+  (window as Window & { __plannerStarted?: boolean }).__plannerStarted = true;
   await store.init();
   if (import.meta.env.DEV && new URLSearchParams(location.search).get('seed') === 'sample') {
     const { seedSample } = await import('./dev/seed');
@@ -26,6 +28,8 @@ async function boot() {
       </ErrorBoundary>
     </StrictMode>,
   );
+  // Started fine: a later failure in this tab may repair again.
+  try { sessionStorage.removeItem('planner:repaired'); } catch { /* private mode */ }
 }
 
 void boot();
