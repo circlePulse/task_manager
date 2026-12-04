@@ -8,6 +8,7 @@ import { drag } from './drag';
 import { DoneList, TasksPanel } from './TaskRail';
 import { FocusNote, TodayStats, Trends, WeekStats } from './SidePanel';
 import { MiniTimer, TimerPanel } from './Timer';
+import { ClassesPanel, DeadlinesPanel, TimeLogPanel, UpNextPanel } from './NewPanels';
 import {
   CalendarRange, CircleCheck, CircleHelp, Flag, ListChecks, BookOpen, Clock, Activity, ChartColumn, Settings as SettingsIcon, TimerIcon, X, ic,
 } from './icons';
@@ -28,17 +29,16 @@ function TodayPanel() {
   );
 }
 function WeekPanel() { return <div className="dpanel-pad"><WeekStats /><Trends /></div>; }
-const Soon = () => <p className="empty dpanel-pad">Coming soon.</p>;
 
 export const PANELS: PanelDef[] = [
   { id: 'tasks', side: 'left', label: 'Tasks', Icon: ListChecks, Body: TasksPanel, ready: true },
-  { id: 'deadlines', side: 'left', label: 'Deadlines', Icon: Flag, Body: Soon, ready: false },
-  { id: 'classes', side: 'left', label: 'Classes', Icon: BookOpen, Body: Soon, ready: false },
+  { id: 'deadlines', side: 'left', label: 'Deadlines', Icon: Flag, Body: DeadlinesPanel, ready: true },
+  { id: 'classes', side: 'left', label: 'Classes', Icon: BookOpen, Body: ClassesPanel, ready: true },
   { id: 'done', side: 'left', label: 'Done', Icon: CircleCheck, Body: DoneList, ready: true },
   { id: 'timer', side: 'right', label: 'Timer', Icon: TimerIcon, Body: TimerPanel, ready: true },
-  { id: 'upnext', side: 'right', label: 'Up next', Icon: Clock, Body: Soon, ready: false },
+  { id: 'upnext', side: 'right', label: 'Up next', Icon: Clock, Body: UpNextPanel, ready: true },
   { id: 'today', side: 'right', label: 'Today so far', Icon: ChartColumn, Body: TodayPanel, ready: true },
-  { id: 'timelog', side: 'right', label: 'Time log', Icon: Activity, Body: Soon, ready: false },
+  { id: 'timelog', side: 'right', label: 'Time log', Icon: Activity, Body: TimeLogPanel, ready: true },
   { id: 'week', side: 'right', label: 'This week', Icon: CalendarRange, Body: WeekPanel, ready: true },
 ];
 const byId = new Map(PANELS.map((p) => [p.id, p]));

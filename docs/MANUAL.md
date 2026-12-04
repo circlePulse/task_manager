@@ -33,7 +33,24 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
-**Finding your way (laptop).** The calendar sits between two slim **panel bars**. The **left bar** holds panels for planning (**Tasks**, **Done**), with Help and Settings at its foot; the **right bar** holds panels for what's happening now (**Timer**, **Today so far**, **This week**).
+**Finding your way (laptop).** The calendar sits between two slim **panel bars**: the **left bar** for planning, with Help and Settings at its foot, and the **right bar** for what's happening now.
+
+| Left bar | Shows |
+| --- | --- |
+| **Tasks** | The task list and quick add (see Task lists). |
+| **Deadlines** | Everything due in the next two weeks, by day, overdue first. Each says when it's planned, **late** if its do day is after the due date, or **no do day** in red. Drag one onto the calendar or a day to plan it. |
+| **Classes** | One row per class with its open tasks and next deadline; click a class to see its tasks. **No class** collects the rest. |
+| **Done** | What you finished in the past two weeks, by day. |
+
+| Right bar | Shows |
+| --- | --- |
+| **Timer** | The running timer, or today's tasks with ▶ to start one. |
+| **Up next** | The rest of today: what's under way now, the next classes, events and time blocks, and when focus hours start or end. |
+| **Today so far** | Focus hours, time blocked and tracked, pomodoros, and the end-of-day review. |
+| **Time log** | Today's tracked sessions across all tasks. The pencil changes a session's start or end (or deletes it); **Log time** adds time you forgot to track. |
+| **This week** | Each day's focus hours against time tracked, time by class, and the last 8 weeks. |
+
+The panels follow the space filter where it applies.
 
 - **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. Each device remembers which are open.
 - **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
