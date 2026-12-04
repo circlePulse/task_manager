@@ -656,3 +656,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .done-history[open] summary h2::before { transform: rotate(90deg); }
 .done-day { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 10px 8px 2px; }
 .done-history .card.done { opacity: .75; }
+.quick-create { position: absolute; left: 14px; right: 14px; z-index: 9; display: grid; gap: 6px; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-window); padding: 8px; min-width: 180px; }
+.quick-create input { border: 1px solid var(--line); background: var(--bg); border-radius: var(--radius-btn); padding: 6px 8px; outline: none; }
+.quick-create input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); }
+.week-col .quick-create { left: -40px; right: -40px; }
+.col { cursor: default; }

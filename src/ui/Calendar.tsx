@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { addTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
 import { sc } from './common';
 import { drag, endDrag, startDrag } from './drag';
-import { setUI, useUI } from './state';
+import { setUI, toast, useUI } from './state';
+import { parseQuickAdd } from '../lib/parse';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
 export interface Frame {
@@ -114,6 +115,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const ref = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ s: number; e: number } | null>(null);
   const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
+  /** Clicking an empty slot opens a small box to add a task or event there. */
+  const [create, setCreate] = useState<number | null>(null);
 
   const spaceOf = (spaceId?: string) => (spaceId ? store.get('spaces', spaceId) : undefined);
   const items: { item: Item; s: number; e: number }[] = [];
@@ -203,6 +206,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setGhost(null); }}
       onDrop={onDrop}
+      onClick={(e) => {
+        const t = e.target as HTMLElement;
+        if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
+        // The 15-minute slot under the pointer.
+        const r = e.currentTarget.getBoundingClientRect();
+        const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
+        setCreate(Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(m / SNAP) * SNAP)));
+      }}
       aria-label={`Calendar for ${date}`}
     >
       {Array.from({ length: Math.floor((frame.endMin - frame.startMin) / 60) + 1 }, (_, i) => (
@@ -262,6 +273,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           </div>
         );
       })}
+      {create !== null && (
+        <QuickCreate date={date} start={create} frame={frame} compact={compact} onClose={() => setCreate(null)} />
+      )}
       {ghost && (
         <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
           <b>{fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
@@ -278,6 +292,57 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         <div className="nowline" style={{ top: y(frame, nowMin) }} aria-label={`Now ${localDT(at).slice(11)}`}>{!compact && <span>{fmtTime(localDT(at).slice(11), false)}</span>}</div>
       )}
     </div>
+  );
+}
+
+/** Add a task (with a block) or a one-off event at a clicked time. */
+function QuickCreate({ date, start, frame, compact, onClose }: { date: string; start: number; frame: Frame; compact?: boolean; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const { filter } = useUI();
+  const len = getSettings().defaultBlockMinutes;
+  const end = Math.min(start + len, 24 * 60 - 1);
+  const at = `${date}T${fromMinutes(start)}`;
+  const until = `${date}T${fromMinutes(end)}`;
+  const addTaskHere = () => {
+    if (!text.trim()) return;
+    const courses = store.all('courses');
+    const spaces = store.all('spaces');
+    const p = parseQuickAdd(text, { today: date, courses, spaces, defaultBlockMinutes: len });
+    if (!p.title) return;
+    if (!p.spaceId && filter) p.spaceId = filter;
+    // The clicked slot is the block unless the text gave its own time.
+    if (!p.block) { p.doDate = date; p.block = { start: at, end: until }; }
+    addTask(p);
+    toast(`Added "${p.title}" at ${fmtTime(p.block.start.slice(11))}`);
+    onClose();
+  };
+  const addEventHere = () => {
+    if (!text.trim()) return;
+    const spaces = store.all('spaces');
+    const space = (filter && spaces.find((s) => s.id === filter)) ?? spaces.find((s) => /personal/i.test(s.name)) ?? spaces[0];
+    if (!space) { toast('Add a space in Settings first.'); return; }
+    const id = newId();
+    store.write('events', id, { spaceId: space.id, kind: 'custom', title: text.trim(), start: at, end: until });
+    toast(`Added event "${text.trim()}"`, () => store.remove('events', id));
+    onClose();
+  };
+  return (
+    <>
+      <div className="item block ghost" style={{ top: y(frame, start), height: Math.max(20, y(frame, end) - y(frame, start) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+        <b>{fmtRange(fromMinutes(start), fromMinutes(end))}</b>
+      </div>
+      <form className="quick-create" style={{ top: y(frame, end) + 4 }} onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => { e.preventDefault(); addTaskHere(); }}>
+        <input autoFocus dir="auto" value={text} placeholder={`New at ${fmtTime(fromMinutes(start))}…`} aria-label="Title"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
+          onBlur={(e) => { if (!e.currentTarget.form?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120); }} />
+        <div className="row">
+          <button className="btn small primary" disabled={!text.trim()}>Task</button>
+          <button type="button" className="btn small" disabled={!text.trim()} onClick={addEventHere}>Event</button>
+        </div>
+      </form>
+    </>
   );
 }
 
