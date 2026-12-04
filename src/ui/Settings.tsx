@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import type { CalEvent, Course, Space } from '../data/types';
-import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
+import { WEEKDAY_SHORT, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
+import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
@@ -200,6 +201,103 @@ function CourseCard({ c, focusEvent, skipDate }: { c: Course; focusEvent?: strin
   );
 }
 
+const MEETING_WORDS = ['lecture', 'lec', 'lab', 'laboratory', 'discussion', 'dis', 'seminar', 'section', 'tutorial', 'class'];
+/** The class's name without meeting-type words: "MATH 2B Discussion" → "MATH 2B". */
+function classNameFor(title: string) {
+  const kept = title.split(/\s+/).filter((w) => !MEETING_WORDS.includes(w.toLowerCase().replace(/[^a-z]/g, '')));
+  return kept.join(' ').trim() || title;
+}
+/** A short quick-add alias from a class title: "ICS 33 Lecture" → "ics33". */
+function aliasFor(title: string) {
+  const words = classNameFor(title).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return (words.slice(0, 2).join('') || title.toLowerCase().replace(/\s+/g, '')).slice(0, 12);
+}
+
+/** Import class meetings from a calendar file. */
+function IcsImport() {
+  const spaces = useAllSpaces().filter((s) => !s.archived);
+  const courses = useCourses();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [groups, setGroups] = useState<{ title: string; meetings: IcsEvent[]; pick: boolean }[] | null>(null);
+  const [spaceId, setSpaceId] = useState('');
+  const sid = spaceId || spaces[0]?.id;
+  const load = async (f?: File) => {
+    if (!f) return;
+    try {
+      // Lecture, lab and discussion of one course share an alias: they become one class.
+      const byAlias = new Map<string, { title: string; meetings: IcsEvent[] }>();
+      for (const g of groupByTitle(parseIcs(await f.text()))) {
+        const a = aliasFor(g.title);
+        const cur = byAlias.get(a);
+        if (cur) cur.meetings.push(...g.meetings); else byAlias.set(a, { title: classNameFor(g.title), meetings: [...g.meetings] });
+      }
+      const g = [...byAlias.values()];
+      if (!g.length) { toast('No timed events found in that file.'); return; }
+      setGroups(g.map((x) => ({ ...x, pick: x.meetings.some((m) => !!m.rrule) })));
+    } catch (e) {
+      toast(`Couldn't read that file: ${(e as Error).message}`);
+    }
+  };
+  const describe = (m: IcsEvent) => {
+    const days = ruleWeekdays(m.rrule);
+    const when = m.rrule ? (days.length ? days.map((d) => WEEKDAY_SHORT[d]).join(' ') : 'repeats') : fmtMonthDay(m.start.slice(0, 10));
+    return `${when} ${fmtTime(m.start.slice(11, 16))}–${fmtTime(m.end.slice(11, 16))}${m.location ? ` · ${m.location}` : ''}`;
+  };
+  const doImport = () => {
+    if (!groups) return;
+    let n = 0;
+    for (const g of groups.filter((x) => x.pick)) {
+      const alias = aliasFor(g.title);
+      const existing = courses.find((c) => c.alias === alias || c.name.toLowerCase() === g.title.toLowerCase());
+      const courseId = existing?.id ?? newId();
+      if (!existing) store.write('courses', courseId, { name: g.title, alias, spaceId: sid });
+      for (const m of g.meetings) {
+        store.write('events', newId(), {
+          spaceId: existing?.spaceId ?? sid, courseId, kind: 'class', title: existing?.name ?? g.title, location: m.location,
+          start: m.start, end: m.end, rrule: m.rrule, exdates: m.exdates.length ? m.exdates : undefined,
+        });
+        n++;
+      }
+    }
+    toast(`Imported ${n} meeting time${n === 1 ? '' : 's'}`);
+    setGroups(null);
+  };
+  return (
+    <div className="subcard">
+      {!groups ? (
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span className="muted" style={{ flex: 1, minWidth: 200 }}>Have your schedule as a calendar file (.ics)? Import its classes and meeting times.</span>
+          <button className="btn" onClick={() => fileRef.current?.click()}>Import from a calendar file…</button>
+          <input ref={fileRef} type="file" accept=".ics,text/calendar" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8 }}>
+          <b>Found {groups.length} {groups.length === 1 ? 'class' : 'classes'}</b>
+          {groups.map((g, i) => (
+            <label key={g.title} className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+              <input type="checkbox" checked={g.pick} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, pick: e.target.checked } : x)))} style={{ marginTop: 4 }} />
+              <span>
+                <span dir="auto">{g.title}</span> <span className="mono muted" style={{ fontSize: 11 }}>alias {aliasFor(g.title)}</span><br />
+                <span className="muted" style={{ fontSize: 12.5 }}>{g.meetings.map(describe).join(' · ')}</span>
+              </span>
+            </label>
+          ))}
+          <div className="row">
+            <span className="muted">Into</span>
+            <select className="input" style={{ width: 'auto' }} value={sid} onChange={(e) => setSpaceId(e.target.value)} aria-label="Space">
+              {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+            <span style={{ flex: 1 }} />
+            <button className="btn" onClick={() => setGroups(null)}>Cancel</button>
+            <button className="btn primary" disabled={!groups.some((g) => g.pick)} onClick={doImport}>Import</button>
+          </div>
+          <p className="hint" style={{ margin: 0 }}>A class you already have (same name or alias) gets the meeting times added. Aliases can be changed below afterwards.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; skipDate?: string }) {
   const courses = useCourses();
   const spaces = useAllSpaces().filter((s) => !s.archived);
@@ -212,6 +310,7 @@ export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; 
       <h2>Classes</h2>
       <p className="lead">Each class has a short alias for quick add, like <b>wr39b</b> or <b>ics33</b>, and its meeting times. Typing the alias in a task sets the class and space. A class with no meeting times works as a label, such as <b>Advising</b> or <b>Precalc prep</b>.</p>
       {!spaces.length && <p className="empty">Add a space first.</p>}
+      {spaces.length > 0 && <IcsImport />}
       {[...courses].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <CourseCard key={c.id} c={c} focusEvent={focusEvent} skipDate={skipDate} />)}
       {spaces.length > 0 && (
         <form className="list-row" onSubmit={(e) => {

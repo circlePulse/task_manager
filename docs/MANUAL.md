@@ -289,7 +289,7 @@ Open with the gear at the bottom of the icon bar on the left (on a phone, the ge
 | Section | What you can do |
 | --- | --- |
 | **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips. |
-| **Classes** | Add classes with an alias, space and term dates; add meeting times (days, start, end, location). Changing a term updates its meetings. |
+| **Classes** | Add classes with an alias, space and term dates; add meeting times (days, start, end, location). Changing a term updates its meetings. **Import from a calendar file…** reads a .ics schedule (from your university portal or a calendar app): a lecture, lab and discussion of one course become one class with all its meeting times. |
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
 | **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, sound, and background notifications. |
