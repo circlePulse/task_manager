@@ -1,0 +1,318 @@
+# Planner manual
+
+This manual is also in the app: **Settings → Help**, the **?** key on a laptop, or **Stats → Help and manual** on a phone.
+
+Planner is a to-do list, a private calendar for time blocking, focus hours and a time tracker in one app. It runs on your laptop and your phone and keeps them in sync.
+
+**Contents**
+
+1. [Getting started](#getting-started)
+2. [The core ideas](#the-core-ideas)
+3. [Adding tasks](#adding-tasks)
+4. [Task lists](#task-lists)
+5. [The task page](#the-task-page)
+6. [The calendar](#the-calendar)
+7. [Routine view and focus hours](#routine-view-and-focus-hours)
+8. [Timer and time tracking](#timer-and-time-tracking)
+9. [End-of-day review and stats](#end-of-day-review-and-stats)
+10. [On your phone](#on-your-phone)
+11. [Sync, offline and your data](#sync-offline-and-your-data)
+12. [Settings](#settings)
+13. [Keyboard shortcuts](#keyboard-shortcuts)
+14. [Troubleshooting](#troubleshooting)
+
+---
+
+## Getting started
+
+**Install it**
+
+- **iPhone:** open the app's address in Safari, tap **Share**, then **Add to Home Screen**. Always open it from the home screen icon: the installed app keeps its own sign-in, separate from Safari.
+- **Laptop:** open the address in Chrome or Edge and use the install icon in the address bar, or just bookmark it.
+
+**Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
+
+**First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
+
+1. **Spaces**: separate areas of your life, such as UCI, the Institute and Personal.
+2. **Classes**: each with a short alias for quick add and its meeting times.
+3. **Focus hours**: the times of the week you protect for deep work.
+
+You can change all of this later in **Settings**.
+
+---
+
+## The core ideas
+
+**Do day and due date are different things.**
+
+- The **do day** is when you plan to work on a task. Lists are organized by do day.
+- The **due date** is the deadline. It shows on the task as a red countdown, such as **Due Tue** or **Due Wed · 5 days**.
+
+A task can have either, both or neither. Only the title is required.
+
+**Spaces** keep school, seminary and personal work apart. Each space has its own colour and classes. The space filter (**All**, then one chip per space) **hides** other spaces' tasks in lists but only **dims** their calendar items, so you never double-book.
+
+**Classes** belong to a space. A class has a name, a quick-add alias (like `wr39b` for Writing 39B) and optional meeting times. A class with no meeting times works as a label, such as *Advising*.
+
+**Focus hours** are a background on the calendar, like a highlighter, never an event. They tell you when to do deep work, and the app gives you the exact text to copy into iPhone Screen Time.
+
+**Time blocks** attach a task to a time slot on the calendar. A task can have several.
+
+---
+
+## Adding tasks
+
+Type one line in the **Add a task…** box at the top of the task list and press **Enter**. On a phone, tap the **+** button. As you type, chips under the box show what the app understood.
+
+| You type | It means |
+| --- | --- |
+| `due wed`, `due jan 19`, `due 1/19`, `due fri 11:59pm` | Due date (and time) |
+| `do sun`, `do tomorrow`, `do today` | Do day |
+| `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
+| `for 30m`, `for 1.5h` | Length of that block (default: your setting, 1 hour to start) |
+| a class alias, e.g. `wr39b` | Sets the class and its space |
+| `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
+| anything else | The title |
+
+**Days you can type:** `today`, `tomorrow` (or `tmr`), weekday names (`mon`, `tues`, `friday`…), `next mon`, month and day (`jan 19`), or `1/19`. A weekday means the next one on or after today.
+
+**Examples**
+
+- `draft intro wr39b due mon` → "Draft intro", Writing 39B, due Monday, goes to **Needs a day**.
+- `read ch 3 wr39b due wed do sun` → the same, planned for Sunday.
+- `call home fri 7pm for 30m` → planned for Friday with a 7:00–7:30 PM block.
+- `ʿaqīdah review #iok` → "ʿAqīdah review" in the Institute space. Titles are capitalized past a leading ʿ or ʾ.
+
+A word that only looks like a date stays in the title: `monday meeting notes` is just a title.
+
+If a space filter is on, new tasks go into that space unless the text says otherwise.
+
+On a phone, **Add another** keeps the sheet open for the next task.
+
+---
+
+## Task lists
+
+The task list on the left (the **Tasks** tab on a phone) has four groups:
+
+| Group | What's in it | Order |
+| --- | --- | --- |
+| **Today** | Tasks planned for today, and open tasks from past do days | Your own order; drag to rearrange |
+| **Needs a day** | Tasks with a due date but no do day | Soonest due first |
+| **Later** | Tasks planned for a future day | By do day |
+| **Inbox** | Tasks with no dates at all | Newest first |
+
+- **Complete** a task with the round checkbox. An **Undo** appears for a few seconds.
+- **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
+- **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue".
+- **Reorder Today** by dragging a task up or down. Dragging a task from another group into Today plans it for today.
+- **Start a timer** with the ▶ button that appears when you hover over a task.
+- **Open a task** by clicking it.
+
+---
+
+## The task page
+
+Clicking a task opens its page beside the calendar. On a phone it opens full screen. **Open as full page** gives it the whole window.
+
+**At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
+
+- **Space** and **Class**.
+- **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day.
+- **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
+- **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one.
+- **Tracked**: total time logged, pomodoros done, and whether a timer is running.
+- **Status**, with **Mark done** or **Reopen**.
+
+**The body** is free-form notes. Type `/` at the start of a line for:
+
+| Command | Adds |
+| --- | --- |
+| Heading, Subheading | Section titles |
+| Checklist | Tick boxes, with a count such as "2 of 4" beside the heading above |
+| Bulleted list, Numbered list | Lists |
+| Link | A link card with its source (Ed Discussion, Canvas, GitHub…) |
+| File | An attachment |
+| Quote, Table, Divider | As named |
+
+You can also paste a link on an empty line to make a link card, or drop a file onto the notes to attach it. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
+
+**Time log** lists every session for the task. **Log time** adds one by hand (date, start time, minutes).
+
+**Start timer** in the page header starts a pomodoro. Its ▾ menu offers a **Plain timer** that counts up, or **Log time later**.
+
+**Delete task** is at the bottom, with Undo.
+
+---
+
+## The calendar
+
+The calendar is private to this app and separate from any other calendar. Switch views with **Day**, **Week** and **Routine** at the top.
+
+**Day view**
+
+- Shows your day's hours (8 AM–10 PM by default). It widens automatically if something is scheduled outside them.
+- **Classes** are tinted in their space's colour. **Routines** (like Jumuʿah) have a dashed outline. Other events are plain.
+- **Time blocks** have an orange outline and a dot in the task's space colour.
+- **Focus hours** are a pale yellow band behind everything.
+- **Tracked time** is a thin orange stripe on the right edge. The **red line** is now.
+- The **Focus** pill at the top shows today's focus hours; click it to edit them.
+
+**Working with blocks**
+
+- **Drag a task** from the list onto the calendar to block time for it. It also sets the task's do day.
+- **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
+- **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it.
+- **Resize a block** by dragging its bottom edge.
+- **Click a block** to open its task.
+
+**Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
+
+**Week view**
+
+- Seven days side by side, with due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
+- The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
+- **Add task**, the space filter and **Show/Hide focus hours** sit in the top bar.
+- Click a day's number to open it in Day view.
+
+---
+
+## Routine view and focus hours
+
+The **Routine** view shows only your repeating week (classes, routines and focus hours) with all tasks left out, so you can plan your week's shape without clutter.
+
+**Painting focus hours**
+
+- Drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
+- Your classes and routines are drawn on top for reference. Click one to edit it.
+- **Weekly event** adds a new routine; **Classes and meeting times** opens class settings.
+
+**For Screen Time.** The panel beside the grid gives your hours in two forms:
+
+- **Exact hours**, grouping days with the same hours, such as "Mon, Wed: 3:00 PM–5:30 PM, 7:30 PM–9:30 PM".
+- **As one downtime window per day** (earliest start to latest end), because Screen Time's Downtime allows only one window per day.
+
+**Copy hours** copies both. **Reset** clears the grid.
+
+**Hours for specific dates.** Finals week, Ramadan or travel can have different focus hours:
+
+1. Tap **Hours for specific dates**. It starts as a copy of your weekly hours.
+2. Name it and set **From** and **to** dates.
+3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
+
+On those dates these hours replace your weekly ones everywhere: calendar, phone agenda, stats and the Screen Time text. If two overlap, the one that starts later wins. **Delete** brings back the weekly hours.
+
+The web app can't change Screen Time itself; copy the hours into it when they change.
+
+---
+
+## Timer and time tracking
+
+**Start** a timer from a task's ▶ button, from **Start timer** on its page, or from the focus screen on a phone. Every session is saved as a time entry on the task.
+
+**Pomodoro**
+
+- Work, then a short break; after a set number of rounds, a long break. The lengths are yours to set (25 / 5 / 15 minutes, long break every 4 rounds, to start).
+- When work time ends, a chime plays and the break starts on its own. When the break ends, the timer waits for you to press **Start** for the next round. **Skip break** starts the next round now.
+- The dots under the time show which round you're on.
+
+**Plain timer** counts up until you stop it.
+
+**Controls**
+
+- **The timer pill** in the top bar: the left half pauses or resumes; the right half opens the task (on a phone, the focus screen).
+- **The side panel** (laptop) shows a timer card with **Pause** and **Stop**.
+- **Space bar** pauses or resumes on a laptop.
+- **Done** on the phone's focus screen stops the timer and completes the task.
+
+The timer syncs: start it on your laptop and it's running on your phone.
+
+---
+
+## End-of-day review and stats
+
+**Today so far** (side panel on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** shows each day's focus hours against time tracked.
+
+**End-of-day review** lists every task you planned or tracked today with **planned** (light) and **tracked** (solid) bars. For unfinished tasks:
+
+- **Move to tomorrow**, **Pick a day**, or **Back to Needs a day** (or Inbox).
+- **Move all to tomorrow** moves every unfinished task at once, with Undo.
+
+---
+
+## On your phone
+
+Four tabs along the bottom:
+
+| Tab | What it shows |
+| --- | --- |
+| **Today** | An agenda with large times. Focus hours wrap the items inside them in yellow. **Anytime** and **Needs a day** come last. |
+| **Week** | The week's agendas, day by day. |
+| **Tasks** | The full task list. |
+| **Stats** | Today so far, this week, the end-of-day review and the routine view. |
+
+- **+** opens the quick-add sheet.
+- When a timer runs, a pill appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
+- Tasks and settings open full screen.
+
+---
+
+## Sync, offline and your data
+
+- **Sync is automatic.** Changes show up on your other device within a couple of seconds, without reloading.
+- **Offline works.** Everything is stored on the device first. Changes made offline wait in a queue and sync when you're back online. The top bar shows **Offline · 3 to sync** while that's happening.
+- **Both devices edited the same task?** Each field keeps its latest change, so a title changed on the phone and a do day changed on the laptop both survive.
+- **Deleting** something syncs too, and most deletes have Undo.
+- **Status** only appears in the top bar when something needs attention (offline, a sync error, or signed out). **Settings → Account** always shows it.
+- **Backup:** **Settings → Account → Export all data as JSON** downloads everything.
+- **Attachments** are stored in the cloud when you're signed in. Files added while not signed in stay on that device only.
+
+---
+
+## Settings
+
+Open with the ⚙ icon.
+
+| Section | What you can do |
+| --- | --- |
+| **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips. |
+| **Classes** | Add classes with an alias, space and term dates; add meeting times (days, start, end, location). Changing a term updates its meetings. |
+| **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
+| **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
+| **Timer** | Pomodoro lengths, rounds before a long break, sound, and background notifications. |
+| **Calendar** | Day start and end, first day of the week, default block length. |
+| **Appearance** | Follow the system, Light or Dark. |
+| **Account** | Sign in or out, sync status, export your data. **Sign out and clear this device** removes the local copy. |
+
+---
+
+## Keyboard shortcuts
+
+On a laptop, when you're not typing in a box:
+
+| Key | Does |
+| --- | --- |
+| `n` | New task (opens Add task in Week view) |
+| `t` | Jump to today |
+| `w` | Switch between Day and Week |
+| `r` | Open the Routine view |
+| `?` | Open this manual |
+| `space` | Pause or resume the timer |
+| `Esc` | Close the open task, popup or panel |
+
+In the quick-add box, **Enter** adds the task and **Esc** clears it. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
+
+---
+
+## Troubleshooting
+
+- **My phone and laptop don't match.** Check the top bar for **Offline** or **Sync error**, then open Settings → Account. Signing out and back in forces a full refresh.
+- **The installed iPhone app is signed out but Safari is signed in.** Home-screen apps keep their own sign-in. Sign in inside the installed app.
+- **The app looks out of date after an update.** Close it and open it again.
+- **Forgot your password.** Set a new one for your user in the Supabase dashboard under Authentication → Users.
+- **A file won't open on my other device.** It was attached while signed out, so it's stored only on the device that added it.
+
+---
+
+*Keep this manual up to date: every new feature or changed behaviour gets an entry here in the same change.*

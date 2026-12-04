@@ -49,6 +49,7 @@ function useShortcuts() {
       else if (e.key === 't') setUI({ date: ymd(now()) });
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
       else if (e.key === 'r') setUI({ view: 'routine', openTask: undefined });
+      else if (e.key === '?') setUI({ settings: 'help' });
       else if (e.key === ' ' && !el.closest('button')) {
         const t = getTimer();
         if (t.mode === 'idle') return;

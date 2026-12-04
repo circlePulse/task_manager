@@ -2,6 +2,8 @@
 
 A personal planner: a one-line to-do list, a private calendar for time blocking, focus hours, and a pomodoro timer that logs time to tasks. It is a responsive web app (installable as a PWA) for laptop and phone, works offline, and syncs between devices.
 
+**How to use it:** see the [manual](docs/MANUAL.md), also in the app under Settings → Help.
+
 The full product spec, mockups and design tokens it was built from are in [`docs/handoff`](docs/handoff/README.md).
 
 ## Run it

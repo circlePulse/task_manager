@@ -8,6 +8,7 @@ import { googleEnabled, sendMagicLink, signInWithGoogle, signInWithPassword, sig
 import { sc, shortSpace } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
+import { Manual } from './Manual';
 import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
@@ -427,7 +428,7 @@ export function AccountSection() {
 
 const SECTIONS = [
   ['spaces', 'Spaces'], ['classes', 'Classes'], ['events', 'Events'], ['focus', 'Focus hours'],
-  ['timer', 'Timer'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
+  ['timer', 'Timer'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'], ['help', 'Help'],
 ] as const;
 
 export function SettingsModal() {
@@ -461,6 +462,7 @@ export function SettingsModal() {
           {section === 'calendar' && <CalendarSection />}
           {section === 'appearance' && <AppearanceSection />}
           {section === 'account' && <AccountSection />}
+          {section === 'help' && <Manual />}
         </div>
       </div>
     </div>
