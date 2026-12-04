@@ -12,6 +12,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { fmtSize, openAttachment, uploadAttachment } from '../data/files';
 import { courseById, now, spaceById, store, useStore } from '../data/app';
 import { searchTasks } from '../lib/search';
+import { canonical } from '../lib/doc';
 import { doLabel, ymd } from '../lib/dates';
 import { setUI, toast } from './state';
 import { ArrowUpRight, FileText, Link2, ic } from './icons';
@@ -237,7 +238,14 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   const [conflict, setConflict] = useState(false);
   /** The other device's version, while you decide (undefined: no conflict). */
   const conflictRef = useRef<unknown>(undefined);
-  const lastSaved = useRef<string>(JSON.stringify(doc ?? null));
+  // What this device saved (canonical form). An incoming version that matches one of these is
+  // our own save coming back from the server, not an edit from another device.
+  const lastSaved = useRef<string>(canonical(doc ?? null));
+  const recentSaves = useRef<string[]>([]);
+  const remember = (json: unknown) => {
+    lastSaved.current = canonical(json);
+    recentSaves.current = [lastSaved.current, ...recentSaves.current].slice(0, 20);
+  };
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commands = useMemo(() => slashCommands(() => fileInput.current?.click()), []);
   const filtered = !menu ? [] : menu.kind === 'ref' ? refCandidates(menu.query, taskId)
@@ -300,7 +308,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       saveTimer.current = setTimeout(() => {
         if (conflictRef.current !== undefined) return; // wait for a decision before saving
         const json = e.getJSON();
-        lastSaved.current = JSON.stringify(json);
+        remember(json);
         onChange(json);
       }, 400);
     },
@@ -322,8 +330,10 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   // saves and ask which version to keep, so neither edit silently overwrites the other.
   useEffect(() => {
     if (!editor) return;
-    const incoming = JSON.stringify(doc ?? null);
-    if (incoming === lastSaved.current) return;
+    const incoming = canonical(doc ?? null);
+    if (incoming === lastSaved.current || recentSaves.current.includes(incoming)) return;
+    // Already showing exactly this (say, the same edit made on both devices): nothing to ask.
+    if (incoming === canonical(editor.getJSON())) { lastSaved.current = incoming; return; }
     if (!editor.isFocused && !conflictRef.current) {
       lastSaved.current = incoming;
       editor.commands.setContent((doc as object) ?? '', { emitUpdate: false });
@@ -338,11 +348,11 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
     setConflict(false);
     if (!editor) return;
     if (keep === 'theirs') {
-      lastSaved.current = JSON.stringify(theirs);
+      lastSaved.current = canonical(theirs);
       editor.commands.setContent((theirs as object) ?? '', { emitUpdate: false });
     } else {
       const json = editor.getJSON();
-      lastSaved.current = JSON.stringify(json);
+      remember(json);
       onChange(json);
     }
   };
