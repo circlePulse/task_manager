@@ -41,3 +41,23 @@ export function fmtSize(n: number) {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
+
+/**
+ * Files attached while signed out are kept on this device only. After sign-in, upload them so
+ * they open on every device. Each is moved once; failures are retried at the next sign-in.
+ */
+export async function uploadLocalAttachments(uid: string) {
+  if (!supabase) return 0;
+  let moved = 0;
+  for (const a of store.all('attachments')) {
+    if (!a.path.startsWith('local/')) continue;
+    const blob = await store.getBlob(a.path);
+    if (!blob) continue; // added on another device: only that device has the file
+    const path = `${uid}/${a.id}/${a.name}`;
+    const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: a.mime || undefined, upsert: true });
+    if (error) continue;
+    store.write('attachments', a.id, { path });
+    moved++;
+  }
+  return moved;
+}

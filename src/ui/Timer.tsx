@@ -1,15 +1,30 @@
 import { useEffect } from 'react';
-import { now, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { getTimer, now, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, stopTimer } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
 import { completeWithUndo } from './TaskCard';
 import { Pause, Play, SkipForward, Square, Check, ic } from './icons';
-import { setUI } from './state';
+import { setUI, toast } from './state';
 
 /** Moves a pomodoro on when a phase runs out (on whichever device is open). */
+const LONG_RUN_MS = 2 * 60 * 60 * 1000;
+
 export function TimerTicker() {
   const t = useTimer();
+  // A stopwatch has no end: after every 2 hours of it running, ask whether you're still at it.
+  useEffect(() => {
+    if (t.mode !== 'stopwatch' || !isRunning(t)) return;
+    let asked = Math.floor(elapsedMs(t) / LONG_RUN_MS);
+    const id = setInterval(() => {
+      const n = Math.floor(elapsedMs(getTimer()) / LONG_RUN_MS);
+      if (n > asked) {
+        asked = n;
+        toast(`Your timer has run for ${n * 2} hours. Still working?`, () => stopTimer(), 'Stop it');
+      }
+    }, 30000);
+    return () => clearInterval(id);
+  }, [t]);
   useEffect(() => {
     if (t.mode !== 'pomodoro' || !isRunning(t)) return;
     const id = setInterval(() => {

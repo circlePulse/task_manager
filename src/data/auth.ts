@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, supabaseRemote } from './supabase';
 import { store } from './app';
+import { uploadLocalAttachments } from './files';
 
 let session: Session | null = null;
 let ready = !supabase;
@@ -23,6 +24,7 @@ async function onSession(s: Session | null) {
     if (prevUser && prevUser !== s.user.id) await store.wipe();
     await store.setMeta('userId', s.user.id);
     store.attach(supabaseRemote(supabase, s.user.id));
+    void uploadLocalAttachments(s.user.id);
   } else {
     store.detach();
   }
@@ -85,3 +87,11 @@ export async function signOut(wipeLocal: boolean) {
 
 /** "Use on this device only" — remembered so the sign-in screen doesn't come back. */
 export const LOCAL_ONLY_KEY = 'local-only';
+
+/** Change the signed-in user's password. */
+export async function changePassword(password: string) {
+  if (!supabase) throw new Error('Sync is not set up');
+  if (password.length < 8) throw new Error('Use at least 8 characters.');
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { deleteTask, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { deleteTask, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, dayName, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
@@ -320,6 +320,16 @@ export function TaskPage({ id }: { id: string }) {
         </Prop>
 
         <Prop k="repeat" label="Repeats" open={open} setOpen={setOpen} empty={!task.recurrence} value={task.recurrence ? repeatText(task.recurrence) : "Doesn't repeat"}>
+          {task.recurrence && task.status === 'open' && (
+            <div className="row">
+              <button className="btn small" onClick={() => {
+                const prev = task.doDate;
+                const next = skipOccurrence(id);
+                if (next) { setOpen(null); toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(id, { doDate: prev })); }
+              }}>Skip this one</button>
+              <span className="hint" style={{ margin: 0 }}>Moves it to the next {repeatText(task.recurrence).replace(/^Every /, '').toLowerCase()} without completing it.</span>
+            </div>
+          )}
           <div className="row">
             {REPEATS.map((r) => (
               <button key={r.id} className="chip" aria-pressed={repeatId(task.recurrence) === r.id}

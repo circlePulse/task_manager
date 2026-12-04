@@ -125,7 +125,7 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 - **Space** and **Class**.
 - **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**), plus **time blocks**: pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
-- **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one.
+- **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
 - **Status**, with **Mark done** or **Reopen**.
 
@@ -224,7 +224,7 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 - When work time ends, a chime plays and the break starts on its own. When the break ends, the timer waits for you to press **Start** for the next round. **Skip break** starts the next round now.
 - The dots under the time show which round you're on.
 
-**Plain timer** counts up until you stop it.
+**Plain timer** counts up until you stop it. If it runs for 2 hours, a notice asks whether you're still working, with **Stop it**; it asks again every 2 hours.
 
 **Controls**
 
@@ -276,7 +276,7 @@ Four tabs along the bottom:
 - **Notes edited on two devices at once:** if your notes change on another device while you're typing, a red notice asks which version to keep. Nothing is saved over the other edit until you choose.
 - **Several tabs** of the app on one device share every change instantly.
 - **Device clocks:** edits are timed by the server's clock, so a phone whose clock is wrong can't override a newer change.
-- **Attachments** are stored in the cloud when you're signed in. Files added while not signed in stay on that device only.
+- **Attachments** are stored in the cloud when you're signed in. Files added while signed out upload automatically the next time you sign in on that device.
 
 ---
 
@@ -293,7 +293,7 @@ Open with the gear at the bottom of the icon bar on the left (on a phone, the ge
 | **Timer** | Pomodoro lengths, rounds before a long break, sound, and background notifications. |
 | **Calendar** | Day start and end, first day of the week, default block length. |
 | **Appearance** | Follow the system, Light or Dark. |
-| **Account** | Sign in or out, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
+| **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 
 ---
 
@@ -324,8 +324,8 @@ In the quick-add box, **Enter** adds the task and **Esc** clears it. In task not
 - **The installed iPhone app is signed out but Safari is signed in.** Home-screen apps keep their own sign-in. Sign in inside the installed app.
 - **A new version is out.** A notice offers **Reload**; or close the app and open it again.
 - **The app shows "Something went wrong".** Choose **Reload**. **Download a backup** on that screen saves your data first if you're worried.
-- **Forgot your password.** Set a new one for your user in the Supabase dashboard under Authentication → Users.
-- **A file won't open on my other device.** It was attached while signed out, so it's stored only on the device that added it.
+- **Change your password** in Settings → Account. **Forgot it?** Set a new one for your user in the Supabase dashboard under Authentication → Users.
+- **A file won't open on my other device.** It was attached while signed out; open the app signed in on the device that added it, and it uploads.
 
 ---
 

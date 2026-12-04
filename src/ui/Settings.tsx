@@ -4,7 +4,7 @@ import type { CalEvent, Course, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { cloudConfigured } from '../data/supabase';
-import { signOut, useSession } from '../data/auth';
+import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
 import { sc, shortSpace } from './common';
 import { PALETTE } from './colors';
@@ -346,6 +346,23 @@ export function AppearanceSection() {
 
 // ---------- account ----------
 
+function PasswordForm() {
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  return (
+    <form className="subcard" style={{ display: 'grid', gap: 8, maxWidth: 420 }} onSubmit={(e) => {
+      e.preventDefault();
+      if (pw !== pw2) { toast("The two passwords don't match."); return; }
+      changePassword(pw).then(() => { setPw(''); setPw2(''); toast('Password changed'); }, (x) => toast(x.message));
+    }}>
+      <span className="label">Change password</span>
+      <input className="input" type="password" autoComplete="new-password" placeholder="New password (8+ characters)" value={pw} onChange={(e) => setPw(e.target.value)} aria-label="New password" required minLength={8} />
+      <input className="input" type="password" autoComplete="new-password" placeholder="Repeat it" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-label="Repeat new password" required />
+      <button className="btn" style={{ justifySelf: 'start' }}>Change password</button>
+    </form>
+  );
+}
+
 export function AccountSection() {
   const session = useSession();
   const error = useStore((s) => s.lastError);
@@ -377,6 +394,7 @@ export function AccountSection() {
           <button className="btn danger" onClick={() => { if (confirm('Sign out and remove this device\'s copy of your data?')) void signOut(true); }}>Sign out and clear this device</button>
         </div>
       )}
+      {session && <PasswordForm />}
       <hr className="sep" />
       <div className="row">
         <button className="btn" onClick={() => void downloadBackup()}>Download a backup</button>

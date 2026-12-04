@@ -158,6 +158,16 @@ export function setDone(id: string, done: boolean) {
 }
 
 /** Soft delete. Blocks and time entries stay, so undo brings everything back; views skip them. */
+/** Skip this occurrence of a repeating task: move it to the rule's next date. Returns that date. */
+export function skipOccurrence(id: string): string | undefined {
+  const t = store.get('tasks', id);
+  if (!t?.recurrence) return undefined;
+  const base = t.doDate ?? ymd(now());
+  const next = nextDate(t.recurrence, base, base);
+  if (next) store.write('tasks', id, { doDate: next });
+  return next;
+}
+
 export function deleteTask(id: string) {
   store.remove('tasks', id);
 }
