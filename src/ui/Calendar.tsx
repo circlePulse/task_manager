@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addTask, blockLength, byTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
-import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
-import { onDoDay } from '../lib/span';
+import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
+import { firstBlockOn, unscheduledOn } from '../lib/group';
+import { freeFocusMinutes } from '../lib/focus';
+import { isRepeating } from '../lib/repeat';
+import { Repeat, ic } from './icons';
+import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, toast, useUI, justDismissed } from './state';
@@ -378,12 +382,105 @@ function QuickCreate({ date, start, frame, compact, onClose }: { date: string; s
   );
 }
 
+/**
+ * The top of the Day view: the date; how much of the day's untimed work is left to place
+ * against the free time in focus hours; multi-day tasks; the untimed tasks themselves (drag
+ * one onto a time); and what's due.
+ */
+function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData; hourH: number; summary: string }) {
+  const { filter } = useUI();
+  const at = useNow(60000);
+  const today = ymd(at);
+  const tasks = useStore((s) => s.all('tasks'));
+  const blocksByTask = useStore((s) => byTask('blocks', s));
+  const focus = useStore((s) => focusOnDate(date, s));
+  const defaultLen = getSettings().defaultBlockMinutes;
+  const todo = unscheduledOn(tasks, blocksByTask, date, today, filter);
+  const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, date) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, date, blocksByTask));
+  const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
+  // Tasks without an estimate count at the default block length (what dragging one makes).
+  const toPlace = todo.reduce((a, t) => a + (t.estimate ?? defaultLen), 0);
+  const unestimated = todo.filter((t) => !t.estimate).length;
+  // Free focus time: what's left of today's focus hours (all of them on another day), minus
+  // anything already on the calendar.
+  const busy: [number, number][] = [
+    ...data.occ.filter((o) => o.date === date).map((o) => [minutesOf(o.start), minutesOf(o.end)] as [number, number]),
+    ...data.blocks.filter((b) => b.start.slice(0, 10) === date && data.taskMap.has(b.taskId)).map((b) => [minutesOf(b.start), minutesOf(b.end)] as [number, number]),
+  ];
+  const past = date < today;
+  const free = past ? 0 : freeFocusMinutes(focus, busy, date === today ? at.getHours() * 60 + at.getMinutes() : 0);
+  const over = toPlace > free && free > 0;
+  const rel = date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : '';
+  return (
+    <div className="day-head">
+      <div className={`dh-date${date === today ? ' today' : ''}`} title={summary}>
+        <span className="wd">{dayName(date)}</span>
+        <b>{+date.slice(8)}</b>
+        {rel && <span className="tag">{rel}</span>}
+      </div>
+      <div className="dh-body">
+        <div className="dh-plan">
+          {todo.length > 0 ? (
+            <span className="dh-cap">
+              <span title={unestimated ? `${unestimated} task${unestimated > 1 ? 's' : ''} without an estimate counted at ${fmtMinutes(defaultLen)}` : undefined}><b>{fmtMinutes(toPlace)}</b> to place</span>
+              {!past && focus.length > 0 && <><span className="muted">·</span><span><b>{fmtMinutes(free)}</b> free in focus hours</span>
+                <span className={`dh-bar${over ? ' over' : ''}`} title={over ? `${fmtMinutes(toPlace - free)} more than the free focus time` : undefined}><i style={{ width: `${free ? Math.min(100, (toPlace / free) * 100) : 100}%` }} /></span></>}
+            </span>
+          ) : <span className="muted">{spans.length || due.length ? 'Nothing else to place' : 'Nothing left to place'}{!past && focus.length > 0 ? ` · ${fmtMinutes(free)} free in focus hours` : ''}</span>}
+          <span className="grow" />
+          <ZoomControl current={hourH} />
+        </div>
+        {spans.map((t) => {
+          const sd = spanDay(t, date)!;
+          return (
+            <button key={t.id} className="dh-span" style={sc(spaceById(t.spaceId)?.color)} onClick={() => setUI({ openTask: t.id })}
+              draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+              <span dir="auto">{t.title}</span><small>day {sd.n} of {sd.of}</small>
+            </button>
+          );
+        })}
+        {todo.length > 0 && (
+          <div className="dh-chips">
+            {todo.map((t) => (
+              <button key={t.id} className="dh-chip" style={sc(spaceById(t.spaceId)?.color)} title={`${t.title}: drag onto a time to block it`}
+                onClick={() => setUI({ openTask: t.id })}
+                draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+                <i className="dot" /><span dir="auto">{t.title}</span><small>~{fmtMinutes(t.estimate ?? defaultLen)}</small>{isRepeating(t) && <Repeat {...ic} size={11} />}
+              </button>
+            ))}
+          </div>
+        )}
+        {due.length > 0 && (
+          <div className="dh-due">
+            {due.map((t) => <button key={t.id} onClick={() => setUI({ openTask: t.id })}>Due{t.dueAt!.length > 10 ? ` ${fmtTime(t.dueAt!.slice(11, 16))}` : ''}: <span dir="auto">{t.title}</span></button>)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Height of a child element (by selector), kept up to date as it changes. */
+function useElementHeight(root: React.RefObject<HTMLElement | null>, selector: string): number {
+  const [h, setH] = useState(41);
+  useLayoutEffect(() => {
+    const el = root.current?.querySelector<HTMLElement>(selector);
+    if (!el) return;
+    const ro = new ResizeObserver(() => setH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [root, selector]);
+  return h;
+}
+
 export function DayView() {
   const { date } = useUI();
   const data = useDayData(date, date);
   const scroller = useRef<HTMLDivElement>(null);
   const range = useRange(spanOf(data, [date]));
-  const PAD = 14 + 30 + 41; // .cal-inner padding plus the sticky header
+  // The header grows with its contents: fit the hours below whatever it takes.
+  const headH = useElementHeight(scroller, '.day-head');
+  const PAD = 14 + 30 + headH; // .cal-inner padding plus the sticky header
   const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, PAD);
   const frame: Frame = { ...range, hourH };
   useWheelZoom(scroller, hourH, '.col');
@@ -402,11 +499,7 @@ export function DayView() {
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal dotted" ref={scroller} aria-label="Day calendar">
-      <div className="cal-head">
-        <span className="label">Calendar</span>
-        <span className="muted">{summary}</span>
-        <ZoomControl current={hourH} />
-      </div>
+      <DayHeader date={date} data={data} hourH={hourH} summary={summary} />
       {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
       <div className="cal-inner">
         <HourLabels frame={frame} />

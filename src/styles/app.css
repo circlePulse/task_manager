@@ -1030,3 +1030,35 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .rep-edit .row { gap: 8px; align-items: center; }
 .card .meta .rep { color: var(--muted); }
 .card .meta .rep svg { vertical-align: -1px; }
+
+/* Day view header: the date, what's left to place against free focus time, then the day's tasks */
+.day-head { position: sticky; top: 0; z-index: 6; display: flex; background: var(--bg); border-bottom: 1px solid var(--line); }
+.day-head .dh-date { flex: none; width: 76px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border-right: 1px solid var(--line); }
+.day-head .dh-date .wd { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.day-head .dh-date b { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.day-head .dh-date .tag { font: 500 10px/1.5 var(--mono); text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; }
+.day-head .dh-date.today .wd, .day-head .dh-date.today .tag { color: var(--accent-ink); }
+.day-head .dh-date.today .tag { border-color: var(--accent-border); }
+.dh-body { flex: 1; min-width: 0; padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 6px; }
+.dh-plan { display: flex; align-items: center; gap: 6px 10px; min-height: 26px; font-size: var(--text-sm); flex-wrap: wrap; }
+.dh-plan .zoom { flex: none; margin-left: auto; }
+.dh-cap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dh-cap b { font-weight: 600; }
+.dh-bar { width: 110px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.dh-bar i { display: block; height: 6px; background: var(--accent); border-radius: 3px; }
+.dh-bar.over i { background: var(--due); }
+.dh-plan .grow { flex: 1; }
+.dh-sum { font-size: 12px; white-space: nowrap; }
+.dh-span { display: flex; align-items: center; gap: 10px; border: 0; border-left: 3px solid var(--sc, var(--muted)); border-radius: 4px; background: color-mix(in srgb, var(--sc, var(--muted)) 14%, transparent); color: var(--ink); font: inherit; font-size: 12.5px; padding: 2px 10px; text-align: start; cursor: pointer; }
+.dh-span small { font: 11px var(--mono); color: var(--muted); }
+.dh-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dh-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; border: 1px solid var(--line); background: var(--surface); border-radius: 5px; padding: 2px 8px; font: inherit; font-size: 12.5px; color: var(--ink); cursor: grab; }
+.dh-chip span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dh-chip .dot { background: var(--sc, var(--muted)); width: 6px; height: 6px; }
+.dh-chip small { font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.dh-chip svg { color: var(--muted); flex: none; }
+.dh-chip:hover { border-color: var(--line-strong); background: var(--raised); }
+.dh-due { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.dh-due button { border: 0; background: none; padding: 0; font: 500 11.5px/1.5 var(--mono); color: var(--due-ink); cursor: pointer; text-align: start; }
+.dh-due button:hover { text-decoration: underline; }
+@media (max-width: 760px) { .day-head .dh-date { display: none; } .dh-sum { display: none; } }

@@ -122,3 +122,24 @@ export function focusOn(date: string, template: FocusTemplate['ranges'], overrid
   const o = overrideOn(date, overrides);
   return normalize((o ? o.ranges : template)[wd] ?? []);
 }
+
+/**
+ * Minutes of focus hours still free: inside the focus ranges, after `fromMin` (now, on today),
+ * and not taken by anything in `busy` ([start, end] minutes: events and time blocks).
+ */
+export function freeFocusMinutes(ranges: Range[], busy: [number, number][], fromMin = 0): number {
+  let free = 0;
+  const taken = [...busy].sort((a, b) => a[0] - b[0]);
+  for (const r of normalize(ranges)) {
+    let a = Math.max(toMinutes(r.start), fromMin);
+    const b = toMinutes(r.end);
+    for (const [s, e] of taken) {
+      if (e <= a || s >= b) continue;
+      if (s > a) free += s - a;
+      a = Math.max(a, e);
+      if (a >= b) break;
+    }
+    if (a < b) free += b - a;
+  }
+  return free;
+}

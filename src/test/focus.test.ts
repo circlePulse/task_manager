@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsToRanges, downtimeLines, exactLines, rangesToCells, weeklyMinutes } from '../lib/focus';
+import { cellsToRanges, downtimeLines, exactLines, rangesToCells, weeklyMinutes, freeFocusMinutes } from '../lib/focus';
 import sample from '../dev/sample-data.json';
 import type { FocusTemplate } from '../data/types';
 
@@ -36,5 +36,15 @@ describe('date overrides', () => {
     expect(overrideOn('2027-03-19', [finals, day])?.id).toBe('d');
     expect(focusOn('2027-03-19', tpl, [finals, day])).toEqual([]);
     expect(focusOn('2027-03-20', tpl, [finals, day])).toEqual(tpl[6]);
+  });
+});
+
+describe('free focus time', () => {
+  it('counts focus minutes not taken, from now on', () => {
+    const ranges = [{ start: '14:00', end: '16:30' }, { start: '19:30', end: '21:00' }];
+    const busy: [number, number][] = [[14 * 60, 15 * 60 + 30], [19 * 60 + 30, 20 * 60 + 30], [20 * 60 + 15, 21 * 60]];
+    expect(freeFocusMinutes(ranges, busy)).toBe(60);
+    expect(freeFocusMinutes(ranges, busy, 16 * 60)).toBe(30);
+    expect(freeFocusMinutes(ranges, [], 22 * 60)).toBe(0);
   });
 });

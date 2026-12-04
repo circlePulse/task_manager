@@ -210,7 +210,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
 - Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** view edits them.
-- The bar above the calendar sums up the day (items and time blocked) and holds the zoom buttons.
+- **The header** above the hours shows the date, then a planning line: how much of the day's untimed work is left **to place** (each task's estimate, or the default block length if it has none) against the time still **free in focus hours** (from now on, today, minus anything already on the calendar). The bar turns red when there's more to place than free focus time. Below it: multi-day tasks, the day's tasks without a time (drag one onto a time to block it, and it leaves the header), and what's due that day. The zoom buttons sit at the right; hover the date for a count of items and time blocked.
 
 **Working with blocks**
 
