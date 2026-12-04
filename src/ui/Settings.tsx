@@ -180,7 +180,13 @@ function CourseCard({ c, focusEvent, skipDate }: { c: Course; focusEvent?: strin
           onChange={(e) => { store.write('courses', c.id, { spaceId: e.target.value }); meetings.forEach((m) => store.write('events', m.id, { spaceId: e.target.value })); }}>
           {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <button className="btn small danger" onClick={() => { store.remove('courses', c.id); meetings.forEach((m) => store.remove('events', m.id)); }}>Delete</button>
+        <button className="btn small danger" onClick={() => {
+          const linked = store.all('tasks').filter((t) => t.courseId === c.id);
+          if (!confirm(`Delete ${c.name} and its meeting times?${linked.length ? ` Its ${linked.length} task${linked.length > 1 ? 's' : ''} will stay, without a class.` : ''}`)) return;
+          store.remove('courses', c.id);
+          meetings.forEach((m) => store.remove('events', m.id));
+          linked.forEach((t) => store.write('tasks', t.id, { courseId: undefined }));
+        }}>Delete</button>
       </div>
       <div className="row" style={{ marginTop: 8 }}>
         <label className="row muted">Term <input className="input" type="date" style={{ width: 'auto' }} value={c.termStart ?? ''} onChange={(e) => setTerm({ termStart: e.target.value || undefined })} /></label>

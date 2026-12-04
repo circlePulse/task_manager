@@ -44,7 +44,7 @@ export function Toast() {
   return (
     <div className="toast" role="status">
       <span>{toast.text}</span>
-      {toast.undo && <button onClick={() => { toast.undo!(); setUI({ toast: undefined }); }}>Undo</button>}
+      {toast.undo && <button onClick={() => { toast.undo!(); setUI({ toast: undefined }); }}>{toast.action ?? 'Undo'}</button>}
       <button aria-label="Dismiss" onClick={() => setUI({ toast: undefined })} style={{ color: 'inherit', opacity: .6, display: 'flex' }}><X {...ic} /></button>
     </div>
   );

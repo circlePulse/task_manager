@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { getSettings, now, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { now, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, stopTimer } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
@@ -109,4 +109,3 @@ export function TimerPill({ onOpen }: { onOpen?: () => void }) {
   );
 }
 
-export const pomodoroMinutes = () => getSettings().pomodoro.work;

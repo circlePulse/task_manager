@@ -647,3 +647,4 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .search-pop { max-height: none; height: 100%; border-radius: 0; border: 0; }
   .search-foot { display: none; }
 }
+.crash { font: 12px/1.5 var(--mono); background: var(--rail); border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--due-ink); max-height: 160px; overflow: auto; }

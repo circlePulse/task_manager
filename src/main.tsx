@@ -5,6 +5,8 @@ import './styles/app.css';
 import { store } from './data/app';
 import { initAuth } from './data/auth';
 import { App } from './ui/App';
+import { ErrorBoundary } from './ui/ErrorBoundary';
+import { toast } from './ui/state';
 
 async function boot() {
   await store.init();
@@ -15,10 +17,18 @@ async function boot() {
   await initAuth();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }
 
 void boot();
-if (import.meta.env.PROD) registerSW({ immediate: true });
+if (import.meta.env.PROD) {
+  const update = registerSW({
+    immediate: true,
+    // A new version is ready: offer to switch now rather than waiting for the next launch.
+    onNeedRefresh: () => toast('A new version of Planner is ready.', () => void update(true), 'Reload'),
+  });
+}
