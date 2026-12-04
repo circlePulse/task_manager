@@ -13,7 +13,7 @@ struct MoreView: View {
             List {
                 Section {
                     Button { searching = true } label: {
-                        HStack { Image(systemName: "magnifyingglass"); Text("Search"); Spacer(); Image(systemName: "plus.circle.fill") }.foregroundStyle(.secondary)
+                        HStack { Image(systemName: "magnifyingglass"); Text("Search, add a task, or run a command"); Spacer() }.foregroundStyle(Theme.muted)
                     }
                 }
                 Section {
@@ -21,7 +21,7 @@ struct MoreView: View {
                     NavigationLink("Stats") { Placeholder(text: "Today so far and this week: focus hours, blocks, tracked time, pomodoros.") }
                     NavigationLink("End-of-day review") { Placeholder(text: "What you planned, what you did, and what to move.") }
                 }
-                Section("Settings") {
+                Section(header: SmallLabel("Settings")) {
                     NavigationLink("Spaces & classes") {
                         List { ForEach(store.spaces) { s in Section(s.name) { ForEach(store.courses.filter { $0.spaceId == s.id }) { c in LabeledContent(c.name, value: c.alias) } } } }
                             .navigationTitle("Spaces & classes")
@@ -34,6 +34,8 @@ struct MoreView: View {
                 Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }
             }
             .navigationTitle("More")
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { backToToday(store) } label: { Image(systemName: "xmark") }.accessibilityLabel("Back to Today") } }
+            .scrollContentBackground(.hidden)
             .navigationDestination(isPresented: $store.showRoutine) { RoutineView() }
             .fullScreenCover(isPresented: $searching) {
                 SearchScreen().environment(store)

@@ -26,7 +26,7 @@ func doLabel(_ d: Date, today: Date = Date()) -> String {
 
 struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String }
 struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String }
-struct CalEvent: Identifiable, Hashable { let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String }
+struct CalEvent: Identifiable, Hashable { let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String; var routine = false }
 
 struct PTask: Identifiable, Hashable {
     let id: String
@@ -114,7 +114,7 @@ enum TimerPhase { case idle, running, paused }
         }
         return focus[cal.component(.weekday, from: day)] ?? []
     }
-    func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? .gray }
+    func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? Theme.gray }
 
     func say(_ text: String) {
         toast = text
@@ -262,9 +262,9 @@ enum TimerPhase { case idle, running, paused }
     private func loadSample() {
         let today = startOfDay(Date())
         spaces = [
-            Space(id: "uci", name: "UCI", color: .blue, tag: "uci"),
-            Space(id: "iok", name: "Institute", color: .orange, tag: "institute"),
-            Space(id: "me", name: "Personal", color: .gray, tag: "personal"),
+            Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci"),
+            Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute"),
+            Space(id: "me", name: "Personal", color: Theme.gray, tag: "personal"),
         ]
         courses = [
             Course(id: "wr", name: "WR 39C", alias: "wr39", spaceId: "uci"),
@@ -274,7 +274,7 @@ enum TimerPhase { case idle, running, paused }
         ]
         events = [
             CalEvent(id: "e1", title: "ICS 33 lecture", start: at(today, 600), end: at(today, 650), isClass: true, spaceId: "uci"),
-            CalEvent(id: "e2", title: "Juma", start: at(today, 750), end: at(today, 810), isClass: false, spaceId: "me"),
+            CalEvent(id: "e2", title: "Juma", start: at(today, 750), end: at(today, 810), isClass: false, spaceId: "me", routine: true),
             CalEvent(id: "e3", title: "Fiqh class", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720), isClass: true, spaceId: "iok"),
         ]
         tasks = [

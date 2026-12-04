@@ -30,8 +30,9 @@ struct SearchField: View {
                         Button { query = ""; mode = .search; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                     }
                 }
-                .padding(.horizontal, 10).padding(.vertical, 8)
-                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .font(.system(size: 17))
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(Theme.surface.opacity(0.9), in: Capsule())
             }
             if focused.wrappedValue || !query.isEmpty || mode != .search {
                 Picker("Mode", selection: $mode) {
@@ -55,7 +56,7 @@ struct SearchField: View {
                         HStack {
                             ForEach(suggest(query, store: store), id: \.self) { s in
                                 Button { query = applySuggestion(query, s) } label: {
-                                    VStack(alignment: .leading, spacing: 0) { Text(s.insert).font(.subheadline.monospaced()); Text(s.detail).font(.caption2).foregroundStyle(.secondary) }
+                                    VStack(alignment: .leading, spacing: 0) { Text(s.insert).font(.mono(14, .medium)); Text(s.detail).font(.caption2).foregroundStyle(Theme.muted) }
                                 }
                                 .buttonStyle(.bordered)
                             }
@@ -92,6 +93,7 @@ struct SearchResults: View {
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .sheet(isPresented: $pickTask) { PomodoroPicker().environment(store).presentationDetents([.medium]) }
     }
@@ -99,18 +101,18 @@ struct SearchResults: View {
     @ViewBuilder private var searchRows: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty {
-            Section("Start here") {
+            Section {
                 Button { mode = .add } label: { Label("Add a task", systemImage: "plus") }
                 Button { mode = .command } label: { Label("Run a command", systemImage: "chevron.right") }
-            }
+            } header: { SmallLabel("Start here") }
         } else {
             let tasks = store.tasks.filter { $0.title.localizedStandardContains(q) || $0.notes.localizedStandardContains(q) }
             let classes = store.courses.filter { $0.name.localizedStandardContains(q) || $0.alias.localizedStandardContains(q) }
             let events = store.events.filter { $0.title.localizedStandardContains(q) && !$0.isClass }
-            if !tasks.isEmpty { Section("Tasks") { ForEach(tasks) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
-            if !classes.isEmpty { Section("Classes") { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
-            if !events.isEmpty { Section("Events") { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
-            Section("Commands") {
+            if !tasks.isEmpty { Section(header: SmallLabel("Tasks")) { ForEach(tasks) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
+            if !classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
+            if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
+            Section(header: SmallLabel("Commands")) {
                 Button { mode = .add } label: { Label("Add a task: \(q)", systemImage: "plus") }
             }
         }
@@ -118,7 +120,7 @@ struct SearchResults: View {
 
     @ViewBuilder private var addRows: some View {
         if query.isEmpty {
-            Section("You can type") {
+            Section(header: SmallLabel("You can type")) {
                 cheat("Class", store.courses.map(\.alias))
                 cheat("Space", store.spaces.map { "#" + $0.tag })
                 cheat("Do", ["do fri", "do mon to wed", "fri 7pm"])
@@ -129,7 +131,7 @@ struct SearchResults: View {
             }
         } else {
             let p = parseQuickAdd(query, store: store)
-            Section("Will add") {
+            Section(header: SmallLabel("Will add")) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(p.title.isEmpty ? "Title needed" : p.title).font(.headline).foregroundStyle(p.title.isEmpty ? .secondary : .primary)
                     let chips = [store.course(p.courseId)?.name ?? store.space(p.spaceId)?.name, p.doDate.map { "Do \(doLabel($0))" + (p.doEnd.map { " – \(fmtDay($0))" } ?? "") },
@@ -156,7 +158,7 @@ struct SearchResults: View {
             ("Settings", "gearshape", { store.tab = 2 }),
         ]
         let q = query.lowercased()
-        Section(q.isEmpty ? "Commands" : "Matching") {
+        Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
             ForEach(all.filter { q.isEmpty || $0.0.lowercased().contains(q) }, id: \.0) { c in
                 Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
             }
@@ -164,14 +166,14 @@ struct SearchResults: View {
     }
 
     private func row(_ title: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(.primary); Text(sub).font(.caption).foregroundStyle(.secondary) }
+        VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Theme.ink); Text(sub).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
     }
 
     private func cheat(_ label: String, _ items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack { ForEach(items, id: \.self) { s in Button(s) { query += (query.isEmpty || query.hasSuffix(" ") ? "" : " ") + s + " "; focused.wrappedValue = true }.buttonStyle(.bordered).font(.caption.monospaced()) } }
+                HStack { ForEach(items, id: \.self) { s in Button(s) { query += (query.isEmpty || query.hasSuffix(" ") ? "" : " ") + s + " "; focused.wrappedValue = true }.buttonStyle(.bordered).font(.mono(12)) } }
             }
         }
     }

@@ -1,0 +1,85 @@
+// The look, taken from the laptop app (src/styles/tokens.css): its light and dark colours, the green
+// accent, JetBrains Mono for small uppercase labels and times, the checkbox, and how blocks,
+// classes, routines and focus hours are drawn. Liquid Glass is used for what floats over content.
+import SwiftUI
+import CoreText
+
+extension Color {
+    /// A colour with a light and a dark value, like the web's tokens.
+    init(light: UInt32, dark: UInt32, alpha: CGFloat = 1) {
+        func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: alpha) }
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? c(dark) : c(light) })
+    }
+}
+
+enum Theme {
+    static let bg = Color(light: 0xFCFCFC, dark: 0x121212)
+    static let rail = Color(light: 0xF8F8F8, dark: 0x171717)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1A1A1A)
+    static let surface = Color(light: 0xF1F1F1, dark: 0x1F1F1F)
+    static let raised = Color(light: 0xF0F0F0, dark: 0x262626)
+    static let ink = Color(light: 0x171717, dark: 0xEDEDED)
+    static let muted = Color(light: 0x5F5F5F, dark: 0xA1A1A1)
+    static let faint = Color(light: 0x6E6E6E, dark: 0x8F8F8F)
+    static let line = Color(light: 0xE4E4E4, dark: 0x2E2E2E)
+    static let lineStrong = Color(light: 0xD0D0D0, dark: 0x3A3A3A)
+    static let grid = Color(light: 0xECECEC, dark: 0x242424)
+    static let accent = Color(light: 0x1C9A62, dark: 0x3ECF8E)
+    static let accentInk = Color(light: 0x0B7A4B, dark: 0x3ECF8E)
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x0B2E1F)
+    static let btn = Color(light: 0x0B7A4B, dark: 0x006239)
+    static let due = Color(light: 0xC2283D, dark: 0xF87171)
+    static let focus = Color(light: 0x3ECF8E, dark: 0x3ECF8E, alpha: 0.09)
+    static let focusBorder = Color(light: 0x10965F, dark: 0x3ECF8E, alpha: 0.3)
+
+    /// Space colours, from the web's palette (light, dark).
+    static let blue = Color(light: 0x2F6FD6, dark: 0x7FB0FF)
+    static let gold = Color(light: 0x9A6C00, dark: 0xE6BF5C)
+    static let gray = Color(light: 0x6B7470, dark: 0xA3ACA8)
+    static let teal = Color(light: 0x13897C, dark: 0x5ED6C4)
+
+    /// Load the bundled JetBrains Mono (the laptop's monospace) once at launch.
+    static func registerFonts() {
+        if let url = Bundle.main.url(forResource: "JetBrainsMono", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+}
+
+extension Font {
+    /// JetBrains Mono, as the laptop uses for labels, times and counts.
+    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("JetBrains Mono", size: size).weight(weight) }
+}
+
+/// The laptop's small labels: mono, uppercase, spaced out, faint ("TODAY · 3 LEFT").
+struct SmallLabel: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text.uppercased()).font(.mono(11, .medium)).kerning(0.8).foregroundStyle(Theme.faint) }
+}
+
+/// The laptop's checkbox: a small rounded square, green with a dark tick when done.
+struct CheckBox: View {
+    let checked: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 5)
+            .fill(checked ? Theme.accent : Color.clear)
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(checked ? Theme.accent : Theme.lineStrong, lineWidth: 1.5))
+            .overlay { if checked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent) } }
+            .frame(width: 20, height: 20)
+            .contentShape(Rectangle().inset(by: -8))
+    }
+}
+
+/// A space's dot.
+struct Dot: View {
+    let color: Color
+    var size: CGFloat = 8
+    var body: some View { Circle().fill(color).frame(width: size, height: size) }
+}
+
+/// Floating things (the toast, buttons over the page) are Liquid Glass.
+extension View {
+    func glassPill() -> some View { glassEffect(.regular, in: Capsule()) }
+    func glassCircle() -> some View { glassEffect(.regular.interactive(), in: Circle()) }
+}

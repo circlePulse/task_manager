@@ -18,19 +18,21 @@ struct TaskPage: View {
         if let t = store.task(id) {
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 14) {
-                        topBar
+                    VStack(alignment: .leading, spacing: 16) {
                         header(t)
                         table(t)
                         status(t)
                         if t.parentId == nil { subtasks(t) }
-                        Text("NOTES").font(.caption2.weight(.semibold)).foregroundStyle(.secondary).kerning(1)
+                        SmallLabel("Notes")
                         NotesField(id: id, focused: $notesFocused).id("notes")
                         Color.clear.frame(height: 200)
                     }
-                    .padding(.horizontal, 18).padding(.top, 12)
+                    .padding(.horizontal, 20).padding(.top, 8)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // The bar stays put while the page scrolls under it (Liquid Glass buttons).
+                .safeAreaInset(edge: .top, spacing: 0) { topBar }
+                .background(Theme.bg)
                 .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
             }
         } else {
@@ -41,25 +43,33 @@ struct TaskPage: View {
     // MARK: Top
 
     private var topBar: some View {
-        HStack {
-            Button { dismiss() } label: { Image(systemName: "xmark").font(.headline) }.accessibilityLabel("Close")
-            Spacer()
-            Button { store.start(id); dismiss() } label: { Label("Start", systemImage: "play.fill") }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-            Menu {
-                Button { store.tomorrow(id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
-                Button(role: .destructive) { store.delete(id); dismiss() } label: { Label("Delete task", systemImage: "trash") }
-            } label: { Image(systemName: "ellipsis.circle").font(.title3) }
+        GlassEffectContainer(spacing: 12) {
+            HStack(spacing: 12) {
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44) }
+                    .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Close")
+                Spacer()
+                Button { store.start(id); dismiss() } label: {
+                    Label("Start", systemImage: "play.fill").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 6).frame(height: 44)
+                }
+                .buttonStyle(.glassProminent).tint(Theme.btn)
+                Menu {
+                    Button { store.tomorrow(id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
+                    Button(role: .destructive) { store.delete(id); dismiss() } label: { Label("Delete task", systemImage: "trash") }
+                } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44) }
+                .buttonStyle(.glass).buttonBorderShape(.circle)
+            }
         }
+        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
     }
 
     @ViewBuilder private func header(_ t: PTask) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             let crumb = [store.space(t.spaceId)?.name, store.course(t.courseId)?.name].compactMap { $0 }.joined(separator: " › ")
-            if !crumb.isEmpty { Text(crumb.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).kerning(1) }
+            if !crumb.isEmpty { SmallLabel(crumb) }
             if let p = store.task(t.parentId) {
                 Button { store.openTask = p.id } label: { Label("Subtask of \(p.title)", systemImage: "arrow.turn.down.right") }.font(.footnote)
             }
-            TextField("Title", text: bind(\.title), axis: .vertical).font(.title.weight(.bold))
+            TextField("Title", text: bind(\.title), axis: .vertical).font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.ink)
         }
     }
 
@@ -79,20 +89,22 @@ struct TaskPage: View {
             Divider()
             row(.schedule, "Schedule", Text(scheduleSummary(t)).lineLimit(2)) { ScheduleEditor(id: id) }
             Divider()
-            row(.due, "Due", Text(t.due.map { "\(fmtDay($0)) · \(fmtTime($0))" } ?? "No due date").foregroundStyle(t.due == nil ? Color.secondary : Color.red)) {
+            row(.due, "Due", Text(t.due.map { "\(fmtDay($0)) · \(fmtTime($0))" } ?? "No due date").font(.mono(14)).foregroundStyle(t.due == nil ? Theme.muted : Theme.due)) {
                 VStack(alignment: .leading) {
                     Toggle("Has a due date", isOn: Binding(get: { t.due != nil }, set: { on in store.update(id) { $0.due = on ? at(addDays(Date(), 1), 1439) : nil } }))
                     if t.due != nil { DatePicker("Due", selection: Binding(get: { t.due ?? Date() }, set: { v in store.update(id) { $0.due = v } })).datePickerStyle(.graphical) }
                 }
             }
             Divider()
-            HStack { label("Tracked"); Text("1h 05m · 2 pomodoros").font(.subheadline); Spacer() }.padding(.vertical, 12).padding(.horizontal, 12)
+            HStack { label("Tracked"); Text("1h 05m · 2 pomodoros").font(.system(size: 15)).foregroundStyle(Theme.ink); Spacer() }.padding(.vertical, 13).padding(.horizontal, 14)
         }
-        .background(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.3)))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     private func label(_ s: String) -> some View {
-        Text(s.uppercased()).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).kerning(0.8).frame(width: 84, alignment: .leading)
+        SmallLabel(s).frame(width: 88, alignment: .leading)
     }
 
     /// A property row: tap to open its editor right below it (tap again to fold it).
@@ -100,19 +112,19 @@ struct TaskPage: View {
         Button { withAnimation(.snappy) { open = open == p ? nil : p } } label: {
             HStack(alignment: .firstTextBaseline) {
                 label(name)
-                value.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: open == p ? "chevron.up" : "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                value.font(.system(size: 15)).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.faint).rotationEffect(.degrees(open == p ? 90 : 0))
             }
-            .padding(.vertical, 12).padding(.horizontal, 12).contentShape(Rectangle())
+            .padding(.vertical, 13).padding(.horizontal, 14).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(open == p ? Color.secondary.opacity(0.08) : .clear)
-        if open == p { editor().padding(12).background(Color.secondary.opacity(0.05)).transition(.opacity) }
+        .background(open == p ? Theme.raised : .clear)
+        if open == p { editor().padding(14).background(Theme.rail).transition(.opacity) }
     }
 
     private func chips(_ items: [(String?, String)], _ current: String?, pick: @escaping (String?) -> Void) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack { ForEach(items, id: \.1) { item in Button(item.1) { pick(item.0) }.buttonStyle(.bordered).tint(item.0 == current ? .primary : .secondary) } }
+            HStack { ForEach(items, id: \.1) { item in Button(item.1) { pick(item.0) }.buttonStyle(.bordered).tint(item.0 == current ? Theme.accentInk : Theme.muted) } }
         }
     }
 
@@ -126,21 +138,21 @@ struct TaskPage: View {
             } else if t.isMultiDay, let sd = t.spanDay(Date()) {
                 if sd.n < sd.of {
                     Button { store.toggle(id) } label: { Label(t.doneOn(Date()) ? "Not done today" : "Done for today", systemImage: "checkmark") }
-                        .buttonStyle(.borderedProminent).tint(t.doneOn(Date()) ? .secondary : .primary)
+                        .buttonStyle(.borderedProminent).tint(t.doneOn(Date()) ? Theme.faint : Theme.btn)
                 }
                 Button("Finish task") { store.update(id) { $0.done = true }; store.say("Done: \(t.title)") }.buttonStyle(.bordered)
                 Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.caption).foregroundStyle(.secondary)
             } else {
-                Button { store.toggle(id) } label: { Label(t.repeats != nil ? "Done for today" : "Mark done", systemImage: "checkmark") }.buttonStyle(.borderedProminent).tint(.primary)
+                Button { store.toggle(id) } label: { Label(t.repeats != nil ? "Done for today" : "Mark done", systemImage: "checkmark") }.buttonStyle(.borderedProminent).tint(Theme.btn)
             }
         }
-        .controlSize(.small)
+        .controlSize(.regular)
     }
 
     @ViewBuilder private func subtasks(_ t: PTask) -> some View {
         let kids = store.subtasks(id)
         VStack(alignment: .leading, spacing: 8) {
-            Text("SUBTASKS \(kids.filter(\.done).count) OF \(kids.count)").font(.caption2.weight(.semibold)).foregroundStyle(.secondary).kerning(1)
+            SmallLabel("Subtasks · \(kids.filter(\.done).count) of \(kids.count)")
             ForEach(kids) { k in
                 HStack { CheckButton(task: k); Text(k.title).strikethrough(k.done).foregroundStyle(k.done ? .secondary : .primary).onTapGesture { store.openTask = k.id } }
             }
@@ -200,18 +212,19 @@ struct ScheduleEditor: View {
                     MonthGrid(month: $month, task: t, onPick: { pick($0, kind) })
                     if kind == .span { Text(anchor != nil ? "Now tap the last day." : "Tap the first day, then the last. Tap a past day’s ✓ to mark it.").font(.caption).foregroundStyle(.secondary) }
                 }
-                Text("HOW LONG").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                SmallLabel("How long")
                 HStack {
                     ForEach([30, 60, 90, 120, 180], id: \.self) { m in
                         Button(fmtMinutes(m)) { store.update(id) { $0.estimate = $0.estimate == m ? nil : m } }
-                            .buttonStyle(.bordered).tint(t.estimate == m ? .primary : .secondary).controlSize(.small)
+                            .buttonStyle(.bordered).tint(t.estimate == m ? Theme.accentInk : Theme.muted).controlSize(.small).font(.mono(13, .medium))
                     }
                 }
-                Text("TIME BLOCKS").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                SmallLabel("Time blocks")
                 ForEach(store.blocks(of: id)) { b in
                     HStack {
-                        Button { store.tickBlock(b.id) } label: { Image(systemName: b.done ? "checkmark.square.fill" : "square").foregroundStyle(b.done ? .green : .secondary) }.buttonStyle(.plain)
-                        Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start)) · \(fmtTime(b.start))–\(fmtTime(b.end))").strikethrough(b.done).foregroundStyle(b.done ? .secondary : .primary).font(.subheadline)
+                        Button { store.tickBlock(b.id) } label: { CheckBox(checked: b.done) }.buttonStyle(.plain)
+                        Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start))").font(.system(size: 14)).foregroundStyle(Theme.muted).frame(width: 56, alignment: .leading)
+                        Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(14)).strikethrough(b.done).foregroundStyle(b.done ? Theme.faint : Theme.ink)
                         Spacer()
                         Button { store.removeBlock(b.id) } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.buttonStyle(.plain)
                     }
@@ -271,11 +284,11 @@ struct MonthGrid: View {
         VStack(spacing: 6) {
             HStack {
                 Button { month = cal.date(byAdding: .month, value: -1, to: first)! } label: { Image(systemName: "chevron.left") }
-                Spacer(); Text(first.formatted(.dateTime.month(.wide).year())).font(.subheadline.weight(.semibold)); Spacer()
+                Spacer(); Text(first.formatted(.dateTime.month(.wide).year())).font(.system(size: 15, weight: .semibold)); Spacer()
                 Button { month = cal.date(byAdding: .month, value: 1, to: first)! } label: { Image(systemName: "chevron.right") }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { i in Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.caption2).foregroundStyle(.secondary) }
+                ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { i in Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.mono(10, .medium)).foregroundStyle(Theme.faint) }
                 ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 34) }
                 ForEach(1...count, id: \.self) { n in
                     let d = addDays(first, n - 1)
@@ -294,14 +307,14 @@ struct MonthGrid: View {
         let isDue = task.due.map { sameDay($0, d) } ?? false
         Button { onPick(d) } label: {
             ZStack {
-                Text("\(n)").font(.subheadline.monospacedDigit()).foregroundStyle(picked ? Color.white : missed ? Color.red : Color.primary).strikethrough(missed)
-                if done { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(.green).offset(x: 11, y: -10) }
-                if hasBlock { Circle().fill(.green).frame(width: 4, height: 4).offset(y: 12) }
-                if isDue { Image(systemName: "flag.fill").font(.system(size: 7)).foregroundStyle(.red).offset(x: 11, y: 10) }
+                Text("\(n)").font(.mono(14, picked ? .bold : .regular)).foregroundStyle(picked ? Theme.onAccent : missed ? Theme.due : Theme.ink).strikethrough(missed)
+                if done { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.accentInk).offset(x: 11, y: -10) }
+                if hasBlock { Circle().fill(Theme.accent).frame(width: 4, height: 4).offset(y: 12) }
+                if isDue { Image(systemName: "flag.fill").font(.system(size: 7)).foregroundStyle(Theme.due).offset(x: 11, y: 10) }
             }
             .frame(maxWidth: .infinity, minHeight: 34)
-            .background(picked ? Color.primary : inRange ? Color.green.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: picked ? 17 : 4))
-            .overlay(sameDay(d, Date()) && !picked ? RoundedRectangle(cornerRadius: 6).stroke(Color.green, lineWidth: 1.5) : nil)
+            .background(picked ? Theme.accent : inRange ? Theme.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: picked ? 17 : 4))
+            .overlay(sameDay(d, Date()) && !picked ? RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, lineWidth: 1.5) : nil)
         }
         .buttonStyle(.plain)
         .contextMenu {

@@ -1,6 +1,6 @@
-// Today: the calendar fills the screen and the task lists sit in a sheet over it, like Maps.
-// The sheet rests low (search + one line of today), half way (today's tasks) or full (every list);
-// tapping search lifts it all the way.
+// Today: the calendar fills the screen (swipe sideways between days or weeks) and the sheet sits
+// over it. The sheet's Today contents are search, with the Timer and More buttons beside it (like
+// the account button in Maps), and the task lists.
 import SwiftUI
 
 func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
@@ -13,42 +13,51 @@ struct TodayView: View {
     var body: some View {
         @Bindable var store = store
         NavigationStack {
-            ZStack(alignment: .bottom) {
-                // Swipe sideways between days (or weeks): iOS's own paging.
-                Group {
-                    if store.weekView {
-                        TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
-                            ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
-                        }
-                    } else {
-                        TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
-                            ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
-                        }
+            Group {
+                if store.weekView {
+                    TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
+                        ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                    }
+                } else {
+                    TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
+                        ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
                     }
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .padding(.bottom, 150)
             }
-            .navigationTitle(store.weekView ? "Week of \(fmtDay(weekOf(store.day)))" : sameDay(store.day, Date()) ? fmtDay(store.day) : doLabel(store.day))
-            .navigationBarTitleDisplayMode(.inline)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .padding(.bottom, 140)
+            .background(Theme.bg)
             .toolbar {
-                ToolbarItemGroup(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) { title }
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { store.day = addDays(store.day, store.weekView ? -7 : -1) } label: { Image(systemName: "chevron.left") }
-                    Button("Today") { store.day = startOfDay(Date()) }
+                    Button { store.day = startOfDay(Date()) } label: { Text(store.weekView ? "This week" : "Today").font(.mono(13, .medium)) }
                     Button { store.day = addDays(store.day, store.weekView ? 7 : 1) } label: { Image(systemName: "chevron.right") }
                 }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
-                    Picker("View", selection: $store.weekView) { Text("Day").tag(false); Text("Week").tag(true) }
-                        .pickerStyle(.segmented).frame(width: 110)
+                    Menu {
+                        Picker("View", selection: $store.weekView) { Label("Day", systemImage: "calendar.day.timeline.left").tag(false); Label("Week", systemImage: "calendar").tag(true) }
+                    } label: { Image(systemName: store.weekView ? "calendar" : "calendar.day.timeline.left") }
                 }
             }
+            .toolbarTitleDisplayMode(.inline)
         }
+    }
+
+    /// "Today" big, with the date small beside it, as on the laptop; another day shows its date.
+    private var title: some View {
+        let rel = store.weekView ? nil : sameDay(store.day, Date()) ? "Today" : sameDay(store.day, addDays(Date(), 1)) ? "Tomorrow" : sameDay(store.day, addDays(Date(), -1)) ? "Yesterday" : nil
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(store.weekView ? "Week of \(fmtDay(weekOf(store.day)))" : rel ?? fmtDay(store.day)).font(.system(size: 20, weight: .bold))
+            if rel != nil { Text(fmtDay(store.day)).font(.mono(12)).foregroundStyle(Theme.muted) }
+        }
+        .fixedSize()
     }
 }
 
-// MARK: - The sheet
+// MARK: - The sheet's Today
 
-/// The sheet's Today contents: search, then (low) a line about today, or the lists.
 struct TodayPanel: View {
     @Environment(Store.self) private var store
     @State private var query = ""
@@ -57,13 +66,24 @@ struct TodayPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            SearchField(query: $query, mode: $mode, focused: $focused).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+            HStack(spacing: 10) {
+                SearchField(query: $query, mode: $mode, focused: $focused)
+                if !focused && query.isEmpty {
+                    TimerButton()
+                    Button { store.tab = 2; store.detent = .large } label: {
+                        Image(systemName: "person.crop.circle").font(.system(size: 30)).foregroundStyle(Theme.muted)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("More and settings")
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
             if focused || !query.isEmpty || mode != .search {
                 SearchResults(query: $query, mode: $mode, focused: $focused)
             } else {
                 TaskLists(showAll: store.detent == .large, summary: summary)
             }
         }
+        .animation(.snappy, value: focused)
         .onChange(of: focused) { _, f in if f { store.detent = .large } }
     }
 
@@ -75,52 +95,89 @@ struct TodayPanel: View {
     }
 }
 
-/// Every list, grouped as on the web: Today, Scheduled, Needs a day, Later, Inbox.
+/// The timer button beside search: a ring with the minutes left while a timer runs.
+struct TimerButton: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        Button { store.tab = 1; store.detent = .large } label: {
+            if store.timerPhase == .idle {
+                Image(systemName: "timer").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.muted).frame(width: 34, height: 34)
+            } else {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    let left = store.remaining(at: ctx.date)
+                    ZStack {
+                        Circle().stroke(Theme.line, lineWidth: 3)
+                        Circle().trim(from: 0, to: 1 - left / store.pomodoroLength).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                        Text("\(Int(ceil(left / 60)))").font(.mono(12, .semibold)).foregroundStyle(Theme.accentInk)
+                    }
+                    .frame(width: 32, height: 32)
+                }
+            }
+        }
+        .buttonStyle(.plain).accessibilityLabel("Timer")
+    }
+}
+
+/// Every list, grouped as on the laptop: Today, Scheduled, Needs a day, Later, Inbox.
 struct TaskLists: View {
     @Environment(Store.self) private var store
     var showAll: Bool
     var summary = ""
 
     var body: some View {
-        @Bindable var store = store
         let g = store.groups()
         List {
-            if !summary.isEmpty { Text(summary).font(.footnote).foregroundStyle(.secondary).listRowSeparator(.hidden) }
+            if !summary.isEmpty {
+                Text(summary).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
             if showAll {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        chip("All", nil)
-                        ForEach(store.spaces) { chip($0.name, $0.id) }
+                    HStack(spacing: 6) {
+                        chip("All", nil, nil)
+                        ForEach(store.spaces) { chip($0.name, $0.id, $0.color) }
                     }
                 }
-                .listRowSeparator(.hidden)
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            section("Today · \(g.today.filter { !$0.doneOn(Date()) }.count) left", g.today)
-            section("Scheduled", g.scheduled)
+            section("Today", "\(g.today.filter { !$0.doneOn(Date()) }.count) left", g.today)
+            section("Scheduled", "by time", g.scheduled)
             if showAll {
-                section("Needs a day", g.needsDay)
-                section("Later", g.later)
-                section("Inbox", g.inbox)
+                section("Needs a day", "due soonest", g.needsDay)
+                section("Later", "", g.later)
+                section("Inbox", "no dates yet", g.inbox)
             }
         }
         .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
-    @ViewBuilder private func section(_ title: String, _ items: [PTask]) -> some View {
+    @ViewBuilder private func section(_ title: String, _ note: String, _ items: [PTask]) -> some View {
         if !items.isEmpty {
-            Section(title) { ForEach(items) { TaskRow(task: $0) } }
+            Section {
+                ForEach(items) { TaskRow(task: $0).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line) }
+            } header: {
+                HStack { SmallLabel(title); Spacer(); SmallLabel(note) }
+            }
         }
     }
 
-    private func chip(_ name: String, _ id: String?) -> some View {
-        Button(name) { store.filter = id }
-            .buttonStyle(.bordered).tint(store.filter == id ? .primary : .secondary).controlSize(.small)
+    /// The space filter, as the laptop's chips.
+    private func chip(_ name: String, _ id: String?, _ color: Color?) -> some View {
+        let on = store.filter == id
+        return Button { store.filter = id } label: {
+            HStack(spacing: 6) { if let c = color { Dot(color: c, size: 7) }; Text(name).font(.system(size: 13, weight: .medium)) }
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .foregroundStyle(on ? Theme.ink : Theme.muted)
+                .background(on ? Theme.raised : .clear, in: Capsule())
+                .overlay(Capsule().stroke(Theme.line))
+        }
+        .buttonStyle(.plain)
     }
 }
 
 // MARK: - Calendar
 
-private let hourH: CGFloat = 56
+private let hourH: CGFloat = 60
 private let firstHour = 7, lastHour = 23
 
 struct DayCalendar: View {
@@ -133,26 +190,34 @@ struct DayCalendar: View {
                 ZStack(alignment: .topLeading) {
                     VStack(spacing: 0) {
                         ForEach(firstHour...lastHour, id: \.self) { h in
-                            HStack(alignment: .top, spacing: 6) {
-                                Text(h % 12 == 0 ? "12" : "\(h % 12)").font(.caption2).foregroundStyle(.secondary).frame(width: 22, alignment: .trailing).offset(y: -6)
-                                VStack { Divider() }
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(hourLabel(h)).font(.mono(10, .medium)).foregroundStyle(Theme.faint).frame(width: 38, alignment: .trailing).offset(y: -6)
+                                Rectangle().fill(Theme.grid).frame(height: 1)
                             }
                             .frame(height: hourH, alignment: .top).id(h)
                         }
                     }
-                    ForEach(store.focus(on: day)) { r in
-                        Rectangle().fill(Color.green.opacity(0.08)).overlay(alignment: .leading) { Rectangle().fill(.green.opacity(0.5)).frame(width: 2) }
-                            .frame(height: y(r.end) - y(r.start)).offset(x: 34, y: y(r.start)).padding(.trailing, 34)
-                    }
                     GeometryReader { geo in
+                        // Focus hours: a faint green band with a dashed edge, labelled FOCUS.
+                        ForEach(store.focus(on: day)) { r in
+                            RoundedRectangle(cornerRadius: 6).fill(Theme.focus)
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.focusBorder, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                                .overlay(alignment: .bottomTrailing) { Text("FOCUS").font(.mono(9, .semibold)).kerning(0.8).foregroundStyle(Theme.accentInk).padding(6) }
+                                .frame(width: geo.size.width - 50, height: y(r.end) - y(r.start))
+                                .offset(x: 48, y: y(r.start))
+                        }
                         ForEach(layout(), id: \.id) { item in
-                            let w = (geo.size.width - 40) / CGFloat(item.lanes)
+                            let w = (geo.size.width - 54) / CGFloat(item.lanes)
                             ItemView(item: item)
-                                .frame(width: w - 3, height: max(22, y(item.end) - y(item.start) - 2))
-                                .offset(x: 36 + w * CGFloat(item.lane), y: y(item.start))
+                                .frame(width: w - 3, height: max(24, y(item.end) - y(item.start) - 2))
+                                .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
                         if sameDay(day, Date()) {
-                            Rectangle().fill(.red).frame(height: 1.5).offset(x: 30, y: y(minutesOf(Date())))
+                            let ny = y(minutesOf(Date()))
+                            Rectangle().fill(Theme.due).frame(width: geo.size.width - 46, height: 1.5).offset(x: 46, y: ny)
+                            Circle().fill(Theme.due).frame(width: 7, height: 7).offset(x: 43, y: ny - 3)
+                            Text(fmtTime(Date()).replacingOccurrences(of: " ", with: "")).font(.mono(9, .semibold)).foregroundStyle(Theme.due)
+                                .padding(.horizontal, 3).background(Theme.bg).offset(x: 0, y: ny - 6)
                         }
                     }
                 }
@@ -161,12 +226,13 @@ struct DayCalendar: View {
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     store.createAt = at(day, m / 15 * 15)
                 }
-                .padding(.top, 8).padding(.trailing, 8)
+                .padding(.top, 12).padding(.trailing, 10)
             }
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
         }
     }
 
+    private func hourLabel(_ h: Int) -> String { h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM" }
     private func y(_ m: Int) -> CGFloat { CGFloat(m - firstHour * 60) / 60 * hourH }
     private func y(_ d: Date) -> CGFloat { y(minutesOf(d)) }
 
@@ -192,32 +258,40 @@ struct DayCalendar: View {
     }
 }
 
-/// A block or an event on the calendar. Long-press a block for its actions.
+/// A block or an event, drawn as on the laptop: classes tinted in their space colour, routines
+/// with a dashed outline, time blocks as cards with a green left edge. Long-press a block for
+/// its actions.
 struct ItemView: View {
     @Environment(Store.self) private var store
     let item: DayCalendar.Item
 
     var body: some View {
         if let e = item.event {
+            let color = store.space(e.spaceId)?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
-                Text(e.title).font(.caption.weight(.semibold))
-                Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.caption2).foregroundStyle(.secondary)
+                Text(e.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.mono(10.5)).opacity(0.85).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(4)
-            .background((store.space(e.spaceId)?.color ?? .gray).opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+            .foregroundStyle(e.isClass ? color : Theme.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, 4)
+            .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         } else if let b = item.block, let t = store.task(b.taskId) {
+            let live = store.timerTask == t.id && store.timerPhase != .idle
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    if b.done { Image(systemName: "checkmark").font(.caption2) }
-                    Text(t.title).font(.caption.weight(.semibold)).strikethrough(b.done)
+                HStack(spacing: 6) {
+                    if b.done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accentInk) } else { Dot(color: store.color(of: t), size: 7) }
+                    Text(t.title).font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
                 }
-                Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.caption2).foregroundStyle(.secondary)
+                Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(4)
-            .background(.background, in: RoundedRectangle(cornerRadius: 5))
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(store.timerTask == t.id ? Color.green : Color.primary.opacity(0.35), lineWidth: store.timerTask == t.id ? 2 : 1))
-            .overlay(alignment: .leading) { Rectangle().fill(store.color(of: t)).frame(width: 3) }
-            .opacity(b.done ? 0.5 : 1)
+            .foregroundStyle(Theme.ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(Theme.accent).frame(width: 3) }
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : Theme.accent.opacity(0.4), lineWidth: live ? 2 : 1))
+            .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
+            .opacity(b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             .contextMenu {
                 Button { store.start(t.id) } label: { Label("Start timer", systemImage: "play.fill") }
@@ -230,11 +304,12 @@ struct ItemView: View {
                 Button { store.openTask = t.id } label: { Label("Open task", systemImage: "arrow.up.right") }
                 Button(role: .destructive) { store.removeBlock(b.id) } label: { Label("Remove block", systemImage: "trash") }
             } preview: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(t.title).font(.headline)
-                    Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.subheadline)
-                    Text(store.meta(t)).font(.caption).foregroundStyle(.secondary)
-                }.padding().frame(width: 260, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 7) { Dot(color: store.color(of: t)); Text(t.title).font(.headline) }
+                    Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(13)).foregroundStyle(Theme.muted)
+                    Text(store.meta(t)).font(.caption).foregroundStyle(Theme.muted)
+                }
+                .padding(16).frame(width: 280, alignment: .leading).background(Theme.card)
             }
         }
     }
@@ -246,31 +321,41 @@ struct WeekCalendar: View {
     let start: Date
     var body: some View {
         ScrollView {
-            HStack(alignment: .top, spacing: 2) {
+            HStack(alignment: .top, spacing: 3) {
                 ForEach(0..<7, id: \.self) { i in
                     let d = addDays(start, i)
-                    VStack(spacing: 3) {
+                    let today = sameDay(d, Date())
+                    VStack(spacing: 4) {
                         Button { store.day = d; store.weekView = false } label: {
-                            VStack { Text(fmtWeekday(d)).font(.caption2); Text("\(cal.component(.day, from: d))").font(.headline) }
-                                .foregroundStyle(sameDay(d, Date()) ? Color.red : Color.primary)
+                            VStack(spacing: 1) {
+                                Text(fmtWeekday(d).uppercased()).font(.mono(9, .semibold)).kerning(0.6).foregroundStyle(today ? Theme.accentInk : Theme.faint)
+                                Text("\(cal.component(.day, from: d))").font(.system(size: 19, weight: .bold)).foregroundStyle(today ? Theme.accentInk : Theme.ink)
+                            }
                         }
-                        ForEach(store.events(on: d).sorted { $0.start < $1.start }) { e in mini(e.title, e.start, (store.space(e.spaceId)?.color ?? .gray).opacity(0.2)) }
+                        .buttonStyle(.plain).padding(.bottom, 2)
+                        ForEach(store.events(on: d).sorted { $0.start < $1.start }) { e in
+                            mini(e.title, e.start, e.isClass ? (store.space(e.spaceId)?.color ?? Theme.gray).opacity(0.14) : Theme.surface, edge: nil)
+                        }
                         ForEach(store.blocks(on: d).sorted { $0.start < $1.start }) { b in
-                            mini(store.task(b.taskId)?.title ?? "", b.start, Color.primary.opacity(0.08)).opacity(b.done ? 0.5 : 1)
+                            mini(store.task(b.taskId)?.title ?? "", b.start, Theme.card, edge: Theme.accent).opacity(b.done ? 0.5 : 1)
                                 .onTapGesture { store.openTask = b.taskId }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 6).padding(.top, 8)
         }
+        .background(Theme.bg)
     }
-    private func mini(_ title: String, _ at: Date, _ bg: Color) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(fmtTime(at)).font(.system(size: 9)).foregroundStyle(.secondary)
-            Text(title).font(.system(size: 10, weight: .medium)).lineLimit(2)
+    private func mini(_ title: String, _ at: Date, _ bg: Color, edge: Color?) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(fmtTime(at).replacingOccurrences(of: ":00", with: "")).font(.mono(8.5)).foregroundStyle(Theme.muted)
+            Text(title).font(.system(size: 10.5, weight: .medium)).lineLimit(2).foregroundStyle(Theme.ink)
         }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(3).background(bg, in: RoundedRectangle(cornerRadius: 4))
+        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3).padding(.leading, edge == nil ? 4 : 6).padding(.trailing, 3)
+        .background(bg, in: RoundedRectangle(cornerRadius: 5))
+        .overlay(alignment: .leading) { if let e = edge { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(e).frame(width: 2.5) } }
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(edge == nil ? Color.clear : Theme.accent.opacity(0.35)))
     }
 }
