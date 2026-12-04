@@ -582,3 +582,15 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .manual > ol:first-of-type { columns: 2; column-gap: 24px; }
 @media (max-width: 760px) { .manual > ol:first-of-type { columns: 1; } .manual table { display: block; overflow-x: auto; } }
 .manual > ol:first-of-type li { margin: 0 0 6px; break-inside: avoid; }
+
+/* calendar zoom */
+.zoom { display: inline-flex; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-pill); padding: 2px; box-shadow: var(--shadow-card); }
+.zoom button { border: none; background: none; color: var(--muted); border-radius: var(--radius-pill); padding: 4px 9px; font-weight: 700; font-size: var(--text-sm); display: inline-flex; align-items: center; }
+.zoom button:hover:not(:disabled) { color: var(--ink); background: var(--surface); }
+.zoom button[aria-pressed="true"] { color: var(--accent-ink); }
+.zoom button:disabled { opacity: .35; cursor: default; }
+.cal { position: relative; }
+.zoom-float { position: sticky; top: 10px; float: right; margin: 10px 12px -46px 0; z-index: 6; }
+.week-corner { display: flex; align-items: flex-start; justify-content: center; padding: 8px 2px; }
+.zoom-mini { flex-direction: column; box-shadow: none; padding: 1px; }
+.zoom-mini button { padding: 2px 4px; font-size: 10.5px; }

@@ -167,6 +167,8 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Resize a block** by dragging its bottom edge.
 - **Click a block** to open its task.
 
+**Zooming.** The Day, Week and Routine views fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
+
 **Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
 
 **Week view**
@@ -298,6 +300,8 @@ On a laptop, when you're not typing in a box:
 | `w` | Switch between Day and Week |
 | `r` | Open the Routine view |
 | `?` | Open this manual |
+| `+` / `-` | Zoom the calendar in or out |
+| `0` | Fit the calendar to the screen |
 | `space` | Pause or resume the timer |
 | `Esc` | Close the open task, popup or panel |
 

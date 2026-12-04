@@ -6,6 +6,7 @@ import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinu
 import { sc } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, useUI } from './state';
+import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
 export interface Frame {
   startMin: number;
@@ -16,6 +17,11 @@ export const y = (f: Frame, min: number) => ((min - f.startMin) / 60) * f.hourH;
 
 /** The day's hours from settings, widened to the hour to fit anything scheduled outside them. */
 export function useFrame(hourH: number, span?: { min: number; max: number } | null): Frame {
+  return { ...useRange(span), hourH };
+}
+
+/** The day's hours from settings, widened to fit anything scheduled outside them. */
+export function useRange(span?: { min: number; max: number } | null): { startMin: number; endMin: number } {
   const s = useSettings();
   let a = toMinutes(s.dayStart);
   let b = Math.max(a + 60, toMinutes(s.dayEnd));
@@ -23,7 +29,7 @@ export function useFrame(hourH: number, span?: { min: number; max: number } | nu
     a = Math.min(a, Math.floor(span.min / 60) * 60);
     b = Math.max(b, Math.min(24 * 60, Math.ceil(span.max / 60) * 60));
   }
-  return { startMin: a, endMin: b, hourH };
+  return { startMin: a, endMin: b };
 }
 
 export function HourLabels({ frame }: { frame: Frame }) {
@@ -216,7 +222,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const width = `calc((100% - ${inset * 2}px) / ${lanes} - 2px)`;
         const left = `calc(${inset}px + (100% - ${inset * 2}px) * ${lane / lanes})`;
         const base = { ...posStyle(s, e), left, width };
-        const showTime = !compact && e - s >= 45;
+        // Show the time on its own line whenever the item is tall enough (zooming in reveals it).
+        const showTime = ((e - s) / 60) * frame.hourH >= (compact ? 40 : 36);
         if (item.kind === 'event') {
           const ev: CalEvent = item.occ.event;
           const space = spaceOf(ev.spaceId);
@@ -277,8 +284,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
 export function DayView() {
   const { date } = useUI();
   const data = useDayData(date, date);
-  const frame = useFrame(40, spanOf(data, [date]));
   const scroller = useRef<HTMLDivElement>(null);
+  const range = useRange(spanOf(data, [date]));
+  const PAD = 14 + 30; // .cal-inner top and bottom padding
+  const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, PAD);
+  const frame: Frame = { ...range, hourH };
+  useWheelZoom(scroller, hourH, '.col');
   const hasAnything = data.occ.length || data.blocks.some((b) => b.start.startsWith(date) && data.taskMap.has(b.taskId));
   useEffect(() => {
     // Scroll so the current hour is in view.
@@ -290,6 +301,7 @@ export function DayView() {
   }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal" ref={scroller} aria-label="Day calendar">
+      <ZoomControl current={hourH} className="zoom-float" />
       {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
       <div className="cal-inner">
         <HourLabels frame={frame} />

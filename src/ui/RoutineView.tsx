@@ -9,6 +9,7 @@ import { sc } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
 import { CalendarRange, ChevronLeft, Plus, Trash2, ic } from './icons';
 import { setUI, useUI } from './state';
+import { ZoomControl, useZoom } from './zoom';
 
 /** Weekly and daily events that are still running, placed on their weekdays. */
 function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day: Weekday; start: number; end: number }[] {
@@ -32,6 +33,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
   const events = useStore((s) => s.all('events'));
   const today = ymd(now());
   const sel = overrides.find((o) => o.id === routineSel);
+  const zoom = useZoom();
 
   const placed = sel
     ? expandEvents(events, sel.from, daysBetween(sel.from, sel.to) > 6 ? addDays(sel.from, 6) : sel.to)
@@ -90,6 +92,8 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
           </button>
         ))}
         <button className="chip" onClick={addOverride}><Plus {...ic} size={14} /> Hours for specific dates</button>
+        <span style={{ flex: 1 }} />
+        <ZoomControl current={zoom ?? 36} />
       </div>
       {sel && (
         <div className="subcard row">
@@ -104,7 +108,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
         key={sel?.id ?? 'weekly'}
         ranges={sel ? sel.ranges : template}
         onCommit={(r) => (sel ? store.write('overrides', sel.id, { ranges: r }) : saveFocus(r))}
-        cellH={18}
+        cellH={zoom === null ? 18 : Math.max(10, Math.round(zoom / 2))}
         overlays={overlays}
         enabled={enabled}
         dayLabel={dayLabel}

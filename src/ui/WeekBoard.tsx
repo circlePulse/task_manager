@@ -1,6 +1,8 @@
 import { focusOnDate, now, trackedMs, updateTask, useSettings, useStore } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
-import { DayColumn, HourLabels, spanOf, useDayData, useFrame } from './Calendar';
+import { useRef } from 'react';
+import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from './Calendar';
+import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { setUI, useUI } from './state';
@@ -12,7 +14,14 @@ export function WeekBoard() {
   const start = startOfWeek(date, settings.weekStart);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const data = useDayData(days[0], days[6]);
-  const frame = useFrame(36, spanOf(data, days));
+  const scroller = useRef<HTMLDivElement>(null);
+  const range = useRange(spanOf(data, days));
+  // Fit the hours between the sticky day headers and the totals row.
+  const headH = scroller.current?.querySelector<HTMLElement>('.week-head')?.offsetHeight ?? 70;
+  const footH = scroller.current?.querySelector<HTMLElement>('.week-foot')?.offsetHeight ?? 46;
+  const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, headH + footH + 10 + 4, 24);
+  const frame: Frame = { ...range, hourH };
+  useWheelZoom(scroller, hourH, '.week-col .col');
   const focusMins = useStore((st) => days.map((d) => focusOnDate(d, st).reduce((a, r) => a + toMinutes(r.end) - toMinutes(r.start), 0)));
   const tasks = useStore((s) => s.all('tasks'));
   const spaces = useStore((s) => s.all('spaces'));
@@ -30,9 +39,9 @@ export function WeekBoard() {
 
   return (
     <section className="week-board" aria-label="Week board">
-      <div className="week-scroll">
+      <div className="week-scroll" ref={scroller}>
         <div className="week-grid">
-          <div className="week-head" style={{ borderLeft: 'none' }} />
+          <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
             return (

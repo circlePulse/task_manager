@@ -18,6 +18,7 @@ import { TaskPage } from './TaskPage';
 import { TaskRail } from './TaskRail';
 import { TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
+import { setZoom } from './zoom';
 import { WeekBoard } from './WeekBoard';
 import { RoutineView } from './RoutineView';
 import { EventPopover } from './EventPopover';
@@ -50,6 +51,10 @@ function useShortcuts() {
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
       else if (e.key === 'r') setUI({ view: 'routine', openTask: undefined });
       else if (e.key === '?') setUI({ settings: 'help' });
+      else if (e.key === '=' || e.key === '+' || e.key === '-') {
+        const el = document.querySelector<HTMLElement>('.zoom button[aria-label="Zoom ' + (e.key === '-' ? 'out' : 'in') + '"]');
+        el?.click();
+      } else if (e.key === '0') setZoom(null);
       else if (e.key === ' ' && !el.closest('button')) {
         const t = getTimer();
         if (t.mode === 'idle') return;
