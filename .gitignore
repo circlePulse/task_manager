@@ -5,4 +5,4 @@ dev-dist
 .env.local
 *.log
 *.tsbuildinfo
-e2e-task.png
+e2e-*.png
