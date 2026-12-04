@@ -10,6 +10,7 @@ import { nextDate } from '../lib/recur';
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
 import { backlinkIndex } from '../lib/refs';
+import { activeCourses } from './terms';
 import type { Parsed } from '../lib/parse';
 
 export const store = new Store('planner');
@@ -84,7 +85,8 @@ export const useSpaces = () =>
 export const useAllSpaces = () => useStore((s) => [...s.all('spaces')].sort((a, b) => a.order - b.order));
 export const useCourses = () => useStore((s) => s.all('courses'));
 /** Classes in use now (not moved to Past classes). */
-export const useActiveCourses = () => useStore((s) => s.all('courses').filter((c) => !c.archived));
+/** Classes for quick add and pickers: not finished, this term's first (see activeCourses). */
+export const useActiveCourses = () => useStore((s) => activeCourses(s.all('courses'), ymd(now())));
 export const useTasks = () => useStore((s) => s.all('tasks'));
 
 export function spaceById(id?: string): Space | undefined {

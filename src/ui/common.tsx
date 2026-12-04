@@ -73,6 +73,15 @@ export function Logo() {
 /** Open dialogs, newest last: only the top one keeps Tab inside itself. */
 const dialogStack: HTMLElement[] = [];
 
+/** Esc closes a window, wherever focus is (an inner dialog stops Esc from reaching it). */
+export function useEscape(close: () => void) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [close]);
+}
+
 export function useDialogFocus<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {

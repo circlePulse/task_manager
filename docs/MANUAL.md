@@ -64,7 +64,7 @@ The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterd
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
 1. **Spaces**: separate areas of your life, such as UCI, the Institute and Personal.
-2. **Classes**: each with a short alias for quick add and its meeting times.
+2. **Classes**: each with a short alias for quick add and its meeting times, in its term if the space has terms.
 3. **Focus hours**: the times of the week you protect for deep work.
 
 You can change all of this later in **Settings**.
@@ -353,8 +353,8 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 
 | Section | What you can do |
 | --- | --- |
-| **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips. |
-| **Classes** | Add classes with an alias, space and term dates; add meeting times (days, start, end, location). Changing a term updates its meetings. **Import from a calendar file…** reads a .ics schedule (from your university portal or a calendar app): a lecture, lab and discussion of one course become one class with all its meeting times. **Start a new term…** sets the new term's dates on the classes you tick as continuing (their meetings move too) and moves the rest to **Past classes**: they stop meeting, drop out of quick add and the class picker, and their tasks keep them. **Bring back** restores one. |
+| **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips, and **Terms**: how its classes are grouped in time (No terms, Quarters, Semesters, or Custom with a length in weeks). |
+| **Classes** | Terms and their classes; see **Classes and terms** below. |
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
 | **Focus hours** | The weekly focus grid, and a link to the routine view for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
@@ -363,6 +363,23 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 
+
+**Classes and terms**
+
+A space's **Terms** setting (in Spaces) decides how its classes are grouped: UCI by quarters, the Institute by semesters, Personal with no terms (its classes are just labels for tasks, with meeting times if you like). Settings → Classes shows, from top to bottom:
+
+- **The timeline**: the year for every space, with each term as a bar and a red line for today. Click a bar to open that term below.
+- **A tab per space**, then that space's **terms as cards** (the most recent finished one, the current one, and any coming ones; **earlier** shows older ones).
+- **The chosen term's classes.** Each shows its alias and meeting times; the pencil opens it to change its name, alias, terms and meeting times. A class meets only during its terms, so its meetings start and end with them.
+- **Import .ics…** reads a calendar file into the chosen term; **Add to …** adds a class by hand. The pencil next to a term's name renames it, changes its dates (its classes' meetings follow) or deletes it.
+
+**Planning the next term.** The dashed card at the end (for example **+ Spring 2027**) suggests the next term: its name follows yours (Winter 2027 → Spring 2027, Year 2 · Semester 2 → Year 3 · Semester 1), and its dates copy the last term's length and break, or the same term last year, so summer is kept. Correct them, then tick the classes that carry over: **as a new class** copies it with its meeting times (rename or change the copy freely), or **same class, year-long** keeps one class across both terms (it's marked **Year-long**, and skips the break between them). You can plan a term while the current one is still running.
+
+**Year-long classes.** Open a class and tick more than one term.
+
+**Which class quick add means.** When two terms have a class with the same alias, quick add picks the one in the current term (then the next). Classes whose terms are all over drop out of quick add and the class picker; their tasks keep them.
+
+**From the calendar.** **Edit** on a class meeting opens that class here, with the meeting marked for a moment.
 ---
 
 ## Keyboard shortcuts

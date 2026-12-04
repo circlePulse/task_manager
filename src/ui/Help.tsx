@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Manual, manualSections, slug } from './Manual';
-import { useDialogFocus } from './common';
+import { useDialogFocus, useEscape } from './common';
 import { X, ic } from './icons';
 import { setUI, useUI } from './state';
 
@@ -14,7 +14,8 @@ function HelpBody() {
   const dialog = useDialogFocus<HTMLDivElement>();
   const content = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(manualSections[0]);
-  const close = () => setUI({ help: false });
+  const close = useCallback(() => setUI({ help: false }), []);
+  useEscape(close);
   // Highlight the section being read.
   useEffect(() => {
     const el = content.current;
@@ -35,7 +36,7 @@ function HelpBody() {
     content.current?.querySelector(`[id="${slug(s)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   return (
-    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} >
       <div ref={dialog} className="modal help-modal" role="dialog" aria-modal="true" aria-label="Help">
         <nav aria-label="Manual sections">
           <span className="modal-title">Help</span>

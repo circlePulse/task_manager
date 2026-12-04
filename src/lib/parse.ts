@@ -152,7 +152,9 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
   let blockMinutes: number | undefined;
   let firstQuoted = false;
 
-  const aliases = new Map(ctx.courses.map((c) => [c.alias.toLowerCase(), c]));
+  // The first class with an alias wins (callers list the current term's classes first).
+  const aliases = new Map<string, ParseCtx['courses'][number]>();
+  for (const c of ctx.courses) if (!aliases.has(c.alias.toLowerCase())) aliases.set(c.alias.toLowerCase(), c);
 
   for (let i = 0; i < tokens.length; ) {
     const raw = tokens[i];

@@ -37,6 +37,7 @@ export function expandEvents(events: CalEvent[], from: string, to: string): Occu
     const push = (startLocal: string) => {
       const date = startLocal.slice(0, 10);
       if (ev.exdates?.includes(date)) return;
+      if (ev.within && !ev.within.some((r) => date >= r.from && date <= r.to)) return;
       const endMin = minutesOf(startLocal) + durMin;
       const end = `${date}T${pad(Math.floor(Math.min(endMin, 1439) / 60))}:${pad(Math.min(endMin, 1439) % 60)}`;
       out.push({ event: ev, date, start: startLocal, end });

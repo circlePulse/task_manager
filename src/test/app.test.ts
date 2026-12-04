@@ -66,3 +66,28 @@ describe('moving the do day', () => {
     expect(store.get('blocks', 'on')?.start).toBe('2027-01-16T19:30');
   });
 });
+
+describe('terms', () => {
+  it('plans a term: a copied class is separate, a continued one spans both and skips the break', async () => {
+    const { createTerm, syncCourseMeetings, activeCourses } = await import('../data/terms');
+    const { expandEvents } = await import('../lib/recur');
+    store.write('terms', 's1', { spaceId: 'sem', name: 'Year 2 · Semester 1', start: '2026-08-31', end: '2027-01-22' });
+    store.write('courses', 'nahw', { spaceId: 'sem', name: 'Nahw', alias: 'nahw', termIds: ['s1'] });
+    store.write('courses', 'riyad', { spaceId: 'sem', name: 'Riyad', alias: 'ri', termIds: ['s1'] });
+    for (const c of ['nahw', 'riyad']) store.write('events', `${c}-m`, { spaceId: 'sem', courseId: c, kind: 'class', title: c, start: '2026-08-31T08:00', end: '2026-08-31T10:00', rrule: 'FREQ=WEEKLY;BYDAY=MO' });
+    syncCourseMeetings('nahw'); syncCourseMeetings('riyad');
+    const s2 = createTerm('sem', 'Year 2 · Semester 2', '2027-02-01', '2027-06-18', [{ courseId: 'nahw', mode: 'copy' }, { courseId: 'riyad', mode: 'continue' }]);
+    const copies = store.all('courses').filter((c) => c.alias === 'nahw');
+    expect(copies.map((c) => c.termIds)).toEqual(expect.arrayContaining([['s1'], [s2]]));
+    const copy = copies.find((c) => c.termIds?.includes(s2))!;
+    store.write('courses', copy.id, { name: 'Sarf' });
+    expect(store.get('courses', 'nahw')?.name).toBe('Nahw');
+    expect(store.get('courses', 'riyad')?.termIds).toEqual(['s1', s2]);
+    const riyad = store.all('events').filter((e) => e.courseId === 'riyad');
+    expect(expandEvents(riyad, '2027-01-18', '2027-02-08').map((o) => o.date)).toEqual(['2027-01-18', '2027-02-01', '2027-02-08']);
+    const nahw = store.all('events').filter((e) => e.courseId === 'nahw');
+    expect(expandEvents(nahw, '2027-01-18', '2027-02-08').map((o) => o.date)).toEqual(['2027-01-18']);
+    // Quick add: in semester 2, "nahw" means the copy.
+    expect(activeCourses(store.all('courses'), '2027-02-10').find((c) => c.alias === 'nahw')?.id).toBe(copy.id);
+  });
+});

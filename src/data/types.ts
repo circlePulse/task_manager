@@ -16,6 +16,18 @@ export interface Space extends Meta {
   color: string;
   order: number;
   archived?: boolean;
+  /** How this space's classes are grouped in time. Missing: no terms (classes are just labels). */
+  termSystem?: 'quarter' | 'semester' | 'custom';
+  /** Custom term length, for suggesting the next term. */
+  termWeeks?: number;
+}
+
+/** A quarter, semester or other stretch of classes in one space. */
+export interface Term extends Meta {
+  spaceId: ID;
+  name: string;
+  start: string; // YYYY-MM-DD
+  end: string; // YYYY-MM-DD, inclusive
 }
 
 export interface Course extends Meta {
@@ -26,6 +38,8 @@ export interface Course extends Meta {
   termEnd?: string;
   /** A past class: hidden from quick add and the class picker; its tasks keep it. */
   archived?: boolean;
+  /** The terms it runs in (more than one: a year-long class). Its meetings happen only inside them. */
+  termIds?: ID[];
 }
 
 export type EventKind = 'class' | 'recurring' | 'custom';
@@ -40,6 +54,8 @@ export interface CalEvent extends Meta {
   end: string;
   rrule?: string; // e.g. FREQ=WEEKLY;BYDAY=FR
   exdates?: string[]; // YYYY-MM-DD
+  /** Only meets on dates inside these ranges (a class's terms). Missing: no limit. */
+  within?: { from: string; to: string }[];
 }
 
 export interface Task extends Meta {
@@ -135,10 +151,11 @@ export interface Tables {
   settings: Settings;
   timer: TimerState;
   attachments: Attachment;
+  terms: Term;
 }
 export type Kind = keyof Tables;
 export const KINDS: Kind[] = [
-  'spaces', 'courses', 'events', 'tasks', 'blocks', 'entries', 'focus', 'overrides', 'settings', 'timer', 'attachments',
+  'spaces', 'courses', 'events', 'tasks', 'blocks', 'entries', 'focus', 'overrides', 'settings', 'timer', 'attachments', 'terms',
 ];
 
 /** IDs of singleton records. */

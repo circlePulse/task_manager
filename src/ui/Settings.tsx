@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
-import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useOverrides, useSettings, useStore } from '../data/app';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import { disablePush, enablePush, notifyPrefs, permission, pushOnHere, pushSupported, show } from '../data/notify';
 import type { NotifyPrefs } from '../lib/reminders';
-import type { CalEvent, Course, Space } from '../data/types';
-import { WEEKDAY_SHORT, addDays, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
+import type { CalEvent, Space } from '../data/types';
+import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
-import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
-import { sc, shortSpace, useDialogFocus } from './common';
+import { sc, shortSpace, useDialogFocus, useEscape } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
 import { applyBackup, downloadBackup, readBackup } from '../data/backup';
@@ -17,22 +16,24 @@ import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
 import { askConfirm } from './dialog';
+import { ClassesSection } from './ClassesSettings';
+export { ClassesSection };
 
 
 // ---------- spaces ----------
 
 export const SUGGESTED_SPACES = [
-  { name: 'UCI', color: '#2f6fd6' },
-  { name: 'Institute of Knowledge, Year 2', color: '#13897c' },
+  { name: 'UCI', color: '#2f6fd6', termSystem: 'quarter' as const },
+  { name: 'Institute of Knowledge, Year 2', color: '#13897c', termSystem: 'semester' as const },
   { name: 'Personal', color: '#6b7470' },
 ];
 
 export function SpacesSection() {
   const spaces = useAllSpaces();
   const [name, setName] = useState('');
-  const add = (n: string, color?: string) => {
+  const add = (n: string, color?: string, termSystem?: Space['termSystem']) => {
     if (!n.trim()) return;
-    store.write('spaces', newId(), { name: n.trim(), color: color ?? PALETTE[spaces.length % PALETTE.length].light, order: spaces.length });
+    store.write('spaces', newId(), { name: n.trim(), color: color ?? PALETTE[spaces.length % PALETTE.length].light, order: spaces.length, termSystem });
   };
   const move = (s: Space, dir: -1 | 1) => {
     const i = spaces.findIndex((x) => x.id === s.id);
@@ -45,13 +46,23 @@ export function SpacesSection() {
   return (
     <>
       <h2>Spaces</h2>
-      <p className="lead">Keep school, seminary and personal work apart. The filter hides other spaces' tasks and dims their calendar items. The short name is what the filter chips show.</p>
+      <p className="lead">Keep school, seminary and personal work apart. The filter hides other spaces' tasks and dims their calendar items. The short name is what the filter chips show. <b>Terms</b> sets how a space's classes are grouped in time (quarters, semesters, or none), which Classes uses to suggest the next term.</p>
       {spaces.map((s, i) => (
         <div key={s.id} className="list-row" style={sc(s.color)}>
           <i className="dot" />
           <input className="input grow" value={s.name} aria-label="Space name" dir="auto" onChange={(e) => store.write('spaces', s.id, { name: e.target.value })} />
           <input className="input" style={{ width: 110 }} value={s.short ?? ''} placeholder={shortSpace({ name: s.name })} aria-label="Short name for filter chips" title="Short name for filter chips" dir="auto"
             onChange={(e) => store.write('spaces', s.id, { short: e.target.value || undefined })} />
+          <select className="input" style={{ width: 'auto' }} value={s.termSystem ?? ''} aria-label="Terms" title="How its classes are grouped in time"
+            onChange={(e) => store.write('spaces', s.id, { termSystem: (e.target.value || undefined) as Space['termSystem'] })}>
+            <option value="">No terms</option><option value="quarter">Quarters</option><option value="semester">Semesters</option><option value="custom">Custom terms</option>
+          </select>
+          {s.termSystem === 'custom' && (
+            <label className="row muted" title="Length of a term, for suggesting the next one">
+              <input className="input" type="number" min={1} max={52} style={{ width: 64 }} value={s.termWeeks ?? 8} aria-label="Weeks per term"
+                onChange={(e) => { const n = parseInt(e.target.value, 10); if (n > 0 && n <= 52) store.write('spaces', s.id, { termWeeks: n }); }} /> weeks
+            </label>
+          )}
           <div className="swatches" role="group" aria-label="Colour">
             {PALETTE.map((c) => <button key={c.light} className="swatch" style={sc(c.light)} aria-pressed={s.color === c.light} aria-label={c.name} title={c.name} onClick={() => store.write('spaces', s.id, { color: c.light })} />)}
           </div>
@@ -67,7 +78,7 @@ export function SpacesSection() {
       {missing.length > 0 && (
         <div className="row" style={{ marginTop: 8 }}>
           <span className="muted">Quick add:</span>
-          {missing.map((m) => <button key={m.name} className="chip" style={sc(m.color)} onClick={() => add(m.name, m.color)}><i className="dot" />{m.name}</button>)}
+          {missing.map((m) => <button key={m.name} className="chip" style={sc(m.color)} onClick={() => add(m.name, m.color, 'termSystem' in m ? m.termSystem : undefined)}><i className="dot" />{m.name}</button>)}
         </div>
       )}
     </>
@@ -90,7 +101,7 @@ function DayPick({ days, onChange }: { days: number[]; onChange: (d: number[]) =
 }
 
 /** Write an event's schedule from its parts. */
-function saveSchedule(ev: CalEvent, p: { date?: string; start?: string; end?: string; days?: number[]; until?: string | null }) {
+export function saveSchedule(ev: CalEvent, p: { date?: string; start?: string; end?: string; days?: number[]; until?: string | null }) {
   const date = p.date ?? ev.start.slice(0, 10);
   const start = p.start ?? ev.start.slice(11, 16);
   let end = p.end ?? ev.end.slice(11, 16);
@@ -103,13 +114,15 @@ function saveSchedule(ev: CalEvent, p: { date?: string; start?: string; end?: st
   });
 }
 
-function EventRow({ ev, showTitle, highlight, skipDate }: { ev: CalEvent; showTitle: boolean; highlight?: boolean; skipDate?: string }) {
+/** An event's schedule. `termBound`: a class meeting whose dates come from its terms, so no date fields. */
+export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev: CalEvent; showTitle: boolean; highlight?: boolean; skipDate?: string; termBound?: boolean }) {
   const spaces = useAllSpaces();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (highlight) ref.current?.scrollIntoView({ block: 'center' }); }, [highlight]);
   const days = ruleWeekdays(ev.rrule);
   return (
-    <div ref={ref} className="subcard" style={highlight ? { boxShadow: '0 0 0 2px var(--accent)' } : undefined}>
+    <div ref={ref} className={`subcard${highlight ? ' from-cal' : ''}`}>
+      {highlight && <span className="from-cal-label">From the calendar</span>}
       {showTitle && (
         <div className="row" style={{ marginBottom: 8 }}>
           <input className="input" style={{ flex: 1, minWidth: 140 }} value={ev.title} dir="auto" aria-label="Title" onChange={(e) => store.write('events', ev.id, { title: e.target.value })} />
@@ -130,8 +143,8 @@ function EventRow({ ev, showTitle, highlight, skipDate }: { ev: CalEvent; showTi
         <input className="input" style={{ width: 120 }} placeholder="Location" value={ev.location ?? ''} onChange={(e) => store.write('events', ev.id, { location: e.target.value || undefined })} />
       </div>
       <div className="row" style={{ marginTop: 8 }}>
-        <label className="row muted">{days.length ? 'Starts' : 'Date'} <input className="input" type="date" style={{ width: 'auto' }} value={ev.start.slice(0, 10)} onChange={(e) => e.target.value && saveSchedule(ev, { date: e.target.value })} /></label>
-        {days.length > 0 && (
+        {!termBound && <label className="row muted">{days.length ? 'Starts' : 'Date'} <input className="input" type="date" style={{ width: 'auto' }} value={ev.start.slice(0, 10)} onChange={(e) => e.target.value && saveSchedule(ev, { date: e.target.value })} /></label>}
+        {days.length > 0 && !termBound && (
           <label className="row muted">Until <input className="input" type="date" style={{ width: 'auto' }} value={ruleUntil(ev.rrule) ?? ''} onChange={(e) => saveSchedule(ev, { until: e.target.value || null })} /></label>
         )}
         <span style={{ flex: 1 }} />
@@ -149,261 +162,6 @@ function EventRow({ ev, showTitle, highlight, skipDate }: { ev: CalEvent; showTi
         </div>
       )}
     </div>
-  );
-}
-
-// ---------- classes ----------
-
-function CourseCard({ c, focusEvent, skipDate }: { c: Course; focusEvent?: string; skipDate?: string }) {
-  const spaces = useAllSpaces();
-  const meetings = useStore((s) => s.all('events')).filter((e) => e.courseId === c.id);
-  const space = spaces.find((s) => s.id === c.spaceId);
-  const addMeeting = () => {
-    const date = c.termStart ?? ymd(now());
-    store.write('events', newId(), {
-      spaceId: c.spaceId, courseId: c.id, kind: 'class', title: c.name,
-      start: `${date}T10:00`, end: `${date}T10:50`, rrule: weeklyRule([1, 3, 5], c.termEnd),
-    });
-  };
-  const setTerm = (patch: Partial<Course>) => {
-    store.write('courses', c.id, patch);
-    // Keep meetings inside the term.
-    for (const m of meetings) {
-      if (patch.termStart) saveSchedule(m, { date: patch.termStart });
-      if ('termEnd' in patch) saveSchedule(store.get('events', m.id)!, { until: patch.termEnd ?? null });
-    }
-  };
-  return (
-    <div className="list-row" style={{ display: 'block' }}>
-      <div className="row" style={sc(space?.color)}>
-        <i className="dot" />
-        <input className="input" style={{ flex: 2, minWidth: 140 }} value={c.name} dir="auto" aria-label="Class name"
-          onChange={(e) => { store.write('courses', c.id, { name: e.target.value }); meetings.forEach((m) => store.write('events', m.id, { title: e.target.value })); }} />
-        <input className="input" style={{ width: 110 }} value={c.alias} aria-label="Quick-add alias" placeholder="alias"
-          onChange={(e) => store.write('courses', c.id, { alias: e.target.value.replace(/\s+/g, '').toLowerCase() })} />
-        <select className="input" style={{ width: 'auto' }} value={c.spaceId} aria-label="Space"
-          onChange={(e) => { store.write('courses', c.id, { spaceId: e.target.value }); meetings.forEach((m) => store.write('events', m.id, { spaceId: e.target.value })); }}>
-          {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        <button className="btn small danger" onClick={async () => {
-          const linked = store.all('tasks').filter((t) => t.courseId === c.id);
-          if (!await askConfirm({ title: `Delete ${c.name}?`, body: `Its meeting times are deleted too.${linked.length ? ` Its ${linked.length} task${linked.length > 1 ? 's' : ''} will stay, without a class.` : ''} To keep it for the record, use Start a new term instead.`, ok: 'Delete', danger: true })) return;
-          store.remove('courses', c.id);
-          meetings.forEach((m) => store.remove('events', m.id));
-          linked.forEach((t) => store.write('tasks', t.id, { courseId: undefined }));
-        }}>Delete</button>
-      </div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <label className="row muted">Term <input className="input" type="date" style={{ width: 'auto' }} value={c.termStart ?? ''} onChange={(e) => setTerm({ termStart: e.target.value || undefined })} /></label>
-        <label className="row muted">to <input className="input" type="date" style={{ width: 'auto' }} value={c.termEnd ?? ''} onChange={(e) => setTerm({ termEnd: e.target.value || undefined })} /></label>
-      </div>
-      {meetings.map((m) => <EventRow key={m.id} ev={m} showTitle={false} highlight={m.id === focusEvent} skipDate={m.id === focusEvent ? skipDate : undefined} />)}
-      <button className="btn small" onClick={addMeeting}>+ Meeting time</button>
-    </div>
-  );
-}
-
-const MEETING_WORDS = ['lecture', 'lec', 'lab', 'laboratory', 'discussion', 'dis', 'seminar', 'section', 'tutorial', 'class'];
-/** The class's name without meeting-type words: "MATH 2B Discussion" → "MATH 2B". */
-function classNameFor(title: string) {
-  const kept = title.split(/\s+/).filter((w) => !MEETING_WORDS.includes(w.toLowerCase().replace(/[^a-z]/g, '')));
-  return kept.join(' ').trim() || title;
-}
-/** A short quick-add alias from a class title: "ICS 33 Lecture" → "ics33". */
-function aliasFor(title: string) {
-  const words = classNameFor(title).toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return (words.slice(0, 2).join('') || title.toLowerCase().replace(/\s+/g, '')).slice(0, 12);
-}
-
-/**
- * Start a new term: set the new dates on the classes that continue (their meetings move with
- * them), and move the rest to Past classes, ending their meetings on the old term's last day.
- */
-function NewTerm({ courses }: { courses: Course[] }) {
-  const [open, setOpen] = useState(false);
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [keep, setKeep] = useState<Set<string>>(new Set());
-  const events = useStore((s) => s.all('events'));
-  const apply = () => {
-    if (!from || !to || to < from) { toast('Set the new term\'s first and last day.'); return; }
-    const dayBefore = addDays(from, -1);
-    let kept = 0, ended = 0;
-    for (const c of courses) {
-      const meetings = events.filter((e) => e.courseId === c.id);
-      if (keep.has(c.id)) {
-        store.write('courses', c.id, { termStart: from, termEnd: to });
-        for (const m of meetings) { saveSchedule(m, { date: from }); saveSchedule(store.get('events', m.id)!, { until: to }); }
-        kept++;
-      } else {
-        const last = c.termEnd && c.termEnd < from ? c.termEnd : dayBefore;
-        store.write('courses', c.id, { archived: true, termEnd: last });
-        for (const m of meetings) if (m.rrule) saveSchedule(m, { until: last });
-        ended++;
-      }
-    }
-    toast(`New term set: ${kept} continuing, ${ended} moved to Past classes`);
-    setOpen(false);
-  };
-  if (!open) {
-    return (
-      <div className="row" style={{ justifyContent: 'flex-end', marginTop: -6 }}>
-        <button className="btn small" onClick={() => { setKeep(new Set()); setOpen(true); }}>Start a new term…</button>
-      </div>
-    );
-  }
-  return (
-    <div className="subcard" style={{ display: 'grid', gap: 10 }}>
-      <b>Start a new term</b>
-      <div className="row">
-        <label className="row muted">First day <input className="input" type="date" style={{ width: 'auto' }} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="row muted">Last day <input className="input" type="date" style={{ width: 'auto' }} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
-      </div>
-      <span className="muted">Tick the classes that continue. The others move to Past classes: their tasks keep them, and their meetings end before the new term.</span>
-      {courses.map((c) => (
-        <label key={c.id} className="row">
-          <input type="checkbox" checked={keep.has(c.id)} onChange={(e) => { const k = new Set(keep); if (e.target.checked) k.add(c.id); else k.delete(c.id); setKeep(k); }} />
-          <span dir="auto">{c.name}</span>
-        </label>
-      ))}
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
-        <button className="btn primary" onClick={apply}>Start term</button>
-      </div>
-      <p className="hint" style={{ margin: 0 }}>Add the new term's classes afterwards, by hand or from a calendar file.</p>
-    </div>
-  );
-}
-
-/** Import class meetings from a calendar file. */
-function IcsImport() {
-  const spaces = useAllSpaces().filter((s) => !s.archived);
-  const courses = useCourses();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [groups, setGroups] = useState<{ title: string; meetings: IcsEvent[]; pick: boolean }[] | null>(null);
-  const [spaceId, setSpaceId] = useState('');
-  const sid = spaceId || spaces[0]?.id;
-  const load = async (f?: File) => {
-    if (!f) return;
-    try {
-      // Lecture, lab and discussion of one course share an alias: they become one class.
-      const byAlias = new Map<string, { title: string; meetings: IcsEvent[] }>();
-      for (const g of groupByTitle(parseIcs(await f.text()))) {
-        const a = aliasFor(g.title);
-        const cur = byAlias.get(a);
-        if (cur) cur.meetings.push(...g.meetings); else byAlias.set(a, { title: classNameFor(g.title), meetings: [...g.meetings] });
-      }
-      const g = [...byAlias.values()];
-      if (!g.length) { toast('No timed events found in that file.'); return; }
-      setGroups(g.map((x) => ({ ...x, pick: x.meetings.some((m) => !!m.rrule) })));
-    } catch (e) {
-      toast(`Couldn't read that file: ${(e as Error).message}`);
-    }
-  };
-  const describe = (m: IcsEvent) => {
-    const days = ruleWeekdays(m.rrule);
-    const when = m.rrule ? (days.length ? days.map((d) => WEEKDAY_SHORT[d]).join(' ') : 'repeats') : fmtMonthDay(m.start.slice(0, 10));
-    return `${when} ${fmtTime(m.start.slice(11, 16))}–${fmtTime(m.end.slice(11, 16))}${m.location ? ` · ${m.location}` : ''}`;
-  };
-  const doImport = () => {
-    if (!groups) return;
-    let n = 0;
-    for (const g of groups.filter((x) => x.pick)) {
-      const alias = aliasFor(g.title);
-      const existing = courses.find((c) => c.alias === alias || c.name.toLowerCase() === g.title.toLowerCase());
-      const courseId = existing?.id ?? newId();
-      if (!existing) store.write('courses', courseId, { name: g.title, alias, spaceId: sid });
-      for (const m of g.meetings) {
-        store.write('events', newId(), {
-          spaceId: existing?.spaceId ?? sid, courseId, kind: 'class', title: existing?.name ?? g.title, location: m.location,
-          start: m.start, end: m.end, rrule: m.rrule, exdates: m.exdates.length ? m.exdates : undefined,
-        });
-        n++;
-      }
-    }
-    toast(`Imported ${n} meeting time${n === 1 ? '' : 's'}`);
-    setGroups(null);
-  };
-  return (
-    <div className="subcard">
-      {!groups ? (
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span className="muted" style={{ flex: 1, minWidth: 200 }}>Have your schedule as a calendar file (.ics)? Import its classes and meeting times.</span>
-          <button className="btn" onClick={() => fileRef.current?.click()}>Import from a calendar file…</button>
-          <input ref={fileRef} type="file" accept=".ics,text/calendar" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ''; }} />
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gap: 8 }}>
-          <b>Found {groups.length} {groups.length === 1 ? 'class' : 'classes'}</b>
-          {groups.map((g, i) => (
-            <label key={g.title} className="row" style={{ alignItems: 'flex-start', flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={g.pick} onChange={(e) => setGroups(groups.map((x, j) => (j === i ? { ...x, pick: e.target.checked } : x)))} style={{ marginTop: 4 }} />
-              <span>
-                <span dir="auto">{g.title}</span> <span className="mono muted" style={{ fontSize: 11 }}>alias {aliasFor(g.title)}</span><br />
-                <span className="muted" style={{ fontSize: 12.5 }}>{g.meetings.map(describe).join(' · ')}</span>
-              </span>
-            </label>
-          ))}
-          <div className="row">
-            <span className="muted">Into</span>
-            <select className="input" style={{ width: 'auto' }} value={sid} onChange={(e) => setSpaceId(e.target.value)} aria-label="Space">
-              {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <span style={{ flex: 1 }} />
-            <button className="btn" onClick={() => setGroups(null)}>Cancel</button>
-            <button className="btn primary" disabled={!groups.some((g) => g.pick)} onClick={doImport}>Import</button>
-          </div>
-          <p className="hint" style={{ margin: 0 }}>A class you already have (same name or alias) gets the meeting times added. Aliases can be changed below afterwards.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; skipDate?: string }) {
-  const courses = useCourses();
-  const active = courses.filter((c) => !c.archived);
-  const past = courses.filter((c) => c.archived).sort((a, b) => (b.termEnd ?? '').localeCompare(a.termEnd ?? ''));
-  const spaces = useAllSpaces().filter((s) => !s.archived);
-  const [name, setName] = useState('');
-  const [alias, setAlias] = useState('');
-  const [spaceId, setSpaceId] = useState('');
-  const sid = spaceId || spaces[0]?.id;
-  return (
-    <>
-      <h2>Classes</h2>
-      <p className="lead">Each class has a short alias for quick add, like <b>wr39b</b> or <b>ics33</b>, and its meeting times. Typing the alias in a task sets the class and space. A class with no meeting times works as a label, such as <b>Advising</b> or <b>Precalc prep</b>.</p>
-      {!spaces.length && <p className="empty">Add a space first.</p>}
-      {spaces.length > 0 && <IcsImport />}
-      {active.length > 0 && <NewTerm courses={active} />}
-      {[...active].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <CourseCard key={c.id} c={c} focusEvent={focusEvent} skipDate={skipDate} />)}
-      {spaces.length > 0 && (
-        <form className="list-row" onSubmit={(e) => {
-          e.preventDefault();
-          if (!name.trim()) return;
-          store.write('courses', newId(), { name: name.trim(), alias: (alias || name).replace(/\s+/g, '').toLowerCase(), spaceId: sid });
-          setName(''); setAlias('');
-        }}>
-          <input className="input grow" placeholder="Class name, e.g. Writing 39B" value={name} dir="auto" onChange={(e) => setName(e.target.value)} />
-          <input className="input" style={{ width: 110 }} placeholder="alias" value={alias} onChange={(e) => setAlias(e.target.value)} />
-          <select className="input" style={{ width: 'auto' }} value={sid} onChange={(e) => setSpaceId(e.target.value)} aria-label="Space">
-            {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </select>
-          <button className="btn primary">Add class</button>
-        </form>
-      )}
-      {past.length > 0 && (
-        <details className="subcard">
-          <summary className="label" style={{ cursor: 'pointer' }}>Past classes ({past.length})</summary>
-          {past.map((c) => (
-            <div key={c.id} className="list-row">
-              <span className="grow" dir="auto">{c.name} <span className="muted mono" style={{ fontSize: 11 }}>{c.termEnd ? `ended ${fmtMonthDay(c.termEnd)}` : ''}</span></span>
-              <button className="btn small" onClick={() => store.write('courses', c.id, { archived: undefined })}>Bring back</button>
-            </div>
-          ))}
-        </details>
-      )}
-    </>
   );
 }
 
@@ -650,6 +408,8 @@ export function SettingsModal() {
 function SettingsModalBody() {
   const dialog = useDialogFocus<HTMLDivElement>();
   const { settings } = useUI();
+  const close = useCallback(() => setUI({ settings: undefined }), []);
+  useEscape(close);
   if (!settings) return null;
   let section = settings;
   let focusEvent: string | undefined;
@@ -661,9 +421,8 @@ function SettingsModalBody() {
     skipDate = date;
     section = ev?.courseId ? 'classes' : 'events';
   }
-  const close = () => setUI({ settings: undefined });
   return (
-    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
+    <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} >
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Settings">
         <nav aria-label="Settings sections">
           <span className="modal-title">Settings</span>

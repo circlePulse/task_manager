@@ -55,9 +55,10 @@ The TypeScript types in `src/data/types.ts` are the source of truth. Dates are l
 
 | Kind | Fields |
 | --- | --- |
-| `spaces` | `name`, `short?`, `color` (hex), `order`, `archived?` |
-| `courses` | `spaceId`, `name`, `alias` (quick-add word, lowercase), `termStart?`, `termEnd?` |
-| `events` | `spaceId`, `courseId?`, `kind` (`class` \| `recurring` \| `custom`), `title`, `location?`, `start`, `end` (first occurrence), `rrule?` (RFC 5545, e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), `exdates?` (skipped dates) |
+| `spaces` | `name`, `short?`, `color` (hex), `order`, `archived?`, `termSystem?` (`quarter` \| `semester` \| `custom`; missing: no terms), `termWeeks?` (custom term length) |
+| `terms` | `spaceId`, `name`, `start`, `end` (YYYY-MM-DD, inclusive): a quarter or semester |
+| `courses` | `spaceId`, `name`, `alias` (quick-add word, lowercase), `termIds?` (the terms it runs in; more than one is a year-long class), `archived?`; `termStart?`/`termEnd?` are older and only read |
+| `events` | `spaceId`, `courseId?`, `kind` (`class` \| `recurring` \| `custom`), `title`, `location?`, `start`, `end` (first occurrence), `rrule?` (RFC 5545, e.g. `FREQ=WEEKLY;BYDAY=MO,WE`), `exdates?` (skipped dates), `within?` (`[{ from, to }]`: occurs only on dates inside these ranges; set on a class's meetings from its terms so they skip the breaks between them) |
 | `tasks` | `title`, `spaceId?`, `courseId?`, `doDate?`, `doEnd?` (last do day of a multi-day task, inclusive; moving `doDate` shifts it by the same number of days), `dueAt?` (date or local datetime), `status` (`open` \| `done`), `completedAt?`, `doc?` (TipTap/ProseMirror JSON; a reference to another task is an inline node `{ type: 'taskRef', attrs: { id, title } }`, where `title` is only a fallback: show the target's current title; backlinks are computed, not stored), `recurrence?` (rrule), `parentId?` (a subtask's parent; one level deep; ordered by `order` within the parent), `createdAt`, `order` |
 | `blocks` | `taskId`, `start`, `end` |
 | `entries` | `taskId?`, `start`, `end?` (missing: running), `source` (`pomodoro` \| `timer` \| `manual`), `completesPomodoro?` |

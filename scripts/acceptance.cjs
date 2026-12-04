@@ -14,8 +14,9 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   for (const n of ['UCI', 'Institute of Knowledge, Year 2', 'Personal']) await p.getByRole('button', { name: n }).click();
   await p.getByRole('button', { name: 'Next' }).click();
   await p.getByPlaceholder('Class name, e.g. Writing 39B').fill('Writing 39B');
-  await p.getByPlaceholder('alias').last().fill('wr39b');
+  await p.getByLabel('Quick-add alias').last().fill('wr39b');
   await p.getByRole('button', { name: 'Add class' }).click();
+  assert(await p.locator('.cz-class', { hasText: 'Writing 39B' }).count() === 1, 'setup adds a class (UCI has quarters, so it waits under Not in a term)');
   await p.getByRole('button', { name: 'Next' }).click();
   // Paint focus hours: drag across Mon 3pm..5:30pm
   const cell = (d, s) => p.locator(`.fp-col .c[data-d="${d}"][data-s="${s}"]`);
