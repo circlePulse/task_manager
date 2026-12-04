@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { getTimer, now, store, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { checkReminders, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
-import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, stopTimer } from '../data/timer';
+import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer } from '../data/timer';
+import { groupTasks } from '../lib/group';
 import type { TimerState } from '../data/types';
-import { fmtClock } from '../lib/dates';
+import { fmtClock, ymd } from '../lib/dates';
 import { completeWithUndo } from './TaskCard';
 import { Pause, Play, SkipForward, Square, Check, ic } from './icons';
 import { setUI, toast } from './state';
@@ -97,29 +98,67 @@ export function TimerControls({ big }: { big?: boolean }) {
   );
 }
 
-export function TimerCard() {
+/** The Timer panel: the running timer, or a way to start one for today's tasks. */
+export function TimerPanel() {
   const t = useTimer();
   useNow(1000);
   const settings = useSettings();
   const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
-  if (t.mode === 'idle') return null;
+  const today = useStore((s) => groupTasks(s.all('tasks'), ymd(now())).today.filter((i) => i.task.status === 'open').slice(0, 5).map((i) => i.task));
+  if (t.mode === 'idle') {
+    return (
+      <div className="timer-idle">
+        <p className="muted">No timer running. Start a pomodoro for one of today's tasks, or with ▶ on any task.</p>
+        {today.map((x) => (
+          <button key={x.id} className="start-row" onClick={() => startTimer(x.id)} title="Start a pomodoro">
+            <Play {...ic} size={13} fill="currentColor" /><span dir="auto">{x.title}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   const d = timerDisplay(t);
   const every = settings.pomodoro.longEvery;
-  const round = t.round ?? 1;
-  const inSet = ((round - 1) % every) + 1;
+  const inSet = (((t.round ?? 1) - 1) % every) + 1;
   return (
-    <div className="panel" aria-live="off">
-      <h3>{timerLabel(t)}{t.mode === 'pomodoro' && t.phase === 'work' && <span className="badge">Pomodoro {inSet}/{every}</span>}</h3>
-      <div className="panel-body">
-        <b dir="auto" style={{ fontWeight: 500 }}>{task?.title ?? 'No task'}</b>
-        <div className="timer-big" role="timer">{d.text}</div>
-        {t.mode === 'pomodoro' && (
-          <div className="rounds" aria-label={`Pomodoro ${inSet} of ${every}`}>
-            {Array.from({ length: every }, (_, i) => <i key={i} className={i < inSet ? 'on' : ''} />)}
-          </div>
-        )}
-        <TimerControls />
-      </div>
+    <div className="timer-body" aria-live="off">
+      <div className="timer-meta"><span className="label">{timerLabel(t)}</span>{t.mode === 'pomodoro' && t.phase === 'work' && <span className="badge">Pomodoro {inSet}/{every}</span>}</div>
+      <button className="timer-task" dir="auto" onClick={() => task && setUI({ openTask: task.id })} disabled={!task}>{task?.title ?? 'No task'}</button>
+      <div className="timer-big" role="timer">{d.text}</div>
+      {t.mode === 'pomodoro' && (
+        <div className="rounds" aria-label={`Pomodoro ${inSet} of ${every}`}>
+          {Array.from({ length: every }, (_, i) => <i key={i} className={i < inSet ? 'on' : ''} />)}
+        </div>
+      )}
+      <TimerControls />
+    </div>
+  );
+}
+
+/** The small timer in the right bar: a ring with the time, Pause or Resume, and Stop. */
+export function MiniTimer({ onOpen }: { onOpen: () => void }) {
+  const t = useTimer();
+  useNow(1000);
+  if (t.mode === 'idle') return null;
+  const d = timerDisplay(t);
+  const running = isRunning(t);
+  const C = 2 * Math.PI * 15;
+  const frac = t.mode === 'stopwatch' ? 1 : d.frac;
+  return (
+    <div className="mini-timer" role="group" aria-label="Running timer">
+      <button className="mt-ring" onClick={onOpen} title={`${timerLabel(t)} · open the timer`} aria-label={`${d.text} left, open the timer`}>
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden>
+          <circle cx="18" cy="18" r="15" className="mt-track" />
+          <circle cx="18" cy="18" r="15" className="mt-fill" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 18 18)" />
+        </svg>
+        <span className="num">{d.text}</span>
+      </button>
+      <button className="mt-btn" onClick={() => (running ? pauseTimer() : resumeTimer())} aria-label={running ? 'Pause timer' : 'Resume timer'} title={running ? 'Pause' : 'Resume'}>
+        {running ? <Pause {...ic} size={14} fill="currentColor" /> : <Play {...ic} size={14} fill="currentColor" />}
+      </button>
+      <button className="mt-btn" onClick={() => { stopTimer(); toast('Timer stopped. The time so far is saved.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
+        <Square {...ic} size={12} fill="currentColor" />
+      </button>
     </div>
   );
 }

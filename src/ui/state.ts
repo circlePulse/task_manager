@@ -1,6 +1,11 @@
 // View state that isn't synced: which day, which view, which task is open.
 import { useSyncExternalStore } from 'react';
 
+/** Panels in the bars on either side of the desktop layout (see Panels.tsx). */
+export type PanelId = 'tasks' | 'deadlines' | 'classes' | 'done' | 'timer' | 'upnext' | 'today' | 'timelog' | 'week';
+export interface Docked { left: PanelId[]; right: PanelId[] }
+export const DEFAULT_DOCK: Docked = { left: ['tasks'], right: ['timer', 'today'] };
+
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
   view: 'day' | 'week' | 'routine';
@@ -12,6 +17,8 @@ export interface UIState {
   adding: boolean;
   /** Narrow laptops: the side panel as a slide-over. */
   sideOpen: boolean;
+  /** Desktop: which panels are open beside the calendar, on each side (this device only). */
+  dock: Docked;
   /** The Help window (the manual). */
   help: boolean;
   /** The task search box. */
@@ -28,16 +35,17 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, sideOpen: false, search: false, help: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
-  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true };
+  const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
+  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, dock };
 } catch { /* storage unavailable */ }
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
   state = { ...state, ...patch };
-  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus })); } catch { /* ignore */ }
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, dock: state.dock })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
 export function useUI(): UIState {

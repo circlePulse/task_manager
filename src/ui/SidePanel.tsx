@@ -3,9 +3,7 @@ import { addDays, dayName, fmtDuration, fmtMonthDay, fmtTime, minutesOf, startOf
 import { totalsByClass, weeklyTotals } from '../lib/stats';
 import { sc } from './common';
 import { nextChange } from '../lib/focus';
-import { TimerCard } from './Timer';
-import { X, ic } from './icons';
-import { setUI, useUI } from './state';
+import { setUI } from './state';
 
 export function useTodayStats(date: string) {
   const at = useNow(30000);
@@ -120,26 +118,5 @@ export function FocusNote() {
       <b>Next: focus hours {nc.kind === 'end' ? `end at ${fmtTime(nc.at, false)}` : `start at ${fmtTime(nc.at)}`}</b>
       <span>Your Screen Time schedule should match. Edit it in the routine view.</span>
     </button>
-  );
-}
-
-export function SidePanel() {
-  const today = ymd(now());
-  const { sideOpen } = useUI();
-  return (
-    <aside className={`side${sideOpen ? ' open' : ''}`} aria-label="Today">
-      {sideOpen && <button className="btn ghost side-close" onClick={() => setUI({ sideOpen: false })}><X {...ic} /> Close</button>}
-      <TimerCard />
-      <div className="panel">
-        <h3>Today so far</h3>
-        <TodayStats date={today} />
-      </div>
-      <FocusNote />
-      <button className="btn" style={{ width: '100%', marginBottom: 14 }} onClick={() => setUI({ review: true })}>End-of-day review</button>
-      <details className="panel">
-        <summary><h3 style={{ display: 'inline' }}>This week</h3></summary>
-        <div className="panel-body"><WeekStats /><Trends /></div>
-      </details>
-    </aside>
   );
 }

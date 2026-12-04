@@ -1,6 +1,6 @@
 # Planner manual
 
-This manual is also in the app: **Help** (the ? in the icon bar), the **?** key on a laptop, or **Stats → Help and manual** on a phone.
+This manual is also in the app: **Help** (the ? at the foot of the left bar), the **?** key on a laptop, or **Stats → Help and manual** on a phone.
 
 Planner is a to-do list, a private calendar for time blocking, focus hours and a time tracker in one app. It runs on your laptop and your phone and keeps them in sync.
 
@@ -33,7 +33,14 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
-**Finding your way (laptop).** The **icon bar** on the far left switches between Day, Week and Routine and opens the end-of-day review, Help and Settings. The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs, today's focus hours and the running timer.
+**Finding your way (laptop).** The calendar sits between two slim **panel bars**. The **left bar** holds panels for planning (**Tasks**, **Done**), with Help and Settings at its foot; the **right bar** holds panels for what's happening now (**Timer**, **Today so far**, **This week**).
+
+- **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. Each device remembers which are open.
+- **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
+- **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
+- **An open task** takes the right-hand column; click any right-bar icon to close it and go back to the panels.
+
+The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (Day, Week, Routine) and today's focus hours.
 
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 
@@ -114,7 +121,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
 - **Multi-day tasks** sit in Today on each of their days, marked "Day 2 of 4". They only roll over once the last day has passed.
 - **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue". After 3 days the note turns red ("from Tue · 4 days"), and a line above Today offers the end-of-day review to reschedule them.
-- **Done** at the bottom of the list (folded) shows what you finished in the past two weeks, by day. Untick one to reopen it.
+- **Done** (its own panel in the left bar on a laptop; folded at the bottom of the list on a phone) shows what you finished in the past two weeks, by day. Untick one to reopen it.
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
 - **Start a timer** with the ▶ button that appears when you hover over a task.
 - **Open a task** by clicking it.
@@ -245,8 +252,9 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 **Controls**
 
-- **The timer button** (green) in the top bar: ❚❚ pauses or resumes, ■ stops (the time so far is saved), and the time and name open the task (on a phone, the focus screen).
-- **The side panel** (laptop) shows a timer card with **Pause** and **Stop**.
+- **The Timer panel** (right bar, laptop) shows the time, the round, **Pause** and **Stop**; click the task's name to open it. With no timer running it lists today's tasks with ▶ to start one.
+- **The mini timer** at the foot of the right bar, whenever the Timer panel is closed: a ring with the time left, ❚❚ pause or resume, and ■ stop (the time so far is saved).
+- **On a phone**, the green timer at the top: ❚❚ pauses or resumes, ■ stops, and the time opens the focus screen.
 - **Space bar** pauses or resumes on a laptop.
 - **Done** on the phone's focus screen stops the timer and completes the task.
 
@@ -277,9 +285,9 @@ Planner can remind you about:
 
 ## End-of-day review and stats
 
-**Today so far** (side panel on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space), and **Last 8 weeks** shows the weekly totals.
+**Today so far** (a panel in the right bar on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** (also a right-bar panel) shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space), and **Last 8 weeks** shows the weekly totals.
 
-**End-of-day review** lists every task you planned or tracked today with **planned** (light) and **tracked** (solid) bars. For unfinished tasks:
+**End-of-day review** (the button in the Today so far panel on a laptop) lists every task you planned or tracked today with **planned** (light) and **tracked** (solid) bars. For unfinished tasks:
 
 - **Move to tomorrow**, **Pick a day**, or **Back to Needs a day** (or Inbox).
 - **Move all to tomorrow** moves every unfinished task at once, with Undo.
@@ -320,7 +328,7 @@ Four tabs along the bottom:
 
 ## Settings
 
-Open with the gear at the bottom of the icon bar on the left (on a phone, the gear at the top of Today and Tasks).
+Open with the gear at the foot of the left bar (on a phone, the gear at the top of Today and Tasks).
 
 | Section | What you can do |
 | --- | --- |

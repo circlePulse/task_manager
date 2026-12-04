@@ -5,11 +5,10 @@ import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
 import { Logo, sc, shortSpace } from './common';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, ic } from './icons';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
-import { TimerPill } from './Timer';
 import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
@@ -105,7 +104,7 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
 }
 
 export function TopBar() {
-  const { date, view, openTask, adding, sideOpen, filter } = useUI();
+  const { date, view, adding, filter, dock } = useUI();
   const settings = useSettings();
   const ranges = useStore((s) => focusOnDate(date, s));
   const today = ymd(now());
@@ -120,7 +119,7 @@ export function TopBar() {
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
-  const boardOnly = view === 'week' && !openTask; // the task rail is hidden
+  const boardOnly = view === 'week' && !dock.left.includes('tasks'); // no quick add on screen
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
   const scope = filterSpace ? shortSpace(filterSpace) : 'All spaces';
   return (
@@ -174,12 +173,6 @@ export function TopBar() {
           <span className="short" aria-hidden>Focus {short[0]}{short.length > 1 ? ` +${short.length - 1}` : ''}</span>
         </button>
       )}
-      {view === 'day' && !openTask && (
-        <button className="btn side-toggle" aria-pressed={sideOpen} onClick={() => setUI({ sideOpen: !sideOpen })} title="Timer, today so far and focus hours">
-          <PanelRight {...ic} /> Today
-        </button>
-      )}
-      <TimerPill />
     </header>
   );
 }

@@ -1,0 +1,168 @@
+// The desktop's two panel bars. Each icon opens a panel beside the calendar ("docked", which
+// makes room for it) with a click, or floats it over the calendar while you hover. Left: plan
+// (tasks, deadlines, classes, done). Right: now (timer, up next, today, time log, this week).
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { now, useTimer } from '../data/app';
+import { ymd } from '../lib/dates';
+import { drag } from './drag';
+import { DoneList, TasksPanel } from './TaskRail';
+import { FocusNote, TodayStats, Trends, WeekStats } from './SidePanel';
+import { MiniTimer, TimerPanel } from './Timer';
+import {
+  CalendarRange, CircleCheck, CircleHelp, Flag, ListChecks, BookOpen, Clock, Activity, ChartColumn, Settings as SettingsIcon, TimerIcon, X, ic,
+} from './icons';
+import { DEFAULT_DOCK, setUI, useUI, type PanelId } from './state';
+
+type Side = 'left' | 'right';
+interface PanelDef { id: PanelId; side: Side; label: string; Icon: ComponentType<{ size?: number; strokeWidth?: number }>; Body: ComponentType; ready: boolean }
+
+function TodayPanel() {
+  return (
+    <>
+      <TodayStats date={ymd(now())} />
+      <div className="dpanel-pad">
+        <FocusNote />
+        <button className="btn" style={{ width: '100%' }} onClick={() => setUI({ review: true })}>End-of-day review</button>
+      </div>
+    </>
+  );
+}
+function WeekPanel() { return <div className="dpanel-pad"><WeekStats /><Trends /></div>; }
+const Soon = () => <p className="empty dpanel-pad">Coming soon.</p>;
+
+export const PANELS: PanelDef[] = [
+  { id: 'tasks', side: 'left', label: 'Tasks', Icon: ListChecks, Body: TasksPanel, ready: true },
+  { id: 'deadlines', side: 'left', label: 'Deadlines', Icon: Flag, Body: Soon, ready: false },
+  { id: 'classes', side: 'left', label: 'Classes', Icon: BookOpen, Body: Soon, ready: false },
+  { id: 'done', side: 'left', label: 'Done', Icon: CircleCheck, Body: DoneList, ready: true },
+  { id: 'timer', side: 'right', label: 'Timer', Icon: TimerIcon, Body: TimerPanel, ready: true },
+  { id: 'upnext', side: 'right', label: 'Up next', Icon: Clock, Body: Soon, ready: false },
+  { id: 'today', side: 'right', label: 'Today so far', Icon: ChartColumn, Body: TodayPanel, ready: true },
+  { id: 'timelog', side: 'right', label: 'Time log', Icon: Activity, Body: Soon, ready: false },
+  { id: 'week', side: 'right', label: 'This week', Icon: CalendarRange, Body: WeekPanel, ready: true },
+];
+const byId = new Map(PANELS.map((p) => [p.id, p]));
+
+/** Docked panels on a side, in the bar's order. */
+export function useDocked(side: Side): PanelDef[] {
+  const { dock } = useUI();
+  return PANELS.filter((p) => p.side === side && p.ready && dock[side].includes(p.id));
+}
+
+export function toggleDock(id: PanelId) {
+  const p = byId.get(id)!;
+  const { dock, openTask } = getDock();
+  const on = dock[p.side].includes(id);
+  // The right side shows an open task instead of its panels: clicking a right panel then closes
+  // the task and shows the panel (it doesn't hide it).
+  if (p.side === 'right' && openTask) {
+    setUI({ openTask: undefined, dock: on ? dock : { ...dock, right: [...dock.right, id] } });
+    return;
+  }
+  const next = { ...dock, [p.side]: on ? dock[p.side].filter((x) => x !== id) : [...dock[p.side], id] };
+  // The right side shows an open task instead of its panels: opening a right panel closes the task.
+  setUI({ dock: next });
+}
+let snapshot = { dock: DEFAULT_DOCK, openTask: undefined as string | undefined };
+const getDock = () => snapshot;
+
+function PanelFrame({ p, children, floating }: { p: PanelDef; children: ReactNode; floating?: boolean }) {
+  return (
+    <section className={`dpanel dpanel-${p.id}`} aria-label={p.label}>
+      <header className="dpanel-h">
+        <p.Icon {...ic} size={14} />
+        <h2>{p.label}</h2>
+        <span className="grow" />
+        <button className="dpanel-x" onClick={() => toggleDock(p.id)} aria-label={floating ? `Keep ${p.label} open` : `Hide ${p.label}`} title={floating ? 'Keep it open (dock it)' : 'Hide this panel'}>
+          {floating ? <span className="label">Keep open</span> : <X {...ic} size={14} />}
+        </button>
+      </header>
+      <div className="dpanel-body">{children}</div>
+    </section>
+  );
+}
+
+/** A docked column: the open panels of one side, stacked. */
+export function Dock({ side, hidden }: { side: Side; hidden?: boolean }) {
+  const panels = useDocked(side);
+  if (!panels.length || hidden) return null;
+  // The left column keeps the "rail" look (and class) of the old task list.
+  return (
+    <aside className={`dock dock-${side}${side === 'left' ? ' rail' : ' side'}`} aria-label={side === 'left' ? 'Plan' : 'Now'}>
+      {panels.map((p) => <PanelFrame key={p.id} p={p}><p.Body /></PanelFrame>)}
+    </aside>
+  );
+}
+
+/** Hover state for the floating panel, shared by both bars. */
+function usePeek() {
+  const [peek, setPeek] = useState<PanelId | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const later = (f: () => void, ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(f, ms); };
+  const show = (id: PanelId) => later(() => setPeek(id), peek ? 0 : 140);
+  // Stay open while something is being dragged out of it (a task onto the calendar).
+  const hide = () => later(function tryHide() { if (drag.taskId || drag.blockId) later(tryHide, 300); else setPeek(null); }, 220);
+  const keep = () => clearTimeout(timer.current);
+  const close = useCallback(() => { clearTimeout(timer.current); setPeek(null); }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return { peek, show, hide, keep, close };
+}
+
+function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<typeof usePeek>; children?: ReactNode }) {
+  const { dock, openTask } = useUI();
+  return (
+    <nav className={`pbar pbar-${side}`} aria-label={side === 'left' ? 'Plan panels' : 'Now panels'}>
+      {PANELS.filter((p) => p.side === side && p.ready).map((p) => {
+        const docked = dock[side].includes(p.id) && !(side === 'right' && openTask);
+        return (
+          <button key={p.id} aria-label={p.label} title={p.label} aria-pressed={docked} data-peek={peekApi.peek === p.id || undefined}
+            onClick={() => { peekApi.close(); toggleDock(p.id); }}
+            onMouseEnter={() => (docked ? peekApi.hide() : peekApi.show(p.id))}
+            onMouseLeave={peekApi.hide}>
+            <p.Icon {...ic} size={18} />
+          </button>
+        );
+      })}
+      <span className="grow" />
+      {children}
+    </nav>
+  );
+}
+
+/** Both bars around the main area, plus the floating panel while you hover an icon. */
+export function PanelBars({ children }: { children: ReactNode }) {
+  const ui = useUI();
+  snapshot = { dock: ui.dock, openTask: ui.openTask };
+  const peekApi = usePeek();
+  const [dragging, setDragging] = useState(false);
+  const timer = useTimer();
+  const p = peekApi.peek ? byId.get(peekApi.peek) : undefined;
+  const timerShown = ui.dock.right.includes('timer') && !ui.openTask;
+  useEffect(() => {
+    if (!peekApi.peek) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') peekApi.close(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [peekApi]);
+  return (
+    <div className="workspace">
+      <Bar side="left" peekApi={peekApi}>
+        <button aria-label="Help" title="Help (?)" aria-pressed={ui.help} onClick={() => setUI({ help: true })}><CircleHelp {...ic} size={18} /></button>
+        <button aria-label="Settings" title="Settings" aria-pressed={!!ui.settings} onClick={() => setUI({ settings: 'spaces' })}><SettingsIcon {...ic} size={18} /></button>
+      </Bar>
+      <div className="workspace-main">
+        {children}
+        {p && (
+          // Dragging a task out of it: fade it and let the calendar under it take the drop.
+          <div className={`peek peek-${p.side}${dragging ? ' dragging' : ''}`} onMouseEnter={peekApi.keep} onMouseLeave={peekApi.hide}
+            onDragStart={() => setDragging(true)} onDragEnd={() => { setDragging(false); peekApi.close(); }}>
+            <PanelFrame p={p} floating><p.Body /></PanelFrame>
+          </div>
+        )}
+      </div>
+      <Bar side="right" peekApi={peekApi}>
+        {timer.mode !== 'idle' && !timerShown && <MiniTimer onOpen={() => { peekApi.close(); if (!timerShown) toggleDock('timer'); }} />}
+      </Bar>
+    </div>
+  );
+}

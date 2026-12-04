@@ -93,29 +93,50 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
 }
 
 /** Tasks finished in the past two weeks (today's stay in their own group), newest day first. */
-function DoneHistory({ tasks, today, filter }: { tasks: Task[]; today: string; filter?: string }) {
+function doneByDay(tasks: Task[], today: string, filter?: string) {
   const from = addDays(today, -14);
   const done = tasks.filter((t) => t.status === 'done' && t.completedAt && t.completedAt.slice(0, 10) < today && t.completedAt.slice(0, 10) >= from && (!filter || t.spaceId === filter));
-  if (!done.length) return null;
   const days = new Map<string, Task[]>();
   for (const t of done.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))) {
     const d = t.completedAt!.slice(0, 10);
     days.set(d, [...(days.get(d) ?? []), t]);
   }
+  return { count: done.length, days: [...days] };
+}
+function DoneDays({ days, today }: { days: [string, Task[]][]; today: string }) {
   return (
-    <details className="done-history">
-      <summary className="group-h"><h2>Done</h2><small>{done.length} in 2 weeks</small></summary>
-      {[...days].map(([d, ts]) => (
+    <>
+      {days.map(([d, ts]) => (
         <div key={d}>
           <div className="done-day">{d === addDays(today, -1) ? 'Yesterday' : fmtLongDate(d)}</div>
           {ts.map((t) => <TaskCard key={t.id} task={t} today={today} />)}
         </div>
       ))}
+    </>
+  );
+}
+function DoneHistory({ tasks, today, filter }: { tasks: Task[]; today: string; filter?: string }) {
+  const { count, days } = doneByDay(tasks, today, filter);
+  if (!count) return null;
+  return (
+    <details className="done-history">
+      <summary className="group-h"><h2>Done</h2><small>{count} in 2 weeks</small></summary>
+      <DoneDays days={days} today={today} />
     </details>
   );
 }
 
-export function TaskGroups() {
+/** The Done panel: the same history, always open. */
+export function DoneList() {
+  useNow(60000);
+  const tasks = useTasks();
+  const { filter } = useUI();
+  const today = ymd(now());
+  const { count, days } = doneByDay(tasks, today, filter);
+  return count ? <DoneDays days={days} today={today} /> : <p className="empty" style={{ padding: '8px 6px' }}>Nothing finished in the past two weeks{filter ? ' in this space' : ''}. Today's finished tasks stay in Today.</p>;
+}
+
+export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   useNow(60000);
   const tasks = useTasks();
   const { filter } = useUI();
@@ -131,20 +152,20 @@ export function TaskGroups() {
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />
-      <DoneHistory tasks={tasks} today={today} filter={filter} />
+      {withDone && <DoneHistory tasks={tasks} today={today} filter={filter} />}
     </>
   );
 }
 
-export function TaskRail() {
+/** The Tasks panel: space filter, quick add and the lists (Done has its own panel). */
+export function TasksPanel() {
   return (
-    <aside className="rail" aria-label="Tasks">
+    <>
       <div className="rail-head">
-        <h2>Tasks</h2>
         <SpaceFilter />
         <QuickAdd />
       </div>
-      <div className="rail-body"><TaskGroups /></div>
-    </aside>
+      <div className="rail-body"><TaskGroups withDone={false} /></div>
+    </>
   );
 }

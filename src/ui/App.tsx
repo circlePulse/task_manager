@@ -12,12 +12,10 @@ import { Logo, Toast, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
 import { SignInForm } from './SignIn';
-import { SidePanel } from './SidePanel';
 import { getUI, setUI, useUI } from './state';
-import { TaskRail } from './TaskRail';
 import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
-import { CalendarDays, Columns3, Repeat, ClipboardCheck, CircleHelp, Settings as SettingsIcon, ic } from './icons';
+import { Dock, PanelBars, useDocked } from './Panels';
 import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
@@ -68,58 +66,20 @@ function useShortcuts() {
   }, []);
 }
 
-/** The slim bar of views and tools on the left of the desktop layout. */
-function IconBar() {
-  const { view, settings, help } = useUI();
-  const item = (label: string, Icon: typeof CalendarDays, on: boolean, act: () => void, key?: string) => (
-    <button aria-label={label} title={key ? `${label} (${key})` : label} aria-current={on} onClick={act}><Icon {...ic} size={18} /></button>
-  );
-  return (
-    <nav className="iconbar" aria-label="Views">
-      {item('Day', CalendarDays, view === 'day', () => setUI({ view: 'day' }), 't')}
-      {item('Week', Columns3, view === 'week', () => setUI({ view: 'week' }), 'w')}
-      {item('Routine', Repeat, view === 'routine', () => setUI({ view: 'routine', openTask: undefined }), 'r')}
-      <span className="rule" />
-      {item('End-of-day review', ClipboardCheck, false, () => setUI({ review: true }))}
-      <span className="grow" />
-      {item('Help', CircleHelp, help, () => setUI({ help: true }), '?')}
-      {item('Settings', SettingsIcon, !!settings, () => setUI({ settings: 'spaces' }))}
-    </nav>
-  );
-}
-
 function Desktop() {
-  const { view, openTask, sideOpen } = useUI();
-  useEffect(() => {
-    if (!sideOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUI({ sideOpen: false }); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [sideOpen]);
-  if (view === 'routine') {
-    return (
-      <div className="shell">
-        <TopBar />
-        <div className="workspace"><IconBar /><div className="main week"><Suspense fallback={null}><RoutineView /></Suspense></div></div>
-      </div>
-    );
-  }
+  const { view, openTask } = useUI();
+  const docked = useDocked('right').length > 0;
+  const left = useDocked('left').length > 0;
   return (
     <div className="shell">
       <TopBar />
-      <div className="workspace">
-      <IconBar />
-      {view === 'week' && !openTask ? (
-        <div className="main week"><WeekBoard /></div>
-      ) : (
-        <div className={`main${openTask ? ' drawer-open' : ''}`}>
-          <TaskRail />
-          {view === 'week' ? <WeekBoard /> : <DayView />}
-          {openTask ? <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense> : <SidePanel />}
-          {!openTask && sideOpen && <div className="side-scrim" onClick={() => setUI({ sideOpen: false })} aria-hidden />}
+      <PanelBars>
+        <div className={`main${left ? ' has-left' : ''}${docked && !openTask ? ' has-right' : ''}${openTask ? ' drawer-open' : ''}`}>
+          <Dock side="left" />
+          {view === 'routine' ? <Suspense fallback={null}><RoutineView /></Suspense> : view === 'week' ? <WeekBoard /> : <DayView />}
+          {openTask ? <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense> : <Dock side="right" />}
         </div>
-      )}
-      </div>
+      </PanelBars>
     </div>
   );
 }
