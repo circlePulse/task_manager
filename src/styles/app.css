@@ -649,3 +649,10 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 }
 .crash { font: 12px/1.5 var(--mono); background: var(--rail); border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--due-ink); max-height: 160px; overflow: auto; }
 .conflict { display: grid; gap: 8px; border: 1px solid color-mix(in srgb, var(--due) 45%, transparent); background: color-mix(in srgb, var(--due) 8%, var(--bg)); border-radius: var(--radius-card); padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
+.stale-note { display: block; width: calc(100% - 16px); margin: 0 8px 6px; text-align: left; border: 1px solid color-mix(in srgb, var(--due) 40%, transparent); background: color-mix(in srgb, var(--due) 7%, var(--bg)); color: var(--due-ink); border-radius: var(--radius-btn); padding: 5px 9px; font-size: 12.5px; }
+.done-history summary { cursor: pointer; list-style: none; }
+.done-history summary::-webkit-details-marker { display: none; }
+.done-history summary h2::before { content: '› '; display: inline-block; transition: transform .15s; }
+.done-history[open] summary h2::before { transform: rotate(90deg); }
+.done-day { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 10px 8px 2px; }
+.done-history .card.done { opacity: .75; }

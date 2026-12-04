@@ -1,7 +1,7 @@
 import type { Task } from '../data/types';
 import { courseById, now, setDone, spaceById, trackedMs, useStore, useTimer } from '../data/app';
 import { startTimer } from '../data/timer';
-import { dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
+import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
@@ -36,6 +36,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
 
   return (
     <div
+      data-task-id={task.id}
       className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}`}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
@@ -55,7 +56,9 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
             <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
           )}
           {task.dueAt && !done && <span className="due">{dueLabel(task.dueAt, today)}</span>}
-          {rolledFrom && <span>from {dayName(rolledFrom)}</span>}
+          {rolledFrom && (daysBetween(rolledFrom, today) >= 3
+            ? <span className="due" title="Rolled over for several days: reschedule it or let it go">from {dayName(rolledFrom)} · {daysBetween(rolledFrom, today)} days</span>
+            : <span>from {dayName(rolledFrom)}</span>)}
           {block && !done && (
             <span className="num">{blockText(block, task.doDate ?? today)}</span>
           )}

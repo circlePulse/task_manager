@@ -27,15 +27,19 @@ export function TimerTicker() {
   }, [t]);
   useEffect(() => {
     if (t.mode !== 'pomodoro' || !isRunning(t)) return;
-    const id = setInterval(() => {
-      const ended = advanceTimer();
+    const tick = () => {
+      // Catch up every phase that has already run out (say, after the app was closed for hours).
+      let ended: ReturnType<typeof advanceTimer> = null;
+      for (let i = 0; i < 4; i++) { const e = advanceTimer(); if (!e) break; ended = e; }
       if (ended) {
         chime();
         if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
           new Notification(ended === 'work' ? 'Pomodoro done. Take a break.' : 'Break over. Ready for the next round?');
         }
       }
-    }, 1000);
+    };
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [t]);
   return null;

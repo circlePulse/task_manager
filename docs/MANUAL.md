@@ -109,8 +109,9 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 - **Complete** a task with its checkbox. An **Undo** appears for a few seconds.
 - **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
-- **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue".
-- **Reorder Today** by dragging a task up or down. Dragging a task from another group into Today plans it for today.
+- **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue". After 3 days the note turns red ("from Tue · 4 days"), and a line above Today offers the end-of-day review to reschedule them.
+- **Done** at the bottom of the list (folded) shows what you finished in the past two weeks, by day. Untick one to reopen it.
+- **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
 - **Start a timer** with the ▶ button that appears when you hover over a task.
 - **Open a task** by clicking it.
 

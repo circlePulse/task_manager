@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { now, placeTask, store, useNow, useTasks } from '../data/app';
 import { groupTasks, type RailItem } from '../lib/group';
-import { ymd } from '../lib/dates';
+import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
+import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
 import { drag } from './drag';
 import { QuickAdd } from './QuickAdd';
 import { TaskCard } from './TaskCard';
-import { useUI } from './state';
+import { setUI, useUI } from './state';
 
 function Group({ title, note, items, today, showDoDay, empty }: { title: string; note?: string; items: RailItem[]; today: string; showDoDay?: boolean; empty?: string }) {
   if (!items.length && !empty) return null;
@@ -57,11 +58,29 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
     placeTask(id, rest[i - 1], rest[i], patch);
   };
 
+  // Keyboard reordering: Alt+↑ / Alt+↓ on a focused task moves it within Today.
+  const onKey = (e: React.KeyboardEvent, k: number) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const to = e.key === 'ArrowUp' ? k - 1 : k + 1;
+    if (to < 0 || to >= open.length) return;
+    const id = open[k].task.id;
+    const rest = open.filter((x) => x.task.id !== id).map((x) => x.task);
+    placeTask(id, rest[to - 1], rest[to]);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rail [data-task-id="${id}"]`)?.focus());
+  };
+  const stale = open.filter((i) => i.rolledFrom && daysBetween(i.rolledFrom, today) >= 3).length;
+
   return (
     <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
       <div className="group-h"><h2>Today</h2><small>{open.length} left</small></div>
+      {stale > 0 && (
+        <button className="stale-note" onClick={() => setUI({ review: true })}>
+          {stale} task{stale > 1 ? 's have' : ' has'} rolled over for days. Review
+        </button>
+      )}
       {open.map((i, k) => (
-        <div key={i.task.id} ref={(el) => { refs.current[k] = el; }} className="reorder">
+        <div key={i.task.id} ref={(el) => { refs.current[k] = el; }} className="reorder" onKeyDown={(e) => onKey(e, k)}>
           {drop === k && <div className="drop-line" aria-hidden />}
           <TaskCard task={i.task} today={today} rolledFrom={i.rolledFrom} />
         </div>
@@ -70,6 +89,29 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
       {!items.length && <div className="empty">Nothing planned for today. Drag a task here to plan it.</div>}
       {done.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} />)}
     </section>
+  );
+}
+
+/** Tasks finished in the past two weeks (today's stay in their own group), newest day first. */
+function DoneHistory({ tasks, today, filter }: { tasks: Task[]; today: string; filter?: string }) {
+  const from = addDays(today, -14);
+  const done = tasks.filter((t) => t.status === 'done' && t.completedAt && t.completedAt.slice(0, 10) < today && t.completedAt.slice(0, 10) >= from && (!filter || t.spaceId === filter));
+  if (!done.length) return null;
+  const days = new Map<string, Task[]>();
+  for (const t of done.sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))) {
+    const d = t.completedAt!.slice(0, 10);
+    days.set(d, [...(days.get(d) ?? []), t]);
+  }
+  return (
+    <details className="done-history">
+      <summary className="group-h"><h2>Done</h2><small>{done.length} in 2 weeks</small></summary>
+      {[...days].map(([d, ts]) => (
+        <div key={d}>
+          <div className="done-day">{d === addDays(today, -1) ? 'Yesterday' : fmtLongDate(d)}</div>
+          {ts.map((t) => <TaskCard key={t.id} task={t} today={today} />)}
+        </div>
+      ))}
+    </details>
   );
 }
 
@@ -89,6 +131,7 @@ export function TaskGroups() {
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />
+      <DoneHistory tasks={tasks} today={today} filter={filter} />
     </>
   );
 }
