@@ -84,6 +84,10 @@ enum TimerPhase { case idle, running, paused }
     var weekView = false
     var showRoutine = false
     var openTask: String?
+    /// The calendar asked to add a task at this time (the sheet shows the question).
+    var createAt: Date?
+    /// How far up the sheet is.
+    var detent: PresentationDetent = .height(150)
     var toast: String?
     var tab = 0
 
@@ -247,7 +251,7 @@ enum TimerPhase { case idle, running, paused }
     }
 
     // Timer
-    func start(_ id: String) { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength); tab = 1 }
+    func start(_ id: String) { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength); tab = 1; detent = .large }
     func pause() { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerPhase = .paused }
     func resume() { timerEnds = Date().addingTimeInterval(timerLeft); timerPhase = .running }
     func stop() { timerPhase = .idle; timerTask = nil }

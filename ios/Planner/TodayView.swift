@@ -3,13 +3,10 @@
 // tapping search lifts it all the way.
 import SwiftUI
 
-enum SheetStop { case low, half, full }
-
 func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
 
 struct TodayView: View {
     @Environment(Store.self) private var store
-    @State private var stop: SheetStop = .low
     /// Pages are counted from today.
     private let base = startOfDay(Date())
 
@@ -30,8 +27,7 @@ struct TodayView: View {
                     }
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
-                .padding(.bottom, 110)
-                TaskSheet(stop: $stop)
+                .padding(.bottom, 150)
             }
             .navigationTitle(store.weekView ? "Week of \(fmtDay(weekOf(store.day)))" : sameDay(store.day, Date()) ? fmtDay(store.day) : doLabel(store.day))
             .navigationBarTitleDisplayMode(.inline)
@@ -52,68 +48,23 @@ struct TodayView: View {
 
 // MARK: - The sheet
 
-struct TaskSheet: View {
+/// The sheet's Today contents: search, then (low) a line about today, or the lists.
+struct TodayPanel: View {
     @Environment(Store.self) private var store
-    @Binding var stop: SheetStop
-    @State private var drag: CGFloat = 0
     @State private var query = ""
     @State private var mode: SearchMode = .search
     @FocusState private var focused: Bool
 
     var body: some View {
-        GeometryReader { geo in
-            let full = geo.size.height - 6
-            let stops: [SheetStop: CGFloat] = [.low: 112, .half: geo.size.height * 0.5, .full: full]
-            let rest = stops[stop] ?? 112
-            // How much shows: follows the finger, and stretches (with resistance) past the ends.
-            let raw = rest - drag
-            let shown = raw > full ? full + (raw - full) * 0.25 : raw < 112 ? 112 - (112 - raw) * 0.25 : raw
-            VStack(spacing: 0) {
-                VStack(spacing: 8) {
-                    Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 6)
-                    SearchField(query: $query, mode: $mode, focused: $focused)
-                }
-                .padding(.horizontal, 14).padding(.bottom, 8)
-                .contentShape(Rectangle())
-                .onTapGesture { if stop == .low { setStop(.half, velocity: 0, stops: stops) } }
-
-                if focused || !query.isEmpty || mode != .search {
-                    SearchResults(query: $query, mode: $mode, focused: $focused)
-                } else if stop == .low && drag == 0 {
-                    Text(summary).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16)
-                    Spacer(minLength: 0)
-                } else {
-                    TaskLists(showAll: stop == .full || shown > geo.size.height * 0.6).scrollDisabled(stop != .full)
-                }
+        VStack(spacing: 0) {
+            SearchField(query: $query, mode: $mode, focused: $focused).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+            if focused || !query.isEmpty || mode != .search {
+                SearchResults(query: $query, mode: $mode, focused: $focused)
+            } else {
+                TaskLists(showAll: store.detent == .large, summary: summary)
             }
-            .frame(width: geo.size.width, height: full, alignment: .top)
-            .background(.background, in: UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22))
-            .shadow(color: .black.opacity(0.15), radius: 10, y: -2)
-            // Slide it, as iOS sheets do, rather than resize it.
-            .offset(y: geo.size.height - shown)
-            .gesture(DragGesture(minimumDistance: 6)
-                .onChanged { v in if abs(v.translation.height) > abs(v.translation.width) { drag = v.translation.height } }
-                .onEnded { v in
-                    let target = rest - v.predictedEndTranslation.height
-                    let next = [SheetStop.low, .half, .full].min { abs((stops[$0] ?? 0) - target) < abs((stops[$1] ?? 0) - target) }!
-                    setStop(next, velocity: -v.velocity.height, stops: stops, from: shown)
-                })
-            .onChange(of: focused) { _, f in if f { setStop(.full, velocity: 0, stops: stops) } }
         }
-        .clipped()
-        .ignoresSafeArea(.keyboard)
-    }
-
-    /// Settle on a stop with a spring that carries on the flick's speed.
-    private func setStop(_ next: SheetStop, velocity: CGFloat, stops: [SheetStop: CGFloat], from shown: CGFloat? = nil) {
-        let start = shown ?? (stops[stop] ?? 112)
-        let distance = (stops[next] ?? 0) - start
-        let v = abs(distance) > 1 ? velocity / distance : 0
-        withAnimation(.interpolatingSpring(duration: 0.45, bounce: 0.12, initialVelocity: v)) {
-            stop = next
-            drag = 0
-        }
-        if next != .full { focused = false }
+        .onChange(of: focused) { _, f in if f { store.detent = .large } }
     }
 
     private var summary: String {
@@ -128,11 +79,13 @@ struct TaskSheet: View {
 struct TaskLists: View {
     @Environment(Store.self) private var store
     var showAll: Bool
+    var summary = ""
 
     var body: some View {
         @Bindable var store = store
         let g = store.groups()
         List {
+            if !summary.isEmpty { Text(summary).font(.footnote).foregroundStyle(.secondary).listRowSeparator(.hidden) }
             if showAll {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
@@ -173,8 +126,6 @@ private let firstHour = 7, lastHour = 23
 struct DayCalendar: View {
     @Environment(Store.self) private var store
     let day: Date
-    @State private var createAt: Date?
-    @State private var newTitle = ""
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -208,22 +159,11 @@ struct DayCalendar: View {
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
-                    createAt = at(day, m / 15 * 15)
+                    store.createAt = at(day, m / 15 * 15)
                 }
                 .padding(.top, 8).padding(.trailing, 8)
             }
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
-        }
-        .alert("New task at \(createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { createAt != nil }, set: { if !$0 { createAt = nil } })) {
-            TextField("Title", text: $newTitle).autocorrectionDisabled()
-            Button("Add") {
-                if let a = createAt, !newTitle.isEmpty {
-                    let id = store.add(parseQuickAdd(newTitle, store: store))
-                    store.addBlock(id, start: a)
-                }
-                newTitle = ""; createAt = nil
-            }
-            Button("Cancel", role: .cancel) { newTitle = ""; createAt = nil }
         }
     }
 
