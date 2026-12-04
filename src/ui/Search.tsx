@@ -90,7 +90,7 @@ function useSearchRows(q: string): Row[] {
           : t.doDate ? <span className="mono">{doLabel(t.doDate, today)}</span>
           : t.dueAt ? <span className="due">{dueLabel(t.dueAt, today)}</span>
           : <span className="mono">Inbox</span>,
-        run: () => { remember(`task:${t.id}`); setUI({ openTask: t.id, routine: false }); },
+        run: () => { remember(`task:${t.id}`); setUI({ openTask: t.id }); },
       };
     };
     const classRow = (c: (typeof courses)[number]): Row => {

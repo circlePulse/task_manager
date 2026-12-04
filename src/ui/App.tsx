@@ -8,11 +8,11 @@ import { isRunning, pauseTimer, resumeTimer } from '../data/timer';
 import { ymd } from '../lib/dates';
 import { now } from '../data/app';
 import { DayView } from './Calendar';
-import { Logo, Toast, useMedia } from './common';
+import { Logo, Toast, useDialogFocus, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
 import { SignInForm } from './SignIn';
-import { getUI, setUI, useUI } from './state';
+import { getUI, noteDismiss, setUI, useUI } from './state';
 import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { Dock, PanelBars, useDocked } from './Panels';
@@ -66,18 +66,31 @@ function useShortcuts() {
   }, []);
 }
 
+/** Desktop: a task opens in a window over everything (the calendar, Routine), not a column. */
+function TaskWindow({ id }: { id: string }) {
+  const dialog = useDialogFocus<HTMLDivElement>();
+  const { fullPage } = useUI();
+  return (
+    <div className="scrim task-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) { noteDismiss(); setUI({ openTask: undefined, fullPage: false }); } }}>
+      <div ref={dialog} className={`task-window${fullPage ? ' full' : ''}`} role="dialog" aria-modal="true" aria-label="Task">
+        <Suspense fallback={<aside className="drawer" />}><TaskPage key={id} id={id} windowed /></Suspense>
+      </div>
+    </div>
+  );
+}
+
 function Desktop() {
-  const { view, openTask } = useUI();
+  const { view } = useUI();
   const docked = useDocked('right').length > 0;
   const left = useDocked('left').length > 0;
   return (
     <div className="shell">
       <TopBar />
       <PanelBars>
-        <div className={`main${left ? ' has-left' : ''}${docked && !openTask ? ' has-right' : ''}${openTask ? ' drawer-open' : ''}`}>
+        <div className={`main${left ? ' has-left' : ''}${docked ? ' has-right' : ''}`}>
           <Dock side="left" />
           {view === 'week' ? <WeekBoard /> : <DayView />}
-          {openTask ? <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense> : <Dock side="right" />}
+          <Dock side="right" />
         </div>
       </PanelBars>
     </div>
@@ -130,6 +143,7 @@ export function App() {
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
       {!phone && routine && <Suspense fallback={null}><RoutineModal /></Suspense>}
+      {!phone && openTask && <TaskWindow id={openTask} />}
       <Suspense fallback={null}><SettingsModal /></Suspense>
       <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />

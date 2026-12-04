@@ -51,16 +51,9 @@ export function useDocked(side: Side): PanelDef[] {
 
 export function toggleDock(id: PanelId) {
   const p = byId.get(id)!;
-  const { dock, openTask } = getDock();
+  const { dock } = getDock();
   const on = dock[p.side].includes(id);
-  // The right side shows an open task instead of its panels: clicking a right panel then closes
-  // the task and shows the panel (it doesn't hide it).
-  if (p.side === 'right' && openTask) {
-    setUI({ openTask: undefined, dock: on ? dock : { ...dock, right: [...dock.right, id] } });
-    return;
-  }
   const next = { ...dock, [p.side]: on ? dock[p.side].filter((x) => x !== id) : [...dock[p.side], id] };
-  // The right side shows an open task instead of its panels: opening a right panel closes the task.
   setUI({ dock: next });
 }
 let snapshot = { dock: DEFAULT_DOCK, openTask: undefined as string | undefined };
@@ -109,11 +102,11 @@ function usePeek() {
 }
 
 function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<typeof usePeek>; children?: ReactNode }) {
-  const { dock, openTask } = useUI();
+  const { dock } = useUI();
   return (
     <nav className={`pbar pbar-${side}`} aria-label={side === 'left' ? 'Plan panels' : 'Now panels'}>
       {PANELS.filter((p) => p.side === side && p.ready).map((p) => {
-        const docked = dock[side].includes(p.id) && !(side === 'right' && openTask);
+        const docked = dock[side].includes(p.id);
         return (
           <button key={p.id} aria-label={p.label} title={p.label} aria-pressed={docked} data-peek={peekApi.peek === p.id || undefined}
             onClick={() => { peekApi.close(); toggleDock(p.id); }}
@@ -137,7 +130,7 @@ export function PanelBars({ children }: { children: ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const timer = useTimer();
   const p = peekApi.peek ? byId.get(peekApi.peek) : undefined;
-  const timerShown = ui.dock.right.includes('timer') && !ui.openTask;
+  const timerShown = ui.dock.right.includes('timer');
   useEffect(() => {
     if (!peekApi.peek) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') peekApi.close(); };

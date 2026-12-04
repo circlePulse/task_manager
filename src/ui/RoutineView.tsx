@@ -93,7 +93,7 @@ function RepeatingTasks() {
       {tasks.map((t) => {
         const kids = subtasksOf(t.id).length;
         return (
-          <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id, routine: false })} style={sc(spaceById(t.spaceId)?.color)}>
+          <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id })} style={sc(spaceById(t.spaceId)?.color)}>
             <i className="dot" />
             <span className="rep-t" dir="auto">{t.title}</span>
             <span className="rep-m">{describeRepeat(t)}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>

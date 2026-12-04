@@ -89,6 +89,9 @@ export function useEscape(close: () => void, dialog?: RefObject<HTMLElement | nu
   }, [close, dialog]);
 }
 
+/** Is `el` the newest open dialog (so Esc there should close it, not what's under it)? */
+export const isTopDialog = (el: Element | null) => !dialogStack.length || dialogStack[dialogStack.length - 1] === el;
+
 export function useDialogFocus<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {

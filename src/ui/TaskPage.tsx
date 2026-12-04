@@ -5,7 +5,7 @@ import type { Task } from '../data/types';
 import { addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
-import { Check, sc } from './common';
+import { Check, isTopDialog, sc } from './common';
 import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
 import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
@@ -240,7 +240,8 @@ function StatusLine({ task, today, tracked }: { task: Task; today: string; track
   return <>{state} <button className="btn small" onClick={() => completeWithUndo(task)}>Mark done</button></>;
 }
 
-export function TaskPage({ id }: { id: string }) {
+export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
+  const page = useRef<HTMLElement>(null);
   const task = useStore((s) => s.get('tasks', id));
   const spaces = useSpaces();
   const courses = useCourses();
@@ -262,11 +263,13 @@ export function TaskPage({ id }: { id: string }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || (e.target as HTMLElement).closest('.ProseMirror')) return;
+      // A window opened over the task (Settings, a question) closes first.
+      if (windowed && !isTopDialog(page.current?.closest('.task-window') ?? null)) return;
       if (open) setOpen(null); else setUI({ openTask: undefined, fullPage: false });
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, windowed]);
 
   const close = () => setUI({ openTask: undefined, fullPage: false });
   if (!task) {
@@ -294,11 +297,11 @@ export function TaskPage({ id }: { id: string }) {
     : 'No due date';
 
   return (
-    <aside className={`drawer${fullPage ? ' full' : ''}`} aria-label="Task page">
+    <aside ref={page} className={`drawer${fullPage && !windowed ? ' full' : ''}`} aria-label="Task page">
       <div className="drawer-top">
         <button className="btn ghost" onClick={close}><X {...ic} /> Close</button>
-        <button className="btn ghost hide-phone" onClick={() => setUI({ fullPage: !fullPage })} aria-label={fullPage ? 'Back to drawer' : 'Open as full page'} title={fullPage ? 'Back to drawer' : 'Open as full page'}>
-          {fullPage ? <Minimize2 {...ic} /> : <ArrowUpRight {...ic} />}<span className="btn-label">{fullPage ? 'Back to drawer' : 'Open as full page'}</span>
+        <button className="btn ghost hide-phone" onClick={() => setUI({ fullPage: !fullPage })} aria-label={fullPage ? 'Smaller window' : 'Open as full page'} title={fullPage ? 'Smaller window' : 'Open as full page'}>
+          {fullPage ? <Minimize2 {...ic} /> : <ArrowUpRight {...ic} />}<span className="btn-label">{fullPage ? 'Smaller window' : 'Open as full page'}</span>
         </button>
         <span style={{ flex: 1 }} />
         {task.status === 'open' && <TimerButton taskId={id} onLog={() => setLogging(true)} />}
