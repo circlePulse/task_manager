@@ -210,7 +210,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Working with blocks**
 
-- **Click an empty slot** to add something at that time: type a title and press **Enter** (or **Task**) for a task with a block there, or choose **Event** for a one-off event. Quick-add words work too (`ics33`, `due fri`). **Esc** cancels.
+- **Click an empty slot** to add something at that time: type a title and press **Enter** (or **Task**) for a task with a block there, or choose **Event** for a one-off event. Quick-add words work too (`ics33`, `due fri`). **Esc** cancels. A click that only closes something (a menu, the month calendar, the add box itself) doesn't open it.
 - **Drag a task** from the list onto the calendar to block time for it. The task moves from Today to **Scheduled**. Its first block also sets its do day; dragging it again to add time on another day leaves the do day where it is.
 - **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).

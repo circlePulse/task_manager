@@ -8,7 +8,7 @@ import { ruleWeekdays, weeklyRule } from '../lib/recur';
 import { Check, sc } from './common';
 import { DocEditor } from './Editor';
 import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
-import { setUI, toast, useUI } from './state';
+import { noteDismiss, setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { timerDisplay } from './Timer';
 import { ParseChips, useParse } from './QuickAdd';
@@ -22,7 +22,7 @@ function TimerButton({ taskId, onLog }: { taskId: string; onLog: () => void }) {
   useNow(1000);
   useEffect(() => {
     if (!menu) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setMenu(false); };
+    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { noteDismiss(); setMenu(false); } };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [menu]);

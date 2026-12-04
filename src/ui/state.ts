@@ -62,3 +62,12 @@ export function toast(text: string, undo?: () => void, action?: string) {
   setUI({ toast: { text, undo, id, action, sticky } });
   if (!sticky) toastTimer = setTimeout(() => { if (getUI().toast?.id === id) setUI({ toast: undefined }); }, 5000);
 }
+
+/**
+ * A click that closes a popup (by clicking outside it) shouldn't also act on what's under it,
+ * like opening the add box on an empty calendar slot. Popups call noteDismiss when they close
+ * that way; justDismissed says whether that just happened.
+ */
+let lastDismiss = 0;
+export const noteDismiss = () => { lastDismiss = Date.now(); };
+export const justDismissed = () => Date.now() - lastDismiss < 500;

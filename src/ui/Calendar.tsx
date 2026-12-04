@@ -6,7 +6,8 @@ import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinu
 import { onDoDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
-import { setUI, toast, useUI } from './state';
+import { setUI, toast, useUI, justDismissed } from './state';
+import { useDismiss } from './DatePicker';
 import { parseQuickAdd } from '../lib/parse';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
@@ -228,7 +229,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       onClick={(e) => {
         const t = e.target as HTMLElement;
         if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
-        if (Date.now() - lastDrag.current < 400) return;
+        if (Date.now() - lastDrag.current < 400 || justDismissed()) return;
+        // With the add box open, a click elsewhere just closes it.
+        if (create !== null) { setCreate(null); return; }
         // The 15-minute slot under the pointer.
         const r = e.currentTarget.getBoundingClientRect();
         const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
@@ -324,6 +327,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
 /** Add a task (with a block) or a one-off event at a clicked time. */
 function QuickCreate({ date, start, frame, compact, onClose }: { date: string; start: number; frame: Frame; compact?: boolean; onClose: () => void }) {
   const [text, setText] = useState('');
+  // A click anywhere outside closes it (and that click does nothing else).
+  const box = useRef<HTMLFormElement>(null);
+  useDismiss(box, onClose);
   const { filter } = useUI();
   const len = getSettings().defaultBlockMinutes;
   const end = Math.min(start + len, 24 * 60 - 1);
@@ -357,7 +363,7 @@ function QuickCreate({ date, start, frame, compact, onClose }: { date: string; s
       <div className="item block ghost" style={{ top: y(frame, start), height: Math.max(20, y(frame, end) - y(frame, start) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
         <b>{fmtRange(fromMinutes(start), fromMinutes(end))}</b>
       </div>
-      <form className="quick-create" style={{ top: y(frame, end) + 4 }} onClick={(e) => e.stopPropagation()}
+      <form ref={box} className="quick-create" style={{ top: y(frame, end) + 4 }} onClick={(e) => e.stopPropagation()}
         onSubmit={(e) => { e.preventDefault(); addTaskHere(); }}>
         <input autoFocus dir="auto" value={text} placeholder={`New at ${fmtTime(fromMinutes(start))}…`} aria-label="Title"
           onChange={(e) => setText(e.target.value)}

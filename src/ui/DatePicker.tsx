@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { addDays, startOfWeek, ymd } from '../lib/dates';
 import { ChevronLeft, ChevronRight, ic } from './icons';
+import { noteDismiss } from './state';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -9,7 +10,7 @@ const INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 /** Close a popover on a click outside `ref` or on Esc. */
 export function useDismiss(ref: RefObject<HTMLElement | null>, close: () => void) {
   useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { noteDismiss(); close(); } };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey, true);

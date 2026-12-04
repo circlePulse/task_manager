@@ -7,7 +7,7 @@ import { Logo, sc, shortSpace } from './common';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
 import { QuickAdd } from './QuickAdd';
-import { setUI, useUI } from './state';
+import { noteDismiss, setUI, useUI } from './state';
 import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
@@ -32,7 +32,7 @@ export function SyncBadge({ always }: { always?: boolean }) {
 function AddTaskPopover() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setUI({ adding: false }); };
+    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { noteDismiss(); setUI({ adding: false }); } };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUI({ adding: false }); };
     document.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
