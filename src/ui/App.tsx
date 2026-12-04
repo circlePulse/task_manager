@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from 'react';
-import { RoutineView, SettingsModal, Setup, TaskPage } from './lazy';
+import { HelpModal, RoutineView, SettingsModal, Setup, TaskPage } from './lazy';
 import { useSettings, useStore } from '../data/app';
 import { LOCAL_ONLY_KEY, useAuthReady, useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
@@ -50,7 +50,7 @@ function useShortcuts() {
       else if (e.key === 't') setUI({ date: ymd(now()) });
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
       else if (e.key === 'r') setUI({ view: 'routine', openTask: undefined });
-      else if (e.key === '?') setUI({ settings: 'help' });
+      else if (e.key === '?') setUI({ help: true });
       else if (e.key === '=' || e.key === '+' || e.key === '-') {
         const el = document.querySelector<HTMLElement>('.zoom button[aria-label="Zoom ' + (e.key === '-' ? 'out' : 'in') + '"]');
         el?.click();
@@ -69,7 +69,7 @@ function useShortcuts() {
 
 /** The slim bar of views and tools on the left of the desktop layout. */
 function IconBar() {
-  const { view, settings } = useUI();
+  const { view, settings, help } = useUI();
   const item = (label: string, Icon: typeof CalendarDays, on: boolean, act: () => void, key?: string) => (
     <button aria-label={label} title={key ? `${label} (${key})` : label} aria-current={on} onClick={act}><Icon {...ic} size={18} /></button>
   );
@@ -81,8 +81,8 @@ function IconBar() {
       <span className="rule" />
       {item('End-of-day review', ClipboardCheck, false, () => setUI({ review: true }))}
       <span className="grow" />
-      {item('Help', CircleHelp, settings === 'help', () => setUI({ settings: 'help' }), '?')}
-      {item('Settings', SettingsIcon, !!settings && settings !== 'help', () => setUI({ settings: 'spaces' }))}
+      {item('Help', CircleHelp, help, () => setUI({ help: true }), '?')}
+      {item('Settings', SettingsIcon, !!settings, () => setUI({ settings: 'spaces' }))}
     </nav>
   );
 }
@@ -168,6 +168,7 @@ export function App() {
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
       <Suspense fallback={null}><SettingsModal /></Suspense>
+      <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />
       <SearchDialog />
       <Review />

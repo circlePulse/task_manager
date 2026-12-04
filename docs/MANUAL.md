@@ -1,6 +1,6 @@
 # Planner manual
 
-This manual is also in the app: **Settings → Help**, the **?** key on a laptop, or **Stats → Help and manual** on a phone.
+This manual is also in the app: **Help** (the ? in the icon bar), the **?** key on a laptop, or **Stats → Help and manual** on a phone.
 
 Planner is a to-do list, a private calendar for time blocking, focus hours and a time tracker in one app. It runs on your laptop and your phone and keeps them in sync.
 

@@ -4,7 +4,10 @@ import { marked } from 'marked';
 import manual from '../../docs/MANUAL.md?raw';
 
 /** GitHub-style heading anchors, so the contents links work in the app and on GitHub. */
-const slug = (text: string) => text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+export const slug = (text: string) => text.toLowerCase().trim().replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+
+/** The manual's top-level sections, in order. */
+export const manualSections = [...manual.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim());
 
 export function Manual() {
   const ref = useRef<HTMLDivElement>(null);

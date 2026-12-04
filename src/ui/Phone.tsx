@@ -257,7 +257,7 @@ export function PhoneApp() {
             <div className="row">
               <button className="btn" onClick={() => setUI({ review: true })}>End-of-day review</button>
               <button className="btn" onClick={() => setUI({ view: 'routine' })}>Weekly routine and focus hours</button>
-              <button className="btn" onClick={() => setUI({ settings: 'help' })}>Help and manual</button>
+              <button className="btn" onClick={() => setUI({ help: true })}>Help and manual</button>
             </div>
           </>
         )}

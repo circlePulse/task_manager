@@ -10,7 +10,6 @@ import { SignInForm } from './SignIn';
 import { sc, shortSpace, useDialogFocus } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
-import { Manual } from './Manual';
 import { applyBackup, downloadBackup, readBackup } from '../data/backup';
 import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
@@ -583,7 +582,7 @@ export function AccountSection() {
 
 const SECTIONS = [
   ['spaces', 'Spaces'], ['classes', 'Classes'], ['events', 'Events'], ['focus', 'Focus hours'],
-  ['timer', 'Timer'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'], ['help', 'Help'],
+  ['timer', 'Timer'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
 ] as const;
 
 export function SettingsModal() {
@@ -609,11 +608,11 @@ function SettingsModalBody() {
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} onKeyDown={(e) => { if (e.key === 'Escape') close(); }}>
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Settings">
-        <nav>
+        <nav aria-label="Settings sections">
+          <span className="modal-title">Settings</span>
           {SECTIONS.map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
-          <span style={{ flex: 1 }} />
-          <button onClick={close}><X {...ic} /> Close</button>
         </nav>
+        <button className="modal-close" aria-label="Close settings" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <div className="content">
           {section === 'spaces' && <SpacesSection />}
           {section === 'classes' && <ClassesSection focusEvent={focusEvent} skipDate={skipDate} />}
@@ -623,7 +622,6 @@ function SettingsModalBody() {
           {section === 'calendar' && <CalendarSection />}
           {section === 'appearance' && <AppearanceSection />}
           {section === 'account' && <AccountSection />}
-          {section === 'help' && <Manual />}
         </div>
       </div>
     </div>
