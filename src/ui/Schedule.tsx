@@ -9,6 +9,8 @@ import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } fr
 import { nextDate } from '../lib/recur';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
 import { toast } from './state';
+import { Check as Checkbox } from './common';
+import { tickBlock, untickBlock } from './blockActions';
 
 type Mode = 'one' | 'span' | 'repeat' | 'none';
 const MODES: [Mode, string][] = [['one', 'One day'], ['span', 'Several days'], ['repeat', 'Repeats'], ['none', 'No day']];
@@ -190,9 +192,10 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
   };
   return (
     <div className="sch-group">
-      <div className="small-h">Time blocks</div>
+      <div className="small-h">Time blocks{blocks.length > 1 && blocks.some((b) => b.doneAt) ? ` · ${blocks.filter((b) => b.doneAt).length} of ${blocks.length} done` : ''}</div>
       {blocks.map((b) => (
-        <div key={b.id} className="sch-block">
+        <div key={b.id} className={`sch-block${b.doneAt ? ' done' : ''}`}>
+          <Checkbox checked={!!b.doneAt} onChange={() => (b.doneAt ? untickBlock(b) : tickBlock(b))} label={`${b.doneAt ? 'Not done' : 'Done'}: ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} />
           <span className="sch-bday">{label(b.start.slice(0, 10))}</span>
           <input className="block-time" type="time" value={b.start.slice(11, 16)} aria-label="Block start (moves the block)"
             onChange={(e) => {

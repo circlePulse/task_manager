@@ -1219,3 +1219,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .bcard-list button { padding: 10px 4px; font-size: 14px; }
   .bcard-keys, .bcard-list kbd { display: none; }
 }
+.sch-block.done .sch-bday, .sch-block.done .block-time, .sch-block.done .num { opacity: .55; text-decoration: line-through; }
+/* The block's start time box: as wide as its text (no picker icon; tap still opens the picker on phones). */
+.sch-block .block-time { width: 5.9em; }
+.sch-block .block-time::-webkit-calendar-picker-indicator { display: none; }
