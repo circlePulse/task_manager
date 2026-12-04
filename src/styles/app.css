@@ -753,3 +753,13 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .pill-timer.split .pt-stop { padding: 5px 6px; }
 .pill-timer.split .pt-stop:hover { background: rgba(255, 255, 255, .1); }
 .phone-head .pill-timer.split .pt-stop:hover { background: var(--raised); }
+
+/* In-app confirm and text dialogs (instead of the browser's) */
+.scrim.ask-scrim { z-index: 90; padding: 16px; align-items: center; }
+.ask { width: min(420px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-window); padding: 20px 20px 16px; }
+.ask h2 { margin: 0 0 6px; font-size: var(--text-lg); font-weight: 600; }
+.ask-body { margin: 0; color: var(--muted); font-size: var(--text-md); line-height: 1.5; white-space: pre-line; }
+.ask .field { margin-top: 10px; }
+.ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.btn.danger-solid { background: #c2283d; border-color: #c2283d; color: #fff; } /* 5.3:1 with white in both themes */
+.btn.danger-solid:hover { filter: brightness(1.08); }

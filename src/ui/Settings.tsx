@@ -16,6 +16,7 @@ import { applyBackup, downloadBackup, readBackup } from '../data/backup';
 import { ArrowDown, ArrowUp, X, ic } from './icons';
 import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
+import { askConfirm } from './dialog';
 
 
 // ---------- spaces ----------
@@ -184,9 +185,9 @@ function CourseCard({ c, focusEvent, skipDate }: { c: Course; focusEvent?: strin
           onChange={(e) => { store.write('courses', c.id, { spaceId: e.target.value }); meetings.forEach((m) => store.write('events', m.id, { spaceId: e.target.value })); }}>
           {spaces.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
-        <button className="btn small danger" onClick={() => {
+        <button className="btn small danger" onClick={async () => {
           const linked = store.all('tasks').filter((t) => t.courseId === c.id);
-          if (!confirm(`Delete ${c.name} and its meeting times?${linked.length ? ` Its ${linked.length} task${linked.length > 1 ? 's' : ''} will stay, without a class.` : ''}`)) return;
+          if (!await askConfirm({ title: `Delete ${c.name}?`, body: `Its meeting times are deleted too.${linked.length ? ` Its ${linked.length} task${linked.length > 1 ? 's' : ''} will stay, without a class.` : ''} To keep it for the record, use Start a new term instead.`, ok: 'Delete', danger: true })) return;
           store.remove('courses', c.id);
           meetings.forEach((m) => store.remove('events', m.id));
           linked.forEach((t) => store.write('tasks', t.id, { courseId: undefined }));
@@ -598,7 +599,7 @@ export function AccountSection() {
       const { plan, data } = readBackup(await f.text());
       const when = plan.exportedAt ? ` from ${new Date(plan.exportedAt).toLocaleString()}` : '';
       const parts = Object.entries(plan.counts).map(([k, n]) => `${n} ${k}`).join(', ');
-      if (!confirm(`Restore this backup${when}?\n\n${parts}.\n\nEach item goes back to how it was in the backup, on all your devices. Anything created since stays.`)) return;
+      if (!await askConfirm({ title: `Restore this backup${when}?`, body: `${parts}.\n\nEach item goes back to how it was in the backup, on all your devices. Anything created since stays.`, ok: 'Restore' })) return;
       toast(`Restored ${applyBackup(data)} items`);
     } catch (e) {
       toast((e as Error).message);
@@ -616,7 +617,7 @@ export function AccountSection() {
         <div className="row">
           <span>Signed in as <b>{session.user.email}</b></span>
           <button className="btn" onClick={() => signOut(false)}>Sign out</button>
-          <button className="btn danger" onClick={() => { if (confirm('Sign out and remove this device\'s copy of your data?')) void signOut(true); }}>Sign out and clear this device</button>
+          <button className="btn danger" onClick={async () => { if (await askConfirm({ title: 'Sign out and clear this device?', body: 'This device\'s copy of your data is removed. Everything synced stays in your account; changes not yet synced are lost.', ok: 'Sign out and clear', danger: true })) void signOut(true); }}>Sign out and clear this device</button>
         </div>
       )}
       {session && <PasswordForm />}

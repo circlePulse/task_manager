@@ -70,6 +70,9 @@ export function Logo() {
  * Keep keyboard focus inside an open dialog: Tab and Shift+Tab cycle through its controls, focus
  * moves in when it opens (unless something inside already took it) and returns where it was on close.
  */
+/** Open dialogs, newest last: only the top one keeps Tab inside itself. */
+const dialogStack: HTMLElement[] = [];
+
 export function useDialogFocus<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => {
@@ -79,8 +82,9 @@ export function useDialogFocus<T extends HTMLElement>() {
     const focusables = () => [...el.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"]), [contenteditable="true"]')]
       .filter((x) => x.offsetParent !== null || x === document.activeElement);
     if (!el.contains(document.activeElement)) (focusables()[0] ?? el).focus();
+    dialogStack.push(el);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
+      if (e.key !== 'Tab' || dialogStack[dialogStack.length - 1] !== el) return;
       const f = focusables();
       if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
@@ -90,6 +94,7 @@ export function useDialogFocus<T extends HTMLElement>() {
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
+      dialogStack.splice(dialogStack.indexOf(el), 1);
       if (before && document.contains(before)) before.focus();
     };
   }, []);

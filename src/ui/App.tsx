@@ -22,6 +22,7 @@ import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
 import { EventPopover } from './EventPopover';
+import { Dialogs } from './dialog';
 
 function useTheme() {
   const { theme } = useSettings();
@@ -159,7 +160,7 @@ export function App() {
   // Setup starts on an empty app and stays until finished or skipped (or another device finished it).
   if (!settings.setupDone && (empty || setupStarted)) {
     if (!setupStarted) setSetupStarted(true);
-    return <Suspense fallback={null}><Setup /><Toast /></Suspense>;
+    return <Suspense fallback={null}><Setup /><Toast /><Dialogs /></Suspense>;
   }
 
   return (
@@ -174,6 +175,7 @@ export function App() {
       <SearchDialog />
       <Review />
       <Toast />
+      <Dialogs />
     </>
   );
 }

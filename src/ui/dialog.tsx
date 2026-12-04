@@ -1,0 +1,62 @@
+// In-app replacements for the browser's confirm() and prompt(): small dialogs in the app's own
+// style. Call askConfirm / askText from anywhere; <Dialogs /> (mounted once in App) shows them.
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useDialogFocus } from './common';
+
+interface ConfirmReq { kind: 'confirm'; title: string; body?: string; ok: string; danger?: boolean; resolve: (v: boolean) => void }
+interface TextReq { kind: 'text'; title: string; label: string; initial?: string; placeholder?: string; ok: string; resolve: (v: string | null) => void }
+type Req = ConfirmReq | TextReq;
+
+let current: Req | null = null;
+const subs = new Set<() => void>();
+const set = (r: Req | null) => { current = r; subs.forEach((f) => f()); };
+
+/** Ask a yes/no question. Resolves true when confirmed. */
+export function askConfirm(o: { title: string; body?: string; ok?: string; danger?: boolean }): Promise<boolean> {
+  current?.kind === 'confirm' ? current.resolve(false) : current?.resolve(null);
+  return new Promise((resolve) => set({ kind: 'confirm', ok: 'OK', ...o, resolve }));
+}
+
+/** Ask for a line of text. Resolves the text, or null when cancelled. */
+export function askText(o: { title: string; label: string; initial?: string; placeholder?: string; ok?: string }): Promise<string | null> {
+  current?.kind === 'confirm' ? current.resolve(false) : current?.resolve(null);
+  return new Promise((resolve) => set({ kind: 'text', ok: 'OK', ...o, resolve }));
+}
+
+export function Dialogs() {
+  const req = useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => current);
+  return req ? <AskDialog key={req.title + req.kind} req={req} /> : null;
+}
+
+function AskDialog({ req }: { req: Req }) {
+  const ref = useDialogFocus<HTMLFormElement>();
+  const input = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(req.kind === 'text' ? req.initial ?? '' : '');
+  useEffect(() => { input.current?.select(); }, []);
+  const finish = (ok: boolean) => {
+    set(null);
+    if (req.kind === 'confirm') req.resolve(ok);
+    else req.resolve(ok && text.trim() ? text.trim() : null);
+  };
+  return (
+    <div className="scrim ask-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) finish(false); }}>
+      <form ref={ref} className="ask" role={req.kind === 'confirm' ? 'alertdialog' : 'dialog'} aria-modal="true" aria-labelledby="ask-title"
+        onSubmit={(e) => { e.preventDefault(); finish(true); }}
+        // Keys stay in here (Esc closes only this; app shortcuts don't fire behind it). Tab goes on to the focus trap.
+        onKeyDown={(e) => { if (e.key !== 'Tab') e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); finish(false); } }}>
+        <h2 id="ask-title" dir="auto">{req.title}</h2>
+        {req.kind === 'confirm' && req.body && <p className="ask-body" dir="auto">{req.body}</p>}
+        {req.kind === 'text' && (
+          <label className="field"><span>{req.label}</span>
+            <input ref={input} className="input" value={text} placeholder={req.placeholder} dir="auto" onChange={(e) => setText(e.target.value)} />
+          </label>
+        )}
+        <div className="ask-actions">
+          <button type="button" className="btn" onClick={() => finish(false)}>Cancel</button>
+          <button type="submit" className={`btn ${req.kind === 'confirm' && req.danger ? 'danger-solid' : 'primary'}`} autoFocus={req.kind === 'confirm' && !req.danger}
+            disabled={req.kind === 'text' && !text.trim()}>{req.ok}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import { ruleUntil, ruleWeekdays } from '../lib/recur';
 import { sc, useDialogFocus } from './common';
 import { Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from './icons';
 import { setUI, toast, useUI } from './state';
+import { askConfirm } from './dialog';
 
 /** Details for one calendar event, with the common actions. Full editing lives in Settings. */
 export function EventPopover() {
@@ -58,8 +59,8 @@ function EventPopoverBody() {
             }}><SkipForward {...ic} /> Skip this date</button>
           )}
           <button className="btn" onClick={() => setUI({ eventPop: undefined, settings: `event:${ev.id}${date ? `:${date}` : ''}` })}><Pencil {...ic} /> Edit</button>
-          <button className="btn danger" onClick={() => {
-            if (ev.rrule && !confirm(`Delete every "${ev.title}"? To remove one date, use Skip this date.`)) return;
+          <button className="btn danger" onClick={async () => {
+            if (ev.rrule && !await askConfirm({ title: `Delete every "${ev.title}"?`, body: 'Every date it repeats on is removed. To remove just one, use Skip this date.', ok: 'Delete all', danger: true })) return;
             store.remove('events', ev.id);
             toast(`Deleted "${ev.title}"`, () => store.write('events', ev.id, { deletedAt: undefined }));
             close();

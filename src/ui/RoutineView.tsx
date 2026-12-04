@@ -10,6 +10,7 @@ import { FocusEditor, type Overlay } from './FocusEditor';
 import { CalendarRange, ChevronLeft, Plus, Trash2, ic } from './icons';
 import { setUI, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
+import { askConfirm } from './dialog';
 
 /** Weekly and daily events that are still running, placed on their weekdays. */
 function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day: Weekday; start: number; end: number }[] {
@@ -100,7 +101,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
           <input className="input" style={{ flex: 1, minWidth: 140 }} value={sel.label} dir="auto" aria-label="Name" onChange={(e) => store.write('overrides', sel.id, { label: e.target.value })} />
           <label className="row muted">From <input className="input" type="date" style={{ width: 'auto' }} value={sel.from} onChange={(e) => e.target.value && store.write('overrides', sel.id, { from: e.target.value, to: e.target.value > sel.to ? e.target.value : sel.to })} /></label>
           <label className="row muted">to <input className="input" type="date" style={{ width: 'auto' }} value={sel.to} min={sel.from} onChange={(e) => e.target.value && store.write('overrides', sel.id, { to: e.target.value < sel.from ? sel.from : e.target.value })} /></label>
-          <button className="btn small danger" onClick={() => { if (confirm(`Delete "${sel.label}"? The weekly hours apply again on these dates.`)) { store.remove('overrides', sel.id); setUI({ routineSel: 'weekly' }); } }}><Trash2 {...ic} size={14} /> Delete</button>
+          <button className="btn small danger" onClick={async () => { if (await askConfirm({ title: `Delete "${sel.label}"?`, body: 'Your weekly focus hours apply again on these dates.', ok: 'Delete', danger: true })) { store.remove('overrides', sel.id); setUI({ routineSel: 'weekly' }); } }}><Trash2 {...ic} size={14} /> Delete</button>
           <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>These hours replace the weekly focus hours from {fmtMonthDay(sel.from)} to {fmtMonthDay(sel.to)}.</p>
         </div>
       )}

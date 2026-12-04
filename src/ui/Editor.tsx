@@ -16,6 +16,7 @@ import { canonical } from '../lib/doc';
 import { doLabel, ymd } from '../lib/dates';
 import { setUI, toast } from './state';
 import { ArrowUpRight, FileText, Link2, ic } from './icons';
+import { askText } from './dialog';
 
 // ---------- link cards ----------
 
@@ -48,9 +49,9 @@ function LinkCardView({ node, updateAttributes, selected }: NodeViewProps) {
     <NodeViewWrapper>
       <a className="linkcard" href={href || undefined} target="_blank" rel="noreferrer" contentEditable={false}
         onClick={(e) => { if (!href) e.preventDefault(); }}
-        onDoubleClick={(e) => {
+        onDoubleClick={async (e) => {
           e.preventDefault();
-          const t = prompt('Link title', title);
+          const t = await askText({ title: 'Rename link', label: 'Title', initial: title, ok: 'Rename' });
           if (t !== null) updateAttributes({ title: t });
         }}>
         <span className="tile" aria-hidden><ArrowUpRight {...ic} size={15} /></span>
@@ -202,8 +203,8 @@ function slashCommands(onFile: () => void): Cmd[] {
     { id: 'numbers', label: 'Numbered list', hint: '1.', run: (e) => e.chain().focus().toggleOrderedList().run() },
     {
       id: 'link', label: 'Link', hint: 'card',
-      run: (e) => {
-        const raw = prompt('Paste a link');
+      run: async (e) => {
+        const raw = await askText({ title: 'Add a link', label: 'Link', placeholder: 'https://…', ok: 'Add link' });
         if (!raw) return;
         const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
         e.chain().focus().insertContent({ type: 'linkCard', attrs: { href, title: titleOf(href), source: sourceOf(href) } }).run();

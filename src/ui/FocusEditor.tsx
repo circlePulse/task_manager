@@ -7,6 +7,7 @@ import { WEEKDAY_SHORT, fmtTime, fromMinutes, toMinutes } from '../lib/dates';
 import { SLOT, cellsToRanges, copyText, downtimeLines, exactLines, rangesToCells, weeklyMinutes } from '../lib/focus';
 import { Copy, RotateCcw, ic } from './icons';
 import { toast } from './state';
+import { askConfirm } from './dialog';
 
 type Ranges = FocusTemplate['ranges'];
 
@@ -121,7 +122,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
         {!weeklyMinutes(draft) && <p className="empty">Nothing painted yet. Drag across the grid to paint, and over painted cells to erase.</p>}
         <div className="row">
           <button className="btn primary" onClick={() => navigator.clipboard.writeText(text).then(() => toast('Focus hours copied'), () => toast("Couldn't copy"))}><Copy {...ic} /> Copy hours</button>
-          <button className="btn" onClick={() => { if (confirm('Clear these focus hours?')) { setDraft(EMPTY_FOCUS); onCommit(EMPTY_FOCUS); } }}><RotateCcw {...ic} /> Reset</button>
+          <button className="btn" onClick={async () => { if (await askConfirm({ title: 'Clear these focus hours?', body: 'Every day in this grid is emptied.', ok: 'Clear', danger: true })) { setDraft(EMPTY_FOCUS); onCommit(EMPTY_FOCUS); } }}><RotateCcw {...ic} /> Reset</button>
         </div>
         <ul className="stats" style={{ marginTop: 12 }}><li><span>Focus hours a week</span><b>{fmtH(weeklyMinutes(draft))}</b></li></ul>
       </div>
