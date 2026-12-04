@@ -241,6 +241,61 @@
       "expect": {
         "title": "Read 3\" of notes"
       }
+    },
+    {
+      "input": "anki every day",
+      "expect": {
+        "title": "Anki",
+        "doDate": "2027-01-15",
+        "recurrence": "FREQ=DAILY"
+      }
+    },
+    {
+      "input": "workout every 3 days #personal",
+      "expect": {
+        "title": "Workout",
+        "spaceId": "me",
+        "doDate": "2027-01-15",
+        "recurrence": "FREQ=DAILY;INTERVAL=3"
+      }
+    },
+    {
+      "input": "quran review every mon wed fri",
+      "expect": {
+        "title": "Quran review",
+        "doDate": "2027-01-15",
+        "recurrence": "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+      }
+    },
+    {
+      "input": "laundry every week do sun",
+      "expect": {
+        "title": "Laundry",
+        "doDate": "2027-01-17",
+        "recurrence": "FREQ=WEEKLY;BYDAY=SU"
+      }
+    },
+    {
+      "input": "rent every month do feb 1",
+      "expect": {
+        "title": "Rent",
+        "doDate": "2027-02-01",
+        "recurrence": "FREQ=MONTHLY;BYMONTHDAY=1"
+      }
+    },
+    {
+      "input": "weekly review",
+      "expect": {
+        "title": "Weekly review"
+      }
+    },
+    {
+      "input": "tafsir class notes every tue and thu",
+      "expect": {
+        "title": "Tafsir class notes",
+        "doDate": "2027-01-19",
+        "recurrence": "FREQ=WEEKLY;BYDAY=TU,TH"
+      }
     }
   ]
 }

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { addTask, deleteTask, useBacklinks, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
-import { ruleWeekdays, weeklyRule } from '../lib/recur';
+import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
 import { Check, sc } from './common';
 import { DocEditor } from './Editor';
 import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
@@ -204,19 +204,88 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
   );
 }
 
-const REPEATS: { id: string; label: (doDay: string) => string; rule: (doDay: string) => string | undefined }[] = [
-  { id: 'none', label: () => "Doesn't repeat", rule: () => undefined },
-  { id: 'daily', label: () => 'Every day', rule: () => 'FREQ=DAILY' },
-  { id: 'weekly', label: (d) => `Every ${dayNameLong(d)}`, rule: (d) => weeklyRule([weekday(d)]) },
-  { id: 'weekdays', label: () => 'Every weekday', rule: () => weeklyRule([1, 2, 3, 4, 5]) },
-];
-const repeatId = (r?: string) => (!r ? 'none' : r === 'FREQ=DAILY' ? 'daily' : r.includes('MO,TU,WE,TH,FR') ? 'weekdays' : 'weekly');
-function repeatText(r?: string) {
-  if (!r) return '';
-  if (r === 'FREQ=DAILY') return 'Every day';
-  const days = ruleWeekdays(r);
-  if (days.length === 5 && !days.includes(0) && !days.includes(6)) return 'Every weekday';
-  return `Every ${days.map((d) => (days.length === 1 ? dayNameLong(addDays('2027-01-03', d)) : WEEKDAY_SHORT[d])).join(', ')}`;
+/** The Repeats property: a fixed schedule (every N days, weekdays every N weeks, monthly) or N days after it's done. */
+function RepeatEditor({ task, today, onClose }: { task: Task; today: string; onClose: () => void }) {
+  const p = ruleParts(task.recurrence);
+  const kind = task.repeatAfter ? 'days' : !p ? 'none' : p.freq === 'DAILY' ? (p.interval > 1 ? 'days' : 'daily') : p.freq === 'WEEKLY' ? 'weekly' : 'monthly';
+  const base = task.doDate ?? today;
+  const set = (recurrence: string | undefined, repeatAfter?: number) => {
+    const doDate = recurrence || repeatAfter ? firstOccurrence(recurrence, repeatAfter, task.doDate && task.doDate >= today ? task.doDate : today) : task.doDate;
+    updateTask(task.id, { recurrence, repeatAfter, doDate });
+  };
+  const every = task.repeatAfter ?? p?.interval ?? 1;
+  const choose = (k: string) => {
+    if (k === 'none') { updateTask(task.id, { recurrence: undefined, repeatAfter: undefined }); onClose(); return; }
+    if (k === 'daily') set('FREQ=DAILY');
+    if (k === 'days') set('FREQ=DAILY;INTERVAL=2');
+    if (k === 'weekly') set(buildRule({ freq: 'WEEKLY', interval: 1, days: [weekday(base)] }));
+    if (k === 'monthly') set(buildRule({ freq: 'MONTHLY', interval: 1, days: [], monthDay: +base.slice(8) }));
+  };
+  const done = task.completions ?? [];
+  return (
+    <div className="rep-edit">
+      <div className="row">
+        {[['none', "Doesn't repeat"], ['daily', 'Every day'], ['days', 'Every few days'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([k, label]) => (
+          <button key={k} className="chip" aria-pressed={kind === k} onClick={() => choose(k)}>{label}</button>
+        ))}
+      </div>
+      {kind === 'days' && (
+        <div className="row">
+          <span>Every</span>
+          <input className="input" type="number" min={1} max={365} style={{ width: 70 }} value={every} aria-label="Days between"
+            onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 365) { if (task.repeatAfter) set(undefined, n); else set(n === 1 ? 'FREQ=DAILY' : `FREQ=DAILY;INTERVAL=${n}`); } }} />
+          <span>days,</span>
+          <select className="input" style={{ width: 'auto' }} value={task.repeatAfter ? 'after' : 'fixed'} aria-label="Counted from"
+            onChange={(e) => (e.target.value === 'after' ? set(undefined, every) : set(every === 1 ? 'FREQ=DAILY' : `FREQ=DAILY;INTERVAL=${every}`))}>
+            <option value="fixed">on the calendar</option>
+            <option value="after">counted from when it's done</option>
+          </select>
+        </div>
+      )}
+      {kind === 'weekly' && p && (
+        <div className="row">
+          <div className="daypick" role="group" aria-label="Days">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+              <button key={d} type="button" aria-pressed={p.days.includes(d)}
+                onClick={() => { const days = p.days.includes(d) ? p.days.filter((x) => x !== d) : [...p.days, d]; if (days.length) set(buildRule({ ...p, days })); }}>
+                {WEEKDAY_SHORT[d].slice(0, 2)}
+              </button>
+            ))}
+          </div>
+          <span>every</span>
+          <select className="input" style={{ width: 'auto' }} value={p.interval} aria-label="Weeks between" onChange={(e) => set(buildRule({ ...p, interval: +e.target.value }))}>
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? 'week' : `${n} weeks`}</option>)}
+          </select>
+        </div>
+      )}
+      {kind === 'monthly' && p && (
+        <div className="row">
+          <span>On day</span>
+          <input className="input" type="number" min={1} max={31} style={{ width: 70 }} value={p.monthDay ?? +base.slice(8)} aria-label="Day of the month"
+            onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= 31) set(buildRule({ ...p, monthDay: n })); }} />
+          <span>of the month</span>
+        </div>
+      )}
+      {isRepeating(task) && (
+        <>
+          <p className="hint" style={{ margin: 0 }}>
+            When you mark it done, it moves to its next day{task.repeatAfter ? ` (${task.repeatAfter} day${task.repeatAfter > 1 ? 's' : ''} after)` : ''} and its subtasks come back unticked. Notes stay as they are.
+            {done.length > 0 && ` Done ${done.length} time${done.length > 1 ? 's' : ''}, last ${fmtLongDate(done[done.length - 1])}.`}
+          </p>
+          {task.status === 'open' && (
+            <div className="row">
+              <button className="btn small" onClick={() => {
+                const prev = task.doDate;
+                const next = skipOccurrence(task.id);
+                if (next) { onClose(); toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(task.id, { doDate: prev }, { keepBlocks: true })); }
+              }}>Skip this one</button>
+              <span className="hint" style={{ margin: 0 }}>Moves it to its next day without marking it done.</span>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 type PropKey = 'space' | 'class' | 'do' | 'due' | 'repeat';
@@ -405,25 +474,9 @@ export function TaskPage({ id }: { id: string }) {
           <DueEditor task={task} today={today} />
         </Prop>
 
-        <Prop k="repeat" label="Repeats" open={open} setOpen={setOpen} empty={!task.recurrence} value={task.recurrence ? repeatText(task.recurrence) : "Doesn't repeat"}>
-          {task.recurrence && task.status === 'open' && (
-            <div className="row">
-              <button className="btn small" onClick={() => {
-                const prev = task.doDate;
-                const next = skipOccurrence(id);
-                if (next) { setOpen(null); toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(id, { doDate: prev })); }
-              }}>Skip this one</button>
-              <span className="hint" style={{ margin: 0 }}>Moves it to the next {repeatText(task.recurrence).replace(/^Every /, '').toLowerCase()} without completing it.</span>
-            </div>
-          )}
-          <div className="row">
-            {REPEATS.map((r) => (
-              <button key={r.id} className="chip" aria-pressed={repeatId(task.recurrence) === r.id}
-                onClick={() => { updateTask(id, { recurrence: r.rule(doDay ?? today), doDate: doDay ?? (r.id !== 'none' ? today : undefined) }); setOpen(null); }}>
-                {r.label(doDay ?? today)}
-              </button>
-            ))}
-          </div>
+        <Prop k="repeat" label="Repeats" open={open} setOpen={setOpen} empty={!isRepeating(task)}
+          value={isRepeating(task) ? `${describeRepeat(task)}${task.completions?.length ? ` · done ${task.completions.length}×` : ''}` : "Doesn't repeat"}>
+          <RepeatEditor task={task} today={today} onClose={() => setOpen(null)} />
         </Prop>
 
         <span>Tracked</span>
@@ -432,7 +485,7 @@ export function TaskPage({ id }: { id: string }) {
         <span>Status</span>
         <span className="propstatic row">
           {task.status === 'done' ? 'Done' : tracked ? 'In progress' : 'Not started'}
-          <button className="btn small" onClick={() => completeWithUndo(task)}>{task.status === 'done' ? 'Reopen' : 'Mark done'}</button>
+          <button className="btn small" onClick={() => completeWithUndo(task)}>{task.status === 'done' ? 'Reopen' : isRepeating(task) ? 'Done for now' : 'Mark done'}</button>
         </span>
       </div>
       {!task.parentId && <Subtasks parent={task} today={today} />}

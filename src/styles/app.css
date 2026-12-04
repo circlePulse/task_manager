@@ -1013,3 +1013,20 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 @keyframes from-cal-label { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 .linkbtn { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-ink); text-decoration: underline; cursor: pointer; }
 @media (max-width: 760px) { .cz-tl { display: none; } }
+
+/* Repeating tasks: the Routine view's list, the task page editor, the card label */
+.rep-list { margin-top: 24px; }
+.rep-list h3 { margin: 0 0 4px; font-size: var(--text-lg); font-weight: 600; }
+.rep-list > p.muted { margin: 0 0 10px; }
+.rep-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto 90px; gap: 10px; align-items: center; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; padding: 9px 6px; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.rep-row:hover { background: var(--raised); }
+.rep-row .dot { background: var(--sc, var(--muted)); }
+.rep-t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.rep-m { color: var(--muted); font-size: var(--text-sm); white-space: nowrap; }
+.rep-next { font: 500 11.5px/1 var(--mono); color: var(--muted); text-align: end; }
+.rep-add { display: flex; gap: 8px; margin-top: 10px; }
+.rep-add .input { flex: 1; }
+.rep-edit { display: grid; gap: 10px; }
+.rep-edit .row { gap: 8px; align-items: center; }
+.card .meta .rep { color: var(--muted); }
+.card .meta .rep svg { vertical-align: -1px; }

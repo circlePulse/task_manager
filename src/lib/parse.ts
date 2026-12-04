@@ -4,11 +4,13 @@
 //   do <date> to <date>      several do days: "do mon-wed", "do fri through tue"
 //   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
 //   for 30m | for 1h | 1.5h  block length
+//   every day | every 3 days | every mon wed fri | every 2 weeks | every month   repeats
 //   <class alias>            class and its space
 //   #space                   space
 //   "anything in quotes"     title, as typed (no words in it are read as dates or classes)
 //   everything else          title
 import { addDays, fromMinutes, toMinutes, weekday, ymd } from './dates';
+import { anchorRule, firstOccurrence, readRepeat } from './repeat';
 
 export interface ParseCtx {
   today: string; // YYYY-MM-DD
@@ -24,6 +26,8 @@ export interface Parsed {
   doDate?: string;
   doEnd?: string;
   dueAt?: string;
+  /** A repeat schedule (rrule), from "every day", "every 3 days", "every mon wed fri". */
+  recurrence?: string;
   block?: { start: string; end: string };
 }
 
@@ -207,6 +211,16 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
       }
     }
 
+    // every day | every 3 days | every mon wed fri | every month
+    if (!out.recurrence) {
+      const rep = readRepeat(tokens, i);
+      if (rep) {
+        out.recurrence = rep.rule;
+        i += rep.used;
+        continue;
+      }
+    }
+
     // for 30m
     if (low === 'for') {
       const dur = readDuration(tokens[i + 1]);
@@ -263,6 +277,12 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
     if (!titleParts.length) firstQuoted = raw.startsWith(LITERAL);
     titleParts.push(raw.startsWith(LITERAL) ? raw.slice(1) : raw);
     i += 1;
+  }
+
+  // A repeating task starts on its first scheduled day; "weekly" means the do day's weekday.
+  if (out.recurrence) {
+    if (!out.doDate) out.doDate = firstOccurrence(out.recurrence, undefined, ctx.today);
+    out.recurrence = anchorRule(out.recurrence, out.doDate);
   }
 
   if (blockTime && out.doDate) {

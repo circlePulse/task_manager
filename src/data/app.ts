@@ -9,6 +9,7 @@ import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
 import { nextDate } from '../lib/recur';
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
+import { isRepeating, nextOccurrence } from '../lib/repeat';
 import { backlinkIndex } from '../lib/refs';
 import { activeCourses } from './terms';
 import type { Parsed } from '../lib/parse';
@@ -107,7 +108,7 @@ export function addTask(p: Parsed, parentId?: string): string {
   const parent = parentId ? store.get('tasks', parentId) : undefined;
   store.write('tasks', id, {
     title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
-    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId,
+    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId, recurrence: p.recurrence,
     status: 'open', createdAt: localDT(now()), order,
   });
   if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
@@ -181,26 +182,42 @@ export const useBacklinks = (id: string) => useStore((s) => backlinksOf(id, s));
  * Complete or reopen. Completing a repeating task schedules its next occurrence; completing a
  * parent also completes its open subtasks (and reopening it brings those back).
  */
-export function setDone(id: string, done: boolean) {
+/** What completing a repeating task changed, so Undo can put it back (this session only). */
+const repeatUndo = new Map<string, { doDate?: string; doEnd?: string; completions?: string[]; kids: { id: string; status: Task['status']; completedAt?: string }[] }>();
+
+/**
+ * Do a repeating task: log today, move it to its next date, and reopen its subtasks. Its notes
+ * stay (it's the same task). Returns the next date, or undefined if the schedule has ended.
+ */
+function doRepeat(t: Task): string | undefined {
+  const today = ymd(now());
+  const next = nextOccurrence(t, today);
+  if (!next) return undefined;
+  const kids = subtasksOf(t.id);
+  repeatUndo.set(t.id, { doDate: t.doDate, doEnd: t.doEnd, completions: t.completions, kids: kids.map((k) => ({ id: k.id, status: k.status, completedAt: k.completedAt })) });
+  for (const k of kids) if (k.status === 'done') store.write('tasks', k.id, { status: 'open', completedAt: undefined });
+  updateTask(t.id, { ...moveSpan(t, next), completions: [...(t.completions ?? []).filter((d) => d !== today), today].slice(-500) }, { keepBlocks: true });
+  return next;
+}
+
+export function setDone(id: string, done: boolean): string | undefined {
   const t = store.get('tasks', id);
   if (!t) return;
+  if (done && t.status === 'open' && isRepeating(t)) {
+    const next = doRepeat(t);
+    if (next) return next;
+  }
+  if (!done && repeatUndo.has(id)) {
+    const u = repeatUndo.get(id)!;
+    repeatUndo.delete(id);
+    store.write('tasks', id, { doDate: u.doDate, doEnd: u.doEnd, completions: u.completions });
+    for (const k of u.kids) store.write('tasks', k.id, { status: k.status, completedAt: k.completedAt });
+    return;
+  }
   if (done) {
     const kids = subtasksOf(id).filter((k) => k.status === 'open').map((k) => k.id);
     for (const k of kids) store.write('tasks', k, { status: 'done', completedAt: localDT(now()) });
     store.write('tasks', id, { status: 'done', completedAt: localDT(now()), ...(kids.length ? { closedKids: kids } : {}) } as Partial<Task>);
-    if (t.recurrence && !t.deletedAt) {
-      const base = t.doDate ?? ymd(now());
-      const next = nextDate(t.recurrence, base, base);
-      if (next) {
-        const nid = newId();
-        store.write('tasks', nid, {
-          title: t.title, spaceId: t.spaceId, courseId: t.courseId, recurrence: t.recurrence,
-          ...moveSpan(t, next), status: 'open', createdAt: localDT(now()), order: t.order,
-        });
-        // Remember the spawned copy so "undo" can remove it again.
-        store.write('tasks', id, { recurrence: undefined, nextId: nid } as Partial<Task>);
-      }
-    }
   } else {
     const { nextId, closedKids } = t as Task & { nextId?: string; closedKids?: string[] };
     store.write('tasks', id, { status: 'open', completedAt: undefined, ...(closedKids ? { closedKids: undefined } : {}) } as Partial<Task>);
@@ -215,12 +232,13 @@ export function setDone(id: string, done: boolean) {
 
 /** Soft delete. Blocks and time entries stay, so undo brings everything back; views skip them. */
 /** Skip this occurrence of a repeating task: move it to the rule's next date. Returns that date. */
+/** Skip this time of a repeating task: move it to its next date without logging it as done. */
 export function skipOccurrence(id: string): string | undefined {
   const t = store.get('tasks', id);
-  if (!t?.recurrence) return undefined;
-  const base = t.doDate ?? ymd(now());
-  const next = nextDate(t.recurrence, base, base);
-  if (next) updateTask(id, { doDate: next });
+  if (!t || !isRepeating(t)) return undefined;
+  const base = t.doDate && t.doDate > ymd(now()) ? t.doDate : ymd(now());
+  const next = t.repeatAfter ? addDays(base, t.repeatAfter) : nextDate(t.recurrence!, t.doDate ?? base, base);
+  if (next) updateTask(id, { doDate: next }, { keepBlocks: true });
   return next;
 }
 

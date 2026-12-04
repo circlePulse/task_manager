@@ -101,6 +101,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | `do mon-wed`, `do today to sun`, `do fri through tue` | Several do days (a multi-day task) |
 | `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
 | `for 30m`, `for 1.5h` | Length of that block (default: your setting, 1 hour to start) |
+| `every day`, `every 3 days`, `every mon wed fri`, `every tue and thu`, `every other week`, `every month` | Repeats (see Repeating tasks under The task page). Words like *weekly* on their own stay in the title. |
 | a class alias, e.g. `wr39b` | Sets the class and its space |
 | `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
 | `"anything in quotes"` | Part of the title, exactly as typed: nothing inside is read as a date, class or space |
@@ -159,7 +160,9 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 - **Space** and **Class**.
 - **Do**: one-tap days (Today, Tomorrow, the next two days, or **Pick…**). Changing the day moves that day's time blocks with it, at the same times. Plus **time blocks**: change a block's start time to move it (its length stays), which is how you move blocks on a phone; pick a start time and a length (30m, 1h, 1.5h, 2h) and tap **Block**. Remove a block with its ✕. **Back to Needs a day** clears the do day. **Several days? Until…** makes it a multi-day task: pick the last day (the summary then shows "Day 2 of 4"); **Just one day** undoes it. Changing the first day moves the whole range, and while it's in progress new blocks go on today.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
-- **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
+- **Repeats**: Doesn't repeat, **Every day**, **Every few days** (every N days, counted either on the calendar or from when it's done), **Weekly** (chosen weekdays, every 1 to 4 weeks) or **Monthly** (on a day of the month). **Skip this one** moves it to its next day without marking it done.
+
+**Repeating tasks** are one task that comes back. Marking one done (**Done for now** on its page, or its checkbox) logs the day, moves it to its next day, and unticks its subtasks; its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo** puts it back. Its Repeats line counts how often it's been done. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. The Routine view lists them all.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
 - **Status**, with **Mark done** or **Reopen**.
 
@@ -232,7 +235,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 ## Routine view and focus hours
 
-The **Routine** view shows only your repeating week (classes, routines and focus hours) with all tasks left out, so you can plan your week's shape without clutter.
+The **Routine** view shows only your repeating week (classes, routines and focus hours) with all tasks left out, so you can plan your week's shape without clutter. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it, or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
 
 **Painting focus hours**
 

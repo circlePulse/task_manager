@@ -91,3 +91,23 @@ describe('terms', () => {
     expect(activeCourses(store.all('courses'), '2027-02-10').find((c) => c.alias === 'nahw')?.id).toBe(copy.id);
   });
 });
+
+describe('repeating tasks come back', () => {
+  it('done: logs today, moves to the next date, reopens subtasks, keeps notes; undo restores', async () => {
+    const { setDone, addTask, subtasksOf } = await import('../data/app');
+    const { ymd, addDays } = await import('../lib/dates');
+    const today = ymd(new Date());
+    store.write('tasks', 'wo', { title: 'Workout', status: 'open', createdAt: 'x', order: 0, doDate: today, repeatAfter: 3, doc: { type: 'doc', content: [] } });
+    const a = addTask({ title: 'Pushups' }, 'wo');
+    addTask({ title: 'Pullups' }, 'wo');
+    setDone(a, true);
+    const next = setDone('wo', true);
+    expect(next).toBe(addDays(today, 3));
+    expect(store.get('tasks', 'wo')).toMatchObject({ status: 'open', doDate: addDays(today, 3), completions: [today], doc: { type: 'doc', content: [] } });
+    expect(subtasksOf('wo').map((k) => k.status)).toEqual(['open', 'open']);
+    setDone('wo', false);
+    expect(store.get('tasks', 'wo')?.doDate).toBe(today);
+    expect(store.get('tasks', 'wo')?.completions).toBeUndefined();
+    expect(subtasksOf('wo').map((k) => k.status)).toEqual(['done', 'open']);
+  });
+});

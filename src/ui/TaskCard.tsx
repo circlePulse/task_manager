@@ -1,17 +1,20 @@
 import type { Task } from '../data/types';
 import { courseById, now, setDone, spaceById, store, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
 import { startTimer } from '../data/timer';
-import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
+import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
-import { CornerDownRight, ListChecks, Play, ic } from './icons';
+import { CornerDownRight, ListChecks, Play, Repeat, ic } from './icons';
+import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
 
 export function completeWithUndo(t: Task) {
   const done = t.status !== 'done';
-  setDone(t.id, done);
-  if (done) toast(`Done: ${t.title}`, () => setDone(t.id, false));
+  const next = setDone(t.id, done);
+  // A repeating task stays open and moves to its next date.
+  if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, () => setDone(t.id, false));
+  else if (done) toast(`Done: ${t.title}`, () => setDone(t.id, false));
 }
 
 interface Props {
@@ -73,7 +76,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
           {kids.length > 0 && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
           {parent && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
-          {task.recurrence && <span>repeats</span>}
+          {isRepeating(task) && <span className="rep" title={describeRepeat(task)}><Repeat {...ic} size={11} /> {shortRepeat(task)}</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>
       </div>

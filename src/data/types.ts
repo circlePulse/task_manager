@@ -69,7 +69,12 @@ export interface Task extends Meta {
   status: 'open' | 'done';
   completedAt?: string;
   doc?: unknown;
+  /** Repeats on a fixed schedule (an rrule: every N days, weekdays every N weeks, monthly). */
   recurrence?: string;
+  /** Repeats this many days after it's done (instead of a fixed schedule). */
+  repeatAfter?: number;
+  /** Days a repeating task was done (YYYY-MM-DD), oldest first. */
+  completions?: string[];
   /** A subtask's parent task (one level deep). */
   parentId?: ID;
   createdAt: string;

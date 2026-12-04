@@ -1,9 +1,9 @@
 // The routine view: only the repeating week — classes, routines and focus hours — with tasks
 // left out. Focus hours are painted straight onto the week, and date overrides (finals,
 // Ramadan, travel) get their own painted week that replaces the usual hours on those dates.
-import { newId, now, saveFocus, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
+import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
-import { WEEKDAY_SHORT, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { sc } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
@@ -11,6 +11,8 @@ import { CalendarRange, ChevronLeft, Plus, Trash2, ic } from './icons';
 import { setUI, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
+import { describeRepeat, isRepeating } from '../lib/repeat';
+import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
 import { useCallback, useRef, useState } from 'react';
 
@@ -71,6 +73,44 @@ function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day:
 }
 
 const fmtSpan = (o: FocusOverride) => (o.from === o.to ? fmtMonthDay(o.from) : `${fmtMonthDay(o.from)} – ${fmtMonthDay(o.to)}`);
+
+/** Repeating tasks: what comes back, on what schedule, and when next. Add one here too. */
+function RepeatingTasks() {
+  const tasks = useStore((s) => s.all('tasks')).filter((t) => t.status === 'open' && isRepeating(t)).sort((a, b) => (a.doDate ?? '').localeCompare(b.doDate ?? '') || a.title.localeCompare(b.title));
+  const [text, setText] = useState('');
+  const p = useParse(text);
+  const today = ymd(now());
+  const add = () => {
+    if (!p?.title) return;
+    // No schedule typed: every day, from today.
+    addTask({ ...p, recurrence: p.recurrence ?? 'FREQ=DAILY', doDate: p.doDate ?? today });
+    setText('');
+  };
+  return (
+    <section className="rep-list" aria-label="Repeating tasks">
+      <h3>Repeating tasks</h3>
+      <p className="muted">Tasks that come back: mark one done and it moves to its next day, with its subtasks unticked and its notes kept.</p>
+      {tasks.map((t) => {
+        const kids = subtasksOf(t.id).length;
+        return (
+          <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id })} style={sc(spaceById(t.spaceId)?.color)}>
+            <i className="dot" />
+            <span className="rep-t" dir="auto">{t.title}</span>
+            <span className="rep-m">{describeRepeat(t)}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>
+            <span className="rep-next">{t.doDate ? (t.doDate <= today ? 'today' : doLabel(t.doDate, today)) : ''}</span>
+          </button>
+        );
+      })}
+      <div className="rep-add">
+        <input className="input" value={text} dir="auto" placeholder="Add a repeating task: workout every 3 days, anki every day…" aria-label="Add a repeating task"
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); if (e.key === 'Escape') setText(''); }} />
+        <button className="btn primary" disabled={!p?.title} onClick={add}>Add</button>
+      </div>
+      {p && <ParseChips p={{ ...p, recurrence: p.recurrence ?? 'FREQ=DAILY', doDate: p.doDate ?? today }} />}
+      <p className="hint">Open one to add its parts as subtasks, change its schedule (fixed days, or counted from when it's done), or keep notes that stay from one time to the next.</p>
+    </section>
+  );
+}
 
 export function RoutineView({ onBack }: { onBack?: () => void }) {
   const { routineSel } = useUI();
@@ -164,6 +204,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
         <button className="btn" onClick={addRoutine}><Plus {...ic} /> Weekly event</button>
         <button className="btn" onClick={() => setUI({ settings: 'classes' })}>Classes and meeting times</button>
       </div>
+      <RepeatingTasks />
     </section>
   );
 }
