@@ -243,7 +243,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Seven days side by side. Under each day's name: multi-day tasks as a bar across their days, then the day's tasks that don't have a time yet (today also shows tasks rolled over from earlier days; past five, **+N more** opens the day), then due dates as red chips. Drag a task from the top of a day onto a time to block it, and it leaves the top. Focus and tracked totals are at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
-- **Add task** sits in the top bar. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
+- To add a task, use the Tasks panel's box, or press **n** (or **⌘K** then **+**) when the panel is closed. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
 - Click a day's number to open it in Day view.
 
 ---
@@ -406,7 +406,7 @@ On a laptop, when you're not typing in a box:
 
 | Key | Does |
 | --- | --- |
-| `n` | New task (opens Add task in Week view) |
+| `n` | New task: the Tasks panel's box, or search's **+ Add task** when the panel is closed |
 | `t` | Jump to today |
 | `w` | Switch between Day and Week |
 | `r` | Open or close the Routine window |

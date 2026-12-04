@@ -4,10 +4,9 @@ import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { Logo, sc, shortSpace } from './common';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Plus, Repeat, ic } from './icons';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Repeat, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
-import { QuickAdd } from './QuickAdd';
-import { noteDismiss, setUI, useUI } from './state';
+import { setUI, useUI } from './state';
 import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
@@ -27,18 +26,6 @@ export function SyncBadge({ always }: { always?: boolean }) {
       {Icon ? <Icon {...ic} size={14} /> : <i className="dot" />}{label}
     </button>
   );
-}
-
-function AddTaskPopover() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { noteDismiss(); setUI({ adding: false }); } };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUI({ adding: false }); };
-    document.addEventListener('mousedown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('mousedown', onDown); window.removeEventListener('keydown', onKey); };
-  }, []);
-  return <div className="add-pop" ref={ref}><QuickAdd autoFocus /></div>;
 }
 
 /** "All spaces ▾": pick which space the lists and calendar show. */
@@ -103,7 +90,7 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
 }
 
 export function TopBar() {
-  const { date, view, adding, filter, dock } = useUI();
+  const { date, view, filter, dock } = useUI();
   const settings = useSettings();
   const today = ymd(now());
   const step = view === 'week' ? 7 : 1;
@@ -116,7 +103,8 @@ export function TopBar() {
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
-  const boardOnly = view === 'week' && !dock.left.includes('tasks'); // no quick add on screen
+  // Week view without the Tasks panel: the title's space is the only space filter on screen, so it stays on narrow windows.
+  const boardOnly = view === 'week' && !dock.left.includes('tasks');
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
   const scope = filterSpace ? shortSpace(filterSpace) : 'All spaces';
   return (
@@ -141,15 +129,6 @@ export function TopBar() {
         <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
         <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
       </div>
-      {boardOnly && (
-        <div className="week-tools">
-          <span className="spacer" />
-          <div style={{ position: 'relative' }}>
-            <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
-            {adding && <AddTaskPopover />}
-          </div>
-        </div>
-      )}
       <span className="spacer" />
       <SyncBadge />
       <SearchButton />

@@ -43,8 +43,8 @@ function useShortcuts() {
         e.preventDefault();
         const input = document.getElementById('quick-add');
         if (input) input.focus();
-        else if (getUI().view === 'week') setUI({ adding: true });
-        else setUI({ view: 'day' });
+        // No quick-add box on screen (the Tasks panel is closed): add from search.
+        else setUI({ search: true, searchMode: 'add' });
       }
       else if (e.key === 't') setUI({ date: ymd(now()) });
       else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });

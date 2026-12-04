@@ -184,7 +184,8 @@ interface FlowState { f: Flow; step: number; values: Values; error?: string }
 
 function Palette() {
   const dialog = useDialogFocus<HTMLDivElement>();
-  const [mode, setMode] = useState<Mode>('search');
+  const [mode, setMode] = useState<Mode>(() => getUI().searchMode ?? 'search');
+  useEffect(() => { if (getUI().searchMode) setUI({ searchMode: undefined }); }, []);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   const [flow, setFlow] = useState<FlowState | null>(null);

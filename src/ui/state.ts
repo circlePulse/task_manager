@@ -16,7 +16,8 @@ export interface UIState {
   /** Event details popover. */
   eventPop?: { id: string; date?: string };
   /** Week view: the add-task popover. */
-  adding: boolean;
+  /** Open search straight into a mode ('add' for the n key when there's no quick-add box). */
+  searchMode?: 'add' | 'cmd';
   /** Narrow laptops: the side panel as a slide-over. */
   sideOpen: boolean;
   /** Desktop: which panels are open beside the calendar, on each side (this device only). */
@@ -37,7 +38,7 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;

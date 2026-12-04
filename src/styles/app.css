@@ -155,12 +155,7 @@ select.input { appearance: auto; }
 .topbar .nav button[aria-current="true"] { color: var(--accent-ink); }
 .topbar .nav button + button { border-left: 1px solid var(--line); }
 .topbar .nav button:hover { color: var(--ink); background: var(--raised); }
-.week-tools { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.week-tools .filters, .topbar-filter .filters { margin: 0; flex-wrap: nowrap; }
-.add-pop {
-  position: absolute; right: 0; top: calc(100% + 8px); width: 340px; z-index: 30; background: var(--rail); border-radius: var(--radius-card);
-  box-shadow: var(--shadow-window); padding: 12px; border: 1px solid var(--line);
-}
+.topbar-filter .filters { margin: 0; flex-wrap: nowrap; }
 
 .iconbar { border-right: 1px solid var(--line); background: var(--bg); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; }
 .iconbar button {
@@ -555,7 +550,6 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .side-toggle, .side-scrim, .side-close { display: none !important; }
 
 @media (max-width: 1439px) {
-  .week-tools { order: 10; flex-basis: 100%; }
 }
 /* 900–1179: keep all three columns, a bit narrower. */
 @media (max-width: 1179px) {
@@ -607,7 +601,6 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .fp-row { grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
   .fp-col .ov { left: 1px; right: 1px; padding: 1px 3px; }
   .fp-col .ov small { display: none; }
-  .add-pop { position: fixed; left: 12px; right: 12px; width: auto; }
   .manual > ol:first-of-type { columns: 1; }
   .manual table { display: block; overflow-x: auto; }
 }
@@ -805,10 +798,6 @@ details.panel[open] summary::after { transform: rotate(90deg); }
    only space filter. */
 @media (max-width: 1179px) {
   .topbar:not(.has-tools) .breadcrumb .scope, .topbar:not(.has-tools) .breadcrumb .scope + .sep { display: none; }
-}
-/* Week view, narrow: the tools share the second row with the timer instead of taking a third. */
-@media (max-width: 899px) {
-  .topbar.has-tools .week-tools { flex-basis: auto; margin-left: auto; }
 }
 
 /* ---------- panel bars (left: plan, right: now) ---------- */
