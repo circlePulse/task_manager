@@ -81,6 +81,8 @@ export const useSpaces = () =>
   useStore((s) => s.all('spaces').filter((x) => !x.archived).sort((a, b) => a.order - b.order));
 export const useAllSpaces = () => useStore((s) => [...s.all('spaces')].sort((a, b) => a.order - b.order));
 export const useCourses = () => useStore((s) => s.all('courses'));
+/** Classes in use now (not moved to Past classes). */
+export const useActiveCourses = () => useStore((s) => s.all('courses').filter((c) => !c.archived));
 export const useTasks = () => useStore((s) => s.all('tasks'));
 
 export function spaceById(id?: string): Space | undefined {

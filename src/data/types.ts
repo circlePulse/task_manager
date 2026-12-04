@@ -22,6 +22,8 @@ export interface Course extends Meta {
   alias: string;
   termStart?: string; // YYYY-MM-DD
   termEnd?: string;
+  /** A past class: hidden from quick add and the class picker; its tasks keep it. */
+  archived?: boolean;
 }
 
 export type EventKind = 'class' | 'recurring' | 'custom';

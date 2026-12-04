@@ -305,7 +305,7 @@ function QuickCreate({ date, start, frame, compact, onClose }: { date: string; s
   const until = `${date}T${fromMinutes(end)}`;
   const addTaskHere = () => {
     if (!text.trim()) return;
-    const courses = store.all('courses');
+    const courses = store.all('courses').filter((c) => !c.archived);
     const spaces = store.all('spaces');
     const p = parseQuickAdd(text, { today: date, courses, spaces, defaultBlockMinutes: len });
     if (!p.title) return;

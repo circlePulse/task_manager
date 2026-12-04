@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { addTask, now, useCourses, useSettings, useSpaces } from '../data/app';
+import { addTask, now, useActiveCourses, useSettings, useSpaces } from '../data/app';
 import { parseQuickAdd, type Parsed } from '../lib/parse';
 import { doLabel, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
 import { sc } from './common';
@@ -7,7 +7,7 @@ import { toast, useUI } from './state';
 import { Plus, ic } from './icons';
 
 export function useParse(text: string): Parsed | null {
-  const courses = useCourses();
+  const courses = useActiveCourses();
   const spaces = useSpaces();
   const settings = useSettings();
   const { filter } = useUI();
@@ -22,7 +22,7 @@ export function useParse(text: string): Parsed | null {
 
 export function ParseChips({ p }: { p: Parsed | null }) {
   const spaces = useSpaces();
-  const courses = useCourses();
+  const courses = useActiveCourses();
   if (!p) return null;
   const today = ymd(now());
   const space = spaces.find((s) => s.id === p.spaceId);

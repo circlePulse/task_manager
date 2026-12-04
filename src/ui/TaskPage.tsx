@@ -250,7 +250,7 @@ export function TaskPage({ id }: { id: string }) {
   const today = ymd(at);
   const space = spaces.find((s) => s.id === task.spaceId);
   const course = courses.find((c) => c.id === task.courseId);
-  const spaceCourses = courses.filter((c) => !task.spaceId || c.spaceId === task.spaceId);
+  const spaceCourses = courses.filter((c) => (!c.archived || c.id === task.courseId) && (!task.spaceId || c.spaceId === task.spaceId));
   const tracked = trackedMs(id, at, entries);
   const pomos = entries.filter((e) => e.taskId === id && e.completesPomodoro).length;
   const runningNow = timer.mode !== 'idle' && timer.taskId === id && isRunning(timer);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useCourses, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import type { CalEvent, Course, Space } from '../data/types';
-import { WEEKDAY_SHORT, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
+import { WEEKDAY_SHORT, addDays, fmtMonthDay, fmtTime, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { cloudConfigured } from '../data/supabase';
@@ -213,6 +213,66 @@ function aliasFor(title: string) {
   return (words.slice(0, 2).join('') || title.toLowerCase().replace(/\s+/g, '')).slice(0, 12);
 }
 
+/**
+ * Start a new term: set the new dates on the classes that continue (their meetings move with
+ * them), and move the rest to Past classes, ending their meetings on the old term's last day.
+ */
+function NewTerm({ courses }: { courses: Course[] }) {
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [keep, setKeep] = useState<Set<string>>(new Set());
+  const events = useStore((s) => s.all('events'));
+  const apply = () => {
+    if (!from || !to || to < from) { toast('Set the new term\'s first and last day.'); return; }
+    const dayBefore = addDays(from, -1);
+    let kept = 0, ended = 0;
+    for (const c of courses) {
+      const meetings = events.filter((e) => e.courseId === c.id);
+      if (keep.has(c.id)) {
+        store.write('courses', c.id, { termStart: from, termEnd: to });
+        for (const m of meetings) { saveSchedule(m, { date: from }); saveSchedule(store.get('events', m.id)!, { until: to }); }
+        kept++;
+      } else {
+        const last = c.termEnd && c.termEnd < from ? c.termEnd : dayBefore;
+        store.write('courses', c.id, { archived: true, termEnd: last });
+        for (const m of meetings) if (m.rrule) saveSchedule(m, { until: last });
+        ended++;
+      }
+    }
+    toast(`New term set: ${kept} continuing, ${ended} moved to Past classes`);
+    setOpen(false);
+  };
+  if (!open) {
+    return (
+      <div className="row" style={{ justifyContent: 'flex-end', marginTop: -6 }}>
+        <button className="btn small" onClick={() => { setKeep(new Set()); setOpen(true); }}>Start a new term…</button>
+      </div>
+    );
+  }
+  return (
+    <div className="subcard" style={{ display: 'grid', gap: 10 }}>
+      <b>Start a new term</b>
+      <div className="row">
+        <label className="row muted">First day <input className="input" type="date" style={{ width: 'auto' }} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="row muted">Last day <input className="input" type="date" style={{ width: 'auto' }} value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <span className="muted">Tick the classes that continue. The others move to Past classes: their tasks keep them, and their meetings end before the new term.</span>
+      {courses.map((c) => (
+        <label key={c.id} className="row">
+          <input type="checkbox" checked={keep.has(c.id)} onChange={(e) => { const k = new Set(keep); if (e.target.checked) k.add(c.id); else k.delete(c.id); setKeep(k); }} />
+          <span dir="auto">{c.name}</span>
+        </label>
+      ))}
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn" onClick={() => setOpen(false)}>Cancel</button>
+        <button className="btn primary" onClick={apply}>Start term</button>
+      </div>
+      <p className="hint" style={{ margin: 0 }}>Add the new term's classes afterwards, by hand or from a calendar file.</p>
+    </div>
+  );
+}
+
 /** Import class meetings from a calendar file. */
 function IcsImport() {
   const spaces = useAllSpaces().filter((s) => !s.archived);
@@ -300,6 +360,8 @@ function IcsImport() {
 
 export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; skipDate?: string }) {
   const courses = useCourses();
+  const active = courses.filter((c) => !c.archived);
+  const past = courses.filter((c) => c.archived).sort((a, b) => (b.termEnd ?? '').localeCompare(a.termEnd ?? ''));
   const spaces = useAllSpaces().filter((s) => !s.archived);
   const [name, setName] = useState('');
   const [alias, setAlias] = useState('');
@@ -311,7 +373,8 @@ export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; 
       <p className="lead">Each class has a short alias for quick add, like <b>wr39b</b> or <b>ics33</b>, and its meeting times. Typing the alias in a task sets the class and space. A class with no meeting times works as a label, such as <b>Advising</b> or <b>Precalc prep</b>.</p>
       {!spaces.length && <p className="empty">Add a space first.</p>}
       {spaces.length > 0 && <IcsImport />}
-      {[...courses].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <CourseCard key={c.id} c={c} focusEvent={focusEvent} skipDate={skipDate} />)}
+      {active.length > 0 && <NewTerm courses={active} />}
+      {[...active].sort((a, b) => a.name.localeCompare(b.name)).map((c) => <CourseCard key={c.id} c={c} focusEvent={focusEvent} skipDate={skipDate} />)}
       {spaces.length > 0 && (
         <form className="list-row" onSubmit={(e) => {
           e.preventDefault();
@@ -326,6 +389,17 @@ export function ClassesSection({ focusEvent, skipDate }: { focusEvent?: string; 
           </select>
           <button className="btn primary">Add class</button>
         </form>
+      )}
+      {past.length > 0 && (
+        <details className="subcard">
+          <summary className="label" style={{ cursor: 'pointer' }}>Past classes ({past.length})</summary>
+          {past.map((c) => (
+            <div key={c.id} className="list-row">
+              <span className="grow" dir="auto">{c.name} <span className="muted mono" style={{ fontSize: 11 }}>{c.termEnd ? `ended ${fmtMonthDay(c.termEnd)}` : ''}</span></span>
+              <button className="btn small" onClick={() => store.write('courses', c.id, { archived: undefined })}>Bring back</button>
+            </div>
+          ))}
+        </details>
       )}
     </>
   );
