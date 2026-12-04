@@ -1,4 +1,4 @@
-import { focusOnDate, now, trackedMs, updateTask, useSettings, useStore } from '../data/app';
+import { byTask, focusOnDate, now, trackedMs, updateTask, useSettings, useStore } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
 import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from './Calendar';
@@ -6,8 +6,11 @@ import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './
 import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { setUI, useUI } from './state';
-import { groupTasks } from '../lib/group';
+import { firstBlockOn, groupTasks, unscheduledOn } from '../lib/group';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+
+/** Tasks shown at the top of a day before "+N more". */
+const MAX_TOP = 5;
 
 export function WeekBoard() {
   const { date, filter, showFocus } = useUI();
@@ -25,6 +28,7 @@ export function WeekBoard() {
   useWheelZoom(scroller, hourH, '.week-col .col');
   const focusMins = useStore((st) => days.map((d) => focusOnDate(d, st).reduce((a, r) => a + toMinutes(r.end) - toMinutes(r.start), 0)));
   const tasks = useStore((s) => s.all('tasks'));
+  const blocksByTask = useStore((s) => byTask('blocks', s));
   const spaces = useStore((s) => s.all('spaces'));
   const today = ymd(now());
   const needs = groupTasks(tasks, today, filter);
@@ -45,7 +49,9 @@ export function WeekBoard() {
           <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
-            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter));
+            // A task with a time block on this day is on the timeline, so it leaves the top.
+            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, d, blocksByTask));
+            const todo = unscheduledOn(tasks, blocksByTask, d, today, filter);
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id')) e.preventDefault(); }}
@@ -60,6 +66,18 @@ export function WeekBoard() {
                       onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}`}>{s.n === 1 || d === days[0] ? t.title : `${t.title} · ${s.n}/${s.of}`}</span>
                   );
                 })}
+                {todo.slice(0, todo.length > MAX_TOP ? MAX_TOP - 1 : MAX_TOP).map((t) => (
+                  <span key={t.id} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
+                    title={`${t.title}: drag onto a time to block it`}
+                    onClick={() => setUI({ openTask: t.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
+                    onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id }); }}
+                    onDragEnd={endDrag}>
+                    <i className="dot" /><span dir="auto">{t.title}</span>
+                  </span>
+                ))}
+                {todo.length > MAX_TOP && (
+                  <button className="day-more" onClick={() => setUI({ date: d, view: 'day' })}>+{todo.length - MAX_TOP + 1} more</button>
+                )}
                 {due.map((t) => (
                   <span key={t.id} className="due-chip" onClick={() => setUI({ openTask: t.id })} title={`${dueLabel(t.dueAt!, today)}: ${t.title}`}>Due: {t.title}</span>
                 ))}

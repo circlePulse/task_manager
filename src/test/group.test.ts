@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupTasks } from '../lib/group';
+import { groupTasks, splitScheduled, unscheduledOn } from '../lib/group';
 import type { Task } from '../data/types';
 import { dueLabel } from '../lib/dates';
 
@@ -33,5 +33,22 @@ describe('rail groups', () => {
     expect(dueLabel('2027-01-20', today)).toBe('Due Wed · 5 days');
     expect(dueLabel('2027-01-18', today)).toBe('Due Mon');
     expect(dueLabel('2027-01-14', today)).toBe('Overdue 1 day');
+  });
+});
+
+describe('scheduled tasks', () => {
+  const T = (id: string, p: Partial<Task> = {}): Task => ({ id, title: id, status: 'open', createdAt: '2027-01-01T00:00', order: 0, updatedAt: '', ...p });
+  const today = '2027-01-15';
+  const blocks = new Map([['a', [{ start: '2027-01-15T19:00' }]], ['b', [{ start: '2027-01-15T09:00' }, { start: '2027-01-16T09:00' }]], ['c', [{ start: '2027-01-16T10:00' }]]]);
+  it('moves tasks with a block today out of Today, earliest first', () => {
+    const items = [T('a', { doDate: today }), T('b', { doDate: today }), T('c', { doDate: today }), T('d', { doDate: today, status: 'done' })].map((task) => ({ task }));
+    const s = splitScheduled(items, blocks, today);
+    expect(s.today.map((i) => i.task.id)).toEqual(['c', 'd']);
+    expect(s.scheduled.map((i) => i.task.id)).toEqual(['b', 'a']);
+  });
+  it('the top of a day in the week shows its unblocked one-day tasks, plus rolled-over ones on today', () => {
+    const tasks = [T('a', { doDate: today }), T('c', { doDate: today }), T('old', { doDate: '2027-01-12' }), T('sat', { doDate: '2027-01-16' }), T('multi', { doDate: today, doEnd: '2027-01-17' })];
+    expect(unscheduledOn(tasks, blocks, today, today).map((t) => t.id)).toEqual(['c', 'old']);
+    expect(unscheduledOn(tasks, blocks, '2027-01-16', today).map((t) => t.id)).toEqual(['sat']);
   });
 });

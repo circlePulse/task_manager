@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { addTask, byTask, focusOnDate, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { fmtDuration, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
@@ -160,7 +160,10 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       const len = getSettings().defaultBlockMinutes;
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
-      if (t && !onDoDay(t, date)) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // The first block plans the task for that day. If it already has a block on its do day,
+      // this one just adds time, and the do day stays.
+      const planned = t && (byTask('blocks').get(taskId) ?? []).some((b) => b.start.slice(0, 10) !== date && onDoDay(t, b.start.slice(0, 10)));
+      if (t && !onDoDay(t, date) && !planned) updateTask(taskId, { doDate: date }, { keepBlocks: true });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

@@ -132,7 +132,8 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 | Group | What's in it | Order |
 | --- | --- | --- |
-| **Today** | Tasks planned for today, and open tasks from past do days | Your own order; drag to rearrange |
+| **Today** | Tasks planned for today, and open tasks from past do days, that don't have a time yet | Your own order; drag to rearrange |
+| **Scheduled** | Today's tasks that have a time block today. Drag one onto the calendar again to block more time. | By time |
 | **Needs a day** | Tasks with a due date but no do day | Soonest due first |
 | **Later** | Tasks planned for a future day | By do day |
 | **Inbox** | Tasks with no dates at all | Newest first |
@@ -210,7 +211,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 **Working with blocks**
 
 - **Click an empty slot** to add something at that time: type a title and press **Enter** (or **Task**) for a task with a block there, or choose **Event** for a one-off event. Quick-add words work too (`ics33`, `due fri`). **Esc** cancels.
-- **Drag a task** from the list onto the calendar to block time for it. It also sets the task's do day.
+- **Drag a task** from the list onto the calendar to block time for it. The task moves from Today to **Scheduled**. Its first block also sets its do day; dragging it again to add time on another day leaves the do day where it is.
 - **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
 - **Resize a block** by dragging its bottom edge.
@@ -222,7 +223,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Week view**
 
-- Seven days side by side, with multi-day tasks as a bar across their days and due dates as red chips under each day's name, and focus and tracked totals at the bottom of each day.
+- Seven days side by side. Under each day's name: multi-day tasks as a bar across their days, then the day's tasks that don't have a time yet (today also shows tasks rolled over from earlier days; past five, **+N more** opens the day), then due dates as red chips. Drag a task from the top of a day onto a time to block it, and it leaves the top. Focus and tracked totals are at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
 - **Add task** sits in the top bar. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
 - Click a day's number to open it in Day view.

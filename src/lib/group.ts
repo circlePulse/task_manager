@@ -55,3 +55,39 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
   g.inbox.sort(byOrder);
   return g;
 }
+
+type Blocks = Map<string, { start: string }[]>;
+/** Earliest start of a task's time blocks on a day, if it has any (YYYY-MM-DDTHH:MM). */
+export function firstBlockOn(taskId: string, day: string, blocks: Blocks): string | undefined {
+  let first: string | undefined;
+  for (const b of blocks.get(taskId) ?? []) if (b.start.slice(0, 10) === day && (!first || b.start < first)) first = b.start;
+  return first;
+}
+
+/**
+ * Today's open tasks split by whether they have a time block today: the unscheduled ones stay
+ * in Today (in their order), the scheduled ones go to their own group, by time. Done tasks
+ * stay in Today.
+ */
+export function splitScheduled(items: RailItem[], blocks: Blocks, today: string): { today: RailItem[]; scheduled: RailItem[] } {
+  const scheduled: { item: RailItem; at: string }[] = [];
+  const rest: RailItem[] = [];
+  for (const i of items) {
+    const at = i.task.status === 'open' ? firstBlockOn(i.task.id, today, blocks) : undefined;
+    if (at) scheduled.push({ item: i, at }); else rest.push(i);
+  }
+  return { today: rest, scheduled: scheduled.sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item) };
+}
+
+/**
+ * The tasks a week view shows at the top of a day: open one-day tasks planned for it (and, on
+ * today, those rolled over from earlier days) that have no time block on it yet.
+ */
+export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today: string, spaceFilter?: string): Task[] {
+  return tasks.filter((t) => {
+    if (t.deletedAt || t.status !== 'open' || !t.doDate || (t.doEnd && t.doEnd > t.doDate)) return false;
+    if (spaceFilter && t.spaceId !== spaceFilter) return false;
+    const on = t.doDate === day || (day === today && t.doDate < today);
+    return on && !firstBlockOn(t.id, day, blocks);
+  }).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+}

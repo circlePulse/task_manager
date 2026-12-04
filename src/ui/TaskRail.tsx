@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { now, placeTask, store, useNow, useTasks } from '../data/app';
-import { groupTasks, type RailItem } from '../lib/group';
+import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
+import { groupTasks, splitScheduled, type RailItem } from '../lib/group';
 import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
@@ -20,7 +20,7 @@ function Group({ title, note, items, today, showDoDay, empty }: { title: string;
 }
 
 /** Today, with drag to reorder. Dropping a task from another list here plans it for today. */
-function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
+function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: string; scheduled: number }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const open = items.filter((i) => i.task.status === 'open');
@@ -86,7 +86,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
         </div>
       ))}
       {drop === open.length && <div className="drop-line" aria-hidden />}
-      {!items.length && <div className="empty">Nothing planned for today. Drag a task here to plan it.</div>}
+      {!items.length && <div className="empty">{scheduled ? 'Everything for today has a time; see Scheduled.' : 'Nothing planned for today. Drag a task here to plan it.'}</div>}
       {done.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} />)}
     </section>
   );
@@ -142,13 +142,16 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   const { filter } = useUI();
   const today = ymd(now());
   const g = groupTasks(tasks, today, filter);
+  // Tasks with a time block today move from Today to Scheduled (still draggable for more time).
+  const split = splitScheduled(g.today, byTask('blocks'), today);
   const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length;
   if (nothing) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
   }
   return (
     <>
-      <TodayGroup items={g.today} today={today} />
+      <TodayGroup items={split.today} today={today} scheduled={split.scheduled.length} />
+      <Group title="Scheduled" note="by time" items={split.scheduled} today={today} />
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />

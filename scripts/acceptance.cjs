@@ -100,7 +100,11 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.waitForTimeout(300);
   assert(await p.locator('.item.block', { hasText: 'Call home' }).count() === 1, 'dragging a task onto the day creates a block');
 
+  assert(await p.locator('section[aria-label="Scheduled"]').getByText('Call home').count() === 1, 'a task with a block today moves from Today to Scheduled');
+
   // Reorder Today: drag the second task above the first.
+  for (const t of ['first to reorder do today', 'second to reorder do today']) { await p.locator('#quick-add').fill(t); await p.keyboard.press('Enter'); }
+  await p.waitForTimeout(200);
   const first = p.locator('section[aria-label="Today"] .card').first();
   const second = p.locator('section[aria-label="Today"] .card').nth(1);
   const secondTitle = await second.locator('.title').innerText();
@@ -139,9 +143,11 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(await p.locator('.cal .focus-band').count() === 1 && focusStat.includes('2h 00m'), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
 
   // Reload: data persists from IndexedDB.
+  const before = await p.locator('.rail .card').count();
   await p.reload();
   await p.waitForTimeout(800);
-  assert(await p.locator('.rail .card').count() === 2, 'tasks survive a reload');
+  const after = await p.locator('.rail .card').count();
+  assert(before >= 2 && after === before, `tasks survive a reload (${before} before, ${after} after)`);
   await p.screenshot({ path: `${out}/e2e-after.png` });
   assert(errors.length === 0, 'no page errors ' + errors.join('; '));
   await b.close();
