@@ -196,6 +196,8 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
       {blocks.map((b) => (
         <div key={b.id} className={`sch-block${b.doneAt ? ' done' : ''}`}>
           <Checkbox checked={!!b.doneAt} onChange={() => (b.doneAt ? untickBlock(b) : tickBlock(b))} label={`${b.doneAt ? 'Not done' : 'Done'}: ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} />
+          {/* One line struck across day and times when it's ticked (the time box can't strike itself). */}
+          <span className="sch-btext">
           <span className="sch-bday">{label(b.start.slice(0, 10))}</span>
           <input className="block-time" type="time" value={b.start.slice(11, 16)} aria-label="Block start (moves the block)"
             onChange={(e) => {
@@ -206,6 +208,7 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
               moveBlock(b.id, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + l, 1439))}`);
             }} />
           <span className="num">– {fmtTime(b.end.slice(11, 16))}</span>
+          </span>
           <span className="sch-grow" />
           <button type="button" className="iconbtn" aria-label={`Remove block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} onClick={() => store.remove('blocks', b.id)}><X {...ic} size={14} /></button>
         </div>
