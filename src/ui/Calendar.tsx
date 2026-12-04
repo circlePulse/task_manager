@@ -7,7 +7,7 @@ import { firstBlockOn, unscheduledOn } from '../lib/group';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
-import { BlockCard, BlockToolbar } from './BlockTools';
+import { BlockCard, BlockToolbar, useLongPress } from './BlockTools';
 import { removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
@@ -140,6 +140,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
   const hovered = useRef<string | null>(null);
   const cardOpen = useRef(false);
+  const longPress = useLongPress((id, x, y) => { setTools(null); setCard({ id, x, y }); });
   cardOpen.current = !!card;
   const showT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hideT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -338,7 +339,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             draggable={!coarse && onEdge !== b.id}
             onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
             onMouseLeave={leaveBlock}
-            onContextMenu={(ev) => { if (coarse) return; ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); }}
+            {...(coarse ? longPress.bind(b.id) : {
+              onContextMenu: (ev: React.MouseEvent) => { ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); },
+            })}
             onDragStart={(ev) => {
               setTools(null);
               if (resizing.current) { ev.preventDefault(); return; }

@@ -4,6 +4,7 @@ import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, 
 import { nextChange } from '../lib/focus';
 import { finishedOn, groupTasks } from '../lib/group';
 import { DayView, useDayData } from './Calendar';
+import { BlockCard, useLongPress } from './BlockTools';
 import { SpaceFilter, sc, useDialogFocus } from './common';
 import { ParseChips, submitQuickAdd, useParse } from './QuickAdd';
 import { setUI, useUI } from './state';
@@ -15,7 +16,7 @@ import { RoutineView } from './lazy';
 import { Suspense } from 'react';
 import { ChevronLeft, ChevronRight, Play, Plus, Search as SearchIcon, Settings, ic } from './icons';
 
-interface Row { key: string; min: number; time: string; title: string; sub: string; kind: 'class' | 'event' | 'block'; color?: string; onClick: () => void; dim: boolean; running?: boolean; done?: boolean }
+interface Row { key: string; blockId?: string; min: number; time: string; title: string; sub: string; kind: 'class' | 'event' | 'block'; color?: string; onClick: () => void; dim: boolean; running?: boolean; done?: boolean }
 
 function Agenda({ date }: { date: string }) {
   const data = useDayData(date, date);
@@ -42,9 +43,9 @@ function Agenda({ date }: { date: string }) {
     const running = timer.mode !== 'idle' && timer.taskId === t.id;
     const len = minutesOf(b.end) - minutesOf(b.start);
     rows.push({
-      key: b.id, min: minutesOf(b.start), time: b.start.slice(11, 16), title: t.title,
+      key: b.id, blockId: b.id, min: minutesOf(b.start), time: b.start.slice(11, 16), title: t.title,
       sub: running ? `${timerDisplay(timer).text} left${t.dueAt ? ` · ${dueLabel(t.dueAt, today).replace(/^Due/, 'due')}` : ''}` : [t.dueAt ? dueLabel(t.dueAt, today) : '', len >= 60 ? `${len / 60} hr` : `${len} min`].filter(Boolean).join(' · '),
-      kind: 'block', color: spaceById(t.spaceId)?.color, onClick: () => setUI({ openTask: t.id }), dim: !!filter && t.spaceId !== filter, running, done: t.status === 'done',
+      kind: 'block', color: spaceById(t.spaceId)?.color, onClick: () => setUI({ openTask: t.id }), dim: !!filter && t.spaceId !== filter, running, done: t.status === 'done' || !!b.doneAt,
     });
   }
   rows.sort((a, b) => a.min - b.min);
@@ -59,12 +60,16 @@ function Agenda({ date }: { date: string }) {
     else if (rg) out.push({ range: rg, rows: [r] });
     else out.push(r);
   }
+  const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
+  const longPress = useLongPress((id, x, y) => setCard({ id, x, y }));
   const g = groupTasks(tasks, today, filter);
   const blockTaskIds = new Set(data.blocks.filter((b) => b.start.startsWith(date)).map((b) => b.taskId));
   const anytime = date === today ? g.today.filter((i) => !blockTaskIds.has(i.task.id) && !finishedOn(i.task, today)) : [];
 
+  // Hold a block for its card (start, tick off, remove, move…), as hovering does on a laptop.
   const RowView = ({ r }: { r: Row }) => (
-    <li className={r.kind === 'class' ? 'is-class' : r.kind === 'block' ? 'is-block' : ''} style={{ ...sc(r.color), opacity: r.dim ? 0.4 : 1, cursor: 'pointer' }} onClick={r.onClick}>
+    <li className={r.kind === 'class' ? 'is-class' : r.kind === 'block' ? 'is-block' : ''} style={{ ...sc(r.color), opacity: r.dim ? 0.4 : 1, cursor: 'pointer' }} onClick={r.onClick}
+      {...(r.blockId ? longPress.bind(r.blockId) : {})}>
       <span className="t">{fmtTime(r.time, false).replace(/^(\d+)$/, '$1:00')}</span>
       <span className="what">
         <b dir="auto" style={r.done ? { textDecoration: 'line-through' } : r.kind !== 'block' && r.kind !== 'class' ? { color: 'var(--ink)' } : undefined}>{r.running && <Play {...ic} size={13} fill="currentColor" style={{ marginRight: 4, verticalAlign: '-1px' }} />}{r.title}</b>
@@ -74,6 +79,7 @@ function Agenda({ date }: { date: string }) {
   );
 
   return (
+    <>
     <ul className="agenda">
       {!rows.length && <li><span /><span className="muted">Nothing scheduled. Tap a task, then add a time to block it.</span></li>}
       {out.map((x) => ('range' in x ? (
@@ -95,6 +101,8 @@ function Agenda({ date }: { date: string }) {
         </li>
       )}
     </ul>
+    {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
+    </>
   );
 }
 

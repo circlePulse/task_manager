@@ -233,7 +233,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
 - **Resize a block** by dragging its bottom edge (changes the end) or its top edge (changes the start). Drag anywhere else on the block to move it.
 - **Click a block** to open its task.
-- **Hover a block** for a moment and a small toolbar appears above it (below it near the top of the view): **Start** (or **Pause** / **Resume** for that task's timer), **Done** (ticks this block off; **Not done** unticks it) and **Remove**. **⋯**, or a right-click on the block, opens a card with the task's class, which day of a multi-day task it is, time tracked in the block, subtasks and due date, plus **Done for today** or **Finish task**, **Move to tomorrow, same time**, **Duplicate block** (right after it) and **Open task**. While hovering a block (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** removes it. Everything has **Undo**.
+- **Hover a block** for a moment and a small toolbar appears above it (below it near the top of the view): **Start** (or **Pause** / **Resume** for that task's timer), **Done** (ticks this block off; **Not done** unticks it) and **Remove**. **⋯**, or a right-click on the block, opens a card with the task's class, which day of a multi-day task it is, time tracked in the block, subtasks and due date, plus **Done for today** or **Finish task**, **Move to tomorrow, same time**, **Duplicate block** (right after it) and **Open task**. While hovering a block (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** removes it. Everything has **Undo**. On a phone, hold a block to open its card.
 
 **Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
 
@@ -352,6 +352,7 @@ Four tabs along the bottom:
 | **Stats** | Today so far, this week, the end-of-day review and the weekly routine. |
 
 - **+** opens the quick-add sheet.
+- **Hold a time block** (in Agenda or Day) for half a second to bring up its card from the bottom: Start, Done, Finish task, Remove this block, Move to tomorrow, Duplicate and Open task, the same as hovering a block on a laptop. A plain tap still opens the task.
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
 

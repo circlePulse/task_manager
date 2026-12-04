@@ -1212,3 +1212,10 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .bcard-list kbd, .bcard-keys kbd { margin-left: auto; font: 500 10px var(--mono); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; color: var(--muted); }
 .bcard-keys { margin: 0; font-size: 11px; color: var(--faint); border-top: 1px solid var(--line); padding-top: 6px; }
 .bcard-keys kbd { margin: 0; }
+/* Phones: blocks are held for their card, which comes up from the bottom; no keys to list. */
+.agenda li.is-block, .item.block { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+@media (max-width: 760px) {
+  .bcard { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + env(safe-area-inset-bottom)); width: auto; padding: 14px; font-size: 14px; }
+  .bcard-list button { padding: 10px 4px; font-size: 14px; }
+  .bcard-keys, .bcard-list kbd { display: none; }
+}

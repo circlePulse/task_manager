@@ -148,3 +148,44 @@ export function BlockChecker() {
   }, [timer]);
   return null;
 }
+
+/**
+ * Phones have no hover or right-click: holding a block for half a second opens its card.
+ * Moving the finger (a scroll) cancels it, and the tap that ends a long press doesn't also
+ * open the task. One instance serves a whole list: `bind` gives each item its handlers.
+ */
+export function useLongPress(onLong: (id: string, x: number, y: number) => void) {
+  const press = useRef<{ id: string; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const cancel = () => { if (press.current) clearTimeout(press.current.timer); press.current = null; };
+  useEffect(() => cancel, []);
+  return {
+    bind: (id: string) => ({
+      onPointerDown: (e: React.PointerEvent) => {
+        if (e.pointerType === 'mouse') return;
+        cancel();
+        const { clientX: x, clientY: y } = e;
+        press.current = { id, x, y, timer: setTimeout(() => {
+          press.current = null;
+          // Lifting the finger can send a mouse press and click; they'd close the card at once.
+          // Ignore those until just after the finger is up.
+          const kinds = ['mousedown', 'mouseup', 'click'];
+          const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
+          const done = () => kinds.forEach((t) => window.removeEventListener(t, swallow, true));
+          kinds.forEach((t) => window.addEventListener(t, swallow, true));
+          window.addEventListener('pointerup', () => setTimeout(done, 350), { once: true, capture: true });
+          setTimeout(done, 4000);
+          navigator.vibrate?.(8);
+          onLong(id, x, y);
+        }, 500) };
+      },
+      onPointerMove: (e: React.PointerEvent) => {
+        const p = press.current;
+        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) cancel();
+      },
+      onPointerUp: cancel,
+      onPointerCancel: cancel,
+      // Android also fires a context menu on a long press: keep the browser's away.
+      onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    }),
+  };
+}
