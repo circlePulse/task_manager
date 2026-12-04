@@ -6,7 +6,7 @@ import { sc } from './common';
 import { toast, useUI } from './state';
 import { Plus, ic } from './icons';
 
-export function useParse(text: string): Parsed | null {
+export function useParse(text: string, useFilter = true): Parsed | null {
   const courses = useActiveCourses();
   const spaces = useSpaces();
   const settings = useSettings();
@@ -15,9 +15,9 @@ export function useParse(text: string): Parsed | null {
     if (!text.trim()) return null;
     const p = parseQuickAdd(text, { today: ymd(now()), courses, spaces, defaultBlockMinutes: settings.defaultBlockMinutes });
     // With a space filter on, new tasks land in that space unless the text says otherwise.
-    if (!p.spaceId && filter) p.spaceId = filter;
+    if (!p.spaceId && filter && useFilter) p.spaceId = filter;
     return p;
-  }, [text, courses, spaces, settings.defaultBlockMinutes, filter]);
+  }, [text, courses, spaces, settings.defaultBlockMinutes, filter, useFilter]);
 }
 
 export function ParseChips({ p }: { p: Parsed | null }) {

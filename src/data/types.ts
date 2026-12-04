@@ -54,6 +54,8 @@ export interface Task extends Meta {
   completedAt?: string;
   doc?: unknown;
   recurrence?: string;
+  /** A subtask's parent task (one level deep). */
+  parentId?: ID;
   createdAt: string;
   order: number;
 }

@@ -95,12 +95,17 @@ export function courseById(id?: string): Course | undefined {
 
 // ---------- tasks ----------
 
-export function addTask(p: Parsed): string {
+export function addTask(p: Parsed, parentId?: string): string {
   const id = newId();
-  const minOrder = Math.min(0, ...store.all('tasks').map((t) => t.order));
+  // A new task goes to the top of its list; a new subtask to the bottom of its parent's.
+  const order = parentId
+    ? Math.max(0, ...subtasksOf(parentId).map((t) => t.order)) + 1
+    : Math.min(0, ...store.all('tasks').map((t) => t.order)) - 1;
+  const parent = parentId ? store.get('tasks', parentId) : undefined;
   store.write('tasks', id, {
-    title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt,
-    status: 'open', createdAt: localDT(now()), order: minOrder - 1,
+    title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
+    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId,
+    status: 'open', createdAt: localDT(now()), order,
   });
   if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
   return id;
@@ -136,12 +141,31 @@ export function placeTask(id: string, before?: Task, after?: Task, patch: Partia
   store.write('tasks', id, { ...patch, order });
 }
 
-/** Complete or reopen. Completing a repeating task schedules its next occurrence. */
+let kidsCache: { version: number; map: Map<string, Task[]> } | undefined;
+/** A task's subtasks, in their order (grouped once per data change). */
+export function subtasksOf(parentId: string, s: Store = store): Task[] {
+  if (kidsCache?.version !== s.version || s !== store) {
+    const map = new Map<string, Task[]>();
+    for (const t of s.all('tasks')) if (t.parentId) map.set(t.parentId, [...(map.get(t.parentId) ?? []), t]);
+    for (const l of map.values()) l.sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+    if (s !== store) return map.get(parentId) ?? [];
+    kidsCache = { version: s.version, map };
+  }
+  return kidsCache.map.get(parentId) ?? (EMPTY as Task[]);
+}
+export const useSubtasks = (parentId: string) => useStore((s) => subtasksOf(parentId, s));
+
+/**
+ * Complete or reopen. Completing a repeating task schedules its next occurrence; completing a
+ * parent also completes its open subtasks (and reopening it brings those back).
+ */
 export function setDone(id: string, done: boolean) {
   const t = store.get('tasks', id);
   if (!t) return;
   if (done) {
-    store.write('tasks', id, { status: 'done', completedAt: localDT(now()) });
+    const kids = subtasksOf(id).filter((k) => k.status === 'open').map((k) => k.id);
+    for (const k of kids) store.write('tasks', k, { status: 'done', completedAt: localDT(now()) });
+    store.write('tasks', id, { status: 'done', completedAt: localDT(now()), ...(kids.length ? { closedKids: kids } : {}) } as Partial<Task>);
     if (t.recurrence && !t.deletedAt) {
       const base = t.doDate ?? ymd(now());
       const next = nextDate(t.recurrence, base, base);
@@ -156,8 +180,9 @@ export function setDone(id: string, done: boolean) {
       }
     }
   } else {
-    const nextId = (t as Task & { nextId?: string }).nextId;
-    store.write('tasks', id, { status: 'open', completedAt: undefined });
+    const { nextId, closedKids } = t as Task & { nextId?: string; closedKids?: string[] };
+    store.write('tasks', id, { status: 'open', completedAt: undefined, ...(closedKids ? { closedKids: undefined } : {}) } as Partial<Task>);
+    for (const k of closedKids ?? []) store.write('tasks', k, { status: 'open', completedAt: undefined });
     if (nextId) {
       const n = store.get('tasks', nextId);
       if (n) store.write('tasks', id, { recurrence: n.recurrence, nextId: undefined } as Partial<Task>);
@@ -177,8 +202,11 @@ export function skipOccurrence(id: string): string | undefined {
   return next;
 }
 
-export function deleteTask(id: string) {
-  store.remove('tasks', id);
+/** Deletes a task and its subtasks. Returns every id deleted, for undo. */
+export function deleteTask(id: string): string[] {
+  const ids = [id, ...subtasksOf(id).map((k) => k.id)];
+  for (const k of ids) store.remove('tasks', k);
+  return ids;
 }
 
 export function trackedMs(taskId: string | undefined, at: Date, entries: TimeEntry[], onDay?: string): number {

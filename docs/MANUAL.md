@@ -118,6 +118,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
 - **Start a timer** with the ▶ button that appears when you hover over a task.
 - **Open a task** by clicking it.
+- **Subtasks** without dates aren't listed here; they live on their task's page. A task with subtasks shows how many are done (1/3).
 
 ---
 
@@ -133,6 +134,13 @@ Clicking a task opens its page beside the calendar. On a phone it opens full scr
 - **Repeats**: every day, every week on that weekday, or every weekday. Completing a repeating task creates the next one. **Skip this one** moves it to its next date without completing it.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
 - **Status**, with **Mark done** or **Reopen**.
+
+**Subtasks** sit under the properties. Type in **Add a subtask…** and press **Enter**; quick-add words work (`find sources do fri`). The count beside the heading shows how many are done, and the task's card in the list shows it too (for example 1/3).
+
+- Each subtask is a task of its own: click it for its page, with its own dates, blocks, timer and notes. Its page links back with **Subtask of …**.
+- A subtask with no dates stays inside its parent. Give it a do day or due date and it also shows in the list, marked with its parent's name.
+- **Completing the main task** completes its open subtasks too; **Undo** reopens them. **Deleting** it deletes them as well (also undoable).
+- Subtasks go one level deep. They start in the parent's space and class.
 
 **The body** is free-form notes. Type `/` at the start of a line for:
 

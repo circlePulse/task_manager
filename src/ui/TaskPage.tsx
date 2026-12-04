@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { deleteTask, moveBlock, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { addTask, deleteTask, moveBlock, setDone, useSubtasks, skipOccurrence, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, dayName, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, dayNameLong, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, hasTime, localDTs, toMinutes, weekday, ymd } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { ruleWeekdays, weeklyRule } from '../lib/recur';
-import { sc } from './common';
+import { Check, sc } from './common';
 import { DocEditor } from './Editor';
-import { ArrowUpRight, ChevronDown, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
+import { ArrowUpRight, ChevronDown, CornerDownRight, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
 import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { timerDisplay } from './Timer';
+import { ParseChips, useParse } from './QuickAdd';
 
 // ---------- timer start ----------
 
@@ -67,6 +68,44 @@ function DayChips({ value, today, onPick, onClear, clearLabel }: { value?: strin
       </label>
       {value && onClear && <button className="btn ghost small" onClick={onClear}>{clearLabel ?? 'Clear'}</button>}
     </div>
+  );
+}
+
+/** Smaller steps inside a task: each is a task of its own (with its own page, dates and timer). */
+function Subtasks({ parent, today }: { parent: Task; today: string }) {
+  const kids = useSubtasks(parent.id);
+  const [text, setText] = useState('');
+  const p = useParse(text, false);
+  const done = kids.filter((k) => k.status === 'done').length;
+  const add = () => {
+    if (!p?.title) return;
+    addTask(p, parent.id);
+    setText('');
+  };
+  return (
+    <section className="subtasks" aria-label="Subtasks">
+      <div className="sub-head">
+        <span className="small-h">Subtasks</span>
+        {kids.length > 0 && <span className="num muted">{done} of {kids.length}</span>}
+      </div>
+      {kids.map((k) => (
+        <div key={k.id} className={`sub-row${k.status === 'done' ? ' done' : ''}`}>
+          <Check checked={k.status === 'done'} onChange={(v) => setDone(k.id, v)} label={k.status === 'done' ? `Reopen ${k.title}` : `Complete ${k.title}`} />
+          <button className="sub-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
+          <span className="sub-meta num">
+            {k.doDate ? (isMultiDay(k) ? `${dayName(k.doDate)}–${dayName(k.doEnd!)}` : doLabel(k.doDate, today)) : ''}
+            {k.dueAt && k.status === 'open' ? <span className="due"> {dueLabel(k.dueAt, today)}</span> : null}
+          </span>
+        </div>
+      ))}
+      <div className="sub-add">
+        <Plus {...ic} size={14} />
+        <input className="input bare" value={text} dir="auto" placeholder="Add a subtask…" aria-label="Add a subtask"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } if (e.key === 'Escape') setText(''); }} />
+      </div>
+      {p && (p.doDate || p.dueAt || p.courseId || p.spaceId) && <ParseChips p={p} />}
+    </section>
   );
 }
 
@@ -272,6 +311,7 @@ export function TaskPage({ id }: { id: string }) {
   }
 
   const today = ymd(at);
+  const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
   const space = spaces.find((s) => s.id === task.spaceId);
   const course = courses.find((c) => c.id === task.courseId);
   const spaceCourses = courses.filter((c) => (!c.archived || c.id === task.courseId) && (!task.spaceId || c.spaceId === task.spaceId));
@@ -303,6 +343,11 @@ export function TaskPage({ id }: { id: string }) {
         {task.status === 'open' && <TimerButton taskId={id} onLog={() => setLogging(true)} />}
       </div>
       <div className="crumb">{space?.name ?? 'No space'}{course ? ` › ${course.name}` : ''}</div>
+      {parent && (
+        <button className="parent-link" onClick={() => setUI({ openTask: parent.id })} title="Open the main task">
+          <CornerDownRight {...ic} size={14} /> Subtask of <span dir="auto">{parent.title}</span>
+        </button>
+      )}
       <textarea
         ref={titleRef} className="page-title" rows={1} value={title} dir="auto" aria-label="Title"
         onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
@@ -373,15 +418,16 @@ export function TaskPage({ id }: { id: string }) {
           <button className="btn small" onClick={() => completeWithUndo(task)}>{task.status === 'done' ? 'Reopen' : 'Mark done'}</button>
         </span>
       </div>
+      {!task.parentId && <Subtasks parent={task} today={today} />}
       <hr className="sep" />
       <DocEditor key={id} taskId={id} doc={task.doc} onChange={(doc) => updateTask(id, { doc })} />
       <TimeLog taskId={id} adding={logging} setAdding={setLogging} />
       <hr className="sep" />
       <button className="btn danger small" onClick={() => {
         const snapshot = { ...task };
-        deleteTask(id);
+        const ids = deleteTask(id);
         close();
-        toast(`Deleted "${snapshot.title}"`, () => updateTask(id, { deletedAt: undefined }));
+        toast(`Deleted "${snapshot.title}"${ids.length > 1 ? ` and ${ids.length - 1} subtask${ids.length > 2 ? 's' : ''}` : ''}`, () => ids.forEach((k) => updateTask(k, { deletedAt: undefined })));
       }}><Trash2 {...ic} size={14} /> Delete task</button>
     </aside>
   );

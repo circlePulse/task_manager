@@ -1,12 +1,12 @@
 import type { Task } from '../data/types';
-import { courseById, now, setDone, spaceById, trackedMs, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
+import { courseById, now, setDone, spaceById, store, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer } from '../data/app';
 import { startTimer } from '../data/timer';
 import { daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel } from '../lib/dates';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
-import { Play, ic } from './icons';
+import { CornerDownRight, ListChecks, Play, ic } from './icons';
 
 export function completeWithUndo(t: Task) {
   const done = t.status !== 'done';
@@ -33,6 +33,9 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const blockDay = onDoDay(task, today) ? today : task.doDate ?? today;
   const block = myBlocks.find((b) => b.start.slice(0, 10) === blockDay) ?? myBlocks.find((b) => b.start.slice(0, 10) >= today);
   const span = spanDay(task, today);
+  const kids = useSubtasks(task.id);
+  const kidsDone = kids.filter((k) => k.status === 'done').length;
+  const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
   const tracked = trackedMs(task.id, now(), entries);
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   const done = task.status === 'done';
@@ -68,6 +71,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
             <span className="num">{blockText(block, blockDay)}</span>
           )}
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
+          {kids.length > 0 && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
+          {parent && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
           {task.recurrence && <span>repeats</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>

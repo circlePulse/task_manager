@@ -31,6 +31,8 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
   for (const t of tasks) {
     if (!visibleToday(t, todayStr)) continue;
     if (spaceFilter && t.spaceId !== spaceFilter) continue;
+    // A subtask with no dates lives on its parent's page, not in the Inbox.
+    if (t.parentId && !t.doDate && !t.dueAt) continue;
     if (t.doDate) {
       const d = daysBetween(todayStr, t.doDate);
       if (d <= 0) {

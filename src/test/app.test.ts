@@ -26,3 +26,29 @@ describe('lookups by task', () => {
     expect(byTask('blocks').get('wr')?.map((b) => b.id)).toEqual(['b2']);
   });
 });
+
+describe('subtasks and multi-day tasks', () => {
+  it('a subtask takes its parent space; completing the parent completes it, undo reopens it', async () => {
+    const { addTask, setDone, subtasksOf, deleteTask } = await import('../data/app');
+    store.write('tasks', 'p', { title: 'Essay', status: 'open', createdAt: 'x', order: 0, spaceId: 'uci', courseId: 'wr' });
+    const a = addTask({ title: 'Outline' }, 'p');
+    const b = addTask({ title: 'Sources' }, 'p');
+    expect(subtasksOf('p').map((t) => t.id)).toEqual([a, b]);
+    expect(store.get('tasks', a)).toMatchObject({ parentId: 'p', spaceId: 'uci', courseId: 'wr' });
+    setDone(b, true);
+    setDone('p', true);
+    expect(store.get('tasks', a)?.status).toBe('done');
+    setDone('p', false);
+    expect(store.get('tasks', a)?.status).toBe('open');
+    expect(store.get('tasks', b)?.status).toBe('done'); // it was done before, so it stays done
+    expect(deleteTask('p').sort()).toEqual(['p', a, b].sort());
+  });
+  it('moving the first day of a multi-day task moves the range', async () => {
+    const { updateTask } = await import('../data/app');
+    store.write('tasks', 'm', { title: 'Study', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-14', doEnd: '2027-01-16' });
+    updateTask('m', { doDate: '2027-01-20' });
+    expect(store.get('tasks', 'm')).toMatchObject({ doDate: '2027-01-20', doEnd: '2027-01-22' });
+    updateTask('m', { doDate: undefined });
+    expect(store.get('tasks', 'm')?.doEnd).toBeUndefined();
+  });
+});
