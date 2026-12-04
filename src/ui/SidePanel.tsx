@@ -2,7 +2,8 @@ import { focusOnDate, now, trackedMs, useNow, useSettings, useStore } from '../d
 import { addDays, dayName, fmtDuration, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
 import { nextChange } from '../lib/focus';
 import { TimerCard } from './Timer';
-import { setUI } from './state';
+import { X, ic } from './icons';
+import { setUI, useUI } from './state';
 
 export function useTodayStats(date: string) {
   const at = useNow(30000);
@@ -81,8 +82,10 @@ export function FocusNote() {
 
 export function SidePanel() {
   const today = ymd(now());
+  const { sideOpen } = useUI();
   return (
-    <aside className="side" aria-label="Today">
+    <aside className={`side${sideOpen ? ' open' : ''}`} aria-label="Today">
+      {sideOpen && <button className="btn ghost side-close" onClick={() => setUI({ sideOpen: false })}><X {...ic} /> Close</button>}
       <TimerCard />
       <div className="panel">
         <h3>Today so far</h3>

@@ -10,6 +10,8 @@ export interface UIState {
   eventPop?: { id: string; date?: string };
   /** Week view: the add-task popover. */
   adding: boolean;
+  /** Narrow laptops: the side panel as a slide-over. */
+  sideOpen: boolean;
   /** Routine view: 'weekly' or a date override's id. */
   routineSel: string;
   filter?: string; // space id
@@ -22,7 +24,7 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, adding: false, sideOpen: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'today', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true };

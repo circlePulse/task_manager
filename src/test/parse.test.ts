@@ -52,4 +52,10 @@ describe('quick add', () => {
     expect(parseQuickAdd('x due nov 3', ctx).dueAt).toBe('2027-11-03');
     expect(parseQuickAdd('x due dec 20', { ...ctx, today: '2027-01-15' }).dueAt).toBe('2027-12-20');
   });
+  it('capitalizes past ʿ and ʾ, and keeps transliteration intact', () => {
+    expect(parseQuickAdd('ʿaqīdah review due fri', ctx)).toEqual({ title: 'ʿAqīdah review', dueAt: '2027-01-15' });
+    expect(parseQuickAdd('ʾijāza notes', ctx).title).toBe('ʾIjāza notes');
+    expect(parseQuickAdd('ḥadīth: ṣaḥīḥ al-bukhārī ch 2', ctx).title).toBe('Ḥadīth: ṣaḥīḥ al-bukhārī ch 2');
+    expect(parseQuickAdd('‘umar biography', ctx).title).toBe('‘Umar biography');
+  });
 });

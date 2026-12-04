@@ -173,6 +173,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   const wrap = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ query: string; from: number; to: number; x: number; y: number } | null>(null);
   const [sel, setSel] = useState(0);
+  const [isEmpty, setIsEmpty] = useState(true);
   const lastSaved = useRef<string>(JSON.stringify(doc ?? null));
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const commands = useMemo(() => slashCommands(() => fileInput.current?.click()), []);
@@ -219,7 +220,9 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
         return true;
       },
     },
+    onCreate: ({ editor: e }) => setIsEmpty(e.isEmpty),
     onUpdate: ({ editor: e }) => {
+      setIsEmpty(e.isEmpty);
       const q = slashQuery(e);
       if (q && wrap.current) {
         const c = e.view.coordsAtPos(q.to);
@@ -286,10 +289,10 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
           ))}
         </div>
       )}
-      <button className="slash" style={{ width: '100%', textAlign: 'left', background: 'none' }}
+      {!isEmpty && <button className="slash" style={{ width: '100%', textAlign: 'left', background: 'none' }}
         onClick={() => { editor?.chain().focus('end').run(); if (editor && editor.state.selection.$from.parent.textContent) editor.chain().focus('end').createParagraphNear().run(); editor?.chain().insertContent('/').run(); }}>
         Type / to add a heading, link, checklist, file, table or quote
-      </button>
+      </button>}
     </div>
   );
 }

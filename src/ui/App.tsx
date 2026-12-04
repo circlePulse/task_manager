@@ -62,7 +62,13 @@ function useShortcuts() {
 }
 
 function Desktop() {
-  const { view, openTask } = useUI();
+  const { view, openTask, sideOpen } = useUI();
+  useEffect(() => {
+    if (!sideOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setUI({ sideOpen: false }); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sideOpen]);
   if (view === 'routine') {
     return (
       <div className="shell">
@@ -81,6 +87,7 @@ function Desktop() {
           <TaskRail />
           {view === 'week' ? <WeekBoard /> : <DayView />}
           {openTask ? <TaskPage key={openTask} id={openTask} /> : <SidePanel />}
+          {!openTask && sideOpen && <div className="side-scrim" onClick={() => setUI({ sideOpen: false })} aria-hidden />}
         </div>
       )}
     </div>

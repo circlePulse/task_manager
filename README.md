@@ -83,6 +83,20 @@ docs/handoff the spec, mockups, tokens and screenshots
 - **Past do days**: open tasks from a past do day roll into Today automatically, with a small "from Tue" note. Easy to switch to a prompt later.
 - **Per-date focus overrides**: built as date-range overrides in the routine view.
 
+## Screen sizes
+
+- **1180px and wider**: task list, calendar and side panel; an open task replaces the side panel.
+- **900–1179px**: the same three columns, narrower; the top bar shortens the date.
+- **Below 1100px**: an open task takes the task list's place, so the calendar stays in view beside it.
+- **761–899px**: the side panel (timer, today so far, focus hours) slides over from a **Today** button.
+- **760px and narrower**: the phone layout.
+
+In week view the space filter, Add task and focus toggle sit on a second row below 1440px.
+
+## Transliteration
+
+Nunito covers the transliteration letters (ḥ ṣ ḍ ṭ ẓ ā ī ū and capitals) in every weight, but draws ʿ and ʾ with a wide gap after them. A 3 KB subset of Noto Sans (`public/fonts/translit-marks.woff2`, SIL Open Font License) is used for just those marks via `unicode-range`, so "ʿAqīdah" stays tight. Quick add capitalizes past a leading ʿ or ʾ ("ʿaqīdah review" becomes "ʿAqīdah review"). The rare ẖ falls back to the system font.
+
 ## Accessibility notes
 
 Colour pairs were checked against WCAG AA (4.5:1 for text). The design tokens' accent and space colours are kept for fills, dots and borders; text uses slightly deeper shades (`--accent-ink`, `--due-ink`, and a 15% darker space colour in light mode). Text on orange buttons is dark, as in dark mode, because white on `#e8702a` is only 3.1:1.

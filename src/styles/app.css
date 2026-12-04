@@ -384,12 +384,7 @@ hr.sep { border: none; border-top: 1px solid var(--line); margin: 16px 0; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring .lbl { position: absolute; inset: 0; display: grid; place-items: center; font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 1100px) {
-  .main { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
-  .main > .side { display: none; }
-  .main.drawer-open { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
-  .main.drawer-open > .cal { display: none; }
-}
+
 @media (max-width: 760px) {
   .modal { grid-template-columns: 1fr; grid-template-rows: auto 1fr; border-radius: 18px; }
   .modal nav { flex-direction: row; overflow-x: auto; padding: 10px; }
@@ -511,3 +506,62 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .phone-head h1 { white-space: nowrap; }
 }
 .chip[aria-pressed="true"] .muted { color: inherit; opacity: .75; }
+
+/* ---------- narrow laptops ---------- */
+.topbar { flex-wrap: wrap; row-gap: 8px; }
+.topbar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.topbar .short { display: none; }
+.side-toggle, .side-scrim, .side-close { display: none !important; }
+.week-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.week-tools .filters { margin: 0; flex-wrap: nowrap; }
+.drawer-top { flex-wrap: wrap; row-gap: 8px; }
+
+/* Week view: the space filter, Add task and focus toggle get their own row. */
+@media (max-width: 1439px) {
+  .week-tools { order: 10; flex-basis: 100%; }
+}
+
+/* 900–1179: keep all three columns, a bit narrower. */
+@media (max-width: 1179px) {
+  :root { --rail-width: 256px; --side-width: 232px; }
+  .main.drawer-open { grid-template-columns: var(--rail-width) minmax(0, 1fr) min(420px, 42vw); }
+  .drawer { padding: 16px 20px 60px; }
+  .drawer-top .btn-label { display: none; }
+  .side { padding: 12px; }
+  .side .panel { padding: 14px; }
+  .timer-big { font-size: 40px; }
+  .side .panel .btn { padding: 6px 12px; }
+  .topbar { padding: 10px 16px; gap: 8px; }
+  .topbar h1 .long { display: none; }
+  .topbar h1 .short { display: inline; }
+  .seg button { padding: 5px 11px; }
+}
+
+/* Below 1100, an open task takes the task list's place so the calendar keeps room. */
+@media (max-width: 1099px) {
+  .main.drawer-open { grid-template-columns: minmax(0, 1fr) min(440px, 52vw); }
+  .main.drawer-open > .rail { display: none; }
+}
+
+@media (max-width: 1023px) {
+  .pill-timer.split .pt-label { display: none; }
+  .day-focus .long { display: none; }
+  .day-focus .short { display: inline; }
+  .week-grid { grid-template-columns: 56px repeat(7, minmax(92px, 1fr)); }
+}
+
+/* 761–899: the side panel slides over; an open task hides the task list, not the calendar. */
+@media (max-width: 899px) {
+  :root { --rail-width: 240px; }
+  .main { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
+  .main > .side { display: none; }
+  .main > .side.open {
+    display: block; position: fixed; top: 0; right: 0; bottom: 0; width: 300px; z-index: 45;
+    box-shadow: var(--shadow-window); border-left: 1px solid var(--line);
+  }
+  .side-scrim { display: block !important; position: fixed; inset: 0; z-index: 44; background: rgba(15, 25, 22, .25); }
+  .side-toggle { display: inline-flex !important; }
+  .side.open .side-close { display: inline-flex !important; margin: -4px 0 8px -6px; }
+  .day-focus { display: none; }
+  .main.drawer-open { grid-template-columns: minmax(0, 1fr) min(440px, 56vw); }
+}

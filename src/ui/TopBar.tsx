@@ -5,7 +5,7 @@ import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { pillText } from '../lib/focus';
 import { SpaceFilter } from './common';
-import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, Plus, Settings, ic } from './icons';
+import { AlertCircle, ChevronLeft, ChevronRight, CloudOff, PanelRight, Plus, Settings, ic } from './icons';
 import { QuickAdd } from './QuickAdd';
 import { setUI, useUI } from './state';
 import { TimerPill } from './Timer';
@@ -42,7 +42,7 @@ function AddTaskPopover() {
 }
 
 export function TopBar() {
-  const { date, view, openTask, showFocus, adding } = useUI();
+  const { date, view, openTask, showFocus, adding, sideOpen } = useUI();
   const settings = useSettings();
   const ranges = useStore((s) => focusOnDate(date, s));
   const today = ymd(now());
@@ -51,11 +51,14 @@ export function TopBar() {
   const we = addDays(ws, 6);
   const weekTitle = ws.slice(5, 7) === we.slice(5, 7) ? `${fmtMonthDay(ws)} – ${+we.slice(8)}` : `${fmtMonthDay(ws)} – ${fmtMonthDay(we)}`;
   const title = view === 'week' ? weekTitle : view === 'routine' ? 'Weekly routine' : fmtLongDate(date);
+  // Narrow screens get "Wed, Jan 13" instead of "Wednesday, Jan 13".
+  const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
+  const short = pillText(ranges).split(' · ');
   const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
   const boardOnly = view === 'week' && !openTask; // the task rail is hidden
   return (
-    <header className="topbar">
-      <h1>{title}</h1>
+    <header className={`topbar${boardOnly ? ' has-tools' : ''}`}>
+      <h1 title={title}><span className="long">{title}</span><span className="short" aria-hidden>{shortTitle}</span></h1>
       {view !== 'routine' && (
         <div className="nav">
           <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
@@ -63,27 +66,37 @@ export function TopBar() {
           <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
         </div>
       )}
-      {boardOnly && <div className="topbar-filter"><SpaceFilter /></div>}
-      <span className="spacer" />
-      <SyncBadge />
       {boardOnly && (
-        <div style={{ position: 'relative' }}>
-          <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
-          {adding && <AddTaskPopover />}
+        <div className="week-tools">
+          <SpaceFilter />
+          <span className="spacer" />
+          <div style={{ position: 'relative' }}>
+            <button className="btn" aria-expanded={adding} onClick={() => setUI({ adding: !adding })}><Plus {...ic} /> Add task</button>
+            {adding && <AddTaskPopover />}
+          </div>
+          <button className="pill-focus" aria-pressed={showFocus} onClick={() => setUI({ showFocus: !showFocus })} style={showFocus ? undefined : { background: 'transparent', borderColor: 'var(--line)', color: 'var(--muted)' }}>
+            {showFocus ? 'Hide focus hours' : 'Show focus hours'}
+          </button>
         </div>
       )}
+      <span className="spacer" />
+      <SyncBadge />
       <div className="seg" role="group" aria-label="View">
         <button aria-pressed={view === 'day'} onClick={() => setUI({ view: 'day' })}>Day</button>
         <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>
         <button aria-pressed={view === 'routine'} onClick={() => setUI({ view: 'routine', openTask: undefined })} title="Classes, routines and focus hours, without tasks">Routine</button>
       </div>
-      {view === 'week' ? (
-        <button className="pill-focus" aria-pressed={showFocus} onClick={() => setUI({ showFocus: !showFocus })} style={showFocus ? undefined : { background: 'transparent', borderColor: 'var(--line)', color: 'var(--muted)' }}>
-          {showFocus ? 'Hide focus hours' : 'Show focus hours'}
+      {view === 'day' && ranges.length > 0 && (
+        <button className="pill-focus day-focus" onClick={() => setUI({ view: 'routine' })} title={`Focus ${pillText(ranges)} · edit focus hours`}>
+          <span className="long">Focus {pillText(ranges)}</span>
+          <span className="short" aria-hidden>Focus {short[0]}{short.length > 1 ? ` +${short.length - 1}` : ''}</span>
         </button>
-      ) : view === 'day' && ranges.length > 0 ? (
-        <button className="pill-focus" onClick={() => setUI({ view: 'routine' })} title="Edit focus hours">Focus {pillText(ranges)}</button>
-      ) : null}
+      )}
+      {view === 'day' && !openTask && (
+        <button className="btn side-toggle" aria-pressed={sideOpen} onClick={() => setUI({ sideOpen: !sideOpen })} title="Timer, today so far and focus hours">
+          <PanelRight {...ic} /> Today
+        </button>
+      )}
       <TimerPill />
       <button className="iconbtn" aria-label="Settings" title="Settings" onClick={() => setUI({ settings: 'spaces' })}><Settings {...ic} size={19} /></button>
     </header>

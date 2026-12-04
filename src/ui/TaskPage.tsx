@@ -272,8 +272,8 @@ export function TaskPage({ id }: { id: string }) {
     <aside className={`drawer${fullPage ? ' full' : ''}`} aria-label="Task page">
       <div className="drawer-top">
         <button className="btn ghost" onClick={close}><X {...ic} /> Close</button>
-        <button className="btn ghost hide-phone" onClick={() => setUI({ fullPage: !fullPage })}>
-          {fullPage ? <><Minimize2 {...ic} /> Back to drawer</> : <><ArrowUpRight {...ic} /> Open as full page</>}
+        <button className="btn ghost hide-phone" onClick={() => setUI({ fullPage: !fullPage })} aria-label={fullPage ? 'Back to drawer' : 'Open as full page'} title={fullPage ? 'Back to drawer' : 'Open as full page'}>
+          {fullPage ? <Minimize2 {...ic} /> : <ArrowUpRight {...ic} />}<span className="btn-label">{fullPage ? 'Back to drawer' : 'Open as full page'}</span>
         </button>
         <span style={{ flex: 1 }} />
         {task.status === 'open' && <TimerButton taskId={id} onLog={() => setLogging(true)} />}

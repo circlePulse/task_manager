@@ -234,6 +234,14 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
   }
 
   const title = titleParts.join(' ');
-  out.title = title ? title[0].toUpperCase() + title.slice(1) : '';
+  out.title = capitalize(title);
   return out;
+}
+
+/**
+ * Capitalize the first letter, looking past a leading ʿ (ayn), ʾ (hamza), quote or bracket,
+ * so "ʿaqīdah review" becomes "ʿAqīdah review" as in standard transliteration.
+ */
+export function capitalize(title: string): string {
+  return title.replace(/^([\u02BE\u02BF\u02BB\u2018\u2019'"([]*)(\p{Ll})/u, (_, pre: string, ch: string) => pre + ch.toUpperCase());
 }

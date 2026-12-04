@@ -3,9 +3,20 @@
    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
    Light is the default. Dark applies with [data-theme="dark"], or with the system setting when no data-theme is set. */
 
+/* Transliteration marks ʿ (ayn), ʾ (hamza) and ʻ. Nunito draws them with a wide gap after them
+   ("ʿ Aqīdah"); this 3 KB subset of Noto Sans (SIL OFL, see /fonts/OFL-NotoSans.txt) sits snug
+   against the next letter. unicode-range limits it to these three characters. */
+@font-face {
+  font-family: 'Translit Marks';
+  src: url('/fonts/translit-marks.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+02BB-02BF;
+}
+
 :root {
   /* type */
-  --font: Nunito, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
+  --font: 'Translit Marks', Nunito, 'Noto Naskh Arabic', system-ui, -apple-system, 'Segoe UI', 'Noto Sans', sans-serif;
   --font-nums: Nunito, system-ui, -apple-system, 'Segoe UI', sans-serif; /* use font-variant-numeric: tabular-nums for times */
   --text-xs: 11.5px;   /* calendar hour labels, item times */
   --text-sm: 12.5px;   /* task meta line */
