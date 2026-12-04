@@ -913,3 +913,17 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .lrow-edit { display: grid; gap: 8px; margin: 4px 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--bg); }
 .lrow-edit .row { gap: 6px; flex-wrap: nowrap; }
 .lrow-edit .input[type="time"] { width: auto; }
+
+/* Narrow laptop windows: open panels float over the calendar instead of taking a column, so the
+   calendar keeps its width. Right side below 1100px, both sides below 900px. */
+@media (max-width: 1099px) {
+  .main.has-right:not(.drawer-open) { grid-template-columns: minmax(0, 1fr); }
+  .main.has-left.has-right:not(.drawer-open) { grid-template-columns: var(--rail-width) minmax(0, 1fr); }
+  .dock-right { position: absolute; right: 8px; top: 8px; width: var(--side-width); max-height: calc(100% - 16px); z-index: 30;
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-window); padding-bottom: 6px; }
+}
+@media (max-width: 899px) {
+  .main.has-left:not(.drawer-open), .main.has-left.has-right:not(.drawer-open) { grid-template-columns: minmax(0, 1fr); }
+  .main:not(.drawer-open) > .dock-left { position: absolute; left: 8px; top: 8px; bottom: 8px; width: var(--rail-width); z-index: 30;
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-window); }
+}

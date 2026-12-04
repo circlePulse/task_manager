@@ -52,6 +52,8 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 The panels follow the space filter where it applies.
 
+On a narrower window, open panels float over the edge of the calendar instead of taking a column (the right side below about 1100 pixels wide, both sides below 900), so the calendar keeps its width; click an icon to close its panel as usual.
+
 - **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. Each device remembers which are open.
 - **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
 - **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
