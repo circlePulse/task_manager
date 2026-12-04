@@ -2,15 +2,16 @@
 //   LIVE_EMAIL=... LIVE_PASSWORD=... npx vitest run src/test/live.sync.test.ts
 // Uses VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY from .env.local. Sign in as a throwaway user.
 import 'fake-indexeddb/auto';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Store, type Remote } from '../data/store';
 import { supabaseRemote } from '../data/supabase';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-const email = process.env.LIVE_EMAIL;
-const password = process.env.LIVE_PASSWORD;
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+const email = env.LIVE_EMAIL;
+const password = env.LIVE_PASSWORD;
 const run = email && password && url && key ? describe : describe.skip;
 const tag = Date.now().toString(36);
 
