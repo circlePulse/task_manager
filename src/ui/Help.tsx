@@ -40,6 +40,7 @@ function HelpBody() {
         <nav aria-label="Manual sections">
           <span className="modal-title">Help</span>
           {manualSections.map((s) => <button key={s} aria-current={current === s} onClick={() => go(s)}>{s}</button>)}
+          <button className="nav-close" onClick={close}><X {...ic} /> Close</button>
         </nav>
         <button className="modal-close" aria-label="Close help" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <div className="content" ref={content}><Manual /></div>

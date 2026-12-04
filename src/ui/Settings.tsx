@@ -611,6 +611,7 @@ function SettingsModalBody() {
         <nav aria-label="Settings sections">
           <span className="modal-title">Settings</span>
           {SECTIONS.map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
+          <button className="nav-close" onClick={close}><X {...ic} /> Close</button>
         </nav>
         <button className="modal-close" aria-label="Close settings" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <div className="content">
