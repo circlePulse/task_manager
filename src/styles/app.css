@@ -860,7 +860,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 /* hovering an icon floats its panel over the calendar */
 .peek { position: absolute; top: 8px; z-index: 35; width: var(--side-width); max-height: calc(100% - 16px); overflow-y: auto;
   background: var(--rail); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-window); }
-.peek-left { left: 8px; width: var(--rail-width); bottom: 8px; }
+.peek-left { left: 8px; width: var(--rail-width); }
 .peek-right { right: 8px; }
 .peek .dpanel-h { border-radius: 10px 10px 0 0; }
 

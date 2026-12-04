@@ -153,9 +153,10 @@ export function PanelBars({ children }: { children: ReactNode }) {
       <div className="workspace-main">
         {children}
         {p && (
-          // Dragging a task out of it: fade it and let the calendar under it take the drop.
+          // Dragging a task out of it: fade it and let the calendar under it take the drop. The
+          // fade waits a tick: Safari cancels a drag whose source changes style during dragstart.
           <div className={`peek peek-${p.side}${dragging ? ' dragging' : ''}`} onMouseEnter={peekApi.keep} onMouseLeave={peekApi.hide}
-            onDragStart={() => setDragging(true)} onDragEnd={() => { setDragging(false); peekApi.close(); }}>
+            onDragStart={() => { setTimeout(() => { if (drag.taskId || drag.blockId) setDragging(true); }, 0); }} onDragEnd={() => { setDragging(false); peekApi.close(); }}>
             <PanelFrame p={p} floating><p.Body /></PanelFrame>
           </div>
         )}
