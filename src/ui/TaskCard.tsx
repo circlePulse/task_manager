@@ -1,5 +1,5 @@
 import type { Task } from '../data/types';
-import { courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
+import { byTask, courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useStore, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { askConfirm } from './dialog';
 import { settleBlocks } from '../data/blocks';
 import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
@@ -7,10 +7,13 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/sp
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
-import { CornerDownRight, ListChecks, Repeat, ic } from './icons';
+import { ChevronDown, ChevronRight, CornerDownRight, ListChecks, Repeat, ic } from './icons';
 import { useLongPress } from './BlockTools';
 import { hoverTask, TaskToolbar } from './TaskTools';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
+import { firstBlockOn, isPart, partsOn } from '../lib/group';
+import { WEEKDAY_SHORT } from '../lib/dates';
+import { useState } from 'react';
 
 /** Finishing a multi-day task with subtasks still open asks first: finishing ticks them too. */
 export async function okToFinish(t: Task): Promise<boolean> {
@@ -42,6 +45,13 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
   }
   const done = t.status !== 'done';
   if (done && !asked && !(await okToFinish(t))) return;
+  if (done && isPart(t)) {
+    // A part: tick it (it goes back under its parent); the last of today's parts asks about the parent.
+    setDone(t.id, true);
+    toast(`Done: ${t.title}`, () => setDone(t.id, false));
+    await askParentDone(t);
+    return;
+  }
   // Finished early: blocks under way are ticked, blocks still to come go (a repeating task: today's).
   const undoBlocks = done ? settleBlocks(t.id, isRepeating(t) ? { day: ymd(now()) } : 'task') : () => {};
   const next = setDone(t.id, done);
@@ -49,6 +59,70 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
   // A repeating task stays open and moves to its next date.
   if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, undo);
   else if (done) toast(`Done: ${t.title}`, undo);
+}
+
+/**
+ * After a part is ticked: if it was the last of its parent's parts today, ask whether the parent
+ * is done for today (a repeating or multi-day parent) or finished.
+ */
+async function askParentDone(part: Task) {
+  const today = ymd(now());
+  const parent = part.parentId ? store.get('tasks', part.parentId) : undefined;
+  if (!parent || parent.deletedAt || parent.status !== 'open' || doneOnDay(parent, today)) return;
+  if (!parent.doDate || parent.doDate > today) return;
+  const parts = partsOn(parent, subtasksOf(parent.id), today);
+  if (!parts.length || parts.some((k) => k.status === 'open')) return;
+  const forDay = isRepeating(parent) || (isMultiDay(parent) && onDoDay(parent, today) && today !== parent.doEnd);
+  const ok = await askConfirm({
+    title: forDay ? `${parent.title} done for today?` : `Finish ${parent.title}?`,
+    body: `All ${parts.length === 1 ? 'of its parts' : `${parts.length} of today's parts`} are ticked.`,
+    ok: forDay ? 'Done for today' : 'Finish task', cancel: 'Not yet',
+  });
+  if (ok) completeWithUndo(store.get('tasks', parent.id)!, { day: today, asked: true });
+}
+
+// ---------- a parent's parts, folded under its card ----------
+
+const OPEN_KEY = 'openParts';
+function readOpen(): Set<string> { try { return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]')); } catch { return new Set(); } }
+/** Whether a parent's parts are shown (remembered on this device). */
+function usePartsOpen(id: string): [boolean, () => void] {
+  const [open, setOpen] = useState(() => readOpen().has(id));
+  const toggle = () => {
+    const s = readOpen();
+    if (s.has(id)) s.delete(id); else s.add(id);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...s])); } catch { /* ignore */ }
+    setOpen(!open);
+  };
+  return [open, toggle];
+}
+
+/** What a part's row says on the right: its time today if blocked, else its own days, else its length. */
+function partNote(k: Task, parent: Task, at: string | undefined): { text: string; at?: boolean } {
+  if (k.status === 'done') return { text: '' };
+  if (at) return { text: fmtTime(at.slice(11, 16)), at: true };
+  if (k.partWeekdays?.length) return { text: k.partWeekdays.length === 1 ? `${WEEKDAY_SHORT[k.partWeekdays[0]]}s` : k.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ') };
+  if (k.partDay !== undefined && parent.doDate) return { text: dayName(addDays(parent.doDate, k.partDay)) };
+  return { text: k.estimate ? `~${fmtMinutes(k.estimate)}` : '' };
+}
+
+function PartRow({ k, parent, today }: { k: Task; parent: Task; today: string }) {
+  const at = useStore((s) => firstBlockOn(k.id, today, byTask('blocks', s)));
+  const done = k.status === 'done';
+  const note = partNote(k, parent, at);
+  return (
+    <div className={`part-row${done ? ' done' : ''}`} draggable={!done}
+      onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('text/task-id', k.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: k.id, minutes: blockLength(k.id) }); }}
+      onDragEnd={endDrag}
+      onContextMenu={(e) => { e.preventDefault(); setUI({ taskMenu: { id: k.id, x: e.clientX, y: e.clientY } }); }}>
+      <span className="part-grip" aria-hidden>{done ? '' : '⋮⋮'}</span>
+      <Check checked={done} onChange={() => (done ? setDone(k.id, false) : completeWithUndo(k, { day: today }))} label={done ? `Reopen ${k.title}` : `Complete ${k.title}`} />
+      <button type="button" className="part-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
+      {note.at
+        ? <button type="button" className="part-at num" title="Its time block today (show it)" onClick={() => document.querySelector(`[data-block-id="${(byTask('blocks').get(k.id) ?? []).find((b) => b.start === at)?.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>◷ {note.text}</button>
+        : <small className="part-note num">{note.text}</small>}
+    </div>
+  );
 }
 
 interface Props {
@@ -76,7 +150,14 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const kids = useSubtasks(task.id);
   const kidsDone = kids.filter((k) => k.status === 'done').length;
   const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
-  const tracked = trackedMs(task.id, now(), entries);
+  // A parent's parts today, and the time tracked on them (it adds up on the parent).
+  const parts = kids.length ? partsOn(task, kids, today) : [];
+  const partsDone = parts.filter((k) => k.status === 'done').length;
+  const partsBlocked = useStore((s) => parts.filter((k) => k.status === 'open' && firstBlockOn(k.id, today, byTask('blocks', s))).length);
+  const kidsTracked = useStore((s) => kids.reduce((n, k) => n + trackedMs(k.id, now(), byTask('entries', s).get(k.id) ?? []), 0));
+  const [partsOpen, togglePartsOpen] = usePartsOpen(task.id);
+  const part = isPart(task) && parent;
+  const tracked = trackedMs(task.id, now(), entries) + kidsTracked;
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   // A multi-day task ticked for today shows as done here; it's back tomorrow.
   const dayDone = doneOnDay(task, today);
@@ -87,9 +168,11 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const longPress = useLongPress((id, x, y) => setUI({ taskMenu: { id, x, y } }));
 
   return (
+    <>
     <div
       data-task-id={task.id}
-      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}`}
+      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}`}
+      style={part ? sc(spaceById(parent.spaceId)?.color) : undefined}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
       onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: task.id, minutes: blockLength(task.id) }); }}
@@ -106,6 +189,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
         label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
       <div className="body">
+        {part && <div className="part-of" dir="auto"><CornerDownRight {...ic} size={11} /> {parent.title}</div>}
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
           {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
@@ -127,15 +211,29 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
           )}
           {ticked > 0 && dayBlocks.length > 1 && !done && <span className="num" title="Time blocks ticked off">{ticked} of {dayBlocks.length} blocks done</span>}
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
-          {kids.length > 0 && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
-          {parent && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
+          {kids.length > 0 && !parts.length && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
+          {parent && !part && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
+          {partsBlocked > 0 && !done && <span>{partsBlocked === parts.filter((k) => k.status === 'open').length ? 'all scheduled' : `${partsBlocked} scheduled`}</span>}
           {task.estimate && !done && <span className="num" title={`Estimate: ${fmtMinutes(task.estimate)}`}>~{fmtMinutes(task.estimate)}</span>}
           {isRepeating(task) && <span className="rep" title={describeRepeat(task)}><Repeat {...ic} size={11} /> {shortRepeat(task)}</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>
       </div>
       <TaskToolbar t={task} today={today} />
+      {parts.length > 0 && (
+        <button type="button" className="parts-tw num" aria-expanded={partsOpen} title={partsOpen ? 'Hide its parts' : 'Show its parts'}
+          onClick={(e) => { e.stopPropagation(); togglePartsOpen(); }} onKeyDown={(e) => e.stopPropagation()}>
+          {partsOpen ? <ChevronDown {...ic} size={12} /> : <ChevronRight {...ic} size={12} />} {partsDone}/{parts.length}
+        </button>
+      )}
     </div>
+    {partsOpen && parts.length > 0 && (
+      <div className="parts" style={sc(space?.color)} role="group" aria-label={`Parts of ${task.title}`}>
+        {/* Open parts in their order, then ticked ones. */}
+        {[...parts.filter((k) => k.status === 'open'), ...parts.filter((k) => k.status === 'done')].map((k) => <PartRow key={k.id} k={k} parent={task} today={today} />)}
+      </div>
+    )}
+    </>
   );
 }
 

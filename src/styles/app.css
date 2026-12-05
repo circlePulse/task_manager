@@ -1297,13 +1297,16 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @media (max-width: 899px) { .dock-resize.left { display: none; } }
 
 /* A task card's hover toolbar (TaskTools.tsx), in place of the old play button */
-.ttools { display: inline-flex; align-items: center; gap: 1px; opacity: 0; transition: opacity .1s; flex: none; align-self: flex-start; }
+.ttools { display: inline-flex; align-items: center; gap: 1px; opacity: 0; transition: opacity .1s; pointer-events: none;
+  /* Floats over the card's corner on hover, so it takes no width from the title. */
+  position: absolute; right: 6px; bottom: 5px; padding: 1px 2px; border-radius: 6px; background: var(--raised); box-shadow: -10px 0 10px var(--raised); }
+.card:hover .ttools, .card:focus-within .ttools { pointer-events: auto; }
 .card:hover .ttools, .card:focus-within .ttools { opacity: 1; }
 .ttools button { border: 0; background: none; color: var(--muted); padding: 3px 5px; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; line-height: 1; }
 .ttools button:hover { background: var(--line); color: var(--ink); }
 .ttools button.go { color: var(--accent-ink); }
 .ttools-more { font-size: 14px; letter-spacing: 1px; }
-@media (hover: none) { .ttools { opacity: 1; } .ttools button:not(.go) { display: none; } }
+@media (hover: none) { .ttools { opacity: 1; pointer-events: auto; background: none; box-shadow: none; position: static; } .ttools button:not(.go) { display: none; } }
 .bcard-list .picker-wrap, .bcard-list .picker-wrap > button { width: 100%; }
 .bcard-list button.danger { color: var(--due); }
 .start-pair { display: inline-flex; gap: 6px; align-items: center; }
@@ -1312,3 +1315,24 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .start-pair .btn.icon-only { width: 34px; }
 .btn.icon-only { padding-left: 0; padding-right: 0; width: 32px; justify-content: center; }
 .btn.icon-only.pomo, .bcard-acts .icon-only { color: var(--accent-ink); }
+
+/* Parts: a parent's subtasks that follow its days (TaskCard.tsx). Folded under the card behind
+   the n/m button; a blocked part also shows in Scheduled, marked with its parent. */
+.parts-tw { flex: none; align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--line); border-radius: 5px;
+  background: none; color: var(--muted); font: 500 11.5px/1 var(--mono); padding: 3px 6px; cursor: pointer; }
+.parts-tw:hover { color: var(--ink); border-color: var(--line-strong); }
+.parts-tw[aria-expanded="true"] { color: var(--accent-ink); border-color: var(--accent-border); }
+.parts { margin: 0 0 6px 15px; padding: 2px 0 2px 8px; border-left: 2px solid color-mix(in srgb, var(--sc) 45%, transparent); }
+.part-row { display: flex; align-items: center; gap: 7px; padding: 3px 6px 3px 0; border-radius: 6px; min-height: 28px; }
+.part-row:hover { background: var(--raised); }
+.part-row[draggable="true"] { cursor: grab; }
+.part-grip { width: 10px; flex: none; color: var(--faint); font-size: 10px; letter-spacing: -2px; overflow: hidden; white-space: nowrap; opacity: 0; }
+.part-row:hover .part-grip { opacity: 1; }
+.part-title { flex: 1; min-width: 0; border: 0; background: none; padding: 0; font: inherit; font-size: 13.5px; color: var(--ink); text-align: start;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.part-row.done .part-title { color: var(--faint); text-decoration: line-through; }
+.part-note { flex: none; font-size: 11.5px; color: var(--faint); }
+.part-at { flex: none; border: 1px solid var(--accent-border); border-radius: 5px; background: none; color: var(--accent-ink); font: 500 11px/1 var(--mono); padding: 3px 6px; cursor: pointer; white-space: nowrap; }
+.card.part-card { box-shadow: inset 3px 0 0 var(--sc); }
+.part-of { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sc); margin-bottom: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.item.block .bparent { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }

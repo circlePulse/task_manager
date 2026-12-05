@@ -1,0 +1,14 @@
+{
+  "about": "Parts: subtasks with no doDate or dueAt of their own follow their parent's days. partOnDay(part, parent, day) says whether a part is on a day its parent is on. Weekdays are 0 = Sunday. 2027-01-15 is a Friday.",
+  "cases": [
+    { "name": "follows a daily parent", "parent": { "doDate": "2027-01-15", "recurrence": "FREQ=DAILY" }, "part": {}, "day": "2027-01-15", "expect": true },
+    { "name": "own weekdays: Friday only, on a Friday", "parent": { "doDate": "2027-01-15", "recurrence": "FREQ=DAILY" }, "part": { "partWeekdays": [5] }, "day": "2027-01-15", "expect": true },
+    { "name": "own weekdays: Friday only, on a Saturday", "parent": { "doDate": "2027-01-16", "recurrence": "FREQ=DAILY" }, "part": { "partWeekdays": [5] }, "day": "2027-01-16", "expect": false },
+    { "name": "own weekdays: Monday and Friday, on a Monday", "parent": { "doDate": "2027-01-18", "recurrence": "FREQ=DAILY" }, "part": { "partWeekdays": [1, 5] }, "day": "2027-01-18", "expect": true },
+    { "name": "follows a multi-day parent on each of its days", "parent": { "doDate": "2027-01-11", "doEnd": "2027-01-14" }, "part": {}, "day": "2027-01-13", "expect": true },
+    { "name": "day 2 of a multi-day parent, on day 2", "parent": { "doDate": "2027-01-11", "doEnd": "2027-01-14" }, "part": { "partDay": 1 }, "day": "2027-01-12", "expect": true },
+    { "name": "day 2 of a multi-day parent, on day 3", "parent": { "doDate": "2027-01-11", "doEnd": "2027-01-14" }, "part": { "partDay": 1 }, "day": "2027-01-13", "expect": false },
+    { "name": "day 2 follows the parent when it moves a week later", "parent": { "doDate": "2027-01-18", "doEnd": "2027-01-21" }, "part": { "partDay": 1 }, "day": "2027-01-19", "expect": true },
+    { "name": "a one-day parent's part is on its day", "parent": { "doDate": "2027-01-15" }, "part": {}, "day": "2027-01-15", "expect": true }
+  ]
+}

@@ -1,4 +1,4 @@
-import { byTask, focusOnDate, now, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
+import { byTask, focusOnDate, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
 import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from './Calendar';
@@ -7,7 +7,7 @@ import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { Check, ic } from './icons';
 import { setUI, useUI } from './state';
-import { firstBlockOn, groupTasks, unscheduledOn } from '../lib/group';
+import { firstBlockOn, groupTasks, isPart, unscheduledOn } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 
 /** Tasks shown at the top of a day before "+N more". */
@@ -40,6 +40,9 @@ export function WeekBoard() {
     const id = e.dataTransfer.getData('text/task-id');
     if (!id) return;
     e.preventDefault();
+    // A part follows its parent's days; give it time on the day's calendar instead.
+    const t = store.get('tasks', id);
+    if (t && isPart(t)) return;
     updateTask(id, { doDate: d });
   };
 

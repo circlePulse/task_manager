@@ -159,7 +159,10 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
 - **Hover a task** and a small toolbar appears on it: **▶** starts a plain timer (it counts up; **Pause** / **Resume** while it's this task's), the **stopwatch** starts a pomodoro, then **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox or Needs a day), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **P** a pomodoro, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
 - **Open a task** by clicking it.
-- **Subtasks** without dates aren't listed here; they live on their task's page. A task with subtasks shows how many are done (1/3).
+- **Parts.** A task's subtasks without dates of their own are its parts, and they follow its days. Its card shows how many of today's parts are done (**1/3**); click that to open them under the card. Each part has its own checkbox; drag one onto the calendar to block time for just that part.
+- **A blocked part** shows in **Scheduled** at its time, marked **↳** with its parent's name and a stripe in the space's colour, and its block says "Parent ›" above its title. Under the parent it keeps its row, with its time in place of its length (click the time to see the block). The parent stays in Today until it's done, even when every part is blocked.
+- **Ticking a part** (its box, its card in Scheduled, or its last block of the day) moves it back under the parent, struck through. When the last of today's parts is ticked, the app asks whether the parent is **done for today** (a repeating or multi-day task) or **finished**; **Not yet** keeps it open. Ticking the parent ticks its open parts. Time tracked on parts adds up on the parent.
+- **Dragging the parent** itself makes one block for the whole thing, as long as its open parts added up (unless it has its own length).
 
 ---
 
@@ -188,7 +191,8 @@ Clicking a task opens its page in a window over everything else, including the R
 **Subtasks** sit under the properties. Type in **Add a subtask…** and press **Enter**; quick-add words work (`find sources do fri`). The count beside the heading shows how many are done, and the task's card in the list shows it too (for example 1/3).
 
 - Each subtask is a task of its own: click it for its page, with its own dates, blocks, timer and notes. Its page links back with **Subtask of …**.
-- A subtask with no dates stays inside its parent. Give it a do day or due date and it also shows in the list, marked with its parent's name.
+- A subtask with no dates is a **part**: it stays inside its parent and follows its days (see Task lists). Its **Schedule** starts on **Same as** the parent; **Own schedule** narrows it to some of the parent's days: some weekdays of a repeating parent (Kahf on Fridays under a daily Quran review), or one day of a multi-day parent (it moves with the parent). A one-day parent's parts are on its day. On the parent's page, each part with its own days shows them.
+- Give a subtask a do day or due date of its own and it's planned on its own instead, listed with its parent's name.
 - **Completing the main task** completes its open subtasks too; **Undo** reopens them. **Deleting** it deletes them as well (also undoable).
 - Subtasks go one level deep. They start in the parent's space and class.
 

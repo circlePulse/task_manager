@@ -83,6 +83,13 @@ export interface Task extends Meta {
   daysDone?: string[];
   /** A subtask's parent task (one level deep). */
   parentId?: ID;
+  /**
+   * A part (a subtask with no dates of its own) follows its parent's days. These narrow it:
+   * the weekdays it's on (0 = Sunday) under a repeating parent, or which day of a multi-day
+   * parent's span it's on (0 = the first day), so it moves with the parent.
+   */
+  partWeekdays?: number[];
+  partDay?: number;
   createdAt: string;
   order: number;
 }

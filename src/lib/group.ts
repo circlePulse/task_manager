@@ -1,7 +1,7 @@
 // The task rail groups (spec §3.3). Lists are organised by do day.
 import type { Task } from '../data/types';
-import { daysBetween } from './dates';
-import { doneOnDay, lastDoDay } from './span';
+import { addDays, daysBetween, weekday } from './dates';
+import { doneOnDay, isMultiDay, lastDoDay } from './span';
 
 export interface RailItem {
   task: Task;
@@ -99,4 +99,38 @@ export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today:
     const on = t.doDate === day || (day === today && t.doDate < today);
     return on && !firstBlockOn(t.id, day, blocks);
   }).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+}
+
+// ---------- parts: subtasks that follow their parent's days ----------
+
+/** A subtask with no dates of its own: it's planned with its parent (and lives under it). */
+export const isPart = (t: Task) => !!t.parentId && !t.doDate && !t.dueAt;
+
+/** Is this part on `day`, given its parent is? It narrows the parent's days, never adds to them. */
+export function partOnDay(part: Task, parent: Task, day: string): boolean {
+  if (part.partWeekdays?.length && !part.partWeekdays.includes(weekday(day))) return false;
+  if (part.partDay !== undefined && isMultiDay(parent) && parent.doDate) return addDays(parent.doDate, part.partDay) === day;
+  return true;
+}
+
+/** A parent's parts on `day` (open and done), in order. */
+export function partsOn(parent: Task, kids: Task[], day: string): Task[] {
+  return kids.filter((k) => !k.deletedAt && isPart(k) && partOnDay(k, parent, day));
+}
+
+/**
+ * Parts with a time block today, still open, whose parent is in today's lists: they show in
+ * Scheduled at their time (under the parent they keep their row, marked with the time).
+ */
+export function scheduledParts(tasks: Task[], parentsToday: Set<string>, blocks: Blocks, today: string): { item: RailItem; at: string }[] {
+  const out: { item: RailItem; at: string }[] = [];
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  for (const t of tasks) {
+    if (t.deletedAt || t.status !== 'open' || !isPart(t) || !parentsToday.has(t.parentId!)) continue;
+    const parent = byId.get(t.parentId!);
+    if (!parent || !partOnDay(t, parent, today)) continue;
+    const at = firstBlockOn(t.id, today, blocks);
+    if (at) out.push({ item: { task: t }, at });
+  }
+  return out;
 }

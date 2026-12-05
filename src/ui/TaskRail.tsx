@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
-import { finishedOn, groupTasks, splitScheduled, type RailItem } from '../lib/group';
+import { finishedOn, firstBlockOn, groupTasks, isPart, scheduledParts, splitScheduled, type RailItem } from '../lib/group';
 import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
@@ -51,6 +51,9 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   };
   const onOver = (e: React.DragEvent) => {
     if (!drag.taskId || !e.dataTransfer.types.includes('text/task-id')) return;
+    // A part is planned with its parent: it can go on the calendar, not into Today on its own.
+    const dragged = store.get('tasks', drag.taskId);
+    if (dragged && isPart(dragged)) return;
     e.preventDefault();
     const i = indexAt(e.clientY);
     if (i !== drop) setDrop(i);
@@ -158,7 +161,14 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   const today = ymd(now());
   const g = groupTasks(tasks, today, filter);
   // Tasks with a time block today move from Today to Scheduled (still draggable for more time).
-  const split = splitScheduled(g.today, byTask('blocks'), today);
+  const blocks = byTask('blocks');
+  const split = splitScheduled(g.today, blocks, today);
+  // So do parts blocked today (their parent stays in Today, the part keeps its row under it).
+  const parentsToday = new Set(g.today.map((i) => i.task.id));
+  const scheduled = [
+    ...split.scheduled.map((item) => ({ item, at: firstBlockOn(item.task.id, today, blocks)! })),
+    ...scheduledParts(tasks, parentsToday, blocks, today),
+  ].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item);
   const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
   if (nothing) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
@@ -166,7 +176,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   return (
     <>
       <TodayGroup items={split.today} today={today} />
-      <Group title="Scheduled" note="by time" items={split.scheduled} today={today} />
+      <Group title="Scheduled" note="by time" items={scheduled} today={today} />
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />

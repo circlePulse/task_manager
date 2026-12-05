@@ -8,6 +8,7 @@ import { addDays, fmtRange, fromMinutes, minutesOf } from '../lib/dates';
 import { dayBlocksDone } from '../lib/blocks';
 import { isRepeating } from '../lib/repeat';
 import { isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { isPart } from '../lib/group';
 import { askConfirm } from './dialog';
 import { toast } from './state';
 import { completeWithUndo } from './TaskCard';
@@ -41,6 +42,8 @@ export async function tickBlock(b: TimeBlock, { log = true } = {}) {
     toast(`Done: ${t.title}. Day ${sd.n} of ${sd.of} done.`, () => { undo(); setDayDone(t.id, day, false); });
     return;
   }
+  // A part's last block today ticks the part (it goes back under its parent); no question.
+  if (isPart(t)) { completeWithUndo(t, { asked: true }); return; }
   const open = subtasksOf(t.id).filter((k) => k.status === 'open').length;
   const ok = await askConfirm(isRepeating(t)
     ? { title: `Done with ${t.title} for today?`, body: 'That was its last block today. It moves to its next day.', ok: 'Done for today', cancel: 'Not yet' }

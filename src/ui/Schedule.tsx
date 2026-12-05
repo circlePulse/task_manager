@@ -6,6 +6,7 @@ import type { Task, TimeBlock } from '../data/types';
 import { WEEKDAY_SHORT, addDays, dayName, fmtLongDate, fmtMinutes, fmtRange, fmtTime, fromMinutes, startOfWeek, toMinutes, weekday, ymd } from '../lib/dates';
 import { isMultiDay, missedDays, spanDay, spanDays, spanProgress } from '../lib/span';
 import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
+import { isPart, partOnDay } from '../lib/group';
 import { nextDate } from '../lib/recur';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
 import { toast } from './state';
@@ -20,8 +21,13 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const short = (d: string) => fmtLongDate(d).replace(/^(\w{3})\w*/, '$1'); // "Fri, Dec 4"
 
 /** The row's one-line summary: "Fri, Dec 4 – Tue, Dec 8 · day 1 of 5 · 2 blocks · 2h". */
-export function scheduleSummary(t: Task, blocks: TimeBlock[], today: string): string {
+export function scheduleSummary(t: Task, blocks: TimeBlock[], today: string, parent?: Task): string {
   const est = t.estimate ? fmtMinutes(t.estimate) : '';
+  if (parent && isPart(t)) {
+    const own = t.partWeekdays?.length ? `${t.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ')} only` : t.partDay !== undefined && parent.doDate ? short(addDays(parent.doDate, t.partDay)) : `Same as ${parent.title}`;
+    const n = blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : '';
+    return [own, n, est].filter(Boolean).join(' · ');
+  }
   const n = blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : '';
   if (isRepeating(t)) return [describeRepeat(t), t.doDate ? `next ${t.doDate === today ? 'today' : short(t.doDate)}` : '', est].filter(Boolean).join(' · ');
   if (isMultiDay(t)) {
@@ -196,9 +202,10 @@ function upcomingDays(task: Task, today: string): string[] {
   return out;
 }
 
-function Blocks({ task, today, blocks, len }: { task: Task; today: string; blocks: TimeBlock[]; len: number }) {
+function Blocks({ task, today, blocks, len, onDays }: { task: Task; today: string; blocks: TimeBlock[]; len: number; onDays?: string[] }) {
   // A repeating task can be blocked on any of its next few days (to plan several days ahead).
-  const days = isMultiDay(task) ? spanDays(task) : upcomingDays(task, today);
+  // A part can go on its parent's days (`onDays`), and blocking it doesn't give it a day.
+  const days = onDays?.length ? onDays : isMultiDay(task) ? spanDays(task) : upcomingDays(task, today);
   const [day, setDay] = useState(days.includes(today) ? today : days[0]);
   const [time, setTime] = useState('');
   useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -206,7 +213,7 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
   const add = () => {
     if (!time) return;
     store.write('blocks', newId(), { taskId: task.id, start: `${day}T${time}`, end: `${day}T${fromMinutes(Math.min(toMinutes(time) + len, 1439))}` });
-    if (!task.doDate) updateTask(task.id, { doDate: day });
+    if (!task.doDate && !onDays) updateTask(task.id, { doDate: day });
     setTime('');
   };
   return (
@@ -245,7 +252,74 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
   );
 }
 
+/** The weekdays a repeating parent is on (0 = Sunday): a weekly rule's days, else every day. */
+function parentWeekdays(parent: Task): number[] {
+  const p = ruleParts(parent.recurrence);
+  return p?.freq === 'WEEKLY' && p.days.length ? p.days : [0, 1, 2, 3, 4, 5, 6];
+}
+
+/**
+ * A part's Schedule: the same as its parent's (the default), or its own within the parent's
+ * days: some of a repeating parent's weekdays, or one day of a multi-day parent. A one-day
+ * parent's parts are on that day.
+ */
+function PartSchedule({ task, parent, today }: { task: Task; parent: Task; today: string }) {
+  const settings = useSettings();
+  const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id && !b.deletedAt).sort((a, b) => a.start.localeCompare(b.start));
+  const kind = isRepeating(parent) ? 'repeat' : isMultiDay(parent) ? 'span' : 'one';
+  const own = !!task.partWeekdays?.length || task.partDay !== undefined;
+  const allowed = parentWeekdays(parent);
+  const span = isMultiDay(parent) ? spanDays(parent) : [];
+  const setOwn = () => {
+    if (kind === 'repeat') updateTask(task.id, { partWeekdays: [allowed.includes(weekday(today)) ? weekday(today) : allowed[0]], partDay: undefined });
+    if (kind === 'span') updateTask(task.id, { partDay: Math.max(0, span.indexOf(today)), partWeekdays: undefined });
+  };
+  const follow = kind === 'repeat' ? describeRepeat(parent).toLowerCase() : kind === 'span' ? `each of its days (${short(parent.doDate!)} – ${short(parent.doEnd!)})` : parent.doDate ? short(parent.doDate) : 'its day, once it has one';
+  // Days a block can go on: the parent's coming days that this part is on.
+  const parentDays = kind === 'span' ? span : kind === 'repeat' ? upcomingDays(parent, today) : parent.doDate ? [parent.doDate] : [today];
+  const onDays = parentDays.filter((d) => partOnDay(task, parent, d));
+  return (
+    <div className="schedule">
+      <div className="sch-card">
+        <div className="sch-modes" role="tablist" aria-label="Its schedule">
+          <button type="button" role="tab" aria-selected={!own} onClick={() => updateTask(task.id, { partWeekdays: undefined, partDay: undefined })}>Same as {parent.title}</button>
+          <button type="button" role="tab" aria-selected={own} disabled={kind === 'one'} onClick={setOwn} title={kind === 'one' ? `${parent.title} is on one day, so its parts are too` : undefined}>Own schedule</button>
+        </div>
+        {!own && <p className="hint">Follows {parent.title}: {follow}.{kind === 'one' ? ' Plan it by blocking time that day.' : ''}</p>}
+        {own && kind === 'repeat' && <>
+          <div className="daypick" role="group" aria-label="Days it's on">
+            {[1, 2, 3, 4, 5, 6, 0].map((d) => {
+              const on = !!task.partWeekdays?.includes(d);
+              return (
+                <button key={d} type="button" aria-pressed={on} disabled={!allowed.includes(d)} title={allowed.includes(d) ? undefined : `${parent.title} isn't on ${WEEKDAY_SHORT[d]}`}
+                  onClick={() => { const days = on ? task.partWeekdays!.filter((x) => x !== d) : [...(task.partWeekdays ?? []), d]; if (days.length) updateTask(task.id, { partWeekdays: days.sort() }); }}>
+                  {WEEKDAY_SHORT[d].slice(0, 2)}
+                </button>
+              );
+            })}
+          </div>
+          <p className="hint">Shown under {parent.title} on these days only.</p>
+        </>}
+        {own && kind === 'span' && <>
+          <div className="sch-days" role="group" aria-label="Day it's on">
+            {span.map((d, i) => <button key={d} type="button" className={`sch-day${d === today ? ' now' : ''}`} aria-pressed={task.partDay === i} onClick={() => updateTask(task.id, { partDay: i })}>{dayName(d)} {+d.slice(8)}</button>)}
+          </div>
+          <p className="hint">Day {(task.partDay ?? 0) + 1} of {parent.title}'s {span.length}: moving {parent.title} takes it along.</p>
+        </>}
+      </div>
+      <div className="sch-card"><HowLong task={task} defaultLen={settings.defaultBlockMinutes} /></div>
+      <Blocks task={task} today={today} blocks={blocks} len={task.estimate ?? settings.defaultBlockMinutes} onDays={onDays.length ? onDays : [today]} />
+    </div>
+  );
+}
+
 export function ScheduleEditor({ task, today }: { task: Task; today: string }) {
+  const parent = useStore((s) => (task.parentId ? s.get('tasks', task.parentId) : undefined));
+  if (parent && !parent.deletedAt && isPart(task)) return <PartSchedule task={task} parent={parent} today={today} />;
+  return <TaskScheduleEditor task={task} today={today} />;
+}
+
+function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
   const settings = useSettings();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
   const [mode, setMode] = useState<Mode>(modeOf(task));

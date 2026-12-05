@@ -9,6 +9,7 @@ import { isRunning } from '../data/timer';
 import type { Task } from '../data/types';
 import { addDays, doLabel, dueLabel, fmtDuration, fmtLongDate, ymd } from '../lib/dates';
 import { describeRepeat, isRepeating } from '../lib/repeat';
+import { isPart } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
 import { sc } from './common';
@@ -66,7 +67,7 @@ export function TaskToolbar({ t, today }: { t: Task; today: string }) {
     <div className="ttools" role="toolbar" aria-label="Task actions" onClick={(e) => e.stopPropagation()}>
       {!done && btn(idle ? 'Start timer' : label, <Icon {...ic} size={14} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(t.id), 'go')}
       {!done && idle && btn('Start a pomodoro', <TimerIcon {...ic} size={14} />, () => startPomodoro(t.id), 'go')}
-      {!done && t.status === 'open' && btn('Tomorrow', <ArrowRight {...ic} size={14} />, () => taskToTomorrow(t))}
+      {!done && t.status === 'open' && !isPart(t) && btn('Tomorrow', <ArrowRight {...ic} size={14} />, () => taskToTomorrow(t))}
       {btn('More', <span className="ttools-more">⋯</span>, (e) => { const r = e.currentTarget.getBoundingClientRect(); setUI({ taskMenu: { id: t.id, x: r.right - 260, y: r.bottom + 4 } }); })}
     </div>
   );
@@ -99,6 +100,8 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
   const multiDay = isMultiDay(t) && onDoDay(t, today) && today !== t.doEnd && open;
   const dayDone = doneOnDay(t, today);
   const act = (run: () => void) => () => { close(); run(); };
+  // A part follows its parent's days, so it has no day of its own to move.
+  const movable = open && !isPart(t);
   const when = t.doDate ? (isMultiDay(t) ? `${doLabel(t.doDate, today)} – ${doLabel(t.doEnd!, today)}` : doLabel(t.doDate, today)) : 'No day';
   return (
     <div ref={ref} className="bcard tcard" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
@@ -117,9 +120,9 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
       </div>
       <div className="bcard-list">
         {multiDay && <button type="button" onClick={act(() => completeWithUndo(t, { finish: true }))}><Check {...ic} size={13} /> Finish task</button>}
-        {open && t.doDate !== today && !isMultiDay(t) && <button type="button" onClick={act(() => taskToDay(t, today))}><CalendarRange {...ic} size={13} /> Do today</button>}
-        {open && <button type="button" onClick={act(() => taskToTomorrow(t))}><ArrowRight {...ic} size={13} /> {isMultiDay(t) ? 'Through tomorrow' : 'Move to tomorrow'}</button>}
-        {open && !isMultiDay(t) && (
+        {movable && t.doDate !== today && !isMultiDay(t) && <button type="button" onClick={act(() => taskToDay(t, today))}><CalendarRange {...ic} size={13} /> Do today</button>}
+        {movable && <button type="button" onClick={act(() => taskToTomorrow(t))}><ArrowRight {...ic} size={13} /> {isMultiDay(t) ? 'Through tomorrow' : 'Move to tomorrow'}</button>}
+        {movable && !isMultiDay(t) && (
           <DateField className="" value={t.doDate} min={today} ariaLabel={`Pick a day for ${t.title}`} onChange={(d) => { close(); taskToDay(t, d); }}>
             <CalendarRange {...ic} size={13} /> Pick a day…
           </DateField>

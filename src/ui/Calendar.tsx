@@ -3,7 +3,7 @@ import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, move
 import type { CalEvent, Range, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
-import { firstBlockOn, unscheduledOn } from '../lib/group';
+import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
@@ -227,7 +227,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // A repeating task blocked on a later day keeps its next day: the block waits for the
       // occurrence it's on (doing it moves the task along to that day).
       const ahead = t && (t.recurrence || t.repeatAfter) && t.doDate && date > t.doDate;
-      if (t && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // A part follows its parent's days: blocking it never gives it a day of its own.
+      if (t && !isPart(t) && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;
@@ -355,6 +356,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             }}
             onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
+            {t.parentId && isPart(t) && !compact && <span className="bparent" dir="auto">{store.get('tasks', t.parentId)?.title} ›</span>}
             <b dir="auto">{b.doneAt ? <Check {...ic} size={11} className="bdone-ck" /> : <i className="dot" style={sc(space?.color)} />}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}

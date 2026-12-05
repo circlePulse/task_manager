@@ -11,6 +11,7 @@ import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
 import { isRepeating, nextOccurrence } from '../lib/repeat';
 import { backlinkIndex } from '../lib/refs';
+import { isPart, partsOn } from '../lib/group';
 import { activeCourses } from './terms';
 import type { Parsed } from '../lib/parse';
 
@@ -133,9 +134,18 @@ export function addTask(p: Parsed, parentId?: string): string {
  * Change a task. Moving its do day takes the time blocks planned on that day along (same time,
  * new day), unless `keepBlocks`; a multi-day task's whole range moves, with its blocks.
  */
-/** Minutes for a new block of this task: its estimate, else the default block length. */
+/**
+ * Minutes for a new block of this task: its estimate; for a parent without one, its open parts'
+ * estimates added up (today's); else the default block length.
+ */
 export function blockLength(taskId?: string): number {
-  return (taskId && store.get('tasks', taskId)?.estimate) || getSettings().defaultBlockMinutes;
+  const t = taskId ? store.get('tasks', taskId) : undefined;
+  if (t?.estimate) return t.estimate;
+  if (t) {
+    const sum = partsOn(t, subtasksOf(t.id), ymd(now())).filter((k) => k.status === 'open').reduce((n, k) => n + (k.estimate ?? 0), 0);
+    if (sum) return sum;
+  }
+  return getSettings().defaultBlockMinutes;
 }
 
 export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = false } = {}) {
@@ -161,8 +171,9 @@ export function moveBlock(blockId: string, start: string, end: string) {
   store.write('blocks', blockId, { start, end });
   const t = store.get('tasks', b.taskId);
   const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
-  // A multi-day task keeps its range while the block stays inside it.
-  if (t && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
+  // A multi-day task keeps its range while the block stays inside it. A part has no days of its
+  // own (it follows its parent), so its blocks just move.
+  if (t && !isPart(t) && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
 }
 
 /** Place a task between two neighbours in a list (either may be missing). */

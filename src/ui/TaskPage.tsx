@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
 import { Check, isTopDialog, sc } from './common';
@@ -11,6 +11,7 @@ import { DocEditor } from './Editor';
 import { ArrowUpRight, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, ic } from './icons';
 import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
+import { isPart } from '../lib/group';
 import { ScheduleEditor, scheduleSummary } from './Schedule';
 import { timerDisplay } from './Timer';
 import { ParseChips, useParse } from './QuickAdd';
@@ -80,9 +81,11 @@ function Subtasks({ parent, today }: { parent: Task; today: string }) {
       </div>
       {kids.map((k) => (
         <div key={k.id} className={`sub-row${k.status === 'done' ? ' done' : ''}`}>
-          <Check checked={k.status === 'done'} onChange={(v) => setDone(k.id, v)} label={k.status === 'done' ? `Reopen ${k.title}` : `Complete ${k.title}`} />
+          <Check checked={k.status === 'done'} onChange={(v) => (v ? completeWithUndo(k, { day: today }) : setDone(k.id, false))} label={k.status === 'done' ? `Reopen ${k.title}` : `Complete ${k.title}`} />
           <button className="sub-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
           <span className="sub-meta num">
+            {isPart(k) && k.partWeekdays?.length ? k.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ') : ''}
+            {isPart(k) && k.partDay !== undefined && parent.doDate ? dayName(addDays(parent.doDate, k.partDay)) : ''}
             {k.doDate ? (isMultiDay(k) ? `${dayName(k.doDate)}–${dayName(k.doEnd!)}` : doLabel(k.doDate, today)) : ''}
             {k.dueAt && k.status === 'open' ? <span className="due"> {dueLabel(k.dueAt, today)}</span> : null}
           </span>
@@ -331,7 +334,7 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
           </Prop>
         )}
 
-        <Prop k="schedule" label="Schedule" open={open} setOpen={setOpen} empty={!task.doDate && !blocks.length && !task.estimate} value={scheduleSummary(task, blocks, today)}>
+        <Prop k="schedule" label="Schedule" open={open} setOpen={setOpen} empty={!task.doDate && !blocks.length && !task.estimate} value={scheduleSummary(task, blocks, today, task.parentId ? store.get('tasks', task.parentId) : undefined)}>
           <ScheduleEditor task={task} today={today} />
         </Prop>
 
