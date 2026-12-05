@@ -241,8 +241,14 @@ struct DayCalendar: View {
     let day: Date
     /// How tall an hour is: pinch to change it (Store.hourHeight, kept between launches).
     private var hourH: CGFloat { store.hourHeight }
-    /// The height when the pinch began.
-    @State private var pinchFrom: CGFloat?
+    /// When a pinch began: the hour height then, and the point between the fingers (in the
+    /// scrolling content and on screen).
+    @State private var pinch: (from: CGFloat, contentY: CGFloat, screenY: CGFloat)?
+    /// Where the calendar is scrolled to, so a pinch can keep its point in place.
+    @State private var position = ScrollPosition(idType: Int.self)
+    @State private var offsetY: CGFloat = 0
+    /// Space above the 7 AM line.
+    private let topPad: CGFloat = 12
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -291,19 +297,42 @@ struct DayCalendar: View {
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     store.createAt = at(day, m / 15 * 15)
                 }
-                .padding(.top, 12).padding(.trailing, 10)
+                .padding(.top, topPad).padding(.trailing, 10)
             }
-            // Pinch to zoom the hours in or out, as in Calendar.
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
+            // Pinch to zoom the hours, as in Calendar: the time between your fingers stays where it
+            // is and the hours above and below it stretch or squeeze.
             .simultaneousGesture(
                 MagnifyGesture()
-                    .onChanged { v in
-                        let from = pinchFrom ?? hourH
-                        pinchFrom = from
-                        store.hourHeight = min(180, max(32, from * v.magnification))
-                    }
-                    .onEnded { _ in pinchFrom = nil; store.saveZoom() }
+                    .onChanged { v in pinchMoved(startY: v.startLocation.y, by: v.magnification) }
+                    .onEnded { _ in pinch = nil; store.saveZoom() }
             )
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
+            #if DEBUG
+            // Screenshots: `-shotPinch 2` pinches (by 2x, around 300 points down the calendar) after
+            // launch, since the simulator can't be pinched from a script.
+            .task {
+                let k = UserDefaults.standard.double(forKey: "shotPinch")
+                guard k > 0, sameDay(day, Date()) else { return }
+                try? await Task.sleep(for: .seconds(3))
+                pinchMoved(startY: 300, by: k); pinch = nil
+            }
+            #endif
+        }
+    }
+
+    /// The time between your fingers stays where it is; the hours above and below it stretch or
+    /// squeeze. `startY` is where the pinch began, from the top of the calendar's frame.
+    private func pinchMoved(startY: CGFloat, by k: CGFloat) {
+        let p = pinch ?? (hourH, offsetY + startY, startY)
+        pinch = p
+        let h = min(180, max(32, p.from * k))
+        var t = Transaction(); t.disablesAnimations = true
+        withTransaction(t) {
+            store.hourHeight = h
+            // The same moment of the day, at the new scale, back under the fingers.
+            position.scrollTo(y: (p.contentY - topPad) * h / p.from + topPad - p.screenY)
         }
     }
 
