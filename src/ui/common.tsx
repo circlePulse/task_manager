@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
 import { darkOf } from './colors';
-import { Calendar, X, ic } from './icons';
+import { X, ic } from './icons';
 
 /** Space-colour CSS variables; the stylesheet picks the light or dark version per theme. */
 export const sc = (color?: string) =>
@@ -61,9 +61,29 @@ export function Check({ checked, onChange, label }: { checked: boolean; onChange
   );
 }
 
-/** The app mark: a green tile with a calendar. */
+/**
+ * The app mark, as the iPhone icon draws it (ios/Planner/AppIcon.icon): a calendar page with a dark
+ * green top and two rings, the check cut out of it, here on the green tile.
+ */
 export function Logo() {
-  return <span className="logo" aria-hidden><Calendar {...ic} size={15} strokeWidth={2.4} /></span>;
+  return (
+    <span className="logo" aria-hidden>
+      <svg viewBox="160 150 704 704" width="26" height="26">
+        <defs>
+          <mask id="logo-cut">
+            <rect width="1024" height="1024" fill="#fff" />
+            <path d="M396 596 L478 678 L634 516" fill="none" stroke="#000" strokeWidth="92" strokeLinecap="round" strokeLinejoin="round" />
+          </mask>
+        </defs>
+        <g mask="url(#logo-cut)">
+          <rect x="232" y="262" width="560" height="530" rx="96" fill="#fff" />
+          <path d="M328 262 H696 A96 96 0 0 1 792 358 V420 H232 V358 A96 96 0 0 1 328 262 Z" fill="#0b7a4b" />
+        </g>
+        <rect x="362" y="206" width="52" height="120" rx="26" fill="#fff" />
+        <rect x="610" y="206" width="52" height="120" rx="26" fill="#fff" />
+      </svg>
+    </span>
+  );
 }
 
 /**

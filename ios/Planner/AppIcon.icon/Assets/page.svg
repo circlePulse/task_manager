@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs><mask id="m"><rect width="1024" height="1024" fill="#fff"/>
+    <path d="M396 596 L478 678 L634 516" fill="none" stroke="#000" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/></mask></defs>
+  <rect x="232" y="262" width="560" height="530" rx="96" fill="#EDEDED" mask="url(#m)"/>
+</svg>

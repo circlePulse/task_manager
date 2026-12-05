@@ -143,7 +143,7 @@ select.input { appearance: auto; }
   background: var(--bg); border-bottom: 1px solid var(--line); min-width: 0;
 }
 .topbar .spacer { flex: 1; }
-.logo { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; flex: none; }
+.logo { width: 26px; height: 26px; border-radius: 6px; background: #1c9a62; display: grid; place-items: center; flex: none; overflow: hidden; }
 .breadcrumb { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: var(--text-lg); white-space: nowrap; }
 .breadcrumb b { color: var(--ink); font-weight: 500; }
 .breadcrumb h1 { margin: 0; font-size: var(--text-lg); font-weight: 500; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
