@@ -17,7 +17,7 @@ struct WidgetGallery: View {
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
                 HStack(alignment: .top, spacing: 20) {
                     ListWidgetView(entry: entry, family: .systemSmall)
-                        .padding(14).frame(width: 170, height: 170)
+                        .padding(16).frame(width: 170, height: 170)  // iOS's own widget margins
                         .background(W.bg, in: RoundedRectangle(cornerRadius: 24))
                     VStack(spacing: 2) {
                         Text("9:41").font(.system(size: 44, weight: .semibold)).foregroundStyle(.white.opacity(0.9))

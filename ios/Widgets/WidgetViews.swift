@@ -57,41 +57,45 @@ struct ListWidgetView: View {
         .containerBackground(for: .widget) { W.bg }
     }
 
-    // Home Screen: the list's name and how many are left, then three tasks.
+    // Home Screen: the list's name and how many are left, then three tasks spread over the rest of
+    // the height, so nothing is squeezed under the title.
     private var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(entry.config.list.name).font(.system(size: 16, weight: .bold)).foregroundStyle(W.ink)
+                Text(entry.config.list.name).font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
                 Spacer(minLength: 4)
-                Text("\(items.count)").font(.system(size: 26, weight: .bold)).foregroundStyle(W.accent)
+                Text("\(items.count)").font(.system(size: 22, weight: .bold)).foregroundStyle(W.accent)
             }
-            Spacer(minLength: 6)
+            .padding(.bottom, 4)
             if items.isEmpty {
+                Spacer()
                 Text("All done").font(.system(size: 14)).foregroundStyle(W.muted)
                 Spacer()
             } else {
-                VStack(alignment: .leading, spacing: 9) {
-                    ForEach(items.prefix(3)) { t in row(t) }
+                ForEach(items.prefix(3)) { t in
+                    row(t).frame(maxHeight: .infinity)
                 }
-                Spacer(minLength: 0)
+                if items.count < 3 { ForEach(0..<(3 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
             }
         }
     }
 
     private func row(_ t: GlanceTask) -> some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
-                RoundedRectangle(cornerRadius: 4).stroke(W.line, lineWidth: 1.5).frame(width: 16, height: 16)
+                RoundedRectangle(cornerRadius: 5).stroke(W.line, lineWidth: 1.5).frame(width: 18, height: 18)
+                    .contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
             Button(intent: OpenTaskIntent(id: t.id)) {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Circle().fill(Color(hex: t.hex)).frame(width: 6, height: 6)
-                    Text(t.title).font(.system(size: 13.5)).foregroundStyle(W.ink).lineLimit(1)
+                    Text(t.title).font(.system(size: 14, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
                     Spacer(minLength: 2)
-                    if entry.config.showTimes, let s = detail(t) { Text(s).font(W.mono(10.5, .medium)).foregroundStyle(W.muted) }
+                    if entry.config.showTimes, let s = detail(t) { Text(s).font(W.mono(11, .medium)).foregroundStyle(W.muted) }
                 }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
