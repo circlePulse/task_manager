@@ -80,23 +80,20 @@ struct ListWidgetView: View {
         }
     }
 
-    /// A box in the space's colour, then the title with its time under it, so the title gets the
-    /// full width.
+    /// A circle in the space's colour, then the title with the whole width (no time: the Home
+    /// Screen widget is for what's left, the calendar says when).
     private func row(_ t: GlanceTask) -> some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 10) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
-                RoundedRectangle(cornerRadius: 5).stroke(Color(hex: t.hex).opacity(0.85), lineWidth: 1.6).frame(width: 18, height: 18)
+                Circle().stroke(Color(hex: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 19, height: 19)
                     .contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
             Button(intent: OpenTaskIntent(id: t.id)) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(t.title).font(.system(size: 14, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
-                    if entry.config.showTimes, let s = detail(t) { Text(s).font(W.mono(10.5, .medium)).foregroundStyle(W.muted) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+                Text(t.title).font(.system(size: 15, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -106,21 +103,21 @@ struct ListWidgetView: View {
     private var lock: some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack {
-                Text(entry.config.list.name).font(.system(size: 13, weight: .bold))
+                Text(entry.config.list.name).font(.system(size: 15, weight: .bold))
                 Spacer(minLength: 4)
-                Text(items.isEmpty ? "All done" : "\(items.count) left").font(.system(size: 13, weight: .bold))
+                Text(items.isEmpty ? "All done" : "\(items.count) left").font(.system(size: 15, weight: .bold))
             }
             .widgetAccentable()
             ForEach(items.prefix(2)) { t in
                 HStack(spacing: 5) {
-                    Button(intent: ToggleTaskIntent(id: t.id)) { Image(systemName: "square").font(.system(size: 13)) }
+                    Button(intent: ToggleTaskIntent(id: t.id)) { Image(systemName: "circle").font(.system(size: 15)) }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Done: \(t.title)")
                     Button(intent: OpenTaskIntent(id: t.id)) {
                         HStack(spacing: 4) {
-                            Text(t.title).font(.system(size: 13)).lineLimit(1)
+                            Text(t.title).font(.system(size: 15)).lineLimit(1)
                             Spacer(minLength: 2)
-                            if entry.config.showTimes, let s = detail(t) { Text(s).font(.system(size: 12, weight: .medium)) }
+                            if entry.config.showTimes, let s = detail(t) { Text(s).font(.system(size: 14, weight: .medium)) }
                         }
                     }
                     .buttonStyle(.plain)

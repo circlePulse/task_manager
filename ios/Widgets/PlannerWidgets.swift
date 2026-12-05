@@ -56,8 +56,16 @@ struct TimerLiveActivity: Widget {
         } dynamicIsland: { ctx in
             let a = ctx.attributes, s = ctx.state
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { TimerRing(s: s).frame(width: 40, height: 40).padding(.leading, 4) }
-                DynamicIslandExpandedRegion(.trailing) { Countdown(s: s).font(W.mono(26, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(maxWidth: 110, alignment: .trailing) }
+                // The countdown gets a fixed width so it never breaks across lines, and the ring,
+                // title and time share one row; the buttons sit under them.
+                DynamicIslandExpandedRegion(.leading) {
+                    TimerRing(s: s).frame(width: 34, height: 34).padding(.leading, 6)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Countdown(s: s).font(W.mono(24, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E))
+                        .lineLimit(1).minimumScaleFactor(0.7).multilineTextAlignment(.trailing)
+                        .frame(width: 84, alignment: .trailing).padding(.trailing, 6)
+                }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.paused ? "PAUSED" : "POMODORO").font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
@@ -65,7 +73,14 @@ struct TimerLiveActivity: Widget {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                DynamicIslandExpandedRegion(.bottom) { TimerButtons(s: s).padding(.top, 4) }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        TimerButtons(s: s)
+                        Spacer(minLength: 6)
+                        if let n = s.next { Text("Next \(n)").font(W.mono(11, .medium)).foregroundStyle(Color(hex: 0xA7B8B0)).lineLimit(1) }
+                    }
+                    .padding(.horizontal, 6).padding(.top, 6)
+                }
             } compactLeading: {
                 TimerRing(s: s).frame(width: 22, height: 22)
             } compactTrailing: {
