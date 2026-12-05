@@ -82,6 +82,9 @@ struct RootView: View {
 @MainActor private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
+    // Widget shots: a long title, and only one block left today so Up next fills from Today.
+    if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
+    if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }

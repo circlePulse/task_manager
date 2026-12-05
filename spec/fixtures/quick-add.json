@@ -380,6 +380,23 @@
       "expect": {
         "title": "Notes for 1h90"
       }
+    },
+    {
+      "input": "lab 4 ICS 33 due fri",
+      "expect": {
+        "title": "Lab 4",
+        "courseId": "ics33",
+        "spaceId": "uci",
+        "dueAt": "2027-01-15"
+      }
+    },
+    {
+      "input": "read ch 2 writing 39b",
+      "expect": {
+        "title": "Read ch 2",
+        "courseId": "wr39b",
+        "spaceId": "uci"
+      }
     }
   ]
 }

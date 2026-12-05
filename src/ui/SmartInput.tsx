@@ -3,7 +3,8 @@
 // Used by the Tasks panel's "Add a task" box and by search's "+" mode.
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { now, useActiveCourses, useSettings, useSpaces } from '../data/app';
-import { parseWithMarks, type Mark } from '../lib/parse';
+import { type Mark } from '../lib/parse';
+import { batchMarks } from '../lib/batch';
 import { applySuggestion, suggest, type Suggestion } from '../lib/suggest';
 import { ymd } from '../lib/dates';
 import { sc } from './common';
@@ -70,7 +71,8 @@ export function SmartInput({ value, onChange, onEnter, onKeyDown, onFocus, onBlu
   const pendingCaret = useRef<number | null>(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
 
-  const marks = useMemo(() => parseWithMarks(value, ctx).marks, [value, ctx]);
+  // Each task in a batch line (" + ", " → ") is read on its own.
+  const marks = useMemo(() => batchMarks(value, ctx), [value, ctx]);
   const list = useMemo(() => (focused && closedAt !== value ? suggest(value, caret, ctx) : null), [focused, closedAt, value, caret, ctx]);
   const listKey = list ? `${list.from}:${list.items.map((i) => i.insert).join()}` : '';
   useLayoutEffect(() => setSel(0), [listKey]);

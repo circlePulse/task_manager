@@ -68,21 +68,47 @@ export function suggest(text: string, caret: number, ctx: SuggestCtx, limit = 6)
     return pick(LENGTHS.filter(([w]) => w.startsWith(word) && w !== word).map(([w, d]) => ({ insert: w, detail: d, kind: 'length' as const })));
   }
 
-  if (!word || /^[\d"“”]/.test(word)) return null;
+  if (!word || /^["“”]/.test(word)) return null;
+  // A word starting with a digit is only a class when an alias starts that way ("33"): otherwise
+  // it's a length or a time being typed.
+  if (/^\d/.test(word) && !ctx.courses.some((c) => c.alias.toLowerCase().startsWith(word))) return null;
   const spaceOf = (id: string) => ctx.spaces.find((s) => s.id === id);
+  const named = (c: SuggestCtx['courses'][number]): Suggestion => {
+    const sp = spaceOf(c.spaceId);
+    return { insert: c.name, detail: `${c.alias}${sp ? ` · ${sp.name}` : ''}`, kind: 'class', color: sp?.color };
+  };
+
+  // A class name typed over several words ("intermediate pro"): the longest run of words up to the
+  // cursor that starts a class's name, or one of its words. Accepting puts the whole name in.
+  const typed = [...text.slice(0, to).matchAll(/\S+/g)];
+  for (let k = Math.min(4, typed.length); k >= 2; k--) {
+    const run = typed.slice(-k);
+    const phrase = fold(run.map((m) => m[0]).join(' '));
+    const hits = ctx.courses.filter((c) => {
+      const name = fold(c.name);
+      return name !== phrase && (name.startsWith(phrase) || name.includes(` ${phrase}`));
+    });
+    if (hits.length) return { from: run[0].index, to, items: hits.slice(0, limit).map(named) };
+  }
+
   const seen = new Set<string>();
   const items: Suggestion[] = [];
   for (const c of ctx.courses) {
     const alias = c.alias.toLowerCase();
     if (seen.has(alias)) continue;
+    const byAlias = alias.startsWith(word);
+    // By any word of its name ("prog" finds Intermediate Programming).
     const byName = fold(c.name).split(/[^a-z0-9]+/).some((w) => w.startsWith(fold(word)));
-    if (!alias.startsWith(word) && !byName) continue;
+    if (!byAlias && !byName) continue;
     seen.add(alias);
     const sp = spaceOf(c.spaceId);
     items.push({ insert: alias, detail: `${c.name}${sp ? ` · ${sp.name}` : ''}`, kind: 'class', color: sp?.color });
+    // Found by its name: offer the full name too, after the aliases.
+    if (!byAlias && fold(c.name) !== fold(word)) items.push(named(c));
   }
-  // Aliases that start with the word first, shortest first.
-  items.sort((a, b) => Number(!a.insert.startsWith(word)) - Number(!b.insert.startsWith(word)) || a.insert.length - b.insert.length);
+  // Aliases that start with the word first, shortest first; full names last.
+  const rank = (s: Suggestion) => (s.insert.startsWith(word) ? 0 : s.insert === s.insert.toLowerCase() ? 1 : 2);
+  items.sort((a, b) => rank(a) - rank(b) || a.insert.length - b.insert.length);
   // The word already is the only match: it's been read, nothing to add.
   if (items.length === 1 && items[0].insert === word) return null;
   return pick(items);

@@ -89,7 +89,17 @@ extension Store {
         // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
         let parents = Set((g.today + g.scheduled).map(\.id))
         let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }
-        let upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
+        var upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
+        // Two or fewer timed: fill with Today's tasks, shown without a time. A task with parts is
+        // never shown itself: its unscheduled parts are ("Parent › part"), and one whose open parts
+        // are all scheduled is left out, since those parts are already here.
+        if upNext.count <= 2 {
+            let shown = Set(upNext.map(\.id))
+            for t in today where !shown.contains(t.id) {
+                let open = self.parts(of: t, on: now).filter { !$0.done }
+                if open.isEmpty { upNext.append(t) } else { upNext += open.filter { next($0) == nil && !shown.contains($0.id) } }
+            }
+        }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
         var all: [String: GlanceTask] = [:]

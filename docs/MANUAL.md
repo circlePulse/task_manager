@@ -96,7 +96,7 @@ A task can have either, both or neither. Only the title is required.
 
 Type one line in the **Add a task…** box at the top of the task list and press **Enter**. On a phone, tap the **+** button. You can also add from search: press **⌘K** and type **+** (see below). As you type, chips under the box show what the app understood.
 
-**Colours and suggestions.** Words the app understands change colour as you type: keywords like *do*, *due*, *for* and *every* in purple, days, times, lengths and schedules in green, a due date in red, a class alias or #space in blue. A small list under the word you're typing offers what it could be: class aliases (matched by alias or by class name, so `tah` offers `fiqh` for *Fiqh: Ṭahārah*), spaces after `#`, days after *do* or *due* (with the date), schedules after *every*, and lengths after *for*. **↑ ↓** choose, **Tab** (or a click) takes one, **Esc** hides the list. **Enter** always adds the task.
+**Colours and suggestions.** Words the app understands change colour as you type: keywords like *do*, *due*, *for* and *every* in purple, days, times, lengths and schedules in green, a due date in red, a class alias or #space in blue. A small list under the word you're typing offers what it could be: class aliases (matched by alias or by class name, so `tah` offers `fiqh` and *Fiqh: Ṭahārah*; a name typed over several words, like `intermediate pro`, is replaced whole when you take it), spaces after `#`, days after *do* or *due* (with the date), schedules after *every*, and lengths after *for*. **↑ ↓** choose, **Tab** (or a click) takes one, **Esc** hides the list. **Enter** always adds the task.
 
 | You type | It means |
 | --- | --- |
@@ -106,9 +106,9 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
 | `for 30m`, `for 2h`, `for 1.5h`, `for 1h30m`, `for 1h 30m`, `for 90 min`, `for 2 hours` | How long it takes (its **estimate**). With a time, also that block's length, and the *for* can be left out: `fri 7pm 1h30m` |
 | `a + b + c` | Several tasks at once: each ` + ` (with spaces around it) starts another task, and each part can have its own words (`read ch 3 due wed + call home fri 7pm`). The preview lists them all. |
-| `a -> b -> c + d -> e` | Parts: `->` (or `→`) adds a part to the last task before it, so this is **a** with parts **b** and **c**, then **d** with part **e**. Everything is added when you press Enter. |
+| `a -> b -> c + d -> e` | Parts: `->` (or `→`) adds a part to the last task before it, so this is **a** with parts **b** and **c**, then **d** with part **e**. Everything is added when you press Enter. Each task is read on its own, so each can have its own class, day and length, and each is coloured as you type. |
 | `every day`, `every 3 days`, `every mon wed fri`, `every tue and thu`, `every other week`, `every month` | Repeats (see Repeating tasks under The task page). Words like *weekly* on their own stay in the title. |
-| a class alias, e.g. `wr39b` | Sets the class and its space |
+| a class alias, e.g. `wr39b`, or the class's full name, e.g. `writing 39b` | Sets the class and its space |
 | `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
 | `"anything in quotes"` | Part of the title, exactly as typed: nothing inside is read as a date, class or space |
 | anything else | The title |
@@ -376,6 +376,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 - **Hold a time block** (in Agenda or Day) for half a second to bring up its card from the bottom: Start, Done, Finish task, Remove this block, Move to tomorrow, Duplicate and Open task, the same as hovering a block on a laptop. A plain tap still opens the task.
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
+- **The Home Screen widget** shows one list. **Up next** lists today's time blocks by time; when two or fewer are left it fills up with tasks from **Today**, without a time. A task whose parts are all scheduled is left out (its parts already show), and a task with unscheduled parts shows those parts instead, as *Parent › part*. A title too long for the widget fades out before the time.
 
 ---
 

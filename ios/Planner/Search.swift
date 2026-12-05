@@ -73,7 +73,7 @@ struct SearchField: View {
     private var colored: Text {
         if query.isEmpty { return Text(mode == .add ? "Add a task, or find one" : "Type a command").foregroundStyle(Theme.faint) }
         guard mode == .add else { return Text(query).foregroundStyle(Theme.ink) }
-        let marks = parseWithMarks(query, store: store).marks.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        let marks = batchMarks(query, store: store).sorted { $0.range.lowerBound < $1.range.lowerBound }
         var out = AttributedString()
         var at = query.startIndex
         func plain(_ r: Range<String.Index>) { var a = AttributedString(String(query[r])); a.foregroundColor = Theme.ink; out += a }
@@ -393,6 +393,29 @@ func splitBatch(_ input: String) -> [BatchItem] {
         else { cur.append(w) }
     }
     flush()
+    return out
+}
+
+/// The colours for a whole batch line (src/lib/batch.ts batchMarks): each piece is read on its own,
+/// so the second task's class is coloured too, and the separators as keywords.
+@MainActor func batchMarks(_ input: String, store: Store) -> [QAMark] {
+    var out: [QAMark] = []
+    var from = input.startIndex
+    func piece(_ to: String.Index) {
+        let sub = String(input[from..<to])
+        for m in parseWithMarks(sub, store: store).marks {
+            let lo = input.index(from, offsetBy: sub.distance(from: sub.startIndex, to: m.range.lowerBound))
+            let hi = input.index(from, offsetBy: sub.distance(from: sub.startIndex, to: m.range.upperBound))
+            out.append(QAMark(range: lo..<hi, kind: m.kind))
+        }
+    }
+    // A separator with a space on each side, or at the very start.
+    for m in input.matches(of: /(?:^\s*|\s+)(\+|->|→)\s+/) {
+        piece(m.range.lowerBound)
+        out.append(QAMark(range: m.output.1.startIndex..<m.output.1.endIndex, kind: .key))
+        from = m.range.upperBound
+    }
+    piece(input.endIndex)
     return out
 }
 

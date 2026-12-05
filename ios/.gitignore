@@ -3,3 +3,4 @@ build/
 Generated/
 Config/Supabase.xcconfig
 build-sim/
+build-dev/

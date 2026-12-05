@@ -26,6 +26,18 @@ enum W {
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("JetBrains Mono", size: size).weight(weight) }
     /// "2:00", the way the laptop writes times in lists.
     static func time(_ d: Date) -> String { d.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) }
+    /// The mask that fades a long title out: well before a time on the right, or at the edge.
+    /// A title that fits is never touched by it (it ends before the fade starts).
+    static func fade(beforeTime time: String?) -> some View {
+        GeometryReader { g in
+            let w = g.size.width
+            // A time is about 6.3pt a character at 10.5pt mono; the title is gone 3pt before it.
+            let clear = time.map { max(0, w - CGFloat($0.count) * 6.3 - 3) } ?? w
+            let solid = max(0, clear - 22)
+            LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: w > 0 ? solid / w : 0), .init(color: .clear, location: w > 0 ? clear / w : 1)],
+                           startPoint: .leading, endPoint: .trailing)
+        }
+    }
 }
 
 // MARK: - The list widget
@@ -93,14 +105,23 @@ struct ListWidgetView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
             Button(intent: OpenTaskIntent(id: t.id)) {
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let p = t.parent { Text("\(p) ›").font(.system(size: 10.5)).foregroundStyle(W.muted).lineLimit(1) }
-                        Text(t.title).font(.system(size: timed ? 14 : 15, weight: .medium)).foregroundStyle(W.ink).lineLimit(1).minimumScaleFactor(0.85)
+                // A title too long for the row runs on under the time and fades out before it
+                // (no ellipsis); without a time it fades at the edge.
+                let time = timed ? t.start : nil
+                let title = VStack(alignment: .leading, spacing: 0) {
+                    if let p = t.parent { Text("\(p) ›").font(.system(size: 10.5)).foregroundStyle(W.muted).lineLimit(1) }
+                    Text(t.title).font(.system(size: timed ? 14 : 15, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
+                }
+                .fixedSize()
+                // Up next: each one's time.
+                let clock = time.map { Text(W.time($0)).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
+                // When it fits, as it is; when it doesn't, faded.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 3) { title; Spacer(minLength: 0); clock }
+                    ZStack(alignment: .trailing) {
+                        title.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped().mask(W.fade(beforeTime: time.map(W.time)))
+                        clock
                     }
-                    Spacer(minLength: 0)
-                    // Up next: each one's time.
-                    if timed, let s = t.start { Text(W.time(s)).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -122,9 +143,13 @@ struct ListWidgetView: View {
                         .accessibilityLabel("Done: \(t.title)")
                     Button(intent: OpenTaskIntent(id: t.id)) {
                         HStack(spacing: 4) {
-                            if timed, let s = t.start { Text(W.time(s)).font(W.mono(13, .medium)) }
-                            Text(t.title).font(.system(size: 15)).lineLimit(1)
-                            Spacer(minLength: 0)
+                            if timed, let s = t.start { Text(W.time(s)).font(W.mono(13, .medium)).fixedSize() }
+                            // Too long: it fades out at the edge, as on the Home Screen.
+                            let title = Text(t.title).font(.system(size: 15)).lineLimit(1).fixedSize()
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 0) { title; Spacer(minLength: 0) }
+                                title.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped().mask(W.fade(beforeTime: nil))
+                            }
                         }
                     }
                     .buttonStyle(.plain)

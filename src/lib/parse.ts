@@ -6,12 +6,13 @@
 //   for 30m | for 1h | for 1.5h | for 1h30m | for 1h 30m | for 90 min   how long it takes
 //                            (the estimate; also the block length with a time, where "for" may be left out)
 //   every day | every 3 days | every mon wed fri | every 2 weeks | every month   repeats
-//   <class alias>            class and its space
+//   <class alias>            class and its space ("ics33"); its full name works too ("ICS 33", "intermediate programming")
 //   #space                   space
 //   "anything in quotes"     title, as typed (no words in it are read as dates or classes)
 //   everything else          title
 import { addDays, fromMinutes, toMinutes, weekday, ymd } from './dates';
 import { anchorRule, firstOccurrence, readRepeat } from './repeat';
+import { fold } from './search';
 
 export interface ParseCtx {
   today: string; // YYYY-MM-DD
@@ -173,6 +174,22 @@ export function matchSpace(tag: string, spaces: ParseCtx['spaces']): string | un
   return hit?.id;
 }
 
+/** Each class's name as folded words ("ics", "33"), longest names first so "ICS 33 lab" beats "ICS". */
+function classNames(courses: ParseCtx['courses']) {
+  return courses
+    .map((course) => ({ course, words: fold(course.name).split(/\s+/).filter(Boolean) }))
+    .filter((n) => n.words.length)
+    .sort((a, b) => b.words.length - a.words.length);
+}
+
+/** A class written out by its full name at tokens[i], ignoring case, accents and a trailing comma. */
+function classByName(tokens: string[], i: number, names: ReturnType<typeof classNames>) {
+  for (const n of names) {
+    if (n.words.every((w, k) => tokens[i + k] !== undefined && fold(tokens[i + k].replace(/[,.]$/, '')) === w)) return { course: n.course, used: n.words.length };
+  }
+  return null;
+}
+
 /** Marks a quoted phrase: no rule matches a word starting with it, so it can only be title. */
 const LITERAL = '\u0001';
 
@@ -220,6 +237,7 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
   // The first class with an alias wins (callers list the current term's classes first).
   const aliases = new Map<string, ParseCtx['courses'][number]>();
   for (const c of ctx.courses) if (!aliases.has(c.alias.toLowerCase())) aliases.set(c.alias.toLowerCase(), c);
+  const names = classNames(ctx.courses);
 
   for (let i = 0; i < tokens.length; ) {
     const raw = tokens[i];
@@ -330,6 +348,18 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
         out.spaceId = id;
         mark(i, 1, 'space');
         i += 1;
+        continue;
+      }
+    }
+
+    // a class by its full name ("intermediate programming", "ICS 33"), longest name first
+    if (!out.courseId) {
+      const hit = classByName(tokens, i, names);
+      if (hit) {
+        out.courseId = hit.course.id;
+        out.spaceId = hit.course.spaceId;
+        mark(i, hit.used, 'class');
+        i += hit.used;
         continue;
       }
     }

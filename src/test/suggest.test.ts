@@ -34,7 +34,7 @@ describe('suggestions for the word at the cursor', () => {
   const at = (text: string) => suggest(text, text.length, ctx);
   test('class aliases by alias or name, aliases that start with the word first', () => {
     expect(at('read wr')?.items.map((i) => i.insert)).toEqual(['wr', 'wr39']);
-    expect(at('notes tah')?.items.map((i) => i.insert)).toEqual(['fiqh']);
+    expect(at('notes tah')?.items.map((i) => i.insert)).toEqual(['fiqh', 'Fiqh: Ṭahārah']);
   });
   test('a word that already is the only alias offers nothing', () => {
     expect(at('notes fiqh')).toBeNull();
@@ -85,5 +85,29 @@ describe('reading days and meeting times', () => {
   test('needs a day and a time', () => {
     expect(readWhen('mon wed', today)).toBeNull();
     expect(readWhen('7pm', today)).toBeNull();
+  });
+});
+
+describe('classes by their full name', () => {
+  const ctx2 = { ...ctx, courses: [...courses, { id: 'c4', alias: '33', name: 'Intermediate Programming', spaceId: 'u' }] };
+  const at = (text: string) => suggest(text, text.length, ctx2);
+  test('a word of the name offers the alias and the full name', () => {
+    expect(at('asdf prog')?.items.map((i) => i.insert)).toEqual(['33', 'Intermediate Programming']);
+  });
+  test('a name typed over several words is replaced whole', () => {
+    const text = 'asdf intermediate pro';
+    const s = at(text)!;
+    expect(s.items.map((i) => i.insert)).toEqual(['Intermediate Programming']);
+    expect(applySuggestion(text, s, s.items[0]).text).toBe('asdf Intermediate Programming ');
+  });
+  test('an alias that starts with a digit is offered; other numbers are not', () => {
+    expect(at('asdf 3')?.items[0].insert).toBe('33');
+    expect(at('read 4')).toBeNull();
+    expect(at('asdf 9')).toBeNull();
+  });
+  test('the full name is read as the class', () => {
+    const p = parseWithMarks('asdf Intermediate Programming do tue', ctx2);
+    expect(p.parsed).toMatchObject({ title: 'Asdf', courseId: 'c4', spaceId: 'u' });
+    expect(p.marks.filter((m) => m.kind === 'class').length).toBe(2);
   });
 });

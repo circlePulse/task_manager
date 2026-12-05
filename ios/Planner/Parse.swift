@@ -31,12 +31,12 @@ struct Parsed {
 /// What the parser needs to know: the spaces and classes to match.
 struct QACtx {
     var spaces: [(id: String, name: String, tag: String)]
-    var courses: [(id: String, alias: String, spaceId: String?)]
+    var courses: [(id: String, alias: String, spaceId: String?, name: String)]
     @MainActor init(_ store: Store) {
         spaces = store.spaces.map { ($0.id, $0.name, $0.tag) }
-        courses = store.courses.map { ($0.id, $0.alias, $0.spaceId) }
+        courses = store.courses.map { ($0.id, $0.alias, $0.spaceId, $0.name) }
     }
-    init(spaces: [(id: String, name: String, tag: String)], courses: [(id: String, alias: String, spaceId: String?)]) { self.spaces = spaces; self.courses = courses }
+    init(spaces: [(id: String, name: String, tag: String)], courses: [(id: String, alias: String, spaceId: String?, name: String)]) { self.spaces = spaces; self.courses = courses }
 }
 
 // 0 = Sunday, as the web.
@@ -191,6 +191,25 @@ private func matchSpace(_ tag: String, _ spaces: [(id: String, name: String, tag
     }?.id
 }
 
+/// Lowercase, without accents or ʿ ʾ and apostrophes, as the web's `fold` (src/lib/search.ts).
+func foldText(_ s: String) -> String {
+    s.folding(options: [.diacriticInsensitive], locale: nil).filter { !"\u{02BB}\u{02BC}\u{02BD}\u{02BE}\u{02BF}\u{2018}\u{2019}'".contains($0) }.lowercased()
+}
+private func foldWords(_ s: String) -> [String] { foldText(s).split(whereSeparator: \.isWhitespace).map(String.init) }
+
+/// A class written out by its full name at w[i], ignoring case, accents and a trailing comma.
+private func classByName(_ w: [String], _ i: Int, _ names: [((id: String, alias: String, spaceId: String?, name: String), [String])]) -> (id: String, spaceId: String?, used: Int)? {
+    for (c, words) in names where i + words.count <= w.count {
+        let ok = words.indices.allSatisfy { k in
+            var t = w[i + k]
+            if t.hasSuffix(",") || t.hasSuffix(".") { t.removeLast() }
+            return foldText(t) == words[k]
+        }
+        if ok { return (c.id, c.spaceId, words.count) }
+    }
+    return nil
+}
+
 /// Capitalise the first letter, looking past a leading ʿ, ʾ, quote or bracket ("ʿaqīdah" becomes "ʿAqīdah").
 func capitalizeTitle(_ s: String) -> String {
     guard let i = s.firstIndex(where: { !"\u{02BE}\u{02BF}\u{02BB}\u{2018}\u{2019}'\"([".contains($0) }), s[i].isLowercase else { return s }
@@ -236,6 +255,7 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
     var blockTime: Int?
     var blockMinutes: Int?
     var firstQuoted = false
+    let names = ctx.courses.map { c in (c, foldWords(c.name)) }.filter { !$0.1.isEmpty }.sorted { $0.1.count > $1.1.count }
     var i = 0
     while i < w.count {
         let raw = w[i]
@@ -304,6 +324,11 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
             p.spaceId = id; mark(i, 1, .space); i += 1; continue
         }
 
+        // a class by its full name ("intermediate programming", "ICS 33"), longest name first
+        if p.courseId == nil, let hit = classByName(w, i, names) {
+            p.courseId = hit.id; p.spaceId = hit.spaceId; mark(i, hit.used, .cls); i += hit.used; continue
+        }
+
         // a class alias (the first class with it wins)
         if p.courseId == nil, let c = ctx.courses.first(where: { $0.alias.lowercased() == low }) {
             p.courseId = c.id; p.spaceId = c.spaceId; mark(i, 1, .cls); i += 1; continue
@@ -335,7 +360,7 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
 
 /// What the word being typed could become, as the laptop offers (src/lib/suggest.ts): class aliases,
 /// #spaces, days after do/due, schedules after every, lengths after for.
-struct Suggestion: Hashable { var insert: String; var detail: String; var kind: MarkKind = .cls }
+struct Suggestion: Hashable { var insert: String; var detail: String; var kind: MarkKind = .cls; var replaceWords = 1 }
 
 private let repeatSuggestions: [(String, String)] = [
     ("day", "Every day"), ("weekday", "Monday to Friday"), ("week", "Weekly, on the do day"), ("month", "Monthly, on the do day"),
@@ -364,33 +389,55 @@ private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensi
     }
     if prev == "every" { return repeatSuggestions.filter { $0.0.hasPrefix(word) && $0.0 != word }.map { Suggestion(insert: $0.0, detail: $0.1, kind: .repeats) } }
     if prev == "for" { return lengthSuggestions.filter { $0.0.hasPrefix(word) && $0.0 != word }.map { Suggestion(insert: $0.0, detail: $0.1, kind: .length) } }
-    guard let c0 = word.first, !c0.isNumber, !"\"“”".contains(c0) else { return [] }
+    guard let c0 = word.first, !"\"“”".contains(c0) else { return [] }
+    // A word starting with a digit is only a class when an alias starts that way ("33"): otherwise
+    // it's a length or a time being typed.
+    if c0.isNumber && !store.courses.contains(where: { $0.alias.lowercased().hasPrefix(word) }) { return [] }
+    func named(_ c: Course, words: Int = 1) -> Suggestion {
+        Suggestion(insert: c.name, detail: c.alias + (store.space(c.spaceId).map { " · \($0.name)" } ?? ""), kind: .cls, replaceWords: words)
+    }
+
+    // A class name typed over several words ("intermediate pro"): the longest run of words up to
+    // the cursor that starts a class's name, or one of its words. Taking it puts the whole name in.
+    let typed = text.split(whereSeparator: \.isWhitespace).map(String.init)
+    if !text.hasSuffix(" ") {
+        for k in stride(from: min(4, typed.count), through: 2, by: -1) {
+            let phrase = foldText(typed.suffix(k).joined(separator: " "))
+            let hits = store.courses.filter { c in let n = foldText(c.name); return n != phrase && (n.hasPrefix(phrase) || n.contains(" " + phrase)) }
+            if !hits.isEmpty { return hits.prefix(6).map { named($0, words: k) } }
+        }
+    }
+
     var seen = Set<String>()
     var hits: [Suggestion] = []
     for c in store.courses {
         let alias = c.alias.lowercased()
         if seen.contains(alias) { continue }
-        let byName = fold(c.name).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).contains { $0.hasPrefix(fold(word)) }
-        guard alias.hasPrefix(word) || byName else { continue }
+        let byAlias = alias.hasPrefix(word)
+        // By any word of its name ("prog" finds Intermediate Programming).
+        let byName = foldText(c.name).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).contains { $0.hasPrefix(foldText(word)) }
+        guard byAlias || byName else { continue }
         seen.insert(alias)
         let sp = store.space(c.spaceId)
         hits.append(Suggestion(insert: alias, detail: c.name + (sp.map { " · \($0.name)" } ?? ""), kind: .cls))
+        // Found by its name: offer the full name too, after the aliases.
+        if !byAlias && foldText(c.name) != foldText(word) { hits.append(named(c)) }
     }
-    // Aliases that start with the word first, shortest first.
-    hits.sort { (a, b) in
-        let pa = a.insert.hasPrefix(word), pb = b.insert.hasPrefix(word)
-        return pa != pb ? pa : a.insert.count < b.insert.count
-    }
+    // Aliases that start with the word first, shortest first; full names last.
+    func rank(_ s: Suggestion) -> Int { s.insert.hasPrefix(word) ? 0 : s.insert == s.insert.lowercased() ? 1 : 2 }
+    hits.sort { rank($0) != rank($1) ? rank($0) < rank($1) : $0.insert.count < $1.insert.count }
     // The word already is the only match: it's been read, nothing to add.
     if hits.count == 1 && hits[0].insert == word { return [] }
     return hits
 }
 
-/// Put a suggestion in place of the last word.
+/// Put a suggestion in place of the last word (or the last few, for a class name typed over several).
 func applySuggestion(_ text: String, _ s: Suggestion) -> String {
     var parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
     if parts.isEmpty { parts = [""] }
-    parts[parts.count - 1] = s.insert
+    let n = min(max(1, s.replaceWords), parts.count)
+    parts.removeLast(n)
+    parts.append(s.insert)
     return parts.joined(separator: " ") + " "
 }
 
@@ -407,7 +454,7 @@ func checkQuickAddFixtures(_ path: String) {
         let joined = words.joined()
         return (s["id"]!, s["name"]!, joined.count <= 12 ? joined : words[0])
     }
-    let courses = (c["courses"] as? [[String: String]] ?? []).map { (id: $0["id"]!, alias: $0["alias"]!, spaceId: $0["spaceId"]) }
+    let courses = (c["courses"] as? [[String: String]] ?? []).map { (id: $0["id"]!, alias: $0["alias"]!, spaceId: $0["spaceId"], name: $0["name"]!) }
     let ctx = QACtx(spaces: spaces, courses: courses)
     let def = c["defaultBlockMinutes"] as? Int ?? 60
     func dt(_ d: Date) -> String { "\(ymd(d))T" + String(format: "%02d:%02d", minutesOf(d) / 60, minutesOf(d) % 60) }
