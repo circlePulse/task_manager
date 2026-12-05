@@ -39,7 +39,9 @@ struct ListProvider: AppIntentTimelineProvider {
     func timeline(for configuration: ListConfig, in context: Context) async -> Timeline<ListEntry> {
         // The app reloads widgets whenever its lists change; this also refreshes now and then
         // so "Up next" drops blocks that have ended.
-        Timeline(entries: [ListEntry(date: .now, glance: GlanceStore.read(), config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
+        // Without the app group (a free developer account) there is nothing to read: show sample tasks.
+        let g = GlanceStore.read()
+        return Timeline(entries: [ListEntry(date: .now, glance: g.tasks.isEmpty ? .sample : g, config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
     }
 }
 
