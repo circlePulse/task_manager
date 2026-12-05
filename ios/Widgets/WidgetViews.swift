@@ -163,7 +163,7 @@ struct TimerLockView: View {
             HStack {
                 TimerButtons(s: s)
                 Spacer(minLength: 6)
-                if let n = s.next { Text("Next \(n)").font(W.mono(11, .medium)).foregroundStyle(Color(hex: 0xA7B8B0)).lineLimit(1) }
+                if let n = s.next { Text("Next \(n)").font(W.mono(11, .medium)).foregroundStyle(Color(hex: 0xA7B8B0)).lineLimit(1).truncationMode(.tail) }
             }
         }
         .padding(16)
@@ -216,13 +216,14 @@ struct TimerButtons: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         HStack(spacing: 8) {
+            // fixedSize: the words never wrap ("Don / e").
             Button(intent: PauseTimerIntent()) {
-                Label(s.paused ? "Resume" : "Pause", systemImage: s.paused ? "play.fill" : "pause.fill").font(.system(size: 13, weight: .semibold))
+                Label(s.paused ? "Resume" : "Pause", systemImage: s.paused ? "play.fill" : "pause.fill").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize()
             }
             .tint(Color.white.opacity(0.18))
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
             Button(intent: FinishTimerIntent()) {
-                Label("Done", systemImage: "checkmark").font(.system(size: 13, weight: .semibold))
+                Label("Done", systemImage: "checkmark").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize()
             }
             .tint(W.btn)
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
