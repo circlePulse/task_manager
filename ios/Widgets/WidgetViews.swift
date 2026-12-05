@@ -123,8 +123,8 @@ struct ListWidgetView: View {
 }
 
 extension Glance {
-    /// For the widget gallery, and until the app can share its lists (that needs the paid
-    /// developer account's app group). Every list has at least three, so each shows full.
+    /// For the widget gallery, and until the app has first written its lists to the app group.
+    /// Every list has at least three, so each shows full.
     static var sample: Glance {
         let now = Date(), day: TimeInterval = 86400
         let uci: UInt32 = 0x7FB0FF, iok: UInt32 = 0xE6BF5C, me: UInt32 = 0xA1A1A1

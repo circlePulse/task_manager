@@ -14,7 +14,13 @@ fill in the web app's Supabase address (without `https://`) and public key.
     open Planner.xcodeproj
 
 Pick a simulator or your iPhone and press Run. For a phone, choose your team under
-Signing & Capabilities the first time.
+Signing & Capabilities the first time. The widgets share the app's lists through the app group
+`group.io.circlepulse.planner`, which needs a paid developer account: tick it under App Groups for
+both the Planner and PlannerWidgets targets once, so Xcode registers it with Apple. From the
+command line:
+
+    xcodebuild -project Planner.xcodeproj -scheme Planner -destination 'id=<device id>' \
+      -derivedDataPath build -allowProvisioningUpdates DEVELOPMENT_TEAM=<team id> build
 
 ## Screenshots in the simulator
 
