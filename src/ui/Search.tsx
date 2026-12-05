@@ -2,7 +2,7 @@
 // commands; "+" adds a task (with the quick-add suggestions); ">" runs a command, and commands
 // that need details ask for them in the same box (see commands.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { addTask, now, spaceById, store, useActiveCourses, useSpaces, useStore } from '../data/app';
+import { now, spaceById, store, useActiveCourses, useSpaces, useStore } from '../data/app';
 import { searchTasks, fold, type SearchItem } from '../lib/search';
 import { spaceTag } from '../lib/parse';
 import { defaultTerm } from '../lib/terms';
@@ -12,9 +12,9 @@ import { filterRows, eventSummary, meetingSummary, useCommands, useEventCommands
 import {
   ArrowRight, BookOpen, Calendar, CalendarDays, Flag, Hash, Hourglass, Plus, Repeat, Search as SearchIcon, SquareCheckBig, Terminal, TextQuote, X, ic,
 } from './icons';
-import { ParseChips, useParse, whereItWent } from './QuickAdd';
+import { BatchPreview, submitBatch, useBatch } from './QuickAdd';
 import { SmartInput } from './SmartInput';
-import { getUI, setUI, toast, useUI } from './state';
+import { getUI, setUI, useUI } from './state';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const searchKey = isMac ? '⌘K' : 'Ctrl K';
@@ -197,7 +197,7 @@ function Palette() {
   const searchRows = useSearchRows(mode === 'search' ? q : '');
   const commandRows = useCommands();
   const eventCommands = useEventCommands(mode === 'cmd' && !flow ? q : '');
-  const p = useParse(mode === 'add' ? q : '');
+  const batch = useBatch(mode === 'add' ? q : '');
 
   const close = () => setUI({ search: false });
   const focusLater = () => requestAnimationFrame(() => (mode === 'add' ? addInput : input).current?.focus());
@@ -286,9 +286,8 @@ function Palette() {
   }
 
   function addNow(open: boolean) {
-    if (!p?.title) return;
-    const id = addTask(p);
-    toast(`Added to ${whereItWent(p)}`);
+    const id = submitBatch(batch);
+    if (!id) return;
     if (open) setUI({ openTask: id, routine: false });
     close();
   }
@@ -366,7 +365,7 @@ function Palette() {
           {mode === 'add' && (!q.trim() || cheat) && <CheatSheet onInsert={insert} />}
           {mode === 'add' && q.trim() && (
             <div className="pal-preview">
-              <div className="pal-card"><div className="pal-card-h">Will add</div><ParseChips p={p} /></div>
+              <div className="pal-card"><div className="pal-card-h">Will add</div><BatchPreview items={batch} /></div>
               {!cheat && <p className="pal-also">Also: <code>due tue 5pm</code> <code>every mon wed</code> <code>#space</code> <code>"quoted title"</code> · <button type="button" className="linklike" onMouseDown={(e) => e.preventDefault()} onClick={() => setCheat(true)}>all options</button></p>}
             </div>
           )}

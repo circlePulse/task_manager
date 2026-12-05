@@ -1340,3 +1340,9 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .item.block .bparent { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }
 .item.block .bparent-in { color: var(--muted); font-weight: 400; white-space: nowrap; }
 .item.block b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* Quick add with several tasks (" + ") and parts ("->"): one row each, parts indented. */
+.batch { display: grid; gap: 4px; }
+.batch-row { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.batch-row.child { padding-left: 14px; }
+.batch-row .parse-chips { margin: 0; }
+.batch-arrow { color: var(--faint); font-size: 12px; line-height: 22px; }

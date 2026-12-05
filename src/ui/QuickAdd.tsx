@@ -1,3 +1,4 @@
+import { splitBatch } from '../lib/batch';
 import { useMemo, useState } from 'react';
 import { SmartInput } from './SmartInput';
 import { addTask, now, useActiveCourses, useSettings, useSpaces } from '../data/app';
@@ -20,6 +21,49 @@ export function useParse(text: string, useFilter = true): Parsed | null {
     if (!p.spaceId && filter && useFilter) p.spaceId = filter;
     return p;
   }, [text, courses, spaces, settings.defaultBlockMinutes, filter, useFilter]);
+}
+
+/** A line that may hold several tasks (" + ") and parts ("->"), each parsed like quick add. */
+export function useBatch(text: string, useFilter = true): { p: Parsed; child: boolean }[] | null {
+  const courses = useActiveCourses();
+  const spaces = useSpaces();
+  const settings = useSettings();
+  const { filter } = useUI();
+  return useMemo(() => {
+    if (!text.trim()) return null;
+    const ctx = { today: ymd(now()), courses, spaces, defaultBlockMinutes: settings.defaultBlockMinutes };
+    return splitBatch(text).map(({ text: t, child }) => {
+      const p = parseQuickAdd(t, ctx);
+      if (!p.spaceId && filter && useFilter && !child) p.spaceId = filter;
+      return { p, child };
+    });
+  }, [text, courses, spaces, settings.defaultBlockMinutes, filter, useFilter]);
+}
+
+/** What a line will add: one task's chips, or each task with its parts indented under it. */
+export function BatchPreview({ items }: { items: { p: Parsed; child: boolean }[] | null }) {
+  if (!items?.length) return null;
+  if (items.length === 1) return <ParseChips p={items[0].p} />;
+  return (
+    <div className="batch" aria-live="polite">
+      {items.map((x, i) => <div key={i} className={`batch-row${x.child ? ' child' : ''}`}>{x.child && <span className="batch-arrow" aria-hidden>↳</span>}<ParseChips p={x.p} /></div>)}
+    </div>
+  );
+}
+
+/** Adds every task and part in a line at once. Returns the first task's id, if anything was added. */
+export function submitBatch(items: { p: Parsed; child: boolean }[] | null): string | undefined {
+  if (!items?.length || items.some((x) => !x.p.title)) return undefined;
+  if (items.length === 1) { const id = addTask(items[0].p); toast(`Added to ${whereItWent(items[0].p)}`); return id; }
+  let parent: string | undefined, first: string | undefined;
+  for (const x of items) {
+    const id = addTask(x.p, x.child ? parent : undefined);
+    if (!x.child) parent = id;
+    first ??= id;
+  }
+  const tasks = items.filter((x) => !x.child).length, parts = items.length - tasks;
+  toast(`Added ${tasks} task${tasks > 1 ? 's' : ''}${parts ? ` and ${parts} part${parts > 1 ? 's' : ''}` : ''}`);
+  return first;
 }
 
 export function ParseChips({ p }: { p: Parsed | null }) {
@@ -59,19 +103,19 @@ export function submitQuickAdd(p: Parsed | null): boolean {
 export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
-  const p = useParse(text);
+  const items = useBatch(text);
   return (
     <div className="quickadd">
       <span className="plus" aria-hidden><Plus {...ic} size={16} strokeWidth={2.75} /></span>
       <SmartInput
         id="quick-add" value={text} onChange={setText} autoFocus={autoFocus} ariaLabel="Add a task" placeholder="Add a task…"
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        onEnter={() => { if (submitQuickAdd(p)) setText(''); }}
+        onEnter={() => { if (submitBatch(items)) setText(''); }}
         onKeyDown={(e) => { if (e.key === 'Escape') { setText(''); e.currentTarget.blur(); } }}
       />
       {!text && !focused && <span className="kbd" aria-hidden>N</span>}
-      {p && <ParseChips p={p} />}
-      {!p && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed.</p>}
+      <BatchPreview items={items} />
+      {!items && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed.</p>}
     </div>
   );
 }

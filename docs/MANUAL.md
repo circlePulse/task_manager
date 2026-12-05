@@ -105,6 +105,8 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | `do mon-wed`, `do today to sun`, `do fri through tue` | Several do days (a multi-day task) |
 | `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
 | `for 30m`, `for 2h`, `for 1.5h`, `for 1h30m`, `for 1h 30m`, `for 90 min`, `for 2 hours` | How long it takes (its **estimate**). With a time, also that block's length, and the *for* can be left out: `fri 7pm 1h30m` |
+| `a + b + c` | Several tasks at once: each ` + ` (with spaces around it) starts another task, and each part can have its own words (`read ch 3 due wed + call home fri 7pm`). The preview lists them all. |
+| `a -> b -> c + d -> e` | Parts: `->` (or `→`) adds a part to the last task before it, so this is **a** with parts **b** and **c**, then **d** with part **e**. Everything is added when you press Enter. |
 | `every day`, `every 3 days`, `every mon wed fri`, `every tue and thu`, `every other week`, `every month` | Repeats (see Repeating tasks under The task page). Words like *weekly* on their own stay in the title. |
 | a class alias, e.g. `wr39b` | Sets the class and its space |
 | `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
