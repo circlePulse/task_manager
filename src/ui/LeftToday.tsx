@@ -2,14 +2,14 @@
 // icon in the left bar, and the app's own badge (the Dock icon in the Mac app; the Home Screen
 // icon of the installed web app where the system allows it). Counted by leftToday (lib/group).
 import { useEffect } from 'react';
-import { now, useNow, useTasks } from '../data/app';
+import { byTask, now, useNow, useTasks } from '../data/app';
 import { leftToday } from '../lib/group';
 import { ymd } from '../lib/dates';
 
 export function useLeftToday() {
   useNow(60000);
   const tasks = useTasks();
-  return leftToday(tasks, ymd(now()));
+  return leftToday(tasks, ymd(now()), byTask('blocks'));
 }
 
 /** A ring that fills as today's tasks are ticked, and how many are left. */

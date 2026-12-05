@@ -102,20 +102,25 @@ import UserNotifications
 }
 
 extension Store {
-    /// "N left today" (the app, its icon's badge, the widgets), counted as Up next lists things and
-    /// as the laptop counts (src/lib/group.ts leftToday): each task in Today or Scheduled counts once,
-    /// except one with open parts today, which counts those parts instead (scheduled or not). Once
-    /// its parts are all ticked, a task still open counts once again. `done` is counted the same way,
-    /// for the ring that fills as you go.
+    /// "N left today" (the app, its icon's badge, the widgets), as the laptop counts it
+    /// (src/lib/group.ts leftToday). Everything in Scheduled counts once: a task with a time block
+    /// today, and each part with one. A task in Today counts once too, unless all its open parts
+    /// today are scheduled (they're counted in Scheduled instead); a task with parts still
+    /// unscheduled counts once however many there are. `done` is counted alike, for the ring.
     var todayCount: (left: Int, done: Int) {
         let now = Date()
         let g = groups(now, allSpaces: true)
+        let hasBlock = { (id: String) in self.blocks(of: id).contains { sameDay($0.start, now) && !$0.done } }
         var left = 0, done = 0
         for t in g.today + g.scheduled where !t.isPart {
             if t.doneOn(now) { done += 1; continue }
             let ps = parts(of: t, on: now)
+            let open = ps.filter { !$0.done }
+            let blocked = open.filter { hasBlock($0.id) }.count
             done += ps.filter { $0.done && ($0.completedAt.map { sameDay($0, now) } ?? false) }.count
-            left += max(ps.filter { !$0.done }.count, 1)
+            // Its scheduled parts, one each; the task itself if it's in Scheduled, has no open
+            // parts, or has some not yet scheduled.
+            left += blocked + (hasBlock(t.id) || open.isEmpty || open.count > blocked ? 1 : 0)
         }
         return (left, done)
     }

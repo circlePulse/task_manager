@@ -136,13 +136,13 @@ export function scheduledParts(tasks: Task[], parentsToday: Set<string>, blocks:
 }
 
 /**
- * "N left today" (the Tasks title and icon on a laptop, the phone, the app's badge), counted as
- * Up next lists things: each task in Today or Scheduled counts once, except one with open parts
- * today, which counts those parts instead (scheduled or not). Once its parts are all ticked, a
- * task still open (you said Not yet) counts once again. `done` is counted the same way, for the
- * ring that fills as you go.
+ * "N left today" (the Tasks title and icon on a laptop, the phone, the app's badge). Everything in
+ * Scheduled counts once: a task with a time block today, and each part with one. A task in Today
+ * counts once too, unless all its open parts today are scheduled (they are counted in Scheduled
+ * instead); a task with parts still unscheduled counts once however many there are. `done` is
+ * counted alike (finished tasks, and parts ticked today), for the ring that fills as you go.
  */
-export function leftToday(tasks: Task[], today: string): { left: number; done: number } {
+export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left: number; done: number } {
   const g = groupTasks(tasks, today);
   const kids = new Map<string, Task[]>();
   for (const t of tasks) if (t.parentId) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
@@ -150,9 +150,12 @@ export function leftToday(tasks: Task[], today: string): { left: number; done: n
   for (const { task: t } of g.today) {
     if (finishedOn(t, today)) { done++; continue; }
     const parts = partsOn(t, kids.get(t.id) ?? [], today);
-    const open = parts.filter((p) => p.status === 'open').length;
+    const open = parts.filter((p) => p.status === 'open');
+    const blocked = open.filter((p) => firstBlockOn(p.id, today, blocks)).length;
     done += parts.filter((p) => p.status === 'done' && p.completedAt?.slice(0, 10) === today).length;
-    left += open || 1;
+    // Its scheduled parts, one each; the task itself if it's in Scheduled, has no open parts, or
+    // has some not yet scheduled.
+    left += blocked + (firstBlockOn(t.id, today, blocks) || !open.length || open.length > blocked ? 1 : 0);
   }
   return { left, done };
 }

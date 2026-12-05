@@ -5,28 +5,38 @@ import { leftToday } from '../lib/group';
 const today = '2026-12-05';
 let n = 0;
 const task = (p: Partial<Task>): Task => ({ id: `t${n++}`, title: 'x', status: 'open', order: n, createdAt: '2026-12-01T09:00', updatedAt: '2026-12-01T09:00', ...p } as Task);
+const blocksFor = (...ids: string[]) => new Map(ids.map((id) => [id, [{ start: `${today}T13:00` }]]));
 
-it('counts each task once, and a task with open parts as its parts', () => {
+it('a day like Dec 5: Scheduled counts, Anki counts once, Quran and Final Paper do not', () => {
+  const quran = task({ title: 'Quran', doDate: today, recurrence: 'FREQ=DAILY' });
+  const front2 = task({ parentId: quran.id, title: 'Front 2' });
+  const anki = task({ title: 'Anki', doDate: today, recurrence: 'FREQ=DAILY' });
+  const ankiParts = Array.from({ length: 8 }, (_, k) => task({ parentId: anki.id, title: `Deck ${k}` }));
   const paper = task({ title: 'Final Paper', doDate: today, doEnd: '2026-12-08' });
-  const tasks = [
-    task({ title: 'Anki', doDate: today }),
-    paper,
-    task({ parentId: paper.id, title: 'Choose thesis' }),
-    task({ parentId: paper.id, title: 'Skeleton outline' }),
-    task({ parentId: paper.id, title: 'Done part', status: 'done', completedAt: `${today}T10:00` }),
-    task({ title: 'Later', doDate: '2026-12-09' }),
-    task({ title: 'Ticked', doDate: today, status: 'done', completedAt: `${today}T08:00` }),
-  ];
-  expect(leftToday(tasks, today)).toEqual({ left: 3, done: 2 });
+  // Today's three parts are scheduled; the other five are on the paper's later days.
+  const paperToday = ['Choose thesis', 'Skeleton outline', 'Compile sources'].map((title) => task({ parentId: paper.id, title, partDay: 0 }));
+  const paperLater = Array.from({ length: 5 }, (_, k) => task({ parentId: paper.id, title: `Later ${k}`, partDay: 1 + (k % 3) }));
+  const workout = task({ title: 'Workout', doDate: today });
+  const workoutParts = Array.from({ length: 4 }, (_, k) => task({ parentId: workout.id, title: `Set ${k}` }));
+  const doneToday = task({ title: 'Prepare for Final', doDate: today, status: 'done', completedAt: `${today}T09:00` });
+  const tasks = [quran, front2, anki, ...ankiParts, paper, ...paperToday, ...paperLater, workout, ...workoutParts, doneToday];
+  const blocks = blocksFor(front2.id, ...paperToday.map((p) => p.id), workout.id);
+  // Scheduled: Front 2, the paper's three parts, Workout = 5; plus Anki = 6.
+  expect(leftToday(tasks, today, blocks)).toEqual({ left: 6, done: 1 });
+});
+
+it('a plain task counts once, in Today or in Scheduled', () => {
+  const a = task({ doDate: today }), b = task({ doDate: today });
+  expect(leftToday([a, b], today, blocksFor(b.id)).left).toBe(2);
 });
 
 it('a task whose parts are all ticked counts once until it is finished', () => {
   const q = task({ title: 'Quran', doDate: today });
-  expect(leftToday([q, task({ parentId: q.id, status: 'done', completedAt: `${today}T09:00` })], today)).toEqual({ left: 1, done: 1 });
+  expect(leftToday([q, task({ parentId: q.id, status: 'done', completedAt: `${today}T09:00` })], today, new Map())).toEqual({ left: 1, done: 1 });
 });
 
 it('a part kept to another weekday does not count today', () => {
   const q = task({ title: 'Quran', doDate: today });
-  // Dec 5 2026 is a Saturday (6); this part is Fridays only.
-  expect(leftToday([q, task({ parentId: q.id, partWeekdays: [5] })], today).left).toBe(1);
+  // Dec 5 2026 is a Saturday (6); this part is Fridays only, so Quran has no parts today.
+  expect(leftToday([q, task({ parentId: q.id, partWeekdays: [5] })], today, new Map()).left).toBe(1);
 });
