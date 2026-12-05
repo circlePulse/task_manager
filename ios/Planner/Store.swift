@@ -65,6 +65,8 @@ struct PTask: Identifiable, Hashable {
     var order = 0
     var completedAt: Date?
     var createdAt = ""
+    /// Only shows from its do day: kept out of Later (for daily routines like Quran or Anki).
+    var onlyOnDay = false
 
     /// "Every day", "Every Mon, Wed", "3 days after done"…; nil when it doesn't repeat. Setting it
     /// sets the schedule (Sync/Codec.swift reads and writes the rule).
@@ -183,7 +185,7 @@ enum TimerPhase { case idle, running, paused }
                 if startOfDay(d) <= startOfDay(today) {
                     let hasBlock = blocks(of: t.id).contains { sameDay($0.start, today) && !$0.done }
                     if hasBlock && !t.doneOn(today) { g.scheduled.append(t) } else { g.today.append(t) }
-                } else { g.later.append(t) }
+                } else if !t.onlyOnDay { g.later.append(t) }
             } else if t.due != nil { g.needsDay.append(t) } else { g.inbox.append(t) }
         }
         g.today.sort { ($0.doneOn(today) ? 1 : 0, $0.order) < ($1.doneOn(today) ? 1 : 0, $1.order) }

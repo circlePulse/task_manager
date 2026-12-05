@@ -24,6 +24,15 @@ describe('rail groups', () => {
     expect(g.later.map((i) => i.task.id)).toEqual(['d']);
     expect(g.inbox.map((i) => i.task.id)).toEqual(['e']);
   });
+  it('"only on the day" keeps a routine out of Later and off the days ahead', () => {
+    const quran = T({ id: 'q', doDate: '2027-01-16', recurrence: 'FREQ=DAILY', onlyOnDay: true });
+    const workout = T({ id: 'w', doDate: '2027-01-16', repeatAfter: 3 });
+    expect(groupTasks([quran, workout], today).later.map((i) => i.task.id)).toEqual(['w']);
+    expect(unscheduledOn([quran, workout], new Map(), '2027-01-16', today).map((t) => t.id)).toEqual(['w']);
+    // On its day it shows as usual.
+    expect(groupTasks([quran], '2027-01-16').today.map((i) => i.task.id)).toEqual(['q']);
+    expect(unscheduledOn([quran], new Map(), '2027-01-16', '2027-01-16').map((t) => t.id)).toEqual(['q']);
+  });
   it('space filter hides other spaces', () => {
     const g = groupTasks([T({ id: 'a', spaceId: 'uci', doDate: today }), T({ id: 'b', spaceId: 'iok', doDate: today })], today, 'iok');
     expect(g.today.map((i) => i.task.id)).toEqual(['b']);

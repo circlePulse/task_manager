@@ -43,7 +43,7 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
         // task only rolls over once its last day has passed.
         const last = lastDoDay(t)!;
         g.today.push({ task: t, rolledFrom: last < todayStr && t.status === 'open' ? last : undefined });
-      } else g.later.push({ task: t });
+      } else if (!t.onlyOnDay) g.later.push({ task: t });
     } else if (t.dueAt) g.needsDay.push({ task: t });
     else g.inbox.push({ task: t });
   }
@@ -91,6 +91,8 @@ export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today:
   return tasks.filter((t) => {
     if (t.deletedAt || t.status !== 'open' || !t.doDate || (t.doEnd && t.doEnd > t.doDate)) return false;
     if (spaceFilter && t.spaceId !== spaceFilter) return false;
+    // "Only on its day": not shown ahead on a later day.
+    if (t.onlyOnDay && day > today) return false;
     const on = t.doDate === day || (day === today && t.doDate < today);
     return on && !firstBlockOn(t.id, day, blocks);
   }).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));

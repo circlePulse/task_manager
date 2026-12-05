@@ -286,6 +286,7 @@ extension Store {
         t.order = d["order"]?.int ?? 0
         t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
         t.createdAt = d["createdAt"]?.string ?? ""
+        t.onlyOnDay = d["onlyOnDay"]?.bool ?? false
         return t
     }
 
@@ -318,6 +319,7 @@ extension Store {
             "estimate": .of(t.estimate), "recurrence": .of(t.recurrence), "repeatAfter": .of(t.repeatAfter),
             "completions": t.completions.isEmpty ? .null : .of(t.completions),
             "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
+            "onlyOnDay": t.onlyOnDay ? .bool(true) : .null,
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }

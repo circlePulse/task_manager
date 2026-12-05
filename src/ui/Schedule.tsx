@@ -160,6 +160,10 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
           <span>of the month</span>
         </div>
       )}
+      <label className="row">
+        <input type="checkbox" checked={!!task.onlyOnDay} onChange={(e) => updateTask(task.id, { onlyOnDay: e.target.checked || undefined })} />
+        Only show it on the day (not in Later or on the days ahead)
+      </label>
       <p className="hint">
         Done for today moves it to its next day{task.repeatAfter ? ` (${task.repeatAfter} day${task.repeatAfter > 1 ? 's' : ''} after)` : ''} with its subtasks unticked; notes stay. Click a day on the calendar to move the next time.
         {done.length > 0 && ` Done ${done.length} time${done.length > 1 ? 's' : ''}, last ${fmtLongDate(done[done.length - 1])}.`}

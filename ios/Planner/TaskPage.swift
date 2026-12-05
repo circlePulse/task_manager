@@ -237,6 +237,9 @@ struct ScheduleEditor: View {
                         let opts = ["Every day", "Every 3 days", "3 days after done", "Every Mon, Wed, Fri", "Weekly"]
                         ForEach(opts + (t.repeats.map { opts.contains($0) ? [] : [$0] } ?? []), id: \.self) { Text($0) }
                     }
+                    Toggle("Only show it on the day", isOn: Binding(get: { t.onlyOnDay }, set: { v in store.update(id) { $0.onlyOnDay = v } }))
+                        .font(.system(size: 15)).tint(Theme.accent)
+                    Text("Keeps it out of Later until its day, for a routine you don't need reminding of.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
                 }
                 if kind != .none {
                     MonthGrid(month: $month, task: t, onPick: { pick($0, kind) })

@@ -101,12 +101,9 @@ struct ListWidgetView: View {
     // Lock Screen: one tint, so shapes do the work. The list and count, then two tasks.
     private var lock: some View {
         VStack(alignment: .leading, spacing: 1) {
-            HStack {
-                Text(entry.config.list.name).font(.system(size: 15, weight: .bold))
-                Spacer(minLength: 4)
-                Text(items.isEmpty ? "All done" : "\(items.count) left").font(.system(size: 15, weight: .bold))
-            }
-            .widgetAccentable()
+            // The list's name only: the count is left off to give the tasks the room.
+            Text(items.isEmpty ? "\(entry.config.list.name) · all done" : entry.config.list.name).font(.system(size: 15, weight: .bold))
+                .widgetAccentable()
             ForEach(items.prefix(2)) { t in
                 HStack(spacing: 5) {
                     Button(intent: ToggleTaskIntent(id: t.id)) { Image(systemName: "circle").font(.system(size: 15)) }
