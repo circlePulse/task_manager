@@ -22,7 +22,7 @@ const short = (d: string) => fmtLongDate(d).replace(/^(\w{3})\w*/, '$1'); // "Fr
 
 /** The row's one-line summary: "Fri, Dec 4 – Tue, Dec 8 · day 1 of 5 · 2 blocks · 2h". */
 export function scheduleSummary(t: Task, blocks: TimeBlock[], today: string, parent?: Task): string {
-  const est = t.estimate ? fmtMinutes(t.estimate) : '';
+  const est = ''; // How long has its own row now
   if (parent && isPart(t)) {
     const own = t.partWeekdays?.length ? `${t.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ')} only` : t.partDay !== undefined && parent.doDate ? short(addDays(parent.doDate, t.partDay)) : `Same as ${parent.title}`;
     const n = blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : '';
@@ -83,13 +83,13 @@ function MonthGrid({ month, setMonth, today, weekStart, mark, onPick }: {
 
 const LENGTHS = [30, 60, 90, 120, 180];
 
-function HowLong({ task, defaultLen }: { task: Task; defaultLen: number }) {
+/** How long a task takes (its estimate): its own row on the task page. `fromParts` is a parent's auto length. */
+export function HowLong({ task, defaultLen, fromParts }: { task: Task; defaultLen: number; fromParts?: number }) {
   const [custom, setCustom] = useState(false);
   const [mins, setMins] = useState(task.estimate ? String(task.estimate) : '');
   const set = (n?: number) => updateTask(task.id, { estimate: n });
   return (
     <div className="sch-group">
-      <div className="small-h">How long</div>
       <div className="row">
         {LENGTHS.map((n) => <button key={n} type="button" className="chip" aria-pressed={task.estimate === n} onClick={() => set(task.estimate === n ? undefined : n)}>{fmtMinutes(n)}</button>)}
         {task.estimate && !LENGTHS.includes(task.estimate) && <button type="button" className="chip" aria-pressed onClick={() => set(undefined)}>{fmtMinutes(task.estimate)}</button>}
@@ -101,7 +101,7 @@ function HowLong({ task, defaultLen }: { task: Task; defaultLen: number }) {
           <span className="muted">minutes</span><button className="btn small">Set</button>
         </form>
       )}
-      <p className="hint">{task.estimate ? 'New blocks start this long.' : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
+      <p className="hint">{task.estimate ? 'New blocks start this long.' : fromParts !== undefined ? `Not set: its parts still to place today add up to ${fmtMinutes(fromParts)}.` : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
     </div>
   );
 }
@@ -307,7 +307,6 @@ function PartSchedule({ task, parent, today }: { task: Task; parent: Task; today
           <p className="hint">Day {(task.partDay ?? 0) + 1} of {parent.title}'s {span.length}: moving {parent.title} takes it along.</p>
         </>}
       </div>
-      <div className="sch-card"><HowLong task={task} defaultLen={settings.defaultBlockMinutes} /></div>
       <Blocks task={task} today={today} blocks={blocks} len={task.estimate ?? settings.defaultBlockMinutes} onDays={onDays.length ? onDays : [today]} />
     </div>
   );
@@ -421,12 +420,11 @@ function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
             </>}
             {mode === 'repeat' ? <>
               <RepeatRules task={task} today={today} />
-              <div className="sch-card"><HowLong task={task} defaultLen={settings.defaultBlockMinutes} /></div>
-            </> : <HowLong task={task} defaultLen={settings.defaultBlockMinutes} />}
+            </> : null}
           </div>
         </div>
       )}
-      {mode !== 'none' || blocks.length ? <Blocks task={task} today={today} blocks={blocks} len={len} /> : <HowLong task={task} defaultLen={settings.defaultBlockMinutes} />}
+      {(mode !== 'none' || blocks.length > 0) && <Blocks task={task} today={today} blocks={blocks} len={len} />}
     </div>
   );
 }

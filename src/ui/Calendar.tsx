@@ -338,6 +338,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const dim = filter && t.spaceId !== filter;
         const live = timer.mode !== 'idle' && timer.taskId === t.id && date === todayStr;
         const time = fmtRange(fromMinutes(s), fromMinutes(e));
+        const parentTitle = t.parentId && isPart(t) ? store.get('tasks', t.parentId)?.title : undefined;
+        const roomy = ((e - s) / 60) * frame.hourH >= 58;
         return (
           <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
             data-block-id={b.id}
@@ -356,8 +358,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             }}
             onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
-            {t.parentId && isPart(t) && !compact && <span className="bparent" dir="auto">{store.get('tasks', t.parentId)?.title} ›</span>}
-            <b dir="auto">{b.doneAt ? <Check {...ic} size={11} className="bdone-ck" /> : <i className="dot" style={sc(space?.color)} />}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+            {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
+            {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
+            <b dir="auto">{b.doneAt ? <Check {...ic} size={11} className="bdone-ck" /> : <i className="dot" style={sc(space?.color)} />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
             {!coarse && (['start', 'end'] as const).map((edge) => (

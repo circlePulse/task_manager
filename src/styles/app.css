@@ -1338,3 +1338,5 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .card.part-card { box-shadow: inset 3px 0 0 var(--sc); }
 .part-of { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--sc); margin-bottom: 1px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .item.block .bparent { display: block; font-size: 10.5px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.2; }
+.item.block .bparent-in { color: var(--muted); font-weight: 400; white-space: nowrap; }
+.item.block b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

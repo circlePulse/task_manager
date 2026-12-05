@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
+import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, fmtMinutes, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
 import { Check, isTopDialog, sc } from './common';
@@ -12,7 +12,7 @@ import { ArrowUpRight, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, Tim
 import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { isPart } from '../lib/group';
-import { ScheduleEditor, scheduleSummary } from './Schedule';
+import { HowLong, ScheduleEditor, scheduleSummary } from './Schedule';
 import { timerDisplay } from './Timer';
 import { ParseChips, useParse } from './QuickAdd';
 import { DateField, TimeField } from './Pickers';
@@ -138,7 +138,7 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
   );
 }
 
-type PropKey = 'space' | 'class' | 'schedule' | 'due';
+type PropKey = 'space' | 'class' | 'schedule' | 'length' | 'due';
 
 function Prop({ k, label, open, setOpen, value, empty, children }: { k: PropKey; label: string; open: PropKey | null; setOpen: (k: PropKey | null) => void; value: ReactNode; empty?: boolean; children: ReactNode }) {
   const isOpen = open === k;
@@ -237,6 +237,8 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const spaces = useSpaces();
   const courses = useCourses();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === id).sort((a, b) => a.start.localeCompare(b.start));
+  // A parent with no length of its own: its parts still to place today (undefined if it has no parts).
+  const fromParts = useStore((s) => { const t = s.get('tasks', id); return t && !t.estimate ? lengthToPlace(t, ymd(now()), s) : undefined; });
   const entries = useStore((s) => s.all('entries'));
   const timer = useTimer();
   const { fullPage } = useUI();
@@ -334,8 +336,13 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
           </Prop>
         )}
 
-        <Prop k="schedule" label="Schedule" open={open} setOpen={setOpen} empty={!task.doDate && !blocks.length && !task.estimate} value={scheduleSummary(task, blocks, today, task.parentId ? store.get('tasks', task.parentId) : undefined)}>
+        <Prop k="schedule" label="Schedule" open={open} setOpen={setOpen} empty={!task.doDate && !blocks.length} value={scheduleSummary(task, blocks, today, task.parentId ? store.get('tasks', task.parentId) : undefined)}>
           <ScheduleEditor task={task} today={today} />
+        </Prop>
+
+        <Prop k="length" label="How long" open={open} setOpen={setOpen} empty={!task.estimate && fromParts === undefined}
+          value={task.estimate ? fmtMinutes(task.estimate) : fromParts !== undefined ? `Auto · ${fromParts ? fmtMinutes(fromParts) : 'parts placed'} from its parts` : `Not set · blocks are ${fmtMinutes(getSettings().defaultBlockMinutes)}`}>
+          <HowLong task={task} defaultLen={getSettings().defaultBlockMinutes} fromParts={fromParts} />
         </Prop>
 
         <Prop k="due" label="Due" open={open} setOpen={setOpen} empty={!task.dueAt}
