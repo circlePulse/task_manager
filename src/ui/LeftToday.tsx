@@ -20,7 +20,8 @@ export function LeftPill() {
   return (
     <span className="left-pill" title={`${left} left today, ${done} done`} aria-label={left ? `${left} left today` : 'All done today'}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r={r} fill="none" stroke="var(--line-strong)" strokeWidth="2.5" />
+        {/* The track: faint green, so an empty ring still reads as part of the pill. */}
+        <circle cx="8" cy="8" r={r} fill="none" stroke="var(--accent)" strokeOpacity="0.3" strokeWidth="2.5" />
         <circle cx="8" cy="8" r={r} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round"
           strokeDasharray={`${(done / total) * c} ${c}`} transform="rotate(-90 8 8)" />
       </svg>

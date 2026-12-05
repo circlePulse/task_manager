@@ -155,7 +155,8 @@ struct LeftPill: View {
         if c.left + c.done > 0 {
             HStack(spacing: 6) {
                 ZStack {
-                    Circle().stroke(Theme.line, lineWidth: 2.5)
+                    // The track: faint green, so an empty ring still reads as part of the pill.
+                    Circle().stroke(Theme.accent.opacity(0.3), lineWidth: 2.5)
                     Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(c.left + c.done))
                         .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
                 }
@@ -222,7 +223,8 @@ struct TaskLists: View {
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
-            section("Today", "\(g.today.filter { !$0.doneOn(Date()) }.count) left", g.today)
+            // No count here: the ring above (LeftPill) counts what is left today.
+            section("Today", "", g.today)
             section("Scheduled", "by time", g.scheduled)
             if showAll {
                 section("Needs a day", "due soonest", g.needsDay)

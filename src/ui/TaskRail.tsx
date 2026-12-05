@@ -91,7 +91,8 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
 
   return (
     <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
-      <div className="group-h"><h2>Today</h2><small>{open.length} left</small></div>
+      {/* No count here: the ring beside the Tasks title counts what is left today. */}
+      <div className="group-h"><h2>Today</h2></div>
       {stale > 0 && (
         <button className="stale-note" onClick={() => setUI({ review: true })}>
           {stale} task{stale > 1 ? 's have' : ' has'} rolled over for days. Review
