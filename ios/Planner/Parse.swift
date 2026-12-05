@@ -52,47 +52,69 @@ private func readLength(_ s: String?) -> Int? {
 }
 
 func parseQuickAdd(_ input: String, store: Store, today: Date = startOfDay(Date())) -> Parsed {
+    parseWithMarks(input, store: store, today: today).parsed
+}
+
+/// What a stretch of the typed text was read as, for colouring it as the laptop does.
+enum MarkKind: Hashable { case key, when, due, repeats, length, cls, space, quote }
+struct QAMark { var range: Range<String.Index>; var kind: MarkKind }
+
+/// Words that only steer the reading ("do", "due", "every"…); they're coloured as keywords.
+private let keywords: Set<String> = ["due", "by", "do", "for", "every", "and", "&", "to", "through", "until", "-", "–"]
+
+func parseWithMarks(_ input: String, store: Store, today: Date = startOfDay(Date())) -> (parsed: Parsed, marks: [QAMark]) {
     var p = Parsed()
     var title: [String] = []
+    var marks: [QAMark] = []
     // Quoted words stay as the title.
     var words: [String] = []
     var raw: [String] = []
+    var ranges: [Range<String.Index>] = []
     for m in input.matches(of: /"([^"]*)"|\S+/) {
+        ranges.append(m.range)
         if let q = m.1 { raw.append("\u{1}" + String(q)); words.append("\u{1}") } else { raw.append(String(m.0)); words.append(String(m.0).lowercased()) }
+    }
+    func mark(_ from: Int, _ n: Int, _ kind: MarkKind) {
+        for k in from..<min(from + n, words.count) { marks.append(QAMark(range: ranges[k], kind: keywords.contains(words[k]) ? .key : kind)) }
     }
     var i = 0
     while i < words.count {
         let w = words[i]
+        let start = i
         if (w == "due" || w == "by"), let (d, used) = readDay(words, i + 1, today) {
             let t = readTime(words, i + 1 + used)
-            p.due = at(d, t ?? 1439); i += 1 + used + (t == nil ? 0 : 1); continue
+            p.due = at(d, t ?? 1439); i += 1 + used + (t == nil ? 0 : 1); mark(start, i - start, .due); continue
         }
         if w == "do", let (d, used) = readDay(words, i + 1, today) {
             p.doDate = d; i += 1 + used
             if i < words.count, ["to", "through", "-"].contains(words[i]), let (e, u2) = readDay(words, i + 1, today) { p.doEnd = e; i += 1 + u2 }
             if let t = readTime(words, i) { p.blockStart = at(d, t); i += 1 }
-            continue
+            mark(start, i - start, .when); continue
         }
         if w == "every", i + 1 < words.count {
             let n = words[i + 1]
-            if n == "day" { p.repeats = "Every day"; i += 2; continue }
-            if let k = Int(n), i + 2 < words.count, words[i + 2].hasPrefix("day") { p.repeats = "Every \(k) days"; i += 3; continue }
-            if weekdays[n] != nil { var j = i + 1; var names: [String] = []; while j < words.count, weekdays[words[j]] != nil { names.append(raw[j].capitalized); j += 1 }; p.repeats = "Every " + names.joined(separator: ", "); i = j; continue }
+            if n == "day" { p.repeats = "Every day"; i += 2; mark(start, 2, .repeats); continue }
+            if let k = Int(n), i + 2 < words.count, words[i + 2].hasPrefix("day") { p.repeats = "Every \(k) days"; i += 3; mark(start, 3, .repeats); continue }
+            if weekdays[n] != nil { var j = i + 1; var names: [String] = []; while j < words.count, weekdays[words[j]] != nil { names.append(raw[j].capitalized); j += 1 }; p.repeats = "Every " + names.joined(separator: ", "); i = j; mark(start, i - start, .repeats); continue }
         }
-        if w == "for", let len = readLength(i + 1 < words.count ? words[i + 1] : nil) { p.estimate = len; i += 2; continue }
-        if let (d, used) = readDay(words, i, today), let t = readTime(words, i + used) { p.doDate = d; p.blockStart = at(d, t); i += used + 1; continue }
-        if w.hasPrefix("#"), let s = store.spaces.first(where: { $0.tag.hasPrefix(String(w.dropFirst())) && w.count > 1 }) { p.spaceId = s.id; i += 1; continue }
-        if p.courseId == nil, let c = store.courses.first(where: { $0.alias == w }) { p.courseId = c.id; p.spaceId = c.spaceId; i += 1; continue }
-        title.append(raw[i].hasPrefix("\u{1}") ? String(raw[i].dropFirst()) : raw[i]); i += 1
+        if w == "for", let len = readLength(i + 1 < words.count ? words[i + 1] : nil) { p.estimate = len; i += 2; mark(start, 2, .length); continue }
+        if let (d, used) = readDay(words, i, today), let t = readTime(words, i + used) { p.doDate = d; p.blockStart = at(d, t); i += used + 1; mark(start, i - start, .when); continue }
+        if w.hasPrefix("#"), let s = store.spaces.first(where: { $0.tag.hasPrefix(String(w.dropFirst())) && w.count > 1 }) { p.spaceId = s.id; i += 1; mark(start, 1, .space); continue }
+        if p.courseId == nil, let c = store.courses.first(where: { $0.alias == w }) { p.courseId = c.id; p.spaceId = c.spaceId; i += 1; mark(start, 1, .cls); continue }
+        // A keyword still being typed ("do", "due" at the end) waits for what comes next instead
+        // of becoming the title.
+        if i == words.count - 1, ["do", "due", "by", "for", "every"].contains(w) { mark(start, 1, .key); i += 1; continue }
+        if raw[i].hasPrefix("\u{1}") { title.append(String(raw[i].dropFirst())); mark(start, 1, .quote) } else { title.append(raw[i]) }
+        i += 1
     }
     if p.repeats != nil && p.doDate == nil { p.doDate = today }
     let t = title.joined(separator: " ")
     p.title = t.prefix(1).uppercased() + t.dropFirst()
-    return p
+    return (p, marks)
 }
 
 /// What the word being typed could become: class aliases, #spaces, days after do/due, schedules after every, lengths after for.
-struct Suggestion: Hashable { var insert: String; var detail: String }
+struct Suggestion: Hashable { var insert: String; var detail: String; var kind: MarkKind = .cls }
 
 func suggest(_ text: String, store: Store, today: Date = startOfDay(Date())) -> [Suggestion] {
     if text.filter({ $0 == "\"" }).count % 2 == 1 { return [] }
@@ -101,19 +123,21 @@ func suggest(_ text: String, store: Store, today: Date = startOfDay(Date())) -> 
     let prev = parts.count > 1 ? parts[parts.count - 2].lowercased() : ""
     if word.hasPrefix("#") {
         let q = word.dropFirst()
-        return store.spaces.filter { q.isEmpty || $0.tag.hasPrefix(q) }.map { Suggestion(insert: "#" + $0.tag, detail: $0.name) }
+        return store.spaces.filter { q.isEmpty || $0.tag.hasPrefix(q) }.map { Suggestion(insert: "#" + $0.tag, detail: $0.name, kind: .space) }
     }
     if ["do", "due", "by"].contains(prev) {
-        var out = [Suggestion(insert: "today", detail: fmtDay(today)), Suggestion(insert: "tomorrow", detail: fmtDay(addDays(today, 1)))]
-        for k in 2...6 { let d = addDays(today, k); out.append(Suggestion(insert: fmtWeekday(d).lowercased(), detail: fmtDay(d))) }
+        let kind: MarkKind = prev == "do" ? .when : .due
+        func short(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).day()) }
+        var out = [Suggestion(insert: "today", detail: short(today), kind: kind), Suggestion(insert: "tomorrow", detail: short(addDays(today, 1)), kind: kind)]
+        for k in 2...6 { let d = addDays(today, k); out.append(Suggestion(insert: fmtWeekday(d).lowercased(), detail: short(d), kind: kind)) }
         return out.filter { $0.insert.hasPrefix(word) && $0.insert != word }
     }
-    if prev == "every" { return ["day", "3 days", "mon wed fri", "tue thu"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "repeats") } }
-    if prev == "for" { return ["30m", "1h", "1.5h", "2h"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "how long") } }
+    if prev == "every" { return ["day", "3 days", "mon wed fri", "tue thu"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "repeats", kind: .repeats) } }
+    if prev == "for" { return ["30m", "1h", "1.5h", "2h"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "how long", kind: .length) } }
     guard !word.isEmpty, !word.first!.isNumber else { return [] }
     let hits = store.courses.filter { $0.alias.hasPrefix(word) || $0.name.lowercased().split(separator: " ").contains { $0.hasPrefix(word) } }
     if hits.count == 1 && hits[0].alias == word { return [] }
-    return hits.map { Suggestion(insert: $0.alias, detail: "\($0.name) · \(store.space($0.spaceId)?.name ?? "")") }
+    return hits.map { Suggestion(insert: $0.alias, detail: $0.name, kind: .cls) }
 }
 
 /// Put a suggestion in place of the last word.

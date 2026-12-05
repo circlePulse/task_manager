@@ -123,6 +123,7 @@ struct RoutineView: View {
             Section { NavigationLink("Your week") { WeekList() } } footer: { Text("Classes and terms are edited on the laptop.") }
         }
         .navigationTitle("Routine")
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); HideKeyboardButton() } }
         .sheet(item: Binding(get: { editingDay.map { DayRef(id: "\($0)") } }, set: { editingDay = $0.flatMap { Int($0.id) } })) { ref in
             let wd = Int(ref.id)!
             DayEditor(title: ["", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wd],

@@ -39,6 +39,21 @@ enum Theme {
     /// sheet is all the way up). Light mode keeps the glass as it is.
     static let sheetShade = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.4) : .clear })
 
+    /// Quick add's colours for what it understood (tokens.css --mk-key, --mk-class, --due-ink).
+    static let mkKey = Color(light: 0x7C3AED, dark: 0xC792EA)
+    static let mkClass = Color(light: 0x1D5FD1, dark: 0x7AAEFC)
+    static let dueInk = Color(light: 0xB02840, dark: 0xF87171)
+
+    static func color(_ k: MarkKind) -> Color {
+        switch k {
+        case .key: mkKey
+        case .when, .repeats, .length: accentInk
+        case .due: dueInk
+        case .cls, .space: mkClass
+        case .quote: ink
+        }
+    }
+
     /// Space colours, from the web's palette (light, dark).
     static let blue = Color(light: 0x2F6FD6, dark: 0x7FB0FF)
     static let gold = Color(light: 0x9A6C00, dark: 0xE6BF5C)
@@ -90,6 +105,64 @@ extension View {
     /// A round button beside the search field in the sheet, the same height and fill as the field.
     /// (The sheet is already glass, so these are plain, not glass on glass.)
     func sheetCircle() -> some View { frame(width: 42, height: 42).background(Theme.field, in: Circle()).contentShape(Circle()) }
+}
+
+/// Put the keyboard away, whichever field has it.
+@MainActor func hideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+
+/// The keyboard-down button every keyboard gets, so there's always a way to close it.
+struct HideKeyboardButton: View {
+    var body: some View {
+        Button { hideKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down") }.accessibilityLabel("Hide keyboard")
+    }
+}
+
+/// Lays chips out in rows, wrapping to the next row when one is full.
+struct Flow: Layout {
+    var spacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > 0 && x + z.width > width { x = 0; y += row + spacing; row = 0 }
+            x += z.width + spacing; row = max(row, z.height); widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + row)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = b.minX, y = b.minY, row: CGFloat = 0
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > b.minX && x + z.width > b.maxX { x = b.minX; y += row + spacing; row = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
+            x += z.width + spacing; row = max(row, z.height)
+        }
+    }
+}
+
+/// The laptop's quick-add chips: "Title needed" dashed and italic, a class filled in its colour,
+/// days and lengths outlined in green mono, a due date outlined in red.
+struct QAChip: View {
+    enum Style { case needed, filled(Color), outline(Color) }
+    let text: String
+    let style: Style
+    var body: some View {
+        switch style {
+        case .needed:
+            Text(text).italic().font(.system(size: 14)).foregroundStyle(Theme.faint)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+        case .filled(let c):
+            Text(text).font(.system(size: 14, weight: .medium)).foregroundStyle(c)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+        case .outline(let c):
+            Text(text).font(.mono(13, .medium)).foregroundStyle(c)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(c.opacity(0.5)))
+        }
+    }
 }
 
 /// The ✕ that closes the Timer and More back to Today: dark, not green, as the laptop's icons are.

@@ -41,6 +41,13 @@ struct TaskPage: View {
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { topBar(t) }
+                // The title and subtask fields get a keyboard-down button too (the notes have their
+                // own bar with one).
+                .toolbar {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        if !notesFocused { Spacer(); HideKeyboardButton() }
+                    }
+                }
             }
         } else {
             Text("This task was deleted.").foregroundStyle(.secondary).padding()
@@ -86,6 +93,8 @@ struct TaskPage: View {
                 Button { store.openTask = p.id } label: { Label("Subtask of \(p.title)", systemImage: "arrow.turn.down.right") }.font(.footnote)
             }
             TextField("Title", text: bind(\.title), axis: .vertical).font(.system(size: 28, weight: .bold)).foregroundStyle(Theme.ink)
+                // Written words, so spelling help is on (unlike the quick-add bar).
+                .autocorrectionDisabled(false).textInputAutocapitalization(.sentences)
         }
     }
 
@@ -177,7 +186,7 @@ struct TaskPage: View {
             HStack {
                 Image(systemName: "plus").foregroundStyle(.secondary)
                 TextField("Add a subtask…", text: $newSub)
-                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(false).textInputAutocapitalization(.sentences)
                     .onSubmit { let p = parseQuickAdd(newSub, store: store); if !p.title.isEmpty { store.add(p, parent: id) }; newSub = "" }
             }
         }
@@ -358,6 +367,7 @@ struct NotesField: View {
     var body: some View {
         TextEditor(text: $text, selection: $selection)
             .focused(focused)
+            .autocorrectionDisabled(false).textInputAutocapitalization(.sentences)
             .scrollDisabled(true)
             // Written on the page itself, as on the laptop, not in a box.
             .scrollContentBackground(.hidden)
@@ -380,6 +390,7 @@ struct NotesField: View {
                                     slash("Link a task") { linking = true }
                                 }
                             }
+                            HideKeyboardButton()
                         } else {
                             Menu {
                                 Button("Title") { prefixLine("# ") }

@@ -1,11 +1,14 @@
 // The bar at the bottom adds by default: what you type becomes a task when you press Return
-// (suggestions above the keyboard), and things that match it are listed under it, so the same bar
+// (suggestions above the keyboard, coloured as on the laptop), and things that match it are listed under it, so the same bar
 // finds things too. The other mode runs a command (tap it, or type > first).
 import SwiftUI
 
 enum SearchMode: String, CaseIterable { case add = "Add or find", command = "Command" }
 
-/// The bar. No autocorrect, spellcheck or capitals; the mode switch shows while it's in use.
+/// The bar. No autocorrect, spellcheck or capitals. What you type is coloured as the laptop colours
+/// it (keywords purple, days green, a class blue and dotted, a due date red): a coloured copy sits
+/// under a see-through box, which wraps onto more lines instead of scrolling so the two stay lined
+/// up. The mode tabs show under it while it's in use.
 struct SearchField: View {
     @Environment(Store.self) private var store
     @Binding var query: String
@@ -13,54 +16,77 @@ struct SearchField: View {
     var focused: FocusState<Bool>.Binding
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                HStack {
-                    Image(systemName: mode == .add ? "plus" : "chevron.right").foregroundStyle(.secondary)
-                    TextField(mode == .add ? "Add a task, or find one" : "Type a command", text: $query)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: mode == .add ? "plus" : "chevron.right").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.muted)
+                ZStack(alignment: .topLeading) {
+                    colored.font(.system(size: 16)).lineLimit(1...4).allowsHitTesting(false)
+                    TextField("", text: $query, axis: .vertical)
+                        .font(.system(size: 16))
+                        .lineLimit(1...4)
+                        .foregroundStyle(.clear)
+                        .tint(Theme.accent)
                         .focused(focused)
                         .autocorrectionDisabled(true)
                         .textInputAutocapitalization(.never)
+                        .keyboardType(.asciiCapable)
                         .submitLabel(mode == .add ? .done : .go)
                         .onChange(of: query) { _, q in
-                            if mode == .add && q == ">" { mode = .command; query = "" }
+                            if mode == .add && q == ">" { mode = .command; query = ""; return }
+                            // The box wraps, so Return arrives as a new line: take it as Return.
+                            if q.contains("\n") { query = q.replacingOccurrences(of: "\n", with: ""); if mode == .add { addNow() } }
                         }
                         .onSubmit { if mode == .add { addNow() } }
-                    if !query.isEmpty || focused.wrappedValue {
-                        Button { query = ""; mode = .add; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                            .accessibilityLabel("Close")
-                    }
                 }
-                .font(.system(size: 17))
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Theme.field, in: Capsule())
+                if !query.isEmpty || focused.wrappedValue {
+                    Button { query = ""; mode = .add; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.faint) }
+                        .accessibilityLabel("Clear and close")
+                }
             }
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .background(Theme.field, in: RoundedRectangle(cornerRadius: 20))
             if focused.wrappedValue || !query.isEmpty || mode != .add {
-                Picker("Mode", selection: $mode) {
-                    Label("Add or find", systemImage: "plus").tag(SearchMode.add)
-                    Label("Command", systemImage: "chevron.right").tag(SearchMode.command)
+                // The laptop's mode tabs, small, instead of a big segmented control. Swipe to switch too.
+                HStack(spacing: 4) {
+                    tab(.add, "plus", "Add or find")
+                    tab(.command, "chevron.right", "Command")
+                    Spacer()
                 }
-                .pickerStyle(.segmented)
-                // Swipe the box sideways to change mode.
                 .gesture(DragGesture(minimumDistance: 30).onEnded { _ in mode = mode == .add ? .command : .add })
             }
         }
-        .toolbar {
-            if focused.wrappedValue && mode == .add {
-                ToolbarItemGroup(placement: .keyboard) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(suggest(query, store: store), id: \.self) { s in
-                                Button { query = applySuggestion(query, s) } label: {
-                                    VStack(alignment: .leading, spacing: 0) { Text(s.insert).font(.mono(14, .medium)); Text(s.detail).font(.caption2).foregroundStyle(Theme.muted) }
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                    }
-                }
-            }
+    }
+
+    private func tab(_ m: SearchMode, _ icon: String, _ name: String) -> some View {
+        Button { withAnimation(.snappy) { mode = m } } label: {
+            Label(name, systemImage: icon).font(.system(size: 13, weight: .medium))
+                .foregroundStyle(mode == m ? Theme.ink : Theme.muted)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(mode == m ? Theme.field : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(mode == m ? .isSelected : [])
+    }
+
+    /// The typed text in colour, or the placeholder.
+    private var colored: Text {
+        if query.isEmpty { return Text(mode == .add ? "Add a task, or find one" : "Type a command").foregroundStyle(Theme.faint) }
+        guard mode == .add else { return Text(query).foregroundStyle(Theme.ink) }
+        let marks = parseWithMarks(query, store: store).marks.sorted { $0.range.lowerBound < $1.range.lowerBound }
+        var out = AttributedString()
+        var at = query.startIndex
+        func plain(_ r: Range<String.Index>) { var a = AttributedString(String(query[r])); a.foregroundColor = Theme.ink; out += a }
+        for m in marks where m.range.lowerBound >= at {
+            plain(at..<m.range.lowerBound)
+            var a = AttributedString(String(query[m.range]))
+            a.foregroundColor = Theme.color(m.kind)
+            if m.kind == .cls { a.underlineStyle = Text.LineStyle(pattern: .dot, color: Theme.mkClass) }
+            out += a
+            at = m.range.upperBound
+        }
+        plain(at..<query.endIndex)
+        return Text(out)
     }
 
     /// Add what's typed, and stay in the box for the next one.
@@ -81,6 +107,8 @@ struct SearchResults: View {
     @Binding var mode: SearchMode
     var focused: FocusState<Bool>.Binding
     @State private var pickTask = false
+    /// The full list of what you can type, opened from "All options" (the laptop's ⌘/).
+    @State private var showAll = false
 
     var body: some View {
         List {
@@ -96,46 +124,112 @@ struct SearchResults: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, 4, for: .scrollContent)
         .scrollDismissesKeyboard(.interactively)
+        // Above the keyboard: what the word being typed could become, coloured by kind, and the
+        // keyboard-down button (there's always a way to put it away).
+        .safeAreaInset(edge: .bottom, spacing: 0) { if focused.wrappedValue { suggestionBar } }
         .sheet(isPresented: $pickTask) { PomodoroPicker().environment(store).presentationDetents([.medium]) }
     }
 
-    /// Empty: what you can type. Typing: the task Return will add, then what already matches it
-    /// (tap one to open it), so finding something is the same box.
-    @ViewBuilder private var addRows: some View {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        if q.isEmpty {
-            Section(header: SmallLabel("Type a task, then Return")) {
-                cheat("Class", store.courses.map(\.alias))
-                cheat("Space", store.spaces.map { "#" + $0.tag })
-                cheat("Do", ["do fri", "do mon to wed", "fri 7pm"])
-                cheat("Due", ["due tue", "due fri 5pm"])
-                cheat("How long", ["for 30m", "for 2h"])
-                cheat("Repeats", ["every day", "every 3 days"])
-                cheat("Title as typed", ["\"Weekly review\""])
-            }
-            Section {
-                Button { mode = .command } label: { Label("Run a command (or type > first)", systemImage: "chevron.right") }
-            }
-        } else {
-            let p = parseQuickAdd(query, store: store)
-            Section(header: SmallLabel("Return adds")) {
-                Button {
-                    guard !p.title.isEmpty else { return }
-                    store.add(p); store.say("Added \(p.title)"); query = ""; focused.wrappedValue = true
-                } label: {
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent)
-                            .frame(width: 22, height: 22).background(p.title.isEmpty ? Theme.faint : Theme.accent, in: RoundedRectangle(cornerRadius: 6))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(p.title.isEmpty ? "Type a title" : p.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.title.isEmpty ? Theme.faint : Theme.ink)
-                            let chips = [store.course(p.courseId)?.name ?? store.space(p.spaceId)?.name, p.doDate.map { "Do \(doLabel($0))" + (p.doEnd.map { " – \(fmtDay($0))" } ?? "") },
-                                         p.blockStart.map { "at \(fmtTime($0))" }, p.due.map { "Due \(fmtDay($0))" }, p.estimate.map { "~\(fmtMinutes($0))" }, p.repeats].compactMap { $0 }
-                            if !chips.isEmpty { Text(chips.joined(separator: " · ")).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+    private var suggestionBar: some View {
+        HStack(spacing: 8) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    if mode == .add {
+                        ForEach(suggest(query, store: store), id: \.self) { s in
+                            Button { query = applySuggestion(query, s) } label: {
+                                HStack(spacing: 5) {
+                                    Text(s.insert).font(.mono(13, .medium)).foregroundStyle(Theme.color(s.kind))
+                                    Text(s.detail).font(.system(size: 12)).foregroundStyle(Theme.muted)
+                                }
+                                .lineLimit(1)
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(Theme.field, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                 }
-                .disabled(p.title.isEmpty)
+                .padding(.leading, 16)
+            }
+            HideKeyboardButton().font(.system(size: 16)).foregroundStyle(Theme.muted).padding(.trailing, 16)
+        }
+        .frame(height: 44)
+        .background(.bar)
+    }
+
+    /// Empty: what you can type. Typing: the task Return will add as the laptop's chips, a few more
+    /// things to try, then what already matches it (tap one to open it).
+    @ViewBuilder private var addRows: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty || showAll {
+            Section {
+                cheat("Class", store.courses.map(\.alias), .cls)
+                cheat("Space", store.spaces.map { "#" + $0.tag }, .space)
+                cheat("Do", ["do fri", "do mon to wed", "fri 7pm"], .when)
+                cheat("Due", ["due tue", "due fri 5pm"], .due)
+                cheat("How long", ["for 30m", "for 2h"], .length)
+                cheat("Repeats", ["every day", "every 3 days"], .repeats)
+                cheat("Title as typed", ["\"Weekly review\""], .quote)
+            } header: {
+                HStack {
+                    SmallLabel("You can type")
+                    Spacer()
+                    if !q.isEmpty { Button("Hide") { showAll = false }.font(.system(size: 13)).foregroundStyle(Theme.accentInk) }
+                }
+            }
+            if q.isEmpty {
+                Section { Button { mode = .command } label: { Label("Run a command (or type > first)", systemImage: "chevron.right").font(.system(size: 15)).foregroundStyle(Theme.ink) } }
+            }
+        }
+        if !q.isEmpty {
+            let p = parseQuickAdd(query, store: store)
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        SmallLabel("Will add")
+                        Spacer()
+                        Button { addNow(p) } label: { Text("Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 4) }
+                            .buttonStyle(.borderedProminent).tint(Theme.btn).disabled(p.title.isEmpty)
+                    }
+                    Flow(spacing: 6) {
+                        if p.title.isEmpty { QAChip(text: "Title needed", style: .needed) }
+                        else { Text(p.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).padding(.vertical, 4).padding(.trailing, 4) }
+                        if let c = store.course(p.courseId) { QAChip(text: c.name, style: .filled(Theme.mkClass)) }
+                        else if let sp = store.space(p.spaceId) { QAChip(text: sp.name, style: .filled(Theme.mkClass)) }
+                        if let d = p.doDate { QAChip(text: "Do \(doLabel(d).lowercased())" + (p.doEnd.map { " – \(fmtDay($0))" } ?? ""), style: .outline(Theme.accentInk)) }
+                        if let t = p.blockStart { QAChip(text: "at \(fmtTime(t))", style: .outline(Theme.accentInk)) }
+                        if let d = p.due { QAChip(text: "Due \(fmtDay(d))", style: .outline(Theme.dueInk)) }
+                        if let e = p.estimate { QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk)) }
+                        if let r = p.repeats { QAChip(text: r, style: .outline(Theme.accentInk)) }
+                    }
+                }
+                .padding(14)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
+                .contentShape(Rectangle())
+                .onTapGesture { addNow(p) }
+                .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                .listRowSeparator(.hidden)
+                // The laptop's "Also:" line: a few things not used yet, then every option.
+                if !showAll {
+                    let also: [(String, MarkKind, Bool)] = [("due tue 5pm", .due, p.due == nil), ("every mon wed", .repeats, p.repeats == nil), ("for 1h", .length, p.estimate == nil),
+                                ("#" + (store.spaces.first?.tag ?? "space"), .space, p.spaceId == nil), ("\"quoted title\"", .quote, true)].filter { $0.2 }
+                    Flow(spacing: 6) {
+                        Text("Also:").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.vertical, 5)
+                        ForEach(also, id: \.0) { a in
+                            Button { insert(a.0) } label: {
+                                Text(a.0).font(.mono(12.5)).foregroundStyle(Theme.color(a.1))
+                                    .padding(.horizontal, 8).padding(.vertical, 4)
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        Button("All options") { showAll = true }.font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accentInk).padding(.vertical, 5)
+                    }
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 8, trailing: 16))
+                    .listRowSeparator(.hidden)
+                }
             }
             // Match on the title part, so "read ch 3 do fri wr39" still finds "Read ch. 3"; with no
             // title left (just "wr39"), match what was typed.
@@ -148,6 +242,13 @@ struct SearchResults: View {
             if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
         }
     }
+
+    private func addNow(_ p: Parsed) {
+        guard !p.title.isEmpty else { return }
+        store.add(p); store.say("Added \(p.title)"); query = ""; showAll = false; focused.wrappedValue = true
+    }
+
+    private func insert(_ s: String) { query += (query.isEmpty || query.hasSuffix(" ") ? "" : " ") + s + " "; focused.wrappedValue = true }
 
     @ViewBuilder private var commandRows: some View {
         let all: [(String, String, () -> Void)] = [
@@ -182,13 +283,21 @@ struct SearchResults: View {
         VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Theme.ink); Text(sub).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
     }
 
-    private func cheat(_ label: String, _ items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func cheat(_ label: String, _ items: [String], _ kind: MarkKind) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack { ForEach(items, id: \.self) { s in Button(s) { query += (query.isEmpty || query.hasSuffix(" ") ? "" : " ") + s + " "; focused.wrappedValue = true }.buttonStyle(.bordered).font(.mono(12)) } }
+            Flow(spacing: 6) {
+                ForEach(items, id: \.self) { s in
+                    Button { insert(s) } label: {
+                        Text(s).font(.mono(12.5)).foregroundStyle(Theme.color(kind))
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
+        .padding(.vertical, 2)
     }
 
     private func done() { query = ""; mode = .add; focused.wrappedValue = false }
