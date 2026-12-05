@@ -10,9 +10,11 @@ import { noteDismiss } from './state';
 /** Open state for a popover under `anchor`, placed with fixed positioning so scrolling boxes don't clip it. */
 function usePopover(wrap: React.RefObject<HTMLElement | null>, anchor: React.RefObject<HTMLElement | null>, height: number) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<CSSProperties>({});
+  // Hidden until placed: in the flow it would push its own anchor around before being measured.
+  const hidden: CSSProperties = { position: 'fixed', top: 0, left: 0, visibility: 'hidden', zIndex: 120 };
+  const [pos, setPos] = useState<CSSProperties>(hidden);
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open) { setPos(hidden); return; }
     const place = () => {
       const r = anchor.current?.getBoundingClientRect();
       if (!r) return;
@@ -131,7 +133,9 @@ export function TimeField({ value, onChange, ariaLabel, step = 15, placeholder =
   const active = hi >= 0 ? hi : nearest;
   useEffect(() => {
     if (!open) return;
-    list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: 'center' });
+    // Scroll the list itself (scrollIntoView would also scroll the page under it).
+    const l = list.current, el = l?.querySelector<HTMLElement>(`[data-i="${active}"]`);
+    if (l && el) l.scrollTop = el.offsetTop - l.clientHeight / 2 + el.offsetHeight / 2;
   }, [open, active]);
 
   const commit = (t?: string) => {

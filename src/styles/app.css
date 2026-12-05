@@ -1223,7 +1223,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .sch-block.done .sch-btext { opacity: .5; }
 .sch-block.done .sch-btext::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid currentColor; pointer-events: none; }
 /* The block's start time box: as wide as its text (no picker icon; tap still opens the picker on phones). */
-.sch-block .block-time { width: 5.9em; }
+.sch-block .block-time { width: 4.9em; }
 
 /* The Mac app (desktop/): no title bar. The top bar makes room for the window buttons and drags
    the window (double-click zooms); its controls stay clickable. */
@@ -1260,7 +1260,7 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .date-field .ph { color: var(--faint); }
 .time-field { width: 112px; font-variant-numeric: tabular-nums; }
 .time-field::placeholder { color: var(--faint); }
-.time-list { width: 132px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px;
+.time-list { position: relative; width: 132px; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; padding: 4px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-window); }
 .time-list button { border: 0; background: none; color: var(--ink); text-align: start; padding: 6px 10px; border-radius: var(--radius-btn);
   font: inherit; font-size: 13px; line-height: 1.2; font-variant-numeric: tabular-nums; cursor: pointer; flex: none; }
