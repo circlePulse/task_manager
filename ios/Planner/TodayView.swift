@@ -247,6 +247,8 @@ struct DayCalendar: View {
     /// Where the calendar is scrolled to, so a pinch can keep its point in place.
     @State private var position = ScrollPosition(idType: Int.self)
     @State private var offsetY: CGFloat = 0
+    /// The top bar's height over the calendar: reading the scroll offset counts it, setting it doesn't.
+    @State private var insetTop: CGFloat = 0
     /// Space above the 7 AM line.
     private let topPad: CGFloat = 12
 
@@ -301,6 +303,7 @@ struct DayCalendar: View {
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, i in insetTop = i }
             // Pinch to zoom the hours, as in Calendar: the time between your fingers stays where it
             // is and the hours above and below it stretch or squeeze.
             .simultaneousGesture(
@@ -332,7 +335,7 @@ struct DayCalendar: View {
         withTransaction(t) {
             store.hourHeight = h
             // The same moment of the day, at the new scale, back under the fingers.
-            position.scrollTo(y: (p.contentY - topPad) * h / p.from + topPad - p.screenY)
+            position.scrollTo(y: (p.contentY - topPad) * h / p.from + topPad - p.screenY + insetTop)
         }
     }
 
