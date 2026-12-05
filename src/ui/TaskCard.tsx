@@ -2,13 +2,14 @@ import type { Task } from '../data/types';
 import { courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { askConfirm } from './dialog';
 import { settleBlocks } from '../data/blocks';
-import { startTimer } from '../data/timer';
 import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
 import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/span';
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
-import { CornerDownRight, ListChecks, Play, Repeat, ic } from './icons';
+import { CornerDownRight, ListChecks, Repeat, ic } from './icons';
+import { useLongPress } from './BlockTools';
+import { hoverTask, TaskToolbar } from './TaskTools';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
 
 /** Finishing a multi-day task with subtasks still open asks first: finishing ticks them too. */
@@ -82,6 +83,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
   const done = task.status === 'done' || dayDone;
   const prog = span ? spanProgress(task, today) : undefined;
   const isToday = task.doDate && task.doDate <= today;
+  // Phones: hold a card to open its actions (a right-click on a laptop).
+  const longPress = useLongPress((id, x, y) => setUI({ taskMenu: { id, x, y } }));
 
   return (
     <div
@@ -95,6 +98,10 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
       tabIndex={0}
       onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setUI({ openTask: task.id }); }}
       aria-label={task.title}
+      {...longPress.bind(task.id)}
+      onContextMenu={(e) => { e.preventDefault(); setUI({ taskMenu: { id: task.id, x: e.clientX, y: e.clientY } }); }}
+      onMouseEnter={() => hoverTask(task.id)}
+      onMouseLeave={() => hoverTask(null)}
     >
       <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
         label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
@@ -127,9 +134,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
         </div>
       </div>
-      {!done && !running && (
-        <button className="play" aria-label={`Start timer for ${task.title}`} title="Start a pomodoro" onClick={(e) => { e.stopPropagation(); startTimer(task.id); }}><Play {...ic} size={14} fill="currentColor" /></button>
-      )}
+      <TaskToolbar t={task} today={today} />
     </div>
   );
 }

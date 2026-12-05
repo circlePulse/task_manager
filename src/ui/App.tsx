@@ -22,6 +22,7 @@ import { WeekBoard } from './WeekBoard';
 import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
 import { BlockChecker } from './BlockTools';
+import { TaskMenuHost } from './TaskTools';
 
 function useTheme() {
   const { theme } = useSettings();
@@ -152,6 +153,7 @@ export function App() {
       <Suspense fallback={null}><SettingsModal /></Suspense>
       <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />
+      <TaskMenuHost />
       <SearchDialog />
       <Review />
       <Toast />

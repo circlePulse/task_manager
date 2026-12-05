@@ -1,0 +1,152 @@
+// The task list's quick actions, like the calendar blocks' (BlockTools.tsx): hovering a task card
+// shows Start, Done, Tomorrow and ⋯; ⋯, a right-click or (on a phone) a long press opens a card with
+// the task's details and every action. While hovering a card, S starts its timer, D ticks it off
+// and Backspace deletes it.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { courseById, deleteTask, now, skipOccurrence, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
+import { isRunning } from '../data/timer';
+import type { Task } from '../data/types';
+import { addDays, doLabel, dueLabel, fmtDuration, fmtLongDate, ymd } from '../lib/dates';
+import { describeRepeat, isRepeating } from '../lib/repeat';
+import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { toggleBlockTimer } from './blockActions';
+import { sc } from './common';
+import { useDismiss } from './DatePicker';
+import { ArrowRight, ArrowUpRight, CalendarRange, Check, Inbox, Pause, Play, RotateCcw, SkipForward, Trash2, ic } from './icons';
+import { DateField } from './Pickers';
+import { getUI, setUI, toast, useUI } from './state';
+import { completeWithUndo } from './TaskCard';
+
+/** Start / Pause / Resume, for this task's timer. */
+export function useTaskTimerLabel(taskId: string): { label: string; Icon: typeof Play } {
+  const timer = useTimer();
+  if (timer.mode === 'idle' || timer.taskId !== taskId) return { label: 'Start', Icon: Play };
+  return isRunning(timer) ? { label: 'Pause', Icon: Pause } : { label: 'Resume', Icon: Play };
+}
+
+// ---------- actions ----------
+
+/** Tomorrow: a one-day task moves there; a multi-day one runs through tomorrow. */
+export function taskToTomorrow(t: Task) {
+  const tomorrow = addDays(ymd(now()), 1);
+  const before = { doDate: t.doDate, doEnd: t.doEnd };
+  if (isMultiDay(t)) updateTask(t.id, { doEnd: tomorrow > (t.doEnd ?? '') ? tomorrow : t.doEnd });
+  else updateTask(t.id, { doDate: tomorrow, doEnd: undefined });
+  toast(isMultiDay(t) ? `${t.title}: through tomorrow` : `Moved to tomorrow: ${t.title}`, () => updateTask(t.id, before));
+}
+
+export function taskToDay(t: Task, day: string) {
+  const before = { doDate: t.doDate, doEnd: t.doEnd };
+  updateTask(t.id, { doDate: day, doEnd: undefined });
+  toast(`Moved to ${fmtLongDate(day)}: ${t.title}`, () => updateTask(t.id, before));
+}
+
+export function deleteWithUndo(t: Task) {
+  const ids = deleteTask(t.id);
+  if (getUI().openTask && ids.includes(getUI().openTask!)) setUI({ openTask: undefined });
+  toast(`Deleted "${t.title}"${ids.length > 1 ? ` and ${ids.length - 1} subtask${ids.length > 2 ? 's' : ''}` : ''}`, () => ids.forEach((k) => updateTask(k, { deletedAt: undefined })));
+}
+
+// ---------- the hover toolbar on a card ----------
+
+let hovered: string | null = null;
+/** TaskCard reports the card under the pointer, for the S / D / Backspace keys. */
+export const hoverTask = (id: string | null) => { hovered = id; };
+
+export function TaskToolbar({ t, today }: { t: Task; today: string }) {
+  const { label, Icon } = useTaskTimerLabel(t.id);
+  const done = t.status === 'done' || doneOnDay(t, today);
+  const btn = (text: string, icon: React.ReactNode, run: (e: React.MouseEvent) => void, cls = '') => (
+    <button type="button" className={cls} title={text} aria-label={`${text}: ${t.title}`} draggable={false}
+      onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); run(e); }}>{icon}</button>
+  );
+  return (
+    <div className="ttools" role="toolbar" aria-label="Task actions" onClick={(e) => e.stopPropagation()}>
+      {!done && btn(label, <Icon {...ic} size={14} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(t.id), 'go')}
+      {!done && t.status === 'open' && btn('Tomorrow', <ArrowRight {...ic} size={14} />, () => taskToTomorrow(t))}
+      {btn('More', <span className="ttools-more">⋯</span>, (e) => { const r = e.currentTarget.getBoundingClientRect(); setUI({ taskMenu: { id: t.id, x: r.right - 260, y: r.bottom + 4 } }); })}
+    </div>
+  );
+}
+
+// ---------- the card ----------
+
+function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
+  const t = useStore((s) => s.get('tasks', id));
+  const entries = useStore((s) => s.all('entries'));
+  const kids = useStore((s) => s.all('tasks')).filter((k) => k.parentId === id && !k.deletedAt);
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setUI({ taskMenu: undefined }), []);
+  useDismiss(ref, close);
+  const [pos, setPos] = useState({ left: x, top: y });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setPos({ left: Math.max(8, Math.min(x, window.innerWidth - el.offsetWidth - 8)), top: Math.max(8, Math.min(y, window.innerHeight - el.offsetHeight - 8)) });
+  }, [x, y]);
+  const { label, Icon } = useTaskTimerLabel(id);
+  if (!t || t.deletedAt) return null;
+  const today = ymd(now());
+  const space = spaceById(t.spaceId);
+  const course = courseById(t.courseId);
+  const sd = spanDay(t, today);
+  const total = trackedMs(t.id, now(), entries);
+  const kidsDone = kids.filter((k) => k.status === 'done').length;
+  const open = t.status === 'open';
+  const multiDay = isMultiDay(t) && onDoDay(t, today) && today !== t.doEnd && open;
+  const dayDone = doneOnDay(t, today);
+  const act = (run: () => void) => () => { close(); run(); };
+  const when = t.doDate ? (isMultiDay(t) ? `${doLabel(t.doDate, today)} – ${doLabel(t.doEnd!, today)}` : doLabel(t.doDate, today)) : 'No day';
+  return (
+    <div ref={ref} className="bcard tcard" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
+      <div className="bcard-h" style={sc(space?.color)}><i className="dot" /><b dir="auto">{t.title}</b>{t.status === 'done' && <span className="bcard-done"><Check {...ic} size={12} /> done</span>}</div>
+      <div className="bcard-m">{[course?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', isRepeating(t) ? describeRepeat(t) : ''].filter(Boolean).join(' · ')}</div>
+      <div className="bcard-m">
+        {[total > 60000 ? `Tracked ${fmtDuration(total)}` : 'Nothing tracked yet', kids.length ? `${kidsDone}/${kids.length} subtasks` : ''].filter(Boolean).join(' · ')}
+        {t.dueAt && open && <> · <span className="due">{dueLabel(t.dueAt, today)}</span></>}
+      </div>
+      <div className="bcard-acts">
+        {open && <button type="button" className="btn small primary" onClick={act(() => toggleBlockTimer(t.id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>}
+        {t.status === 'done' || dayDone
+          ? <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><RotateCcw {...ic} size={13} /> {dayDone && open ? 'Not done today' : 'Reopen'}</button>
+          : <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><Check {...ic} size={13} /> {multiDay ? 'Done for today' : isRepeating(t) ? 'Done for today' : 'Done'}</button>}
+      </div>
+      <div className="bcard-list">
+        {multiDay && <button type="button" onClick={act(() => completeWithUndo(t, { finish: true }))}><Check {...ic} size={13} /> Finish task</button>}
+        {open && t.doDate !== today && !isMultiDay(t) && <button type="button" onClick={act(() => taskToDay(t, today))}><CalendarRange {...ic} size={13} /> Do today</button>}
+        {open && <button type="button" onClick={act(() => taskToTomorrow(t))}><ArrowRight {...ic} size={13} /> {isMultiDay(t) ? 'Through tomorrow' : 'Move to tomorrow'}</button>}
+        {open && !isMultiDay(t) && (
+          <DateField className="" value={t.doDate} min={today} ariaLabel={`Pick a day for ${t.title}`} onChange={(d) => { close(); taskToDay(t, d); }}>
+            <CalendarRange {...ic} size={13} /> Pick a day…
+          </DateField>
+        )}
+        {open && isRepeating(t) && <button type="button" onClick={act(() => { const prev = t.doDate; const n = skipOccurrence(t.id); if (n) toast(`Skipped to ${fmtLongDate(n)}`, () => updateTask(t.id, { doDate: prev }, { keepBlocks: true })); })}><SkipForward {...ic} size={13} /> Skip this one<small>not done</small></button>}
+        {open && t.doDate && !isRepeating(t) && <button type="button" onClick={act(() => { const before = { doDate: t.doDate, doEnd: t.doEnd }; updateTask(t.id, { doDate: undefined, doEnd: undefined }); toast(`Back to ${t.dueAt ? 'Needs a day' : 'Inbox'}: ${t.title}`, () => updateTask(t.id, before)); })}><Inbox {...ic} size={13} /> Remove its day<small>{t.dueAt ? 'to Needs a day' : 'to Inbox'}</small></button>}
+        <button type="button" onClick={act(() => setUI({ openTask: t.id }))}><ArrowUpRight {...ic} size={13} /> Open task</button>
+        <button type="button" className="danger" onClick={act(() => deleteWithUndo(t))}><Trash2 {...ic} size={13} /> Delete task<kbd>⌫</kbd></button>
+      </div>
+      <p className="bcard-keys">While hovering a task: <kbd>S</kbd> start · <kbd>D</kbd> done · <kbd>⌫</kbd> delete</p>
+    </div>
+  );
+}
+
+/** One host for the card, and the hover keys. Rendered once by the app. */
+export function TaskMenuHost() {
+  const { taskMenu } = useUI();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!hovered || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('.scrim, .bcard')) return;
+      const t = store.get('tasks', hovered);
+      if (!t || t.deletedAt) return;
+      const k = e.key.toLowerCase();
+      const today = ymd(now());
+      if (k === 's' && t.status === 'open') { e.preventDefault(); toggleBlockTimer(t.id); }
+      else if (k === 'd') { e.preventDefault(); completeWithUndo(t, { day: today }); }
+      else if (k === 'backspace' || k === 'delete') { e.preventDefault(); hovered = null; deleteWithUndo(t); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return taskMenu ? <TaskMenu key={taskMenu.id} {...taskMenu} /> : null;
+}

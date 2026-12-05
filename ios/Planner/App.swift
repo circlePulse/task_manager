@@ -193,5 +193,68 @@ struct TaskRow: View {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
             Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue)
         }
+        // Hold a task for its actions, like a time block on the calendar.
+        .contextMenu { TaskMenuItems(task: task) } preview: { TaskPreview(task: task) }
+    }
+}
+
+/// A task's long-press menu: the same actions as the laptop's task card.
+struct TaskMenuItems: View {
+    @Environment(Store.self) private var store
+    let task: PTask
+    var body: some View {
+        let t = task
+        let today = startOfDay(Date())
+        let mine = store.timerTask == t.id && store.timerPhase != .idle
+        let dayDone = t.doneOn(today)
+        if !t.done {
+            if mine && store.timerPhase == .running {
+                Button { store.pause() } label: { Label("Pause timer", systemImage: "pause.fill") }
+            } else if mine {
+                Button { store.resume() } label: { Label("Resume timer", systemImage: "play.fill") }
+            } else {
+                Button { store.start(t.id) } label: { Label("Start timer", systemImage: "play.fill") }
+            }
+        }
+        Button { store.toggle(t.id) } label: {
+            Label(t.done ? "Reopen" : dayDone ? "Not done today" : (t.isMultiDay || t.repeats != nil) ? "Done for today" : "Done",
+                  systemImage: t.done || dayDone ? "arrow.uturn.backward" : "checkmark")
+        }
+        if t.isMultiDay && !t.done { Button { store.update(t.id) { $0.done = true }; store.say("Done: \(t.title)") } label: { Label("Finish task", systemImage: "checkmark.seal") } }
+        if !t.done {
+            Divider()
+            if !t.isMultiDay, t.doDate.map({ !sameDay($0, today) }) ?? true {
+                Button { store.update(t.id) { $0.doDate = today; $0.doEnd = nil }; store.say("Moved to today") } label: { Label("Do today", systemImage: "calendar") }
+            }
+            Button { store.tomorrow(t.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
+            if t.repeats != nil {
+                Button { if let n = store.skipOccurrence(t.id) { store.say("Skipped to \(fmtDay(n))") } } label: { Label("Skip this one", systemImage: "forward.end") }
+            } else if t.doDate != nil {
+                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say(t.due == nil ? "Back to Inbox" : "Back to Needs a day") } label: { Label("Remove its day", systemImage: "tray") }
+            }
+        }
+        Divider()
+        Button { store.openTask = t.id } label: { Label("Open task", systemImage: "arrow.up.right") }
+        Button(role: .destructive) { store.delete(t.id) } label: { Label("Delete task", systemImage: "trash") }
+    }
+}
+
+/// What a held task shows above its menu.
+struct TaskPreview: View {
+    @Environment(Store.self) private var store
+    let task: PTask
+    var body: some View {
+        let tr = store.tracked(task.id)
+        let kids = store.subtasks(task.id)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) { Dot(color: store.color(of: task)); Text(task.title).font(.headline).foregroundStyle(Theme.ink) }
+            let meta = store.meta(task)
+            if !meta.isEmpty { Text(meta).font(.subheadline).foregroundStyle(Theme.muted) }
+            Text([tr.minutes > 0 ? "Tracked \(fmtMinutes(tr.minutes))" : "Nothing tracked yet",
+                  kids.isEmpty ? "" : "\(kids.filter(\.done).count)/\(kids.count) subtasks"].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(Theme.muted)
+            if let d = task.due { Text("Due \(fmtDay(d)) · \(fmtTime(d))").font(.mono(12)).foregroundStyle(Theme.due) }
+        }
+        .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
     }
 }

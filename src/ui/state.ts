@@ -24,6 +24,8 @@ export interface UIState {
   dock: Docked;
   /** Desktop: docked column widths in px, when dragged (this device only; unset is the default). */
   widths: { left?: number; right?: number };
+  /** A task's action card (TaskTools.tsx), at a point on screen. */
+  taskMenu?: { id: string; x: number; y: number };
   /** The Help window (the manual). */
   help: boolean;
   /** The task search box. */

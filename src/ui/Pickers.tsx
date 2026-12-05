@@ -69,7 +69,7 @@ export function DateField({ value, onChange, min, ariaLabel, placeholder = 'Pick
   return (
     <span className="picker-wrap" ref={wrap}>
       <button ref={btn} type="button" className={className} style={style} disabled={disabled} aria-label={ariaLabel} aria-haspopup="dialog" aria-expanded={open}
-        aria-pressed={pressed} onClick={() => setOpen(!open)}>
+        aria-pressed={pressed} data-value={value || undefined} onClick={() => setOpen(!open)}>
         {children ?? (value ? fmtDateField(value) : <span className="ph">{placeholder}</span>)}
       </button>
       {open && (

@@ -156,7 +156,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue". After 3 days the note turns red ("from Tue · 4 days"), and a line above Today offers the end-of-day review to reschedule them.
 - **Done** (its own panel in the left bar on a laptop; folded at the bottom of the list on a phone) shows what you finished in the past two weeks, by day. Untick one to reopen it.
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
-- **Start a timer** with the ▶ button that appears when you hover over a task.
+- **Hover a task** and a small toolbar appears on it: **▶ Start** (or **Pause** / **Resume** for its timer), **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox or Needs a day), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
 - **Open a task** by clicking it.
 - **Subtasks** without dates aren't listed here; they live on their task's page. A task with subtasks shows how many are done (1/3).
 
@@ -290,7 +290,7 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 ## Timer and time tracking
 
-**Start** a timer from a task's ▶ button, from **Start timer** on its page, from the focus screen on a phone, or from the **Timer** section (the Timer panel on a laptop, the Timer tab in the iPhone app) with or without a task.
+**Start** a timer from a task's ▶ button (hover it in the list), from **Start timer** on its page, from the focus screen on a phone, or from the **Timer** section (the Timer panel on a laptop, the Timer tab in the iPhone app) with or without a task.
 
 **The Timer section** shows a dial with **Start** in the middle. Under it:
 
@@ -365,6 +365,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 | **Stats** | Today so far, this week, the end-of-day review and the weekly routine. |
 
 - **+** opens the quick-add sheet.
+- **Hold a task** in a list for its card: Start, Done, Do today, Move to tomorrow, Pick a day, Skip this one, Open and Delete, the same as hovering a task on a laptop.
 - **Hold a time block** (in Agenda or Day) for half a second to bring up its card from the bottom: Start, Done, Finish task, Remove this block, Move to tomorrow, Duplicate and Open task, the same as hovering a block on a laptop. A plain tap still opens the task.
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
@@ -437,6 +438,7 @@ On a laptop, when you're not typing in a box:
 | `0` | Fit the calendar to the screen |
 | `space` | Pause or resume the timer |
 | `s` / `d` / `Backspace` | While hovering a time block: start its timer, tick it off, remove it |
+| `s` / `d` / `Backspace` | While hovering a task in a list: start its timer, tick it off, delete it |
 | `Esc` | Close the open task, popup or panel |
 
 In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.

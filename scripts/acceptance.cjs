@@ -132,7 +132,7 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.getByRole('button', { name: 'Hours for specific dates' }).click();
   await p.locator('.preset-menu').getByRole('menuitem', { name: /^Today/ }).click(); // ready-made range: today only
   const now = await p.evaluate(() => { const d = new Date(); return { ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, wd: d.getDay() }; });
-  if ((await p.getByLabel('From').inputValue()) !== now.ymd || (await p.getByLabel('to', { exact: true }).inputValue()) !== now.ymd) throw new Error('FAIL: the Today preset should cover today only');
+  if ((await p.getByRole('button', { name: 'From', exact: true }).getAttribute('data-value')) !== now.ymd || (await p.getByRole('button', { name: 'To', exact: true }).getAttribute('data-value')) !== now.ymd) throw new Error('FAIL: the Today preset should cover today only');
   await p.waitForTimeout(200);
   const c1 = await cell(now.wd, 22).boundingBox(), c2 = await cell(now.wd, 25).boundingBox();
   await p.mouse.move(c1.x + 5, c1.y + 3); await p.mouse.down();
