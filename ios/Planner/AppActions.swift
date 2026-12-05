@@ -89,7 +89,9 @@ extension Store {
         // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
         let parents = Set((g.today + g.scheduled).map(\.id))
         let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }
-        var upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
+        // Scheduled already holds today's scheduled parts: keep each task once.
+        var seenIds = Set<String>()
+        var upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).filter { seenIds.insert($0.id).inserted }.sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
         // Two or fewer timed: fill with Today's tasks, shown without a time. A task with parts is
         // never shown itself: its unscheduled parts are ("Parent › part"), and one whose open parts
         // are all scheduled is left out, since those parts are already here.
