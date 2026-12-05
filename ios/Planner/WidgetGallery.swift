@@ -9,6 +9,8 @@ struct WidgetGallery: View {
     @Environment(Store.self) private var store
     var body: some View {
         let entry = ListEntry(date: .now, glance: store.glance, config: ListConfig())
+        let upNextConfig: ListConfig = { let c = ListConfig(); c.list = .upNext; return c }()
+        let next = ListEntry(date: .now, glance: store.glance, config: upNextConfig)
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
@@ -25,6 +27,14 @@ struct WidgetGallery: View {
                             .foregroundStyle(.white)
                             .frame(width: 160, height: 72)
                     }
+                }
+                HStack(alignment: .top, spacing: 20) {
+                    ListWidgetView(entry: next, family: .systemSmall)
+                        .padding(16).frame(width: 170, height: 170)
+                        .background(W.bg, in: RoundedRectangle(cornerRadius: 24))
+                    ListWidgetView(entry: next, family: .accessoryRectangular)
+                        .foregroundStyle(.white)
+                        .frame(width: 160, height: 72)
                 }
             }
             .padding(.top, 70).padding(.horizontal, 16)

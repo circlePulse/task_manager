@@ -81,6 +81,8 @@ struct ListWidgetView: View {
 
     /// A circle in the space's colour, then the title with the whole width (no time: the Home
     /// Screen widget is for what's left, the calendar says when).
+    private var timed: Bool { entry.config.list.kind == .upNext }
+
     private func row(_ t: GlanceTask) -> some View {
         HStack(spacing: 10) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
@@ -90,9 +92,17 @@ struct ListWidgetView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
             Button(intent: OpenTaskIntent(id: t.id)) {
-                Text(t.title).font(.system(size: 15, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                HStack(spacing: 6) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if let p = t.parent { Text("\(p) ›").font(.system(size: 10.5)).foregroundStyle(W.muted).lineLimit(1) }
+                        Text(t.title).font(.system(size: timed ? 14 : 15, weight: .medium)).foregroundStyle(W.ink).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    Spacer(minLength: 0)
+                    // Up next: each one's time.
+                    if timed, let s = t.start { Text(W.time(s)).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -111,6 +121,7 @@ struct ListWidgetView: View {
                         .accessibilityLabel("Done: \(t.title)")
                     Button(intent: OpenTaskIntent(id: t.id)) {
                         HStack(spacing: 4) {
+                            if timed, let s = t.start { Text(W.time(s)).font(W.mono(13, .medium)) }
                             Text(t.title).font(.system(size: 15)).lineLimit(1)
                             Spacer(minLength: 0)
                         }
@@ -131,14 +142,15 @@ extension Glance {
         let ts = [GlanceTask(id: "t4", title: "Read ch. 3", hex: uci, start: now.addingTimeInterval(1800)),
                   GlanceTask(id: "t1", title: "Final Paper", hex: uci, start: now.addingTimeInterval(5400), multiDay: true),
                   GlanceTask(id: "t2", title: "Anki", hex: iok),
-                  GlanceTask(id: "t5", title: "Quran", hex: iok),
+                  GlanceTask(id: "t5", title: "Quran review", hex: iok),
+                  GlanceTask(id: "t12", title: "Juz 2", hex: iok, start: now.addingTimeInterval(3600), parent: "Quran review"),
                   GlanceTask(id: "t6", title: "Lab 2 quiz", hex: uci, due: now.addingTimeInterval(2 * day)),
                   GlanceTask(id: "t7", title: "Problem set 5", hex: uci, due: now.addingTimeInterval(3 * day)),
                   GlanceTask(id: "t8", title: "Naḥw review", hex: iok, due: now.addingTimeInterval(4 * day)),
                   GlanceTask(id: "t9", title: "Call home", hex: me),
                   GlanceTask(id: "t10", title: "Renew library book", hex: me),
                   GlanceTask(id: "t11", title: "Book dentist", hex: me)]
-        return Glance(tasks: ts, lists: ["today": ["t4", "t1", "t2", "t5"], "upNext": ["t4", "t1", "t5"],
+        return Glance(tasks: ts, lists: ["today": ["t5", "t2", "t9"], "upNext": ["t4", "t12", "t1"],
                                          "dueSoon": ["t6", "t7", "t8"], "inbox": ["t9", "t10", "t11"]], made: now)
     }
 }

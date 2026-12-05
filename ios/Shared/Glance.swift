@@ -15,6 +15,8 @@ struct GlanceTask: Codable, Hashable, Identifiable {
     var start: Date?
     var due: Date?
     var multiDay = false
+    /// A part's parent ("Quran review"), shown above its title.
+    var parent: String?
 }
 
 /// The lists a widget can show.

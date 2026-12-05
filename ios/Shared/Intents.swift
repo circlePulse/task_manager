@@ -60,7 +60,10 @@ enum GlanceList: String, AppEnum {
     case today, upNext, dueSoon, inbox
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "List"
     static var caseDisplayRepresentations: [GlanceList: DisplayRepresentation] = [
-        .today: "Today", .upNext: "Up next", .dueSoon: "Due soon", .inbox: "Inbox",
+        .today: DisplayRepresentation(title: "Today", subtitle: "In Today, no time yet"),
+        .upNext: DisplayRepresentation(title: "Up next", subtitle: "Scheduled, by time"),
+        .dueSoon: DisplayRepresentation(title: "Due soon", subtitle: "Open tasks by due date"),
+        .inbox: DisplayRepresentation(title: "Inbox", subtitle: "No dates yet"),
     ]
     var kind: GlanceListKind { GlanceListKind(rawValue: rawValue)! }
     var name: String { switch self { case .today: "Today"; case .upNext: "Up next"; case .dueSoon: "Due soon"; case .inbox: "Inbox" } }

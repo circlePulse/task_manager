@@ -71,18 +71,22 @@ import WidgetKit
 }
 
 extension Store {
-    /// What the widgets show: Today (timed first, then the rest), Up next, Due soon and Inbox.
+    /// What the widgets show: Today (in Today, no time yet), Up next (Scheduled: today's blocked
+    /// tasks and parts, by the time of their next block still to do), Due soon and Inbox.
     var glance: Glance {
         let now = Date()
         let g = groups(now, allSpaces: true)
+        func next(_ t: PTask) -> Date? { blocks(of: t.id).first { sameDay($0.start, now) && !$0.done }?.start }
         func item(_ t: PTask) -> GlanceTask {
-            let b = blocks(of: t.id).first { sameDay($0.start, now) && !$0.done }
-            return GlanceTask(id: t.id, title: t.title, hex: space(t.spaceId)?.hex ?? 0xA3ACA8, start: b?.start, due: t.due, multiDay: t.isMultiDay)
+            let isPart = t.parentId != nil && t.doDate == nil && t.due == nil
+            return GlanceTask(id: t.id, title: t.title, hex: space(t.spaceId ?? task(t.parentId)?.spaceId)?.hex ?? 0xA3ACA8, start: next(t), due: t.due,
+                              multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil)
         }
-        let today = (g.scheduled + g.today).filter { !$0.doneOn(now) }
-        var seen = Set<String>()
-        let upNext = blocks(on: now).filter { !$0.done && $0.end > now }.sorted { $0.start < $1.start }
-            .compactMap { task($0.taskId) }.filter { !$0.doneOn(now) && seen.insert($0.id).inserted }
+        let today = g.today.filter { !$0.doneOn(now) }
+        // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
+        let parents = Set((g.today + g.scheduled).map(\.id))
+        let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }
+        let upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
         var all: [String: GlanceTask] = [:]
