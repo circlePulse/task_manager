@@ -34,9 +34,7 @@ func hexValue(_ s: String?) -> UInt32? {
     if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
     return UInt32(h.prefix(6), radix: 16)
 }
-extension Color {
-    init(hex v: UInt32) { self.init(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255) }
-}
+// Color(hex:) is in Widgets/WidgetViews.swift, which the app builds too.
 
 // MARK: - Repeating (rrules: DAILY, WEEKLY;BYDAY, MONTHLY;BYMONTHDAY, with INTERVAL and UNTIL)
 
