@@ -206,7 +206,10 @@ enum TimerPhase { case idle, running, paused }
             } else if t.due != nil { g.needsDay.append(t) } else { g.inbox.append(t) }
         }
         g.today.sort { ($0.doneOn(today) ? 1 : 0, $0.order) < ($1.doneOn(today) ? 1 : 0, $1.order) }
-        g.scheduled.sort { (blocks(of: $0.id).first?.start ?? .distantFuture) < (blocks(of: $1.id).first?.start ?? .distantFuture) }
+        // By the time of today's next block still to do (not the task's first block ever, which can
+        // be on an earlier day), as the laptop sorts Scheduled.
+        let at = { (t: PTask) in self.blocks(of: t.id).first { sameDay($0.start, today) && !$0.done }?.start ?? .distantFuture }
+        g.scheduled.sort { at($0) < at($1) }
         g.later.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
         g.everyDay.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
         g.needsDay.sort { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
