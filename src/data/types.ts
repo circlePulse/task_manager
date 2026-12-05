@@ -97,6 +97,10 @@ export interface TimeBlock extends Meta {
 
 export interface TimeEntry extends Meta {
   taskId?: ID;
+  /** Time on a class with no task (from the Timer section). Ignored when `taskId` is set. */
+  courseId?: ID;
+  /** Time on a space with no task or class. Ignored when `taskId` or `courseId` is set. */
+  spaceId?: ID;
   start: string;
   end?: string;
   source: 'pomodoro' | 'timer' | 'manual';
@@ -140,6 +144,9 @@ export interface Settings extends Meta {
 export interface TimerState extends Meta {
   mode: 'idle' | 'pomodoro' | 'stopwatch';
   taskId?: ID;
+  /** What the time counts toward when there's no task: a class, or else a space. None of the three: not tracked. */
+  courseId?: ID;
+  spaceId?: ID;
   phase?: 'work' | 'short' | 'long';
   round?: number; // 1-based pomodoro round within the current set
   phaseStartedAt?: string; // ISO instant when the current run began

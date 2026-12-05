@@ -97,6 +97,20 @@ export function courseById(id?: string): Course | undefined {
   return id ? store.get('courses', id) : undefined;
 }
 
+/**
+ * What a timer or a time entry counts toward, for showing it: its task, else its class, else its
+ * space. No label: a free timer, not tracked.
+ */
+export function targetOf(x: { taskId?: string; courseId?: string; spaceId?: string }, s: Store = store): { label?: string; color?: string; task?: Task } {
+  const task = x.taskId ? s.get('tasks', x.taskId) : undefined;
+  if (x.taskId) return { label: task?.title, color: (task?.spaceId && s.get('spaces', task.spaceId)?.color) || undefined, task };
+  const c = x.courseId ? s.get('courses', x.courseId) : undefined;
+  const sp = (c?.spaceId ?? x.spaceId) ? s.get('spaces', (c?.spaceId ?? x.spaceId)!) : undefined;
+  if (c) return { label: c.name, color: sp?.color };
+  if (sp) return { label: sp.name, color: sp.color };
+  return {};
+}
+
 // ---------- tasks ----------
 
 export function addTask(p: Parsed, parentId?: string): string {

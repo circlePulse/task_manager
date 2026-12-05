@@ -2,6 +2,7 @@
 // record into spaces, tasks, blocks and the rest; `reconcile()` writes back only the fields the
 // user changed, by comparing with what was last read (`shadow`), so a value this app can't show
 // exactly (rich notes, a date-only due date) is never rewritten unless it was edited here.
+import AudioToolbox
 import SwiftUI
 
 // MARK: - Local dates and times ("YYYY-MM-DD", "YYYY-MM-DDTHH:MM", wall-clock, no zone)
@@ -296,7 +297,7 @@ extension Store {
         entries = r.live("entries").compactMap { rec in
             let d = rec.data
             guard let s = parseLocal(d["start"]?.string) else { return nil }
-            return Entry(id: rec.id, taskId: d["taskId"]?.string, start: s, end: parseLocal(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false)
+            return Entry(id: rec.id, taskId: d["taskId"]?.string, courseId: d["courseId"]?.string, spaceId: d["spaceId"]?.string, start: s, end: parseLocal(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false)
         }
         if let f = r.get("focus", "singleton"), !f.deleted { focus = weekdayRanges(f.data["ranges"]) } else { focus = [:] }
         dateHours = r.live("overrides").compactMap { rec in
@@ -307,7 +308,13 @@ extension Store {
             for i in 0...min(daysBetween(from, to), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
             return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours)
         }.sorted { $0.from < $1.from }
-        if let p = r.get("settings", "singleton")?.data["pomodoro"], let w = p["work"]?.number { pomodoroLength = w * 60 }
+        if let p = r.get("settings", "singleton")?.data["pomodoro"] {
+            if let w = p["work"]?.number { pomodoroLength = w * 60 }
+            if let v = p["short"]?.int { pomodoroShort = v }
+            if let v = p["long"]?.int { pomodoroLong = v }
+            if let v = p["longEvery"]?.int { pomodoroEvery = v }
+            if let v = p["sound"]?.bool { pomodoroSound = v }
+        }
         loadTimer()
         // What these records say now, so reconcile() only writes real edits.
         shadow = [:]
@@ -386,6 +393,8 @@ extension Store {
         // pomodoro is one field: keep the laptop's other pomodoro settings as they are.
         var p = records.get("settings", "singleton")?.data["pomodoro"]?.object ?? ["work": .number(25), "short": .number(5), "long": .number(15), "longEvery": .number(4), "sound": .bool(true)]
         p["work"] = .number((pomodoroLength / 60).rounded())
+        p["short"] = .number(Double(pomodoroShort)); p["long"] = .number(Double(pomodoroLong))
+        p["longEvery"] = .number(Double(pomodoroEvery)); p["sound"] = .bool(pomodoroSound)
         return ["pomodoro": .object(p)]
     }
 
@@ -425,8 +434,7 @@ extension Store {
 
     private var timerRec: RecordData { records.get("timer", "singleton")?.data ?? [:] }
     private func timerLengthMs(_ phase: String) -> Double {
-        let p = records.get("settings", "singleton")?.data["pomodoro"]
-        let min = phase == "short" ? p?["short"]?.number ?? 5 : phase == "long" ? p?["long"]?.number ?? 15 : pomodoroLength / 60
+        let min = phase == "short" ? Double(pomodoroShort) : phase == "long" ? Double(pomodoroLong) : pomodoroLength / 60
         return min * 60000
     }
     private func elapsedMs(_ t: RecordData, at now: Date = Date()) -> Double {
@@ -440,10 +448,17 @@ extension Store {
     func loadTimer() {
         let t = timerRec
         let mode = t["mode"]?.string ?? "idle"
-        guard mode != "idle" else { timerPhase = .idle; timerTask = nil; return }
+        guard mode != "idle" else { timerPhase = .idle; timerTask = nil; timerCourse = nil; timerSpace = nil; return }
+        timerMode = mode
         timerTask = t["taskId"]?.string
+        timerCourse = t["courseId"]?.string
+        timerSpace = t["spaceId"]?.string
+        timerRound = t["round"]?.int ?? 1
         timerPhaseName = t["phase"]?.string ?? "work"
-        let len = timerLengthMs(timerPhaseName), el = elapsedMs(t)
+        let el = elapsedMs(t)
+        let len = mode == "stopwatch" ? el : timerLengthMs(timerPhaseName)
+        timerElapsed = el / 1000
+        timerStarted = Date().addingTimeInterval(-el / 1000)
         if t["pausedAt"]?.string != nil {
             timerPhase = .paused; timerLeft = max(0, (len - el) / 1000)
         } else {
@@ -451,24 +466,35 @@ extension Store {
         }
     }
 
-    private func openEntry(_ taskId: String?, at: Date) -> String {
+    /// Opens a time entry on the timer's task, class or space; a timer on none of them saves nothing.
+    private func openEntry(taskId: String?, courseId: String?, spaceId: String?, source: String, at: Date) -> JSON {
+        let on: RecordData = taskId != nil ? ["taskId": .of(taskId)] : courseId != nil ? ["courseId": .of(courseId)] : spaceId != nil ? ["spaceId": .of(spaceId)] : [:]
+        guard !on.isEmpty else { return .null }
         let id = UUID().uuidString.lowercased()
-        records.write("entries", id, ["taskId": .of(taskId), "start": .string(localDTs(at)), "source": .string("pomodoro")])
-        return id
+        records.write("entries", id, on.merging(["start": .string(localDTs(at)), "source": .string(source)]) { a, _ in a })
+        return .string(id)
+    }
+    private func openEntry(for t: RecordData, at: Date) -> JSON {
+        openEntry(taskId: t["taskId"]?.string, courseId: t["courseId"]?.string, spaceId: t["spaceId"]?.string,
+                  source: t["mode"]?.string == "stopwatch" ? "timer" : "pomodoro", at: at)
     }
     private func closeEntry(_ id: String?, at: Date, completes: Bool = false) {
         guard let id, let e = records.get("entries", id), e.data["end"]?.string == nil else { return }
         records.write("entries", id, completes ? ["end": .string(localDTs(at)), "completesPomodoro": .bool(true)] : ["end": .string(localDTs(at))])
     }
 
-    func timerStart(_ taskId: String) {
+    func timerStart(taskId: String?, courseId: String?, spaceId: String?, mode: String) {
         let t = timerRec, now = Date()
+        // A task carries its own class; a class its space. Only the most specific is kept.
+        let course = taskId == nil ? courseId : nil, space = taskId == nil && course == nil ? spaceId : nil
         if (t["mode"]?.string ?? "idle") != "idle" { closeEntry(t["entryId"]?.string, at: now) }
-        let sameSet = t["mode"]?.string == "pomodoro" && t["taskId"]?.string == taskId
+        let sameSet = t["mode"]?.string == "pomodoro" && mode == "pomodoro" && t["taskId"]?.string == taskId
+            && t["courseId"]?.string == course && t["spaceId"]?.string == space
         records.write("timer", "singleton", [
-            "mode": .string("pomodoro"), "taskId": .string(taskId), "phase": .string("work"),
+            "mode": .string(mode), "taskId": .of(taskId), "courseId": .of(course), "spaceId": .of(space), "phase": .string("work"),
             "round": .number(Double(sameSet ? t["round"]?.int ?? 1 : 1)), "phaseStartedAt": .string(Stamp.nowISO()),
-            "pausedAt": .null, "elapsedBeforeMs": .number(0), "entryId": .string(openEntry(taskId, at: now)),
+            "pausedAt": .null, "elapsedBeforeMs": .number(0),
+            "entryId": openEntry(taskId: taskId, courseId: course, spaceId: space, source: mode == "stopwatch" ? "timer" : "pomodoro", at: now),
         ])
         loadTimer(); load()
     }
@@ -482,17 +508,27 @@ extension Store {
     func timerResume() {
         let t = timerRec
         guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string != nil else { return }
-        let working = t["phase"]?.string == "work"
+        let working = t["mode"]?.string == "stopwatch" || t["phase"]?.string == "work"
         records.write("timer", "singleton", ["pausedAt": .null, "phaseStartedAt": .string(Stamp.nowISO()),
-                                             "entryId": working ? .string(openEntry(t["taskId"]?.string, at: Date())) : .null])
+                                             "entryId": working ? openEntry(for: t, at: Date()) : .null])
         loadTimer()
+    }
+    /// Skip the current break and start the next work phase now.
+    func timerSkipBreak() {
+        let t = timerRec
+        guard t["mode"]?.string == "pomodoro", let phase = t["phase"]?.string, phase != "work" else { return }
+        let round = t["round"]?.int ?? 1
+        records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
+                                             "phaseStartedAt": .string(Stamp.nowISO()), "pausedAt": .null, "elapsedBeforeMs": .number(0),
+                                             "entryId": openEntry(for: t, at: Date())])
+        loadTimer(); load()
     }
     func timerStop() {
         let t = timerRec
         guard (t["mode"]?.string ?? "idle") != "idle" else { timerPhase = .idle; return }
         closeEntry(t["entryId"]?.string, at: Date())
-        records.write("timer", "singleton", ["mode": .string("idle"), "taskId": .null, "phase": .null, "round": .null, "phaseStartedAt": .null,
-                                             "pausedAt": .null, "elapsedBeforeMs": .null, "entryId": .null])
+        records.write("timer", "singleton", ["mode": .string("idle"), "taskId": .null, "courseId": .null, "spaceId": .null, "phase": .null, "round": .null,
+                                             "phaseStartedAt": .null, "pausedAt": .null, "elapsedBeforeMs": .null, "entryId": .null])
         loadTimer(); load()
     }
 
@@ -509,14 +545,16 @@ extension Store {
         let round = t["round"]?.int ?? 1
         if phase == "work" {
             closeEntry(t["entryId"]?.string, at: endAt, completes: true)
-            let every = records.get("settings", "singleton")?.data["pomodoro"]?["longEvery"]?.int ?? 4
+            let every = pomodoroEvery
             records.write("timer", "singleton", ["phase": .string(round % max(1, every) == 0 ? "long" : "short"), "phaseStartedAt": .string(endISO),
                                                  "elapsedBeforeMs": .number(0), "entryId": .null])
             say("Pomodoro done. Take a break.")
+            if pomodoroSound { AudioServicesPlayAlertSound(1005) }
         } else {
             records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
                                                  "phaseStartedAt": .string(endISO), "pausedAt": .string(endISO), "elapsedBeforeMs": .number(0), "entryId": .null])
             say("Break over")
+            if pomodoroSound { AudioServicesPlayAlertSound(1005) }
         }
         loadTimer(); load()
     }

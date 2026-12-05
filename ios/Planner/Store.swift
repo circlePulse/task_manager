@@ -89,8 +89,9 @@ struct PTask: Identifiable, Hashable {
 }
 
 struct Block: Identifiable, Hashable { let id: String; var taskId: String; var start: Date; var end: Date; var done = false; var doneAt: Date? = nil }
-/// Time tracked on a task (a pomodoro, the stopwatch, or a ticked block).
-struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var start: Date; var end: Date?; var pomodoro = false }
+/// Time tracked on a task (a pomodoro, the stopwatch, or a ticked block), or on a class or space
+/// with no task (from the Timer tab).
+struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var courseId: String? = nil; var spaceId: String? = nil; var start: Date; var end: Date?; var pomodoro = false }
 struct FocusRange: Identifiable, Hashable { var id = UUID(); var start: Int; var end: Int }
 struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
 
@@ -141,7 +142,21 @@ enum TimerPhase { case idle, running, paused }
     var timerPhase: TimerPhase = .idle
     var timerEnds = Date()
     var timerLeft: TimeInterval = 25 * 60
+    /// "pomodoro" or "stopwatch" (a plain timer that counts up).
+    var timerMode = "pomodoro"
+    /// What a timer with no task counts toward: a class, else a space. Neither: not tracked.
+    var timerCourse: String?
+    var timerSpace: String?
+    var timerRound = 1
+    /// A plain timer: when it would have started had it never paused (running), or its time so far (paused).
+    var timerStarted = Date()
+    var timerElapsed: TimeInterval = 0
+    // The pomodoro settings (synced; Settings → Timer on the laptop).
     var pomodoroLength: TimeInterval = 25 * 60
+    var pomodoroShort = 5
+    var pomodoroLong = 15
+    var pomodoroEvery = 4
+    var pomodoroSound = true
 
     init() {
         #if DEBUG
@@ -321,14 +336,35 @@ enum TimerPhase { case idle, running, paused }
 
     // Timer
     // The timer is a synced record (Sync/Codec.swift), so one started here shows on the laptop.
-    func start(_ id: String) {
-        if sampleMode { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength) } else { timerStart(id) }
+    func start(_ id: String) { start(taskId: id) }
+    /// Starts a pomodoro or plain timer on a task, a class or a space, or on nothing (not tracked).
+    func start(taskId: String? = nil, courseId: String? = nil, spaceId: String? = nil, mode: String = "pomodoro") {
+        if sampleMode {
+            timerTask = taskId; timerCourse = taskId == nil ? courseId : nil; timerSpace = taskId == nil && courseId == nil ? spaceId : nil
+            timerMode = mode; timerPhaseName = "work"; timerRound = 1; timerPhase = .running
+            timerEnds = Date().addingTimeInterval(pomodoroLength); timerStarted = Date()
+        } else { timerStart(taskId: taskId, courseId: courseId, spaceId: spaceId, mode: mode) }
         tab = 1; detent = .large
     }
-    func pause() { if sampleMode { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerPhase = .paused } else { timerPause() } }
-    func resume() { if sampleMode { timerEnds = Date().addingTimeInterval(timerLeft); timerPhase = .running } else { timerResume() } }
-    func stop() { if sampleMode { timerPhase = .idle; timerTask = nil } else { timerStop() } }
+    func pause() {
+        if sampleMode { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerElapsed = Date().timeIntervalSince(timerStarted); timerPhase = .paused } else { timerPause() }
+    }
+    func resume() {
+        if sampleMode { timerEnds = Date().addingTimeInterval(timerLeft); timerStarted = Date().addingTimeInterval(-timerElapsed); timerPhase = .running } else { timerResume() }
+    }
+    func stop() { if sampleMode { timerPhase = .idle; timerTask = nil; timerCourse = nil; timerSpace = nil } else { timerStop() } }
     func remaining(at now: Date = Date()) -> TimeInterval { timerPhase == .paused ? timerLeft : max(0, timerEnds.timeIntervalSince(now)) }
+    /// A plain timer's time so far.
+    func elapsed(at now: Date = Date()) -> TimeInterval { timerPhase == .paused ? timerElapsed : max(0, now.timeIntervalSince(timerStarted)) }
+    /// The current phase's length: work or a break.
+    var phaseLength: TimeInterval { timerPhaseName == "short" ? Double(pomodoroShort) * 60 : timerPhaseName == "long" ? Double(pomodoroLong) * 60 : pomodoroLength }
+    /// What the running timer counts toward, for showing it: its task, class or space. Nil: not tracked.
+    var timerTarget: (title: String, color: Color)? {
+        if let t = task(timerTask) { return (t.title, color(of: t)) }
+        if let c = course(timerCourse) { return (c.name, space(c.spaceId)?.color ?? Theme.gray) }
+        if let sp = space(timerSpace) { return (sp.name, sp.color) }
+        return nil
+    }
 
     // MARK: Sample data
 

@@ -157,11 +157,13 @@ struct TimerButton: View {
                 Image(systemName: "timer").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.muted).sheetCircle()
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    // A pomodoro: minutes left on a filling ring. A plain timer: minutes so far on a full ring.
+                    let watch = store.timerMode == "stopwatch"
                     let left = store.remaining(at: ctx.date)
                     ZStack {
                         Circle().stroke(Theme.line, lineWidth: 3)
-                        Circle().trim(from: 0, to: 1 - left / store.pomodoroLength).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
-                        Text("\(Int(ceil(left / 60)))").font(.mono(12, .semibold)).foregroundStyle(Theme.accentInk)
+                        Circle().trim(from: 0, to: watch ? 1 : 1 - left / store.phaseLength).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
+                        Text("\(watch ? Int(store.elapsed(at: ctx.date) / 60) : Int(ceil(left / 60)))").font(.mono(12, .semibold)).foregroundStyle(Theme.accentInk)
                     }
                     .frame(width: 30, height: 30)
                     .sheetCircle()

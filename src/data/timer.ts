@@ -22,9 +22,20 @@ export function elapsedMs(t: TimerState, at = now()): number {
 
 export const isRunning = (t: TimerState) => t.mode !== 'idle' && !t.pausedAt;
 
-function openEntry(taskId: string | undefined, source: 'pomodoro' | 'timer', at: Date): string {
+/** What a timer's time counts toward: a task, else a class, else a space. All empty: not tracked. */
+export interface TimerTarget { taskId?: string; courseId?: string; spaceId?: string }
+
+const isTracked = (t: TimerTarget) => !!(t.taskId || t.courseId || t.spaceId);
+const targetOf = (t: TimerState): TimerTarget => ({ taskId: t.taskId, courseId: t.courseId, spaceId: t.spaceId });
+
+/** Opens a time entry for the target, or none when the timer isn't tracked. */
+function openEntry(target: TimerTarget, source: 'pomodoro' | 'timer', at: Date): string | undefined {
+  if (!isTracked(target)) return undefined;
   const id = newId();
-  store.write('entries', id, { taskId, start: localDTs(at), source });
+  const { taskId, courseId, spaceId } = target;
+  // A task carries its own class; only task-less time names the class or space itself.
+  const on = taskId ? { taskId } : courseId ? { courseId } : { spaceId };
+  store.write('entries', id, { ...on, start: localDTs(at), source });
   return id;
 }
 function closeEntry(id: string | undefined, at: Date, extra: { completesPomodoro?: boolean } = {}) {
@@ -33,19 +44,25 @@ function closeEntry(id: string | undefined, at: Date, extra: { completesPomodoro
   if (e && !e.end) store.write('entries', id, { end: localDTs(at), ...extra });
 }
 
-export function startTimer(taskId: string | undefined, mode: 'pomodoro' | 'stopwatch' = 'pomodoro') {
+/**
+ * Starts a timer. `target` is a task id (as from ▶ on a task) or a class or space; nothing
+ * means a free timer whose time isn't saved anywhere.
+ */
+export function startTimer(target: string | TimerTarget | undefined, mode: 'pomodoro' | 'stopwatch' = 'pomodoro') {
+  const tg: TimerTarget = typeof target === 'string' ? { taskId: target } : target ?? {};
+  const taskId = tg.taskId, courseId = taskId ? undefined : tg.courseId, spaceId = taskId || courseId ? undefined : tg.spaceId;
   const t = getTimer();
   const at = now();
   if (t.mode !== 'idle') closeEntry(t.entryId, at);
-  const sameSet = t.mode === 'pomodoro' && mode === 'pomodoro' && t.taskId === taskId;
+  const sameSet = t.mode === 'pomodoro' && mode === 'pomodoro' && t.taskId === taskId && t.courseId === courseId && t.spaceId === spaceId;
   write({
-    mode, taskId,
+    mode, taskId, courseId, spaceId,
     phase: 'work',
     round: sameSet ? t.round ?? 1 : 1,
     phaseStartedAt: at.toISOString(),
     pausedAt: undefined,
     elapsedBeforeMs: 0,
-    entryId: openEntry(taskId, mode === 'pomodoro' ? 'pomodoro' : 'timer', at),
+    entryId: openEntry({ taskId, courseId, spaceId }, mode === 'pomodoro' ? 'pomodoro' : 'timer', at),
   });
 }
 
@@ -65,7 +82,7 @@ export function resumeTimer() {
   write({
     pausedAt: undefined,
     phaseStartedAt: at.toISOString(),
-    entryId: working ? openEntry(t.taskId, t.mode === 'pomodoro' ? 'pomodoro' : 'timer', at) : undefined,
+    entryId: working ? openEntry(targetOf(t), t.mode === 'pomodoro' ? 'pomodoro' : 'timer', at) : undefined,
   });
 }
 
@@ -73,7 +90,7 @@ export function stopTimer() {
   const t = getTimer();
   if (t.mode === 'idle') return;
   closeEntry(t.entryId, now());
-  write({ mode: 'idle', taskId: undefined, phase: undefined, round: undefined, phaseStartedAt: undefined, pausedAt: undefined, elapsedBeforeMs: undefined, entryId: undefined });
+  write({ mode: 'idle', taskId: undefined, courseId: undefined, spaceId: undefined, phase: undefined, round: undefined, phaseStartedAt: undefined, pausedAt: undefined, elapsedBeforeMs: undefined, entryId: undefined });
 }
 
 /** Skip the current break and start the next work phase now. */
@@ -81,7 +98,7 @@ export function skipBreak() {
   const t = getTimer();
   if (t.mode !== 'pomodoro' || t.phase === 'work') return;
   const at = now();
-  write({ phase: 'work', round: nextRound(t), phaseStartedAt: at.toISOString(), pausedAt: undefined, elapsedBeforeMs: 0, entryId: openEntry(t.taskId, 'pomodoro', at) });
+  write({ phase: 'work', round: nextRound(t), phaseStartedAt: at.toISOString(), pausedAt: undefined, elapsedBeforeMs: 0, entryId: openEntry(targetOf(t), 'pomodoro', at) });
 }
 
 function nextRound(t: TimerState) {

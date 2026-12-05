@@ -18,6 +18,7 @@ import { setUI, toast, useUI } from './state';
 import { askConfirm } from './dialog';
 import { ClassesSection } from './ClassesSettings';
 import { DateField, TimeField } from './Pickers';
+import { PomodoroFields } from './Timer';
 export { ClassesSection };
 
 
@@ -225,20 +226,11 @@ function Num({ label, value, onChange, min = 1, max = 180 }: { label: string; va
 }
 
 export function TimerSection() {
-  const s = useSettings();
-  const p = s.pomodoro;
-  const set = (patch: Partial<typeof p>) => saveSettings({ pomodoro: { ...p, ...patch } });
   return (
     <>
       <h2>Timer</h2>
-      <p className="lead">Pomodoro lengths in minutes.</p>
-      <div className="grid2">
-        <Num label="Work" value={p.work} onChange={(n) => set({ work: n })} />
-        <Num label="Short break" value={p.short} onChange={(n) => set({ short: n })} />
-        <Num label="Long break" value={p.long} onChange={(n) => set({ long: n })} />
-        <Num label="Rounds before a long break" value={p.longEvery} max={12} onChange={(n) => set({ longEvery: n })} />
-      </div>
-      <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={p.sound} onChange={(e) => set({ sound: e.target.checked })} /> Play a sound when a phase ends</label>
+      <p className="lead">Pomodoro lengths in minutes. You can also change these in the Timer panel (the gear under the dial).</p>
+      <PomodoroFields />
       <p className="hint">A notification when a phase ends: turn it on under Notifications.</p>
     </>
   );

@@ -42,6 +42,11 @@ struct RootView: View {
             .onChange(of: store.focus) { store.reconcile() }
             .onChange(of: store.dateHours) { store.reconcile() }
             .onChange(of: store.pomodoroLength) { store.reconcile() }
+            .onChange(of: [store.pomodoroShort, store.pomodoroLong, store.pomodoroEvery]) { store.reconcile() }
+            .onChange(of: store.pomodoroSound) { store.reconcile() }
+            .onChange(of: store.timerCourse) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerSpace) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             .onReceive(tick) { _ in store.advanceTimer() }
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
@@ -70,12 +75,14 @@ struct RootView: View {
 #if DEBUG
 /// For screenshots in the simulator, which can't be tapped from a script. Launch arguments become
 /// defaults, e.g. `simctl launch <device> io.circlepulse.planner -shotDetent large -shotTask t1`.
-/// shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
+/// shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotTimerClass <class id>, shotTimerFree YES, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
 @MainActor private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
+    if let c = d.string(forKey: "shotTimerClass") { store.start(courseId: c) }
+    if d.bool(forKey: "shotTimerFree") { store.start(mode: "stopwatch") }
     if d.object(forKey: "shotTab") != nil { store.tab = d.integer(forKey: "shotTab") }
     switch d.string(forKey: "shotDetent") {
     case "small": store.detent = .height(140)

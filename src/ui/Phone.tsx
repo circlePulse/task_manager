@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { focusOnDate, now, spaceById, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { focusOnDate, now, spaceById, targetOf, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
 import { nextChange } from '../lib/focus';
 import { finishedOn, groupTasks } from '../lib/group';
@@ -136,7 +136,8 @@ function FocusScreen({ onClose }: { onClose: () => void }) {
   const t = useTimer();
   const settings = useSettings();
   useNow(1000);
-  const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
+  const target = useStore((s) => targetOf(t, s));
+  const task = target.task;
   const entries = useStore((s) => s.all('entries'));
   const at = now();
   const today = ymd(at);
@@ -154,7 +155,8 @@ function FocusScreen({ onClose }: { onClose: () => void }) {
       <div style={{ textAlign: 'left' }}>
         <button className="btn ghost" style={{ paddingLeft: 0 }} onClick={onClose}><ChevronLeft {...ic} /> Back</button>
         <div className="muted">{timerLabel(t)}{t.mode === 'pomodoro' && t.phase === 'work' ? ` · pomodoro ${(((t.round ?? 1) - 1) % every) + 1} of ${every}` : ''}</div>
-        <h1 style={{ margin: '2px 0 0', fontSize: 22, fontWeight: 800 }} dir="auto" onClick={() => task && setUI({ openTask: task.id })}>{task?.title ?? 'Timer'}</h1>
+        <h1 style={{ margin: '2px 0 0', fontSize: 22, fontWeight: 800 }} dir="auto" onClick={() => task && setUI({ openTask: task.id })}>{target.label ?? 'Free timer'}</h1>
+        {!target.label && <span className="timer-free">not tracked</span>}
       </div>
       <div className="ring" role="timer" aria-label={d.text}>
         <svg viewBox="0 0 100 100" aria-hidden>

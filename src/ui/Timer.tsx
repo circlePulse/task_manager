@@ -1,12 +1,12 @@
-import { useEffect } from 'react';
-import { getTimer, now, store, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { useEffect, useState } from 'react';
+import { getTimer, now, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { checkReminders, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
-import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer } from '../data/timer';
+import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
 import { groupTasks } from '../lib/group';
 import type { TimerState } from '../data/types';
 import { fmtClock, ymd } from '../lib/dates';
 import { completeWithUndo } from './TaskCard';
-import { Pause, Play, SkipForward, Square, Check, ic } from './icons';
+import { Pause, Play, SkipForward, Square, Check, Settings as Gear, ic } from './icons';
 import { setUI, toast } from './state';
 
 /** Moves a pomodoro on when a phase runs out (on whichever device is open). */
@@ -39,7 +39,7 @@ export function TimerTicker() {
         // Same tag as the push from the server, so a device that gets both shows one.
         if (document.hidden) {
           void show(ended === 'work'
-            ? { key: `timer:${before.phaseStartedAt}`, title: 'Pomodoro done. Take a break.', body: (before.taskId && store.get('tasks', before.taskId)?.title) || 'Nice work.' }
+            ? { key: `timer:${before.phaseStartedAt}`, title: 'Pomodoro done. Take a break.', body: targetOf(before).label || 'Nice work.' }
             : { key: `timer:${before.phaseStartedAt}`, title: 'Break over', body: 'Ready for the next round?' });
         }
       }
@@ -98,32 +98,126 @@ export function TimerControls({ big }: { big?: boolean }) {
   );
 }
 
-/** The Timer panel: the running timer, or a way to start one for today's tasks. */
+/** The pomodoro settings: here in the Timer panel and in Settings → Timer (the same synced setting). */
+export function PomodoroFields({ compact }: { compact?: boolean }) {
+  const p = useSettings().pomodoro;
+  const set = (patch: Partial<typeof p>) => saveSettings({ pomodoro: { ...p, ...patch } });
+  const num = (label: string, value: number, onChange: (n: number) => void, max = 180) => (
+    <label className="field"><span>{label}</span>
+      <input className="input" type="number" min={1} max={max} value={value} onChange={(e) => { const n = parseInt(e.target.value, 10); if (n >= 1 && n <= max) onChange(n); }} />
+    </label>
+  );
+  return (
+    <div className={compact ? 'pomo-fields compact' : 'pomo-fields'}>
+      <div className={compact ? undefined : 'grid2'}>
+        {num(compact ? 'Work' : 'Work', p.work, (n) => set({ work: n }))}
+        {num('Short break', p.short, (n) => set({ short: n }))}
+        {num('Long break', p.long, (n) => set({ long: n }))}
+        {num(compact ? 'Rounds to long break' : 'Rounds before a long break', p.longEvery, (n) => set({ longEvery: n }), 12)}
+      </div>
+      <label className="row pomo-sound"><input type="checkbox" checked={p.sound} onChange={(e) => set({ sound: e.target.checked })} /> {compact ? 'Sound when a phase ends' : 'Play a sound when a phase ends'}</label>
+    </div>
+  );
+}
+
+type Pick = { mode: 'pomodoro' | 'stopwatch'; target: string };
+const PICK_KEY = 'planner.timerPick';
+function loadPick(): Pick {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? '');
+    if (v && (v.mode === 'pomodoro' || v.mode === 'stopwatch') && typeof v.target === 'string') return v;
+  } catch { /* nothing saved */ }
+  return { mode: 'pomodoro', target: '' };
+}
+/** The picker's value: '' (nothing, not tracked), 'c:<class id>' or 's:<space id>'. */
+const toTarget = (v: string): TimerTarget => (v.startsWith('c:') ? { courseId: v.slice(2) } : v.startsWith('s:') ? { spaceId: v.slice(2) } : {});
+
+function Ring({ frac, children }: { frac: number; children: React.ReactNode }) {
+  const r = 76, C = 2 * Math.PI * r;
+  return (
+    <div className="timer-ring">
+      <svg width="168" height="168" viewBox="0 0 168 168" aria-hidden>
+        <circle cx="84" cy="84" r={r} className="mt-track" />
+        {frac > 0 && <circle cx="84" cy="84" r={r} className="mt-fill" strokeDasharray={C} strokeDashoffset={C * (1 - frac)} transform="rotate(-90 84 84)" />}
+      </svg>
+      <div className="timer-ring-in">{children}</div>
+    </div>
+  );
+}
+
+/** Before a timer runs: the dial with Start, what it counts toward, the settings, and today's tasks. */
+function TimerStart() {
+  const settings = useSettings();
+  const spaces = useSpaces();
+  const courses = useActiveCourses();
+  const today = useStore((s) => groupTasks(s.all('tasks'), ymd(now())).today.filter((i) => i.task.status === 'open').slice(0, 5).map((i) => i.task));
+  const [pick, setPickState] = useState(loadPick);
+  const [gear, setGear] = useState(false);
+  const setPick = (p: Partial<Pick>) => {
+    const v = { ...pick, ...p };
+    setPickState(v);
+    try { localStorage.setItem(PICK_KEY, JSON.stringify(v)); } catch { /* private mode */ }
+  };
+  // A class or space that has since gone (deleted, archived) falls back to nothing.
+  const valid = (v: string) => (v.startsWith('c:') ? courses.some((c) => c.id === v.slice(2)) : v.startsWith('s:') ? spaces.some((x) => x.id === v.slice(2)) : v === '');
+  const target = valid(pick.target) ? pick.target : '';
+  const name = targetOf(toTarget(target)).label;
+  const pomo = pick.mode === 'pomodoro';
+  return (
+    <div className="timer-idle">
+      <Ring frac={0}>
+        <div className="timer-big">{pomo ? fmtClock(settings.pomodoro.work * 60000) : '0:00'}</div>
+        <button className="btn primary timer-go" onClick={() => startTimer(toTarget(target), pick.mode)}><Play {...ic} size={14} fill="currentColor" /> Start</button>
+      </Ring>
+      <div className="timer-picks">
+        <select className="chip" value={pick.mode} onChange={(e) => setPick({ mode: e.target.value as Pick['mode'] })} aria-label="Kind of timer">
+          <option value="pomodoro">Pomodoro</option>
+          <option value="stopwatch">Timer (counts up)</option>
+        </select>
+        <select className="chip" value={target} onChange={(e) => setPick({ target: e.target.value })} aria-label="Counts toward">
+          <option value="">Nothing</option>
+          {spaces.map((sp) => {
+            const cs = courses.filter((c) => c.spaceId === sp.id);
+            return (
+              <optgroup key={sp.id} label={sp.name}>
+                <option value={`s:${sp.id}`}>{cs.length ? `${sp.name} (no class)` : sp.name}</option>
+                {cs.map((c) => <option key={c.id} value={`c:${c.id}`}>{c.name}</option>)}
+              </optgroup>
+            );
+          })}
+        </select>
+        <button className="chip" aria-pressed={gear} aria-label="Timer settings" title="Timer settings" onClick={() => setGear(!gear)}><Gear {...ic} size={14} /></button>
+      </div>
+      <p className="timer-note muted">{name ? <>Counts toward <b dir="auto">{name}</b>.</> : 'Not tracked. Pick a class or space to log the time.'}</p>
+      {gear && <div className="timer-gear"><PomodoroFields compact /></div>}
+      {today.length > 0 && <p className="label timer-or">Or start on a task</p>}
+      {today.map((x) => (
+        <button key={x.id} className="start-row" onClick={() => startTimer(x.id)} title="Start a pomodoro">
+          <Play {...ic} size={13} fill="currentColor" /><span dir="auto">{x.title}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The Timer panel: the running timer, or the dial to start one. */
 export function TimerPanel() {
   const t = useTimer();
   useNow(1000);
   const settings = useSettings();
-  const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
-  const today = useStore((s) => groupTasks(s.all('tasks'), ymd(now())).today.filter((i) => i.task.status === 'open').slice(0, 5).map((i) => i.task));
-  if (t.mode === 'idle') {
-    return (
-      <div className="timer-idle">
-        <p className="muted">No timer running. Start a pomodoro for one of today's tasks, or with ▶ on any task.</p>
-        {today.map((x) => (
-          <button key={x.id} className="start-row" onClick={() => startTimer(x.id)} title="Start a pomodoro">
-            <Play {...ic} size={13} fill="currentColor" /><span dir="auto">{x.title}</span>
-          </button>
-        ))}
-      </div>
-    );
-  }
+  const target = useStore((s) => targetOf(t, s));
+  if (t.mode === 'idle') return <TimerStart />;
+  const task = target.task;
   const d = timerDisplay(t);
   const every = settings.pomodoro.longEvery;
   const inSet = (((t.round ?? 1) - 1) % every) + 1;
   return (
     <div className="timer-body" aria-live="off">
-      <div className="timer-meta"><span className="label">{timerLabel(t)}</span>{t.mode === 'pomodoro' && t.phase === 'work' && <span className="badge">Pomodoro {inSet}/{every}</span>}</div>
-      <button className="timer-task" dir="auto" onClick={() => task && setUI({ openTask: task.id })} disabled={!task}>{task?.title ?? 'No task'}</button>
+      <div className="timer-meta"><span className="label">{timerLabel(t)}</span>{t.mode === 'pomodoro' && t.phase === 'work' ? <span className="badge">Pomodoro {inSet}/{every}</span> : t.mode === 'stopwatch' && <span className="badge">Timer</span>}</div>
+      {task || !target.label
+        ? <button className="timer-task" dir="auto" onClick={() => task && setUI({ openTask: task.id })} disabled={!task}>{target.label ?? 'Free timer'}</button>
+        : <div className="timer-task" dir="auto">{target.color && <i className="dot" style={{ background: target.color }} />}{target.label}</div>}
+      {!target.label && <span className="timer-free">not tracked</span>}
       <div className="timer-big" role="timer">{d.text}</div>
       {t.mode === 'pomodoro' && (
         <div className="rounds" aria-label={`Pomodoro ${inSet} of ${every}`}>
@@ -156,7 +250,7 @@ export function MiniTimer({ onOpen }: { onOpen: () => void }) {
       <button className="mt-btn" onClick={() => (running ? pauseTimer() : resumeTimer())} aria-label={running ? 'Pause timer' : 'Resume timer'} title={running ? 'Pause' : 'Resume'}>
         {running ? <Pause {...ic} size={14} fill="currentColor" /> : <Play {...ic} size={14} fill="currentColor" />}
       </button>
-      <button className="mt-btn" onClick={() => { stopTimer(); toast('Timer stopped. The time so far is saved.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
+      <button className="mt-btn" onClick={() => { const tracked = !!targetOf(t).label; stopTimer(); toast(tracked ? 'Timer stopped. The time so far is saved.' : 'Timer stopped.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
         <Square {...ic} size={12} fill="currentColor" />
       </button>
     </div>
@@ -170,18 +264,19 @@ export function MiniTimer({ onOpen }: { onOpen: () => void }) {
 export function TimerPill({ onOpen }: { onOpen?: () => void }) {
   const t = useTimer();
   useNow(1000);
-  const task = useStore((s) => (t.taskId ? s.get('tasks', t.taskId) : undefined));
+  const target = useStore((s) => targetOf(t, s));
+  const task = target.task;
   if (t.mode === 'idle') return null;
   const d = timerDisplay(t);
   const running = isRunning(t);
   const onBreak = t.phase === 'short' || t.phase === 'long';
-  const label = onBreak ? timerLabel(t) : task?.title.split(':')[0] ?? 'Timer';
+  const label = onBreak ? timerLabel(t) : target.label?.split(':')[0] ?? 'Timer';
   return (
     <div className="pill-timer split" role="group" aria-label="Running timer">
       <button className="pt-act" onClick={() => (running ? pauseTimer() : resumeTimer())} aria-label={running ? 'Pause timer' : 'Resume timer'} title={running ? 'Pause' : 'Resume'}>
         {running ? <Pause {...ic} fill="currentColor" /> : <Play {...ic} fill="currentColor" />}
       </button>
-      <button className="pt-stop" onClick={() => { stopTimer(); toast(task ? `Timer stopped. Time saved on ${task.title}.` : 'Timer stopped.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
+      <button className="pt-stop" onClick={() => { stopTimer(); toast(target.label ? `Timer stopped. Time saved on ${target.label}.` : 'Timer stopped.'); }} aria-label="Stop timer" title="Stop (the time so far is saved)">
         <Square {...ic} size={13} fill="currentColor" />
       </button>
       <button className="pt-open" onClick={() => (onOpen ? onOpen() : task && setUI({ openTask: task.id }))} title={task ? `Open ${task.title}` : undefined}>
