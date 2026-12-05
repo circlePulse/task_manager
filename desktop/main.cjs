@@ -27,10 +27,15 @@ function createWindow() {
     minHeight: 600,
     title: 'Planner',
     backgroundColor: '#121212',
+    // No title bar: the window buttons sit inside the app's own top bar, centred in its 52 px.
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 19 },
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
   win.once('ready-to-show', () => win.show());
+  // Tells the page it's in the Mac app, so its top bar makes room for the buttons and drags the window.
+  win.webContents.on('dom-ready', () => win.webContents.executeJavaScript("document.documentElement.classList.add('mac-app')"));
   // Links to other sites open in the browser, not in the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (!url.startsWith(ORIGIN)) shell.openExternal(url);
