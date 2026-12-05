@@ -34,7 +34,6 @@ struct ListConfig: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Planner list"
     static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
     @Parameter(title: "List", default: .today) var list: GlanceList
-    @Parameter(title: "Show times", default: true) var showTimes: Bool
 }
 
 struct ListEntry: TimelineEntry {
@@ -116,20 +115,13 @@ struct ListWidgetView: View {
                     Button(intent: OpenTaskIntent(id: t.id)) {
                         HStack(spacing: 4) {
                             Text(t.title).font(.system(size: 15)).lineLimit(1)
-                            Spacer(minLength: 2)
-                            if entry.config.showTimes, let s = detail(t) { Text(s).font(.system(size: 14, weight: .medium)) }
+                            Spacer(minLength: 0)
                         }
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-    }
-
-    /// The time of today's block, or for Due soon the due day.
-    private func detail(_ t: GlanceTask) -> String? {
-        if entry.config.list == .dueSoon, let d = t.due { return d.formatted(.dateTime.weekday(.abbreviated)) }
-        return t.start.map(W.time)
     }
 }
 
