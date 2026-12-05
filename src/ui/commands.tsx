@@ -220,7 +220,7 @@ export function useCommands(): Row[] {
 
   if (timer.mode === 'idle') {
     add({ key: 't-pomo', group: 'Timer', icon: <TimerIcon {...ic} />, title: 'Start pomodoro on…', words: 'start pomodoro timer', meta: 'pick a task', run: () => ({ flow: pomodoroFlow() }) });
-    add({ key: 't-watch', group: 'Timer', icon: <TimerIcon {...ic} />, title: 'Start a plain timer', words: 'start stopwatch timer', meta: 'counts up', run: () => startTimer(undefined, 'stopwatch') });
+    add({ key: 't-watch', group: 'Timer', icon: <TimerIcon {...ic} />, title: 'Start a plain timer', words: 'start stopwatch timer', meta: 'counts up, not tracked', run: () => startTimer(undefined, 'stopwatch') });
   } else {
     const on = store.get('tasks', timer.taskId ?? '')?.title;
     add({ key: 't-pause', group: 'Timer', icon: isRunning(timer) ? <Pause {...ic} /> : <Play {...ic} />, title: isRunning(timer) ? 'Pause timer' : 'Resume timer', words: 'pause resume timer', meta: on, keys: 'Space', run: () => (isRunning(timer) ? pauseTimer() : resumeTimer()) });

@@ -26,7 +26,8 @@ in `Planner/App.swift`):
     xcrun simctl launch --terminate-running-process <device> io.circlepulse.planner -shotDetent large -shotTab 2
 
 `-shotDetent small|medium|large`, `-shotTab 0|1|2` (Today, Timer, More), `-shotTask <id>`,
-`-shotTimer <id>` (starts a pomodoro), `-shotWeek YES`, `-shotQuery "<text>"` (types into the
+`-shotTimer <id>` (starts a pomodoro), `-shotTimerClass <class id>` (a pomodoro on a class, no task),
+`-shotTimerFree YES` (a plain timer that isn't tracked), `-shotWeek YES`, `-shotQuery "<text>"` (types into the
 bottom bar). Then
 `xcrun simctl io <device> screenshot shot.png`.
 

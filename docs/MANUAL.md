@@ -45,7 +45,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 | Right bar | Shows |
 | --- | --- |
-| **Timer** | The running timer, or today's tasks with ▶ to start one. |
+| **Timer** | The running timer, or a dial to start a pomodoro or plain timer on nothing, a class, a space or one of today's tasks, with the timer settings under ⚙. |
 | **Up next** | The rest of today: what's under way now, the next classes, events and time blocks, and when focus hours start or end. |
 | **Today so far** | Focus hours, time blocked and tracked, pomodoros, and the end-of-day review. |
 | **Time log** | Today's tracked sessions across all tasks. The pencil changes a session's start or end (or deletes it); **Log time** adds time you forgot to track. |
@@ -131,7 +131,7 @@ On a phone, **Add another** keeps the sheet open for the next task.
 
 - **Search** (just type): tasks, classes, events and matching commands, grouped. Every word must appear in a task's title, class, space or notes (including link and file names); accents and transliteration marks are ignored, so `hadith` finds *Ḥadīth* and `aqidah` finds *ʿAqīdah*. Open tasks come first, and a match inside the notes shows the surrounding text. **↑ ↓** and **Enter** open a task, open a class in Settings › Classes, or show an event's details. With nothing typed, it offers **Add a task** and **Run a command**, then the things you opened recently. The last row is always **Add a task:** with what you typed.
 - **+ Add task**: the quick add above, with its colours and suggestions. With nothing typed, it lists everything you can type, with your own class aliases and spaces; click one to put it in the box. **Enter** adds the task, **⌘Enter** adds it and opens it, **⌘/** shows the full list again.
-- **> Command**: go somewhere (**Go to date…**, **Today**, **Week view**, **Routine**), create something (**Add task**, **Add class…**, **Add event…**, **Plan a term…**, **Add space…**), run the timer (**Start pomodoro on…**, a plain timer, pause, stop, skip a break), change a setting (**Theme**, **Show focus hours in Week view** and **Week starts on Monday** change right in the row; every Settings section opens by name), or open the review and help. Type an event's name for **Edit…** and **Skip today**.
+- **> Command**: go somewhere (**Go to date…**, **Today**, **Week view**, **Routine**), create something (**Add task**, **Add class…**, **Add event…**, **Plan a term…**, **Add space…**), run the timer (**Start pomodoro on…**, a plain timer that isn't tracked, pause, stop, skip a break), change a setting (**Theme**, **Show focus hours in Week view** and **Week starts on Monday** change right in the row; every Settings section opens by name), or open the review and help. Type an event's name for **Edit…** and **Skip today**.
 
 Commands that end in **…** ask their questions one at a time in the same box, with a preview of what they'll make. **Add class** asks for the name, the space, the quick-add alias (guessed from the name: just press Enter) and meeting times, typed like `mon wed 10am-11:20` or `tue thu 2-3:20pm` (Enter adds each one; Enter on an empty box creates the class, in the space's current term). **Add event** asks for the name, when (`fri 7pm-8pm` once, `every mon 6-7am` weekly, `dec 12 3-5pm`) and the space. **Go to date** takes `fri`, `next mon`, `dec 12` or `3/14`. **Backspace** in an empty box goes back a step, **⌘Enter** finishes early, **Esc** cancels.
 
@@ -289,7 +289,16 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 ## Timer and time tracking
 
-**Start** a timer from a task's ▶ button, from **Start timer** on its page, or from the focus screen on a phone. Every session is saved as a time entry on the task.
+**Start** a timer from a task's ▶ button, from **Start timer** on its page, from the focus screen on a phone, or from the **Timer** section (the Timer panel on a laptop, the Timer tab in the iPhone app) with or without a task.
+
+**The Timer section** shows a dial with **Start** in the middle. Under it:
+
+- **Pomodoro** or **Timer (counts up)**: the kind of timer.
+- **Counts toward**: **Nothing**, a space, or a class. With **Nothing** it's a free timer: its time isn't saved anywhere (not in the stats, the time log or a task), and its pomodoros aren't counted. With a class or a space, the time is saved on it without a task: it counts in **Today so far**, **This week** and **By class this week**, and shows in the time log by that name. A line under the pills says which.
+- **⚙** opens the timer settings right there: work, short break and long break lengths, rounds before a long break, and the sound. They're the same settings as **Settings → Timer**, and they sync.
+- **Or start on a task** lists today's tasks (laptop) or **Start on a task** opens them (iPhone); a timer started on a task saves its time on the task, as ▶ does.
+
+Your last choice of kind and class is remembered on that device. Every timed session on a task, class or space is saved as a time entry.
 
 **Pomodoro**
 
@@ -301,7 +310,7 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 **Controls**
 
-- **The Timer panel** (right bar, laptop) shows the time, the round, **Pause** and **Stop**; click the task's name to open it. With no timer running it lists today's tasks with ▶ to start one.
+- **The Timer panel** (right bar, laptop) shows the time, the round, **Pause** and **Stop**, and what the time counts toward (click a task's name to open it; a free timer says **not tracked**). With no timer running it shows the dial described above.
 - **The mini timer** at the foot of the right bar, whenever the Timer panel is closed: a ring with the time left, ❚❚ pause or resume, and ■ stop (the time so far is saved).
 - **On a phone**, the green timer at the top: ❚❚ pauses or resumes, ■ stops, and the time opens the focus screen.
 - **Space bar** pauses or resumes on a laptop.
@@ -334,7 +343,7 @@ Planner can remind you about:
 
 ## End-of-day review and stats
 
-**Today so far** (a panel in the right bar on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** (also a right-bar panel) shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space), and **Last 8 weeks** shows the weekly totals.
+**Today so far** (a panel in the right bar on a laptop, **Stats** tab on a phone) shows today's focus hours, time blocked, time tracked and pomodoros done. **This week** (also a right-bar panel) shows each day's focus hours against time tracked. Under it, **By class this week** splits tracked time by class (tasks without a class count under their space, as does time started on a space from the Timer section; a free timer isn't counted), and **Last 8 weeks** shows the weekly totals.
 
 **End-of-day review** (the button in the Today so far panel on a laptop) lists every task you planned or tracked today with **planned** (light) and **tracked** (solid) bars. For unfinished tasks:
 
@@ -386,7 +395,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Classes** | Terms and their classes; see **Classes and terms** below. |
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
 | **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
-| **Timer** | Pomodoro lengths, rounds before a long break, and sound. |
+| **Timer** | Pomodoro lengths, rounds before a long break, and sound. The same settings are under ⚙ in the Timer panel and the iPhone app's Timer tab. |
 | **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
 | **Calendar** | Day start and end, first day of the week, default block length, whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
 | **Appearance** | Follow the system, Light or Dark. |

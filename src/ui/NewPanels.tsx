@@ -1,6 +1,6 @@
 // Panels added with the panel bars: Deadlines and Classes (left), Up next and Time log (right).
 import { useState } from 'react';
-import { focusOnDate, newId, now, store, trackedMs, useActiveCourses, useNow, useSpaces, useStore, blockLength } from '../data/app';
+import { focusOnDate, newId, now, store, targetOf, trackedMs, useActiveCourses, useNow, useSpaces, useStore, blockLength } from '../data/app';
 import type { Task } from '../data/types';
 import { dayName, daysBetween, doLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtTime, fromMinutes, localDTs, minutesOf, ymd, addDays } from '../lib/dates';
 import { normalize } from '../lib/focus';
@@ -148,8 +148,7 @@ export function TimeLogPanel() {
   const at = useNow(30000);
   const today = ymd(at);
   const entries = useStore((s) => s.all('entries')).filter((e) => e.start.slice(0, 10) === today).sort((a, b) => a.start.localeCompare(b.start));
-  const tasks = useStore((s) => s.all('tasks'));
-  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const names = useStore((s) => new Map(s.all('entries').map((e) => [e.id, targetOf(e, s)])));
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const total = trackedMs(undefined, at, entries, today);
@@ -158,15 +157,17 @@ export function TimeLogPanel() {
       <div className="tl-total"><span>Tracked today</span><b className="num">{fmtDuration(total)}</b></div>
       {!entries.length && <p className="empty dpanel-pad">Nothing tracked yet today.</p>}
       {entries.map((e) => {
-        const t = e.taskId ? byId.get(e.taskId) : undefined;
+        const tg = names.get(e.id) ?? {};
+        const t = tg.task;
+        const title = tg.label ?? 'No task';
         const dur = (e.end ? new Date(e.end).getTime() : at.getTime()) - new Date(e.start).getTime();
-        if (editing === e.id && e.end) return <EntryEditor key={e.id} id={e.id} start={e.start} end={e.end} title={t?.title ?? 'No task'} onDone={() => setEditing(null)} />;
+        if (editing === e.id && e.end) return <EntryEditor key={e.id} id={e.id} start={e.start} end={e.end} title={title} onDone={() => setEditing(null)} />;
         return (
           <div key={e.id} className="lrow">
             <span className="lrow-time">{fmtTime(e.start.slice(11, 16))}</span>
-            <button className="lrow-t" dir="auto" onClick={() => t && setUI({ openTask: t.id })} disabled={!t}>{t?.title ?? 'No task'}</button>
+            <button className="lrow-t" dir="auto" onClick={() => t && setUI({ openTask: t.id })} disabled={!t}>{title}</button>
             <span className="lrow-m">{e.end ? fmtDuration(dur) : 'running'}</span>
-            {e.end && <button className="iconbtn" aria-label={`Change ${t?.title ?? 'this'} entry`} title="Change start or end" onClick={() => setEditing(e.id)}><Pencil {...ic} size={13} /></button>}
+            {e.end && <button className="iconbtn" aria-label={`Change ${tg.label ?? 'this'} entry`} title="Change start or end" onClick={() => setEditing(e.id)}><Pencil {...ic} size={13} /></button>}
           </div>
         );
       })}
@@ -200,7 +201,7 @@ function EntryEditor({ id, start, end, title, onDone }: { id: string; start: str
         <button type="button" className="btn small" onClick={onDone}>Cancel</button>
         <span style={{ flex: 1 }} />
         <button type="button" className="btn small danger" onClick={async () => {
-          if (await askConfirm({ title: 'Delete this entry?', body: `${fmtTime(s)}–${fmtTime(e)} on ${title}. It comes off the task's tracked time.`, ok: 'Delete', danger: true })) { store.remove('entries', id); onDone(); }
+          if (await askConfirm({ title: 'Delete this entry?', body: `${fmtTime(s)}–${fmtTime(e)} on ${title}. It comes off the tracked time.`, ok: 'Delete', danger: true })) { store.remove('entries', id); onDone(); }
         }}><Trash2 {...ic} size={13} /> Delete</button>
       </div>
     </form>

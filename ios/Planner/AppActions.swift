@@ -39,13 +39,17 @@ import WidgetKit
     /// Start, update or end the timer's Live Activity to match the app's timer.
     static func syncActivity(_ s: Store) {
         let current = Activity<TimerAttributes>.activities
-        guard s.timerPhase != .idle, let id = s.timerTask, let t = s.task(id) else {
+        // A pomodoro only: the Live Activity counts down, which a plain timer doesn't.
+        guard s.timerPhase != .idle, s.timerMode == "pomodoro" else {
             for a in current { Task { await a.end(nil, dismissalPolicy: .immediate) } }
             return
         }
-        let nextBlock = s.blocks(on: Date()).filter { !$0.done && $0.start > Date() && $0.taskId != id }.min { $0.start < $1.start }
+        // Keyed by what the time counts toward: a task, a class, a space, or nothing.
+        let id = s.timerTask ?? s.timerCourse.map { "c:\($0)" } ?? s.timerSpace.map { "s:\($0)" } ?? "free"
+        let t = s.task(s.timerTask)
+        let nextBlock = s.blocks(on: Date()).filter { !$0.done && $0.start > Date() && $0.taskId != s.timerTask }.min { $0.start < $1.start }
         let state = TimerAttributes.ContentState(
-            ends: s.timerEnds, paused: s.timerPhase == .paused, left: s.timerLeft, length: s.pomodoroLength,
+            ends: s.timerEnds, paused: s.timerPhase == .paused, left: s.timerLeft, length: s.phaseLength,
             next: nextBlock.flatMap { b in s.task(b.taskId).map { "\(b.start.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())) \($0.title)" } })
         let content = ActivityContent(state: state, staleDate: state.paused ? nil : state.ends)
         if let a = current.first(where: { $0.attributes.taskId == id }) {
@@ -53,7 +57,13 @@ import WidgetKit
             return
         }
         for a in current { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-        let attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId)?.name ?? s.space(t.spaceId)?.name ?? "", hex: s.space(t.spaceId)?.hex ?? 0xA3ACA8)
+        let attrs: TimerAttributes
+        if let t {
+            attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId)?.name ?? s.space(t.spaceId)?.name ?? "", hex: s.space(t.spaceId)?.hex ?? 0xA3ACA8)
+        } else {
+            let c = s.course(s.timerCourse), sp = s.space(c?.spaceId ?? s.timerSpace)
+            attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? 0xA3ACA8)
+        }
         _ = try? Activity.request(attributes: attrs, content: content)
     }
 }

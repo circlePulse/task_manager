@@ -21,5 +21,12 @@ describe('stats', () => {
     const spaces = [{ id: 'uci', name: 'UCI', color: '#2f6fd6', order: 0, updatedAt: '' }, { id: 'me', name: 'Personal', color: '#6b7470', order: 2, updatedAt: '' }];
     const r = totalsByClass(entries, tasks, courses, spaces, '2027-01-11', '2027-01-17', at);
     expect(r.map((x) => [x.label, x.ms / 60000])).toEqual([['ICS 33', 50], ['Naḥw', 30], ['Personal (no class)', 20]]);
+    // Time on a class or a space with no task, from the Timer section.
+    const loose: TimeEntry[] = [
+      { id: '5', courseId: 'nahw', start: '2027-01-13T08:00:00', end: '2027-01-13T08:40:00', source: 'pomodoro', updatedAt: '' },
+      { id: '6', spaceId: 'uci', start: '2027-01-13T09:00:00', end: '2027-01-13T09:15:00', source: 'timer', updatedAt: '' },
+    ];
+    const r2 = totalsByClass([...entries, ...loose], tasks, courses, spaces, '2027-01-11', '2027-01-17', at);
+    expect(r2.map((x) => [x.label, x.ms / 60000])).toEqual([['Naḥw', 70], ['ICS 33', 50], ['Personal (no class)', 20], ['UCI (no class)', 15]]);
   });
 });

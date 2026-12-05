@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timer section mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a design review board, calm and exact, like the app itself.
+   IDEA: a contact sheet of screens pinned side by side, one strip per version.
+   PICTURE: the screens are the picture: laptop panel and iPhone, idle and running.
+   COLOUR and TYPE: the app's own tokens: near-white ground, green accent, Inter + JetBrains Mono.
+   LAYOUT: short intro with the data rule, then three strips A, B, C, each scrolling sideways on narrow screens. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fcfcfc,#121212);--rail:light-dark(#f8f8f8,#171717);--card:light-dark(#fff,#1a1a1a);--surface:light-dark(#f1f1f1,#1f1f1f);--raised:light-dark(#f0f0f0,#262626);
+--ink:light-dark(#171717,#ededed);--muted:light-dark(#5f5f5f,#a1a1a1);--faint:light-dark(#6e6e6e,#8f8f8f);--line:light-dark(#e4e4e4,#2e2e2e);
+--accent:light-dark(#1c9a62,#3ecf8e);--accent-ink:light-dark(#0b7a4b,#3ecf8e);--btn:light-dark(#0b7a4b,#006239);--on:#fff;
+--uci:#2f6fd6;--iok:#13897c;--me:#6b7470;--sheet:light-dark(#f2f2f7,#000);--group:light-dark(#fff,#1c1c1e);
+--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.08;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h2{font-size:26px;margin:0 0 4px}
+.lead{max-width:68ch;color:var(--muted);margin:0 0 18px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;max-width:1100px}
+.rule{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.rule b{display:block;margin-bottom:4px}.rule p{margin:0;color:var(--muted);font-size:14px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.nav a{padding:10px 16px;border-radius:999px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:600;min-height:44px;display:inline-flex;align-items:center}
+.nav a:hover{background:var(--raised)}
+.ver{border-top:1px solid var(--line)}
+.ver .lead{margin-bottom:22px}
+.strip{display:flex;flex-wrap:wrap;gap:28px;padding-bottom:12px;align-items:flex-start}
+.shot{flex:none}.cap{font:500 12px/1.3 var(--mono);color:var(--faint);margin:0 0 8px}
+.pros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:6px 28px;max-width:1000px;margin-top:14px;font-size:14px}
+.pros p{margin:0}.pros span{font-weight:600}
+/* ---------- desktop right panel ---------- */
+.dp{width:268px;background:var(--rail);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px}
+.dp-h{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;font-weight:600}
+.dp-h .ic{color:var(--faint)}
+.dp-b{padding:0 14px 14px}
+.label{font:500 10.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--faint)}
+.seg{display:flex;background:var(--raised);border-radius:8px;padding:2px;gap:2px}
+.seg i{flex:1;font-style:normal;text-align:center;padding:5px 0;border-radius:6px;font-weight:500;color:var(--muted);font-size:12.5px}
+.seg i.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px #0002}
+.big{font:500 44px/1.1 var(--mono);letter-spacing:-1px;font-variant-numeric:tabular-nums;margin:8px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:12.5px;white-space:nowrap}
+.chip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:13px;color:var(--ink)}
+.btn.pri{background:var(--btn);border-color:transparent;color:var(--on)}
+.btn.wide{width:100%}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.mut{color:var(--muted)}.small{font-size:12px}
+.task{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px}
+.task svg{color:var(--accent-ink);flex:none}
+.task span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hr{height:1px;background:var(--line);margin:12px 0}
+.set{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:12.5px}
+.num{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;background:var(--card);font:500 12px var(--mono)}
+.num b{padding:2px 7px;font-weight:500}.num em{font-style:normal;color:var(--faint);padding:2px 6px}
+.tog{width:30px;height:18px;border-radius:9px;background:var(--accent);position:relative}.tog::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.box{border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:10px;padding:10px}
+.picker{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:4px;font-size:12.5px}
+.picker div{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px}
+.picker .sel{background:var(--raised);font-weight:600}
+.picker .grp{font:500 10px var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.06em;padding:6px 8px 2px}
+.rounds{display:flex;gap:5px;margin:2px 0 12px}.rounds i{width:7px;height:7px;border-radius:50%;background:var(--line)}.rounds i.on{background:var(--accent)}
+.tag{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px}
+.untracked{font:500 11px var(--mono);color:var(--faint);border:1px dashed var(--line);border-radius:999px;padding:2px 8px}
+/* ---------- iPhone ---------- */
+.ph{width:300px;height:620px;border-radius:44px;border:9px solid light-dark(#1d1d1f,#3a3a3c);background:var(--sheet);overflow:hidden;display:flex;flex-direction:column;font-size:14px}
+.ph-top{height:30px}
+.ph-nav{display:flex;align-items:center;justify-content:space-between;padding:4px 14px 8px;font-weight:600;font-size:15px}
+.circ{width:30px;height:30px;border-radius:50%;background:var(--group);display:grid;place-items:center;color:var(--muted)}
+.ph-b{flex:1;overflow:hidden;padding:0 14px}
+.grp{background:var(--group);border-radius:12px;margin-bottom:14px}
+.grp>div{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:.5px solid var(--line)}
+.grp>div:last-child{border-bottom:0}
+.gh{font:500 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:0 4px 6px}
+.ring{position:relative;margin:6px auto 12px;display:grid;place-items:center}
+.ring svg{position:absolute;inset:0}
+.ring .t{font:600 40px/1 var(--mono);letter-spacing:-1px}
+.pbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 16px;border-radius:20px;background:var(--group);font-weight:600;font-size:14px;box-shadow:0 1px 3px #0002}
+.pbtn.pri{background:var(--btn);color:#fff}
+.stp{display:inline-flex;border-radius:8px;background:var(--raised);font:500 12px var(--mono)}.stp b{padding:3px 9px;font-weight:500}.stp em{font-style:normal;padding:3px 8px;color:var(--muted)}
+.chev{color:var(--faint);margin-left:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--group);border-radius:16px 16px 0 0;padding:10px 14px 16px;box-shadow:0 -6px 24px #0003}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+@media(max-width:600px){.strip{flex-wrap:nowrap;overflow-x:auto;gap:18px}}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>Timer section: three layouts to pick from</h1>
+<p class="lead">Each version shows the laptop Timer panel (right bar) and the iPhone Timer tab, both before starting and while running. All three do the same things; they differ in how much is on screen at once.</p>
+<div class="rules">
+<div class="rule"><b>Nothing selected</b><p>A free pomodoro or count-up timer. No time entry is saved: it isn't in Today so far, This week, By class or the time log.</p></div>
+<div class="rule"><b>A class or a space</b><p>The time is saved as an entry on that class or space (no task). It counts in the stats under that class and shows in the time log by its name.</p></div>
+<div class="rule"><b>A task</b><p>Works as today: ▶ on a task, or a task from the list in the Timer section.</p></div>
+<div class="rule"><b>Settings</b><p>Work, short break, long break, rounds before a long break, and sound. Changing them here is the same setting as Settings → Timer and syncs.</p></div>
+</div>
+<nav class="nav" aria-label="Versions"><a href="#ver-a">A · Compact panel</a><a href="#ver-b">B · Settings list</a><a href="#ver-c">C · Dial first</a></nav>
+</header>
+
+<section class="band ver" id="ver-a">
+<h2>A · Compact panel</h2>
+<p class="lead">Mode switch, the time, and a row of chips for what it counts toward. Settings sit in one short line you click to open. Today's tasks stay underneath.</p>
+<div class="strip" id="stripA"></div>
+<div class="pros"><p><span>Good:</span> nothing new to learn; the panel stays short in the right bar.</p><p><span>Trade-off:</span> classes past the first few are behind "More…".</p></div>
+</section>
+
+<section class="band ver" id="ver-b">
+<h2>B · Settings list</h2>
+<p class="lead">Everything visible as rows: mode, what it counts toward, then every timer setting with its own stepper. One Start button. Most explicit, tallest.</p>
+<div class="strip" id="stripB"></div>
+<div class="pros"><p><span>Good:</span> every setting in reach, no menus; reads like iOS Settings.</p><p><span>Trade-off:</span> long; on the laptop, tasks drop below the fold.</p></div>
+</section>
+
+<section class="band ver" id="ver-c">
+<h2>C · Dial first</h2>
+<p class="lead">A big ring with Start in the middle. Two pills under it pick the mode and what it counts toward; a gear opens the settings. Tasks are one tap away.</p>
+<div class="strip" id="stripC"></div>
+<div class="pros"><p><span>Good:</span> calmest screen, best on the phone.</p><p><span>Trade-off:</span> settings and the class list are one tap deeper.</p></div>
+</section>
+
+<script>
+{
+const play='<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
+const gear='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+const x='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const chev='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const down='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const tasks=['Project 1: parse input','Draft intro paragraph','Read chapter 3'];
+const dot=c=>`<i class="dot" style="background:var(--${c})"></i>`;
+const shot=(cap,html)=>`<div class="shot"><p class="cap">${cap}</p>${html}</div>`;
+const panel=(body)=>`<div class="dp"><div class="dp-h">Timer<span class="ic">${x}</span></div><div class="dp-b">${body}</div></div>`;
+const phone=(title,body,extra='')=>`<div class="ph" style="position:relative"><div class="ph-top"></div><div class="ph-nav"><span class="circ">${x}</span>${title}<span class="circ">${gear}</span></div><div class="ph-b">${body}</div>${extra}</div>`;
+const taskList=(n=3)=>`<p class="label" style="margin:0 0 4px">Or start on a task</p>${tasks.slice(0,n).map(t=>`<div class="task">${play}<span>${t}</span></div>`).join('')}`;
+const settingsGrid=`<div class="set"><span>Work</span><span class="num"><em>−</em><b>25</b><em>+</em></span><span>Short break</span><span class="num"><em>−</em><b>5</b><em>+</em></span><span>Long break</span><span class="num"><em>−</em><b>15</b><em>+</em></span><span>Rounds before long</span><span class="num"><em>−</em><b>4</b><em>+</em></span><span>Sound</span><span class="tog"></span></div>`;
+const ringSvg=(size,frac,w=10)=>{const r=(size-w)/2,C=2*Math.PI*r;return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--line)" stroke-width="${w}"/><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--accent)" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-frac)}" transform="rotate(-90 ${size/2} ${size/2})"/></svg>`};
+const rounds=(k,n=4)=>`<div class="rounds">${Array.from({length:n},(_,i)=>`<i class="${i<k?'on':''}"></i>`).join('')}</div>`;
+const runPanel=(who,time,label,mode)=>panel(`<div class="row" style="margin-top:2px"><span class="label">${label}</span><span class="sp"></span>${mode}</div><div style="margin-top:8px">${who}</div><div class="big">${time}</div>${label==='Focusing'?rounds(2):''}<div class="row"><span class="btn pri">❚❚ Pause</span><span class="btn">■ Stop</span></div>`);
+const ichs='ICS 33';
+
+// ---------- A ----------
+const aChips=(sel)=>`<div class="chips"><span class="chip ${sel==='none'?'on':''}">Nothing</span><span class="chip ${sel==='ics'?'on':''}">${dot('uci')}ICS 33</span><span class="chip">${dot('uci')}Writing 39B</span><span class="chip">${dot('iok')}Naḥw</span><span class="chip">More… ${down}</span></div>`;
+const aIdle=(sel)=>panel(`<div class="seg"><i class="on">Pomodoro</i><i>Timer</i></div><div class="big" style="text-align:center">25:00</div><p class="label" style="margin:0 0 6px">Counts toward</p>${aChips(sel)}<p class="small mut" style="margin:6px 0 10px">${sel==='none'?'Not tracked: nothing is logged.':'Logged on ICS 33 in your stats.'}</p><span class="btn pri wide">${play} Start pomodoro</span><button class="row small mut" style="border:0;background:none;padding:10px 0 0;font:inherit;color:var(--muted);width:100%">25 work · 5 break · 15 long every 4<span class="sp"></span>${gear}</button><div class="hr"></div>${taskList()}`);
+const aOpen=panel(`<div class="seg"><i>Pomodoro</i><i class="on">Timer</i></div><div class="big" style="text-align:center">0:00</div><p class="label" style="margin:0 0 6px">Counts toward</p><div class="picker"><div class="grp">UCI</div><div>${dot('uci')}UCI (no class)</div><div class="sel">${dot('uci')}ICS 33</div><div>${dot('uci')}Writing 39B</div><div class="grp">Institute of Knowledge</div><div>${dot('iok')}Naḥw, Year 2</div><div>${dot('iok')}Fiqh, Year 2</div><div class="grp">Personal</div><div>${dot('me')}Personal</div></div><div class="hr"></div><div class="row small" style="margin-bottom:8px"><b>Timer settings</b><span class="sp"></span><span class="mut">Done</span></div>${settingsGrid}`);
+const aPhIdle=phone('Timer',`<div class="seg" style="margin:6px 0 4px"><i class="on">Pomodoro</i><i>Timer</i></div><div class="big" style="text-align:center;font-size:54px;margin:14px 0">25:00</div><p class="gh">Counts toward</p><div class="chips" style="margin:0 0 12px">${['Nothing','ICS 33','Writing 39B','Naḥw','More…'].map((c,i)=>`<span class="chip ${i===0?'on':''}">${i&&i<3?dot('uci'):i===3?dot('iok'):''}${c}</span>`).join('')}</div><div style="text-align:center;margin-bottom:14px"><span class="pbtn pri" style="width:100%">${play} Start pomodoro</span></div><div class="grp"><div><span>25 work · 5 break · 15 long</span><span class="chev">${chev}</span></div></div><p class="gh">Or start on a task</p><div class="grp">${tasks.slice(0,2).map(t=>`<div><span style="color:var(--accent-ink)">${play}</span>${t}</div>`).join('')}</div>`);
+const aPhRun=phone('Timer',`<div class="ring" style="width:220px;height:220px">${ringSvg(220,.38)}<div style="text-align:center"><div class="t">15:24</div><div class="label" style="margin-top:6px">Pomodoro 2/4</div></div></div><div style="text-align:center;margin-bottom:6px"><span class="tag">${dot('uci')}ICS 33</span></div><p class="small mut" style="text-align:center;margin:0 0 14px">No task · counts toward the class</p><div class="row" style="justify-content:center;gap:10px"><span class="pbtn">❚❚ Pause</span><span class="pbtn" style="color:light-dark(#c2283d,#f87171)">■ Stop</span></div>`);
+document.getElementById('stripA').innerHTML=[
+shot('Laptop · idle, nothing picked',aIdle('none')),
+shot('Laptop · More… and settings open',aOpen),
+shot('Laptop · running on a class',runPanel(`<span class="tag">${dot('uci')}ICS 33</span>`,'15:24','Focusing','<span class="chip">Pomodoro 2/4</span>')),
+shot('iPhone · idle',aPhIdle),
+shot('iPhone · running on a class',aPhRun)].join('');
+
+// ---------- B ----------
+const bIdle=panel(`<p class="label" style="margin:2px 0 6px">Mode</p><div class="seg"><i class="on">Pomodoro</i><i>Timer</i></div><p class="label" style="margin:14px 0 6px">Counts toward</p><button class="btn wide" style="justify-content:flex-start;font-weight:500">${dot('iok')}Naḥw, Year 2<span class="sp"></span>${down}</button><p class="label" style="margin:14px 0 8px">Pomodoro</p>${settingsGrid}<div style="margin-top:14px"><span class="btn pri wide">${play} Start 25:00</span></div><div class="hr"></div>${taskList(2)}`);
+const bStop=panel(`<p class="label" style="margin:2px 0 6px">Mode</p><div class="seg"><i>Pomodoro</i><i class="on">Timer</i></div><p class="label" style="margin:14px 0 6px">Counts toward</p><button class="btn wide" style="justify-content:flex-start;font-weight:500;color:var(--muted)">Nothing (not tracked)<span class="sp"></span>${down}</button><p class="small mut" style="margin:14px 0">A plain timer counts up until you stop it. Every 2 hours it asks whether you're still going.</p><span class="btn pri wide">${play} Start timer</span><div class="hr"></div>${taskList(3)}`);
+const bPhIdle=phone('Timer',`<div class="grp" style="margin-top:4px"><div><span>Mode</span><span class="sp"></span><span class="seg" style="width:150px"><i class="on">Pomodoro</i><i>Timer</i></span></div><div><span>Counts toward</span><span class="sp"></span><span class="mut">Nothing</span><span class="chev" style="margin-left:4px">${chev}</span></div></div><p class="gh">Pomodoro</p><div class="grp">${[['Work','25'],['Short break','5'],['Long break','15'],['Rounds before long','4']].map(([a,b])=>`<div><span>${a}</span><span class="sp"></span><span class="stp"><em>−</em><b>${b}</b><em>+</em></span></div>`).join('')}<div><span>Sound</span><span class="sp"></span><span class="tog"></span></div></div><span class="pbtn pri" style="width:100%">${play} Start 25:00</span><p class="gh" style="margin-top:14px">Or start on a task</p><div class="grp"><div><span style="color:var(--accent-ink)">${play}</span>${tasks[0]}</div></div>`);
+const bPhPick=phone('Timer',`<div style="opacity:.35">${'<div class="grp" style="height:90px"></div><div class="grp" style="height:200px"></div>'}</div>`,`<div class="sheet"><div class="grab"></div><div class="row" style="margin-bottom:10px"><b>Counts toward</b><span class="sp"></span><span style="color:var(--accent-ink);font-weight:600">Done</span></div><div class="grp" style="background:var(--sheet)"><div>Nothing<span class="sp"></span><span class="small mut">not tracked</span></div></div><p class="gh">UCI</p><div class="grp" style="background:var(--sheet)"><div>${dot('uci')}UCI (no class)</div><div>${dot('uci')}<b>ICS 33</b><span class="sp"></span><span style="color:var(--accent-ink)">✓</span></div><div>${dot('uci')}Writing 39B</div></div><p class="gh">Institute of Knowledge</p><div class="grp" style="background:var(--sheet);margin:0"><div>${dot('iok')}Naḥw, Year 2</div><div>${dot('iok')}Fiqh, Year 2</div></div></div>`);
+document.getElementById('stripB').innerHTML=[
+shot('Laptop · pomodoro on a class',bIdle),
+shot('Laptop · plain timer, nothing picked',bStop),
+shot('Laptop · running, not tracked',runPanel('<span class="tag mut">No class or task</span> <span class="untracked">not tracked</span>','42:10','Timing','<span class="chip">Timer</span>')),
+shot('iPhone · idle',bPhIdle),
+shot('iPhone · picking a class',bPhPick)].join('');
+
+// ---------- C ----------
+const cRing=(size,inner)=>`<div class="ring" style="width:${size}px;height:${size}px">${ringSvg(size,0,8)}<div style="text-align:center">${inner}</div></div>`;
+const cIdle=panel(`${cRing(190,`<div class="big" style="margin:0">25:00</div><span class="btn pri" style="border-radius:999px;margin-top:4px">${play} Start</span>`)}<div class="row" style="justify-content:center;flex-wrap:wrap;gap:6px"><span class="chip">Pomodoro ${down}</span><span class="chip">${dot('uci')}Writing 39B ${down}</span><span class="chip" aria-label="Timer settings">${gear}</span></div><div class="hr"></div>${taskList(3)}`);
+const cGear=panel(`${cRing(150,`<div class="big" style="margin:0;font-size:36px">50:00</div>`)}<div class="row" style="justify-content:center;gap:6px"><span class="chip">Pomodoro ${down}</span><span class="chip">Nothing ${down}</span><span class="chip on">${gear}</span></div><div class="box">${settingsGrid.replace('<b>25</b>','<b>50</b>').replace('<b>5</b>','<b>10</b>')}<p class="small mut" style="margin:8px 0 0">Same as Settings → Timer.</p></div>`);
+const cPhIdle=phone('Timer',`${cRing(230,`<div class="t" style="font-size:46px">25:00</div><span class="pbtn pri" style="margin-top:10px">${play} Start</span>`)}<div class="row" style="justify-content:center;gap:8px;margin-bottom:18px"><span class="pbtn" style="font-weight:500">Pomodoro ${down}</span><span class="pbtn" style="font-weight:500">Nothing ${down}</span></div><p class="small mut" style="text-align:center;margin:0 0 14px">Not tracked. Pick a class to log the time.</p><div class="grp"><div>${play.replace('currentColor','var(--accent-ink)')}<span>Start on a task</span><span class="chev">${chev}</span></div></div>`);
+const cPhRun=phone('Timer',`${(()=>{const s=230;return `<div class="ring" style="width:${s}px;height:${s}px">${ringSvg(s,.7,8)}<div style="text-align:center"><div class="t" style="font-size:46px">07:31</div><div class="label" style="margin-top:6px">Pomodoro 3/4</div></div></div>`})()}<div style="text-align:center;margin-bottom:4px"><span class="tag">${dot('iok')}Naḥw, Year 2</span></div><p class="small mut" style="text-align:center;margin:0 0 16px">Counts toward the class</p><div class="row" style="justify-content:center;gap:10px"><span class="pbtn">❚❚ Pause</span><span class="pbtn" style="color:light-dark(#c2283d,#f87171)">■ Stop</span></div>`);
+document.getElementById('stripC').innerHTML=[
+shot('Laptop · idle on a class',cIdle),
+shot('Laptop · gear open',cGear),
+shot('Laptop · running on a space',runPanel(`<span class="tag">${dot('me')}Personal</span>`,'1:12:05','Timing','<span class="chip">Timer</span>')),
+shot('iPhone · idle, nothing picked',cPhIdle),
+shot('iPhone · running on a class',cPhRun)].join('');
+}
+</script>
+</body>
+</html>

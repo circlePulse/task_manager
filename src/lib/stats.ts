@@ -30,8 +30,10 @@ export function totalsByClass(entries: TimeEntry[], tasks: Task[], courses: Cour
     const d = e.start.slice(0, 10);
     if (d < from || d > to) continue;
     const t = e.taskId ? taskMap.get(e.taskId) : undefined;
-    const c = t?.courseId ? courseMap.get(t.courseId) : undefined;
-    const s = spaceMap.get(c?.spaceId ?? t?.spaceId ?? '');
+    // Time from the Timer section can be on a class or a space with no task.
+    const courseId = t ? t.courseId : e.courseId;
+    const c = courseId ? courseMap.get(courseId) : undefined;
+    const s = spaceMap.get(c?.spaceId ?? (t ? t.spaceId : e.spaceId) ?? '');
     const key = c ? `c:${c.id}` : s ? `s:${s.id}` : 'none';
     const label = c?.name ?? (s ? `${s.name} (no class)` : 'No class');
     const cur = totals.get(key) ?? { key, label, color: s?.color, ms: 0 };

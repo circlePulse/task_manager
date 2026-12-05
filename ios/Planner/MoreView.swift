@@ -26,7 +26,7 @@ struct MoreView: View {
                         List { ForEach(store.spaces) { s in Section(s.name) { ForEach(store.courses.filter { $0.spaceId == s.id }) { c in LabeledContent(c.name, value: c.alias) } } } }
                             .navigationTitle("Spaces & classes")
                     }
-                    NavigationLink("Timer") { Form { Stepper("Pomodoro: \(Int(store.pomodoroLength / 60)) min", value: Binding(get: { store.pomodoroLength / 60 }, set: { store.pomodoroLength = $0 * 60 }), in: 5...90, step: 5) }.navigationTitle("Timer") }
+                    NavigationLink("Timer") { Form { TimerSettingsRows() }.navigationTitle("Timer") }
                     NavigationLink("Notifications") { Placeholder(text: "Focus hours, time blocks and due dates.") }
                     NavigationLink("Calendar") { Placeholder(text: "Day start and end, week start, default block length.") }
                     NavigationLink("Account & sync") { AccountView() }
