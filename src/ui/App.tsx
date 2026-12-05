@@ -23,6 +23,7 @@ import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
 import { BlockChecker } from './BlockTools';
 import { TaskMenuHost } from './TaskTools';
+import { AppBadge } from './LeftToday';
 
 function useTheme() {
   const { theme } = useSettings();
@@ -146,6 +147,7 @@ export function App() {
       <TimerTicker />
       <BlockChecker />
       <ReminderTicker />
+      <AppBadge />
       {phone ? <PhoneApp /> : <Desktop />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
       {!phone && routine && <Suspense fallback={null}><RoutineModal /></Suspense>}

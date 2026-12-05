@@ -20,7 +20,7 @@
     "appId": "io.circlepulse.planner.desktop",
     "productName": "Planner",
     "directories": { "output": "release", "buildResources": "build" },
-    "files": ["main.cjs", "package.json"],
+    "files": ["main.cjs", "preload.cjs", "package.json"],
     "extraResources": [{ "from": "../dist", "to": "web" }],
     "mac": {
       "icon": "build/icon.png",

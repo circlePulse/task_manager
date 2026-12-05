@@ -4,6 +4,7 @@
 import ActivityKit
 import Foundation
 import WidgetKit
+import UserNotifications
 
 @MainActor enum AppActions {
     static func open(_ id: String) { let s = Store.shared; s.tab = 0; s.openTask = id }
@@ -43,6 +44,23 @@ import WidgetKit
     static func writeGlance(_ g: Glance) {
         GlanceStore.write(g)
         WidgetCenter.shared.reloadAllTimelines()
+        setIconBadge(g.left ?? 0)
+    }
+
+    /// The number on the app's Home Screen icon: how many are left today. iOS shows it only once
+    /// it's allowed, so the app asks (for the badge alone) the first time there's a count.
+    private static var shownBadge: Int?
+    static func setIconBadge(_ n: Int) {
+        guard n != shownBadge else { return }
+        shownBadge = n
+        let center = UNUserNotificationCenter.current()
+        Task {
+            let settings = await center.notificationSettings()
+            if settings.authorizationStatus == .notDetermined, n > 0 {
+                _ = try? await center.requestAuthorization(options: [.badge])
+            }
+            try? await center.setBadgeCount(n)
+        }
     }
 
     /// Start, update or end the timer's Live Activity to match the app's timer.
@@ -80,8 +98,24 @@ import WidgetKit
 }
 
 extension Store {
-    /// Open tasks in Today and Scheduled: the "N left today" the app shows, and the widgets too.
-    var leftToday: Int { let g = groups(); return (g.today + g.scheduled).filter { !$0.doneOn(Date()) && !$0.isPart }.count }
+    /// "N left today" (the app, its icon's badge, the widgets), counted as Up next lists things and
+    /// as the laptop counts (src/lib/group.ts leftToday): each task in Today or Scheduled counts once,
+    /// except one with open parts today, which counts those parts instead (scheduled or not). Once
+    /// its parts are all ticked, a task still open counts once again. `done` is counted the same way,
+    /// for the ring that fills as you go.
+    var todayCount: (left: Int, done: Int) {
+        let now = Date()
+        let g = groups(now, allSpaces: true)
+        var left = 0, done = 0
+        for t in g.today + g.scheduled where !t.isPart {
+            if t.doneOn(now) { done += 1; continue }
+            let ps = parts(of: t, on: now)
+            done += ps.filter { $0.done && ($0.completedAt.map { sameDay($0, now) } ?? false) }.count
+            left += max(ps.filter { !$0.done }.count, 1)
+        }
+        return (left, done)
+    }
+    var leftToday: Int { todayCount.left }
 
     /// What the widgets show: Today (in Today, no time yet), Up next (Scheduled: today's blocked
     /// tasks and parts, by the time of their next block still to do), Due soon and Inbox.

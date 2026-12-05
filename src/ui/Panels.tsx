@@ -13,6 +13,7 @@ import {
   CalendarRange, CircleCheck, CircleHelp, Flag, ListChecks, BookOpen, Clock, Activity, ChartColumn, Settings as SettingsIcon, TimerIcon, X, ic,
 } from './icons';
 import { DEFAULT_DOCK, getUI, setUI, useUI, type PanelId } from './state';
+import { LeftBadge, LeftPill } from './LeftToday';
 
 type Side = 'left' | 'right';
 interface PanelDef { id: PanelId; side: Side; label: string; Icon: ComponentType<{ size?: number; strokeWidth?: number }>; Body: ComponentType; ready: boolean }
@@ -65,6 +66,7 @@ function PanelFrame({ p, children, floating }: { p: PanelDef; children: ReactNod
       <header className="dpanel-h">
         <p.Icon {...ic} size={14} />
         <h2>{p.label}</h2>
+        {p.id === 'tasks' && <LeftPill />}
         <span className="grow" />
         <button className="dpanel-x" onClick={() => toggleDock(p.id)} aria-label={floating ? `Keep ${p.label} open` : `Hide ${p.label}`} title={floating ? 'Keep it open (dock it)' : 'Hide this panel'}>
           {floating ? <span className="label">Keep open</span> : <X {...ic} size={14} />}
@@ -166,6 +168,7 @@ function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<type
             onMouseEnter={() => (docked ? peekApi.hide() : peekApi.show(p.id))}
             onMouseLeave={peekApi.hide}>
             <p.Icon {...ic} size={18} />
+            {p.id === 'tasks' && <LeftBadge />}
           </button>
         );
       })}

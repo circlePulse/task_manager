@@ -1,7 +1,7 @@
 // Planner for the Mac: the web app's own build (../dist), shown in a window. It is served from
 // planner://app/ so the page keeps one stable origin (its saved data and sign-in live there),
 // works offline, and syncs through Supabase exactly as in the browser.
-const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -53,7 +53,7 @@ function createWindow() {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 19 },
     show: false,
-    webPreferences: { contextIsolation: true, sandbox: true },
+    webPreferences: { contextIsolation: true, sandbox: true, preload: path.join(__dirname, 'preload.cjs') },
   });
   win.once('ready-to-show', () => {
     if (saved.fullScreen) win.setFullScreen(true); else if (saved.maximized) win.maximize();
@@ -76,6 +76,12 @@ function createWindow() {
   win.on('closed', () => { win = undefined; });
   win.loadURL(`${ORIGIN}/`);
 }
+
+// The Dock icon's number: how many tasks are left today, sent by the page (preload.cjs).
+ipcMain.on('badge', (e, n) => {
+  if (e.sender !== win?.webContents) return;
+  app.setBadgeCount(Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 0);
+});
 
 app.whenReady().then(() => {
   // The web build's files, with the single-page fallback: any unknown path is the app.

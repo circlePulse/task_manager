@@ -140,10 +140,33 @@ struct TodayPanel: View {
         #endif
     }
 
+    /// What comes next, after the ring and count (LeftPill).
     private var summary: String {
-        let left = store.leftToday
         let next = store.blocks(on: Date()).filter { $0.start > Date() && !$0.done }.sorted { $0.start < $1.start }.first
-        return "\(left) left today" + (next.map { " · next: \(store.task($0.taskId)?.title ?? "") at \(fmtTime($0.start))" } ?? "")
+        return next.map { "next: \(store.task($0.taskId)?.title ?? "") at \(fmtTime($0.start))" } ?? ""
+    }
+}
+
+/// "N left today" as on the laptop: a ring that fills as today's tasks are ticked, and the count.
+struct LeftPill: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        let c = store.todayCount
+        if c.left + c.done > 0 {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle().stroke(Theme.line, lineWidth: 2.5)
+                    Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(c.left + c.done))
+                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                }
+                .frame(width: 14, height: 14)
+                Text(c.left > 0 ? "\(c.left) left" : "All done").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accentInk)
+            }
+            .padding(.leading, 5).padding(.trailing, 9).padding(.vertical, 3)
+            .background(Theme.accent.opacity(0.14), in: Capsule())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(c.left > 0 ? "\(c.left) left today, \(c.done) done" : "All done today")
+        }
     }
 }
 
@@ -183,10 +206,12 @@ struct TaskLists: View {
     var body: some View {
         let g = store.groups()
         List {
-            if !summary.isEmpty {
-                Text(summary).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowSeparator(.hidden).listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+            HStack(spacing: 8) {
+                LeftPill()
+                if !summary.isEmpty { Text(summary).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1) }
             }
+            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             if showAll {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {

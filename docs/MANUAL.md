@@ -152,6 +152,8 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Later** | Tasks planned for a future day | By do day |
 | **Inbox** | Tasks with no dates at all | Newest first |
 
+**Left today.** Beside the Tasks panel's title, a ring and **4 left** say how much of today is still to do; the ring fills as you tick things off, and says **All done** at the end. The same number sits on the Tasks icon in the left bar, on Planner's Dock icon in the Mac app, and on the iPhone app's icon (allow it when asked), and the iPhone app shows the ring under its search bar. It counts each task in **Today** and **Scheduled** once, except a task with open parts today, which counts those parts instead, scheduled or not (a Final Paper with three parts left is 3); once they're all ticked, a task you haven't finished counts once again. Up next on the widgets lists the same things.
+
 - **Complete** a task with its checkbox. An **Undo** appears for a few seconds.
 - **Finished tasks** stay visible, struck through and lighter, until the end of the day. In Today they move to the bottom.
 - **Multi-day tasks** sit in Today on each of their days, marked "Day 2 of 4" (and how many days are done or missed). Ticking one marks just that day done (see The task page). They only roll over once the last day has passed.

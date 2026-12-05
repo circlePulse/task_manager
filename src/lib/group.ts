@@ -134,3 +134,25 @@ export function scheduledParts(tasks: Task[], parentsToday: Set<string>, blocks:
   }
   return out;
 }
+
+/**
+ * "N left today" (the Tasks title and icon on a laptop, the phone, the app's badge), counted as
+ * Up next lists things: each task in Today or Scheduled counts once, except one with open parts
+ * today, which counts those parts instead (scheduled or not). Once its parts are all ticked, a
+ * task still open (you said Not yet) counts once again. `done` is counted the same way, for the
+ * ring that fills as you go.
+ */
+export function leftToday(tasks: Task[], today: string): { left: number; done: number } {
+  const g = groupTasks(tasks, today);
+  const kids = new Map<string, Task[]>();
+  for (const t of tasks) if (t.parentId) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
+  let left = 0, done = 0;
+  for (const { task: t } of g.today) {
+    if (finishedOn(t, today)) { done++; continue; }
+    const parts = partsOn(t, kids.get(t.id) ?? [], today);
+    const open = parts.filter((p) => p.status === 'open').length;
+    done += parts.filter((p) => p.status === 'done' && p.completedAt?.slice(0, 10) === today).length;
+    left += open || 1;
+  }
+  return { left, done };
+}

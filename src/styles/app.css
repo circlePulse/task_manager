@@ -809,6 +809,16 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .pbar-left > button[aria-pressed="true"]::before { left: -8px; }
 .pbar-right > button[aria-pressed="true"]::before { right: -8px; }
 .pbar .grow { flex: 1; }
+/* "N left today" on the Tasks icon, and beside the Tasks panel's title. */
+.pbar-badge {
+  position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
+  background: var(--accent); color: var(--on-accent); font: 700 10px/16px var(--font-sans, Inter, system-ui); text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.left-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 5px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font-size: var(--text-sm); font-weight: 600; white-space: nowrap;
+}
 
 /* docked columns and the panels in them */
 .dock { overflow-y: auto; min-height: 0; padding: 0 0 40px; }
