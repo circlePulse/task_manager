@@ -24,11 +24,15 @@ interface Props {
   weekStart: 0 | 1;
   /** Highlight the whole week of `value` (Week view). */
   week?: boolean;
+  /** Days before this can't be picked. */
+  min?: string;
+  /** The dialog's name for screen readers. */
+  label?: string;
   onPick: (date: string) => void;
 }
 
-export function MonthPicker({ value, today, weekStart, week, onPick }: Props) {
-  const [month, setMonth] = useState(value.slice(0, 7)); // YYYY-MM shown
+export function MonthPicker({ value, today, weekStart, week, min, label, onPick }: Props) {
+  const [month, setMonth] = useState((value || today).slice(0, 7)); // YYYY-MM shown
   const first = `${month}-01`;
   const gridStart = startOfWeek(first, weekStart);
   const days = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
@@ -43,7 +47,7 @@ export function MonthPicker({ value, today, weekStart, week, onPick }: Props) {
   const grid = useRef<HTMLDivElement>(null);
   useEffect(() => { grid.current?.querySelector<HTMLElement>('[aria-current="date"], [aria-selected="true"]')?.focus(); }, []);
   return (
-    <div className="month-picker" role="dialog" aria-label="Go to date">
+    <div className="month-picker" role="dialog" aria-label={label ?? 'Go to date'}>
       <div className="mp-head">
         <button className="icon-btn" aria-label="Previous month" onClick={() => step(-1)}><ChevronLeft {...ic} /></button>
         <b>{MONTHS[+month.slice(5, 7) - 1]} {month.slice(0, 4)}</b>
@@ -55,6 +59,7 @@ export function MonthPicker({ value, today, weekStart, week, onPick }: Props) {
           <button key={d} role="gridcell" aria-label={new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8)).toDateString()}
             aria-selected={d === value} aria-current={d === today ? 'date' : undefined}
             className={`${d.slice(0, 7) !== month ? 'out' : ''}${inWeek(d) ? ' wk' : ''}`}
+            disabled={!!min && d < min}
             onClick={() => onPick(d)}
             onKeyDown={(e) => {
               const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
@@ -67,7 +72,7 @@ export function MonthPicker({ value, today, weekStart, week, onPick }: Props) {
             data-d={d}>{+d.slice(8)}</button>
         ))}
       </div>
-      <div className="mp-foot"><button className="btn small" onClick={() => onPick(today)}>Today</button></div>
+      <div className="mp-foot"><button className="btn small" disabled={!!min && today < min} onClick={() => onPick(today)}>Today</button></div>
     </div>
   );
 }

@@ -22,6 +22,8 @@ export interface UIState {
   sideOpen: boolean;
   /** Desktop: which panels are open beside the calendar, on each side (this device only). */
   dock: Docked;
+  /** Desktop: docked column widths in px, when dragged (this device only; unset is the default). */
+  widths: { left?: number; right?: number };
   /** The Help window (the manual). */
   help: boolean;
   /** The task search box. */
@@ -38,17 +40,19 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
+let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
-  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, dock };
+  const num = (x: unknown) => (typeof x === 'number' && x > 0 ? x : undefined);
+  const widths = { left: num(saved.widths?.left), right: num(saved.widths?.right) };
+  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, dock, widths };
 } catch { /* storage unavailable */ }
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
   state = { ...state, ...patch };
-  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, dock: state.dock })); } catch { /* ignore */ }
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
 export function useUI(): UIState {

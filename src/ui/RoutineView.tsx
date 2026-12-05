@@ -15,6 +15,7 @@ import { describeRepeat, isRepeating } from '../lib/repeat';
 import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
 import { useCallback, useRef, useState } from 'react';
+import { DateField } from './Pickers';
 
 /** Ready-made date ranges for date-specific hours, plus "Pick dates…" to set your own. */
 export function overridePresets(today: string, weekStart: 0 | 1): { label: string; from: string; to: string; hint: string }[] {
@@ -199,8 +200,8 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
       {sel && (
         <div className="subcard row">
           <input className="input" style={{ flex: 1, minWidth: 140 }} value={sel.label} dir="auto" aria-label="Name" onChange={(e) => store.write('overrides', sel.id, { label: e.target.value })} />
-          <label className="row muted">From <input className="input" type="date" style={{ width: 'auto' }} value={sel.from} onChange={(e) => e.target.value && store.write('overrides', sel.id, { from: e.target.value, to: e.target.value > sel.to ? e.target.value : sel.to })} /></label>
-          <label className="row muted">to <input className="input" type="date" style={{ width: 'auto' }} value={sel.to} min={sel.from} onChange={(e) => e.target.value && store.write('overrides', sel.id, { to: e.target.value < sel.from ? sel.from : e.target.value })} /></label>
+          <span className="row muted">From <DateField value={sel.from} ariaLabel="From" onChange={(d) => store.write('overrides', sel.id, { from: d, to: d > sel.to ? d : sel.to })} /></span>
+          <span className="row muted">to <DateField value={sel.to} min={sel.from} ariaLabel="To" onChange={(d) => store.write('overrides', sel.id, { to: d < sel.from ? sel.from : d })} /></span>
           <button className="btn small danger" onClick={async () => { if (await askConfirm({ title: `Delete "${sel.label}"?`, body: 'Your weekly focus hours apply again on these dates.', ok: 'Delete', danger: true })) { store.remove('overrides', sel.id); setUI({ routineSel: 'weekly' }); } }}><Trash2 {...ic} size={14} /> Delete</button>
           <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>These hours replace the weekly focus hours from {fmtMonthDay(sel.from)} to {fmtMonthDay(sel.to)}.</p>
         </div>

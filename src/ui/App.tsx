@@ -15,7 +15,7 @@ import { SignInForm } from './SignIn';
 import { getUI, noteDismiss, setUI, useUI } from './state';
 import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
-import { Dock, PanelBars, useDocked } from './Panels';
+import { Dock, DockResize, PanelBars, useDocked, useDockWidths } from './Panels';
 import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { WeekBoard } from './WeekBoard';
@@ -84,6 +84,7 @@ function Desktop() {
   const { view } = useUI();
   const docked = useDocked('right').length > 0;
   const left = useDocked('left').length > 0;
+  useDockWidths();
   return (
     <div className="shell">
       <TopBar />
@@ -92,6 +93,8 @@ function Desktop() {
           <Dock side="left" />
           {view === 'week' ? <WeekBoard /> : <DayView />}
           <Dock side="right" />
+          {left && <DockResize side="left" />}
+          {docked && <DockResize side="right" />}
         </div>
       </PanelBars>
     </div>

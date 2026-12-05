@@ -1,7 +1,7 @@
 // Planner for the Mac: the web app's own build (../dist), shown in a window. It is served from
 // planner://app/ so the page keeps one stable origin (its saved data and sign-in live there),
 // works offline, and syncs through Supabase exactly as in the browser.
-const { app, BrowserWindow, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -19,10 +19,32 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let win;
 
+// The window's size and place are kept between launches (the page keeps its own layout: panels,
+// their widths, the view).
+const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+function loadBounds() {
+  try {
+    const s = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+    // Only where a screen still is (a display may have been unplugged since).
+    const seen = screen.getAllDisplays().some((d) => {
+      const a = d.workArea;
+      return s.x < a.x + a.width - 80 && s.x + s.width > a.x + 80 && s.y >= a.y - 20 && s.y < a.y + a.height - 80;
+    });
+    return seen ? s : { width: s.width, height: s.height, maximized: s.maximized, fullScreen: s.fullScreen };
+  } catch { return {}; }
+}
+function saveBounds() {
+  if (!win || win.isDestroyed()) return;
+  const b = win.isMaximized() || win.isFullScreen() ? win.getNormalBounds() : win.getBounds();
+  try { fs.writeFileSync(stateFile(), JSON.stringify({ ...b, maximized: win.isMaximized(), fullScreen: win.isFullScreen() })); } catch { /* ignore */ }
+}
+
 function createWindow() {
+  const saved = loadBounds();
   win = new BrowserWindow({
-    width: 1320,
-    height: 860,
+    width: saved.width ?? 1320,
+    height: saved.height ?? 860,
+    ...(saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : {}),
     minWidth: 900,
     minHeight: 600,
     title: 'Planner',
@@ -33,7 +55,14 @@ function createWindow() {
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (saved.fullScreen) win.setFullScreen(true); else if (saved.maximized) win.maximize();
+    win.show();
+  });
+  let saveTimer;
+  const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveBounds, 400); };
+  for (const ev of ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen']) win.on(ev, saveSoon);
+  win.on('close', saveBounds);
   // Tells the page it's in the Mac app, so its top bar makes room for the buttons and drags the window.
   win.webContents.on('dom-ready', () => win.webContents.executeJavaScript("document.documentElement.classList.add('mac-app')"));
   // Links to other sites open in the browser, not in the app.

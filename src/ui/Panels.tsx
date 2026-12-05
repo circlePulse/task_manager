@@ -12,7 +12,7 @@ import { ClassesPanel, DeadlinesPanel, TimeLogPanel, UpNextPanel } from './NewPa
 import {
   CalendarRange, CircleCheck, CircleHelp, Flag, ListChecks, BookOpen, Clock, Activity, ChartColumn, Settings as SettingsIcon, TimerIcon, X, ic,
 } from './icons';
-import { DEFAULT_DOCK, setUI, useUI, type PanelId } from './state';
+import { DEFAULT_DOCK, getUI, setUI, useUI, type PanelId } from './state';
 
 type Side = 'left' | 'right';
 interface PanelDef { id: PanelId; side: Side; label: string; Icon: ComponentType<{ size?: number; strokeWidth?: number }>; Body: ComponentType; ready: boolean }
@@ -72,6 +72,59 @@ function PanelFrame({ p, children, floating }: { p: PanelDef; children: ReactNod
       </header>
       <div className="dpanel-body">{children}</div>
     </section>
+  );
+}
+
+const VARS = { left: '--rail-width', right: '--side-width' } as const;
+
+/** Puts dragged panel widths into the CSS variables the layout uses (unset: the stylesheet's default). */
+export function useDockWidths() {
+  const { widths } = useUI();
+  useEffect(() => {
+    const root = document.documentElement.style;
+    for (const side of ['left', 'right'] as const) {
+      const w = widths[side];
+      if (w) root.setProperty(VARS[side], `${w}px`); else root.removeProperty(VARS[side]);
+    }
+  }, [widths]);
+}
+
+/** The inner edge of a docked column: drag to resize, double-click for the default width. */
+export function DockResize({ side }: { side: Side }) {
+  const [on, setOn] = useState(false);
+  const clamp = (w: number) => Math.round(Math.max(200, Math.min(w, 560, window.innerWidth * 0.42)));
+  return (
+    <div className={`dock-resize ${side}${on ? ' on' : ''}`} role="separator" aria-orientation="vertical" aria-label={`Resize the ${side} panels`}
+      title="Drag to resize · double-click to reset"
+      onDoubleClick={() => setUI({ widths: { ...getUI().widths, [side]: undefined } })}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const el = e.currentTarget;
+        el.setPointerCapture(e.pointerId);
+        const root = document.documentElement;
+        const start = parseFloat(getComputedStyle(root).getPropertyValue(VARS[side])) || 240;
+        const x0 = e.clientX;
+        let w = start;
+        setOn(true);
+        document.body.classList.add('resizing');
+        // Live while dragging (straight to the CSS variable), saved once on release.
+        const move = (ev: PointerEvent) => { w = clamp(start + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX)); root.style.setProperty(VARS[side], `${w}px`); };
+        const up = () => {
+          el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+          setOn(false);
+          document.body.classList.remove('resizing');
+          if (w !== start) setUI({ widths: { ...getUI().widths, [side]: w } });
+        };
+        el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      }}
+      onKeyDown={(e) => {
+        const d = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+        if (!d) return;
+        e.preventDefault();
+        const cur = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(VARS[side])) || 240;
+        setUI({ widths: { ...getUI().widths, [side]: clamp(cur + (side === 'left' ? d : -d)) } });
+      }}
+      tabIndex={0} />
   );
 }
 

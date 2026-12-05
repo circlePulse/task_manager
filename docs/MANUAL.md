@@ -30,6 +30,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 - **iPhone:** open the app's address in Safari, tap **Share**, then **Add to Home Screen**. Always open it from the home screen icon: the installed app keeps its own sign-in, separate from Safari.
 - **Laptop:** open the address in Chrome or Edge and use the install icon in the address bar, or just bookmark it.
+- **Mac app:** Planner also comes as a Mac app, the same app in its own window with the window buttons in its top bar. It reopens at the size and place you left it.
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
@@ -54,11 +55,13 @@ The panels follow the space filter where it applies.
 
 On a narrower window, open panels float over the edge of the calendar instead of taking a column (the right side below about 1100 pixels wide, both sides below 900), so the calendar keeps its width; click an icon to close its panel as usual.
 
-- **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. Each device remembers which are open.
+- **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. **Drag the inner edge** of an open column to make it wider or narrower (double-click the edge for the usual width). Each device remembers which are open and how wide.
 - **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
 - **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
 
 The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (**Day**, **Week**) and **Routine**, which opens your weekly routine in a window.
+
+**Dates and times** everywhere use the app's own pickers: a date opens the month calendar, and a time box takes what you type ("3pm", "3:30p", "15:30"; a bare 1 to 6 means afternoon) or a pick from its list. Enter or clicking away keeps it; Esc puts it back.
 
 **First run.** A fresh account starts empty and offers three short steps, each of which you can skip:
 

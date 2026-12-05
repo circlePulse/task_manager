@@ -17,6 +17,7 @@ import { SyncBadge } from './TopBar';
 import { setUI, toast, useUI } from './state';
 import { askConfirm } from './dialog';
 import { ClassesSection } from './ClassesSettings';
+import { DateField, TimeField } from './Pickers';
 export { ClassesSection };
 
 
@@ -137,15 +138,16 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
       )}
       <div className="row">
         <DayPick days={days} onChange={(d) => saveSchedule(ev, { days: d })} />
-        <input className="input" type="time" style={{ width: 'auto' }} value={ev.start.slice(11, 16)} aria-label="Start" onChange={(e) => e.target.value && saveSchedule(ev, { start: e.target.value })} />
+        <TimeField value={ev.start.slice(11, 16)} ariaLabel="Start" onChange={(t) => saveSchedule(ev, { start: t })} />
         <span>–</span>
-        <input className="input" type="time" style={{ width: 'auto' }} value={ev.end.slice(11, 16)} aria-label="End" onChange={(e) => e.target.value && saveSchedule(ev, { end: e.target.value })} />
+        <TimeField value={ev.end.slice(11, 16)} ariaLabel="End" onChange={(t) => saveSchedule(ev, { end: t })} />
         <input className="input" style={{ width: 120 }} placeholder="Location" value={ev.location ?? ''} onChange={(e) => store.write('events', ev.id, { location: e.target.value || undefined })} />
       </div>
       <div className="row" style={{ marginTop: 8 }}>
-        {!termBound && <label className="row muted">{days.length ? 'Starts' : 'Date'} <input className="input" type="date" style={{ width: 'auto' }} value={ev.start.slice(0, 10)} onChange={(e) => e.target.value && saveSchedule(ev, { date: e.target.value })} /></label>}
+        {!termBound && <span className="row muted">{days.length ? 'Starts' : 'Date'} <DateField value={ev.start.slice(0, 10)} ariaLabel={days.length ? 'Starts' : 'Date'} onChange={(d) => saveSchedule(ev, { date: d })} /></span>}
         {days.length > 0 && !termBound && (
-          <label className="row muted">Until <input className="input" type="date" style={{ width: 'auto' }} value={ruleUntil(ev.rrule) ?? ''} onChange={(e) => saveSchedule(ev, { until: e.target.value || null })} /></label>
+          <span className="row muted">Until <DateField value={ruleUntil(ev.rrule)} placeholder="No end" ariaLabel="Until" min={ev.start.slice(0, 10)} onChange={(d) => saveSchedule(ev, { until: d })} />
+            {ruleUntil(ev.rrule) && <button type="button" className="btn ghost small" onClick={() => saveSchedule(ev, { until: null })}>No end</button>}</span>
         )}
         <span style={{ flex: 1 }} />
         {skipDate && days.length > 0 && !ev.exdates?.includes(skipDate) && (
@@ -283,7 +285,7 @@ export function NotificationsSection() {
       <label className="row"><input type="checkbox" checked={n.focus} onChange={(e) => set({ focus: e.target.checked })} /> Focus hours starting</label>
       <label className="row"><input type="checkbox" checked={n.blocks} onChange={(e) => set({ blocks: e.target.checked })} /> Time blocks starting</label>
       <label className="row"><input type="checkbox" checked={n.due} onChange={(e) => set({ due: e.target.checked })} /> What's due tomorrow, each evening at
-        <input className="input" type="time" style={{ width: 120 }} value={n.dueAt} disabled={!n.due} onChange={(e) => e.target.value && set({ dueAt: e.target.value })} />
+        <TimeField value={n.dueAt} disabled={!n.due} step={30} ariaLabel="Evening reminder time" onChange={(t) => set({ dueAt: t })} />
       </label>
       <label className="field" style={{ maxWidth: 260, marginTop: 12 }}><span>How early</span>
         <select className="input" value={n.lead} onChange={(e) => set({ lead: +e.target.value })}>
@@ -302,8 +304,8 @@ export function CalendarSection() {
     <>
       <h2>Calendar</h2>
       <div className="grid2">
-        <label className="field"><span>Day starts</span><input className="input" type="time" step={1800} value={s.dayStart} onChange={(e) => e.target.value && saveSettings({ dayStart: e.target.value })} /></label>
-        <label className="field"><span>Day ends</span><input className="input" type="time" step={1800} value={s.dayEnd} onChange={(e) => e.target.value && saveSettings({ dayEnd: e.target.value })} /></label>
+        <div className="field"><span>Day starts</span><TimeField value={s.dayStart} step={30} ariaLabel="Day starts" onChange={(t) => saveSettings({ dayStart: t })} /></div>
+        <div className="field"><span>Day ends</span><TimeField value={s.dayEnd} step={30} ariaLabel="Day ends" onChange={(t) => saveSettings({ dayEnd: t })} /></div>
         <label className="field"><span>Week starts on</span>
           <select className="input" value={s.weekStart} onChange={(e) => saveSettings({ weekStart: +e.target.value as 0 | 1 })}>
             <option value={1}>Monday</option><option value={0}>Sunday</option>

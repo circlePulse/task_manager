@@ -11,6 +11,7 @@ import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
 import { toast } from './state';
 import { Check as Checkbox } from './common';
 import { tickBlock, untickBlock } from './blockActions';
+import { TimeField } from './Pickers';
 
 type Mode = 'one' | 'span' | 'repeat' | 'none';
 const MODES: [Mode, string][] = [['one', 'One day'], ['span', 'Several days'], ['repeat', 'Repeats'], ['none', 'No day']];
@@ -217,10 +218,8 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
           {/* One line struck across day and times when it's ticked (the time box can't strike itself). */}
           <span className="sch-btext">
           <span className="sch-bday">{label(b.start.slice(0, 10))}</span>
-          <input className="block-time" type="time" value={b.start.slice(11, 16)} aria-label="Block start (moves the block)"
-            onChange={(e) => {
-              const t = e.target.value;
-              if (!t) return;
+          <TimeField className="block-time" value={b.start.slice(11, 16)} ariaLabel="Block start (moves the block)"
+            onChange={(t) => {
               const l = toMinutes(b.end.slice(11, 16)) - toMinutes(b.start.slice(11, 16));
               const d = b.start.slice(0, 10);
               moveBlock(b.id, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + l, 1439))}`);
@@ -237,7 +236,7 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
           ? <select className="input" value={day} aria-label="Block on" onChange={(e) => setDay(e.target.value)}>{days.map((d) => <option key={d} value={d}>{label(d)}</option>)}</select>
           : <span className="sch-bday">{label(days[0])}</span>}
         <span className="muted">at</span>
-        <input className="input" type="time" value={time} aria-label="Block start time" onChange={(e) => setTime(e.target.value)} style={{ width: 120 }} />
+        <TimeField value={time} ariaLabel="Block start time" onChange={setTime} style={{ width: 120 }} />
         <span className="muted">for {fmtMinutes(len)}</span>
         <span className="sch-grow" />
         <button type="button" className="btn primary small" disabled={!time} onClick={add}>Add block</button>

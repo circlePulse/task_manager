@@ -13,6 +13,7 @@ import { endDrag, startDrag } from './drag';
 import { ChevronDown, ChevronRight, Pencil, Plus, Trash2, ic } from './icons';
 import { setUI, useUI } from './state';
 import { TaskCard } from './TaskCard';
+import { TimeField } from './Pickers';
 
 const spaceColor = (id?: string) => (id ? store.get('spaces', id)?.color : undefined);
 
@@ -190,9 +191,9 @@ function EntryEditor({ id, start, end, title, onDone }: { id: string; start: str
     }}>
       <b dir="auto">{title}</b>
       <div className="row">
-        <input className="input" type="time" value={s} onChange={(x) => setS(x.target.value)} aria-label="Start" />
+        <TimeField value={s} onChange={setS} ariaLabel="Start" step={5} />
         <span className="muted">to</span>
-        <input className="input" type="time" value={e} onChange={(x) => setE(x.target.value)} aria-label="End" />
+        <TimeField value={e} onChange={setE} ariaLabel="End" step={5} />
       </div>
       <div className="row">
         <button className="btn primary small" disabled={!valid}>Save</button>
@@ -233,7 +234,7 @@ function LogForm({ today, onDone }: { today: string; onDone: () => void }) {
         <option value="">No task</option>
       </select>
       <div className="row">
-        <input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Start" required />
+        <TimeField value={start} onChange={setStart} ariaLabel="Start" />
         <input className="input" type="number" min={1} max={600} value={mins} onChange={(e) => setMins(e.target.value)} aria-label="Minutes" style={{ width: 80 }} />
         <span className="muted">min</span>
       </div>

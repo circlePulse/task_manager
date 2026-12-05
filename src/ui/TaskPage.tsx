@@ -14,6 +14,7 @@ import { completeWithUndo } from './TaskCard';
 import { ScheduleEditor, scheduleSummary } from './Schedule';
 import { timerDisplay } from './Timer';
 import { ParseChips, useParse } from './QuickAdd';
+import { DateField, TimeField } from './Pickers';
 
 // ---------- timer start ----------
 
@@ -64,10 +65,9 @@ function DayChips({ value, today, onPick, onClear, clearLabel }: { value?: strin
       {days.map((d, i) => (
         <button key={d} className="chip" aria-pressed={value === d} onClick={() => onPick(d)}>{i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : dayName(d)}</button>
       ))}
-      <label className="chip" aria-pressed={!!value && !days.includes(value)} style={{ position: 'relative', cursor: 'pointer' }}>
+      <DateField className="chip" value={value} pressed={!!value && !days.includes(value)} ariaLabel="Pick a date" onChange={onPick}>
         {value && !days.includes(value) ? `${dayName(value)} ${fmtMonthDay(value)}` : 'Pick…'}
-        <input type="date" className="date-overlay" value={value ?? ''} aria-label="Pick a date" onChange={(e) => e.target.value && onPick(e.target.value)} />
-      </label>
+      </DateField>
       {value && onClear && <button className="btn ghost small" onClick={onClear}>{clearLabel ?? 'Clear'}</button>}
     </div>
   );
@@ -138,7 +138,7 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
       {date && (
         <div className="row">
           <span className="muted">Time</span>
-          <input className="input" type="time" value={time} aria-label="Due time" style={{ width: 130 }} onChange={(e) => set(date, e.target.value)} />
+          <TimeField value={time} ariaLabel="Due time" placeholder="Any time" style={{ width: 130 }} onChange={(t) => set(date, t)} />
           {time !== '23:59' && <button className="chip" onClick={() => set(date, '23:59')}>11:59 PM</button>}
           {time && <button className="btn ghost small" onClick={() => set(date)}>Any time that day</button>}
         </div>
@@ -186,8 +186,8 @@ function TimeLog({ taskId, adding, setAdding }: { taskId: string; adding: boolea
           store.write('entries', newId(), { taskId, start: localDTs(s), end: localDTs(new Date(s.getTime() + m * 60000)), source: 'manual' });
           setAdding(false);
         }}>
-          <input className="input" style={{ width: 'auto' }} type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
-          <input className="input" style={{ width: 'auto' }} type="time" value={start} onChange={(e) => setStart(e.target.value)} aria-label="Start time" required autoFocus />
+          <DateField value={date} ariaLabel="Date" onChange={setDate} />
+          <TimeField value={start} onChange={setStart} ariaLabel="Start time" autoFocus />
           <input className="input" style={{ width: 80 }} type="number" min={1} value={mins} onChange={(e) => setMins(e.target.value)} aria-label="Minutes" />
           <span className="muted">min</span>
           <button className="btn primary small">Add</button>

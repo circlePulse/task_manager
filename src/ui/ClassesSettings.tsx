@@ -15,6 +15,7 @@ import { askConfirm } from './dialog';
 import { Pencil, Plus, Trash2, X, ic } from './icons';
 import { EventRow } from './Settings';
 import { setUI, toast } from './state';
+import { DateField } from './Pickers';
 
 const fmtSpan = (a: string, b: string) => `${fmtMonthDay(a)} – ${fmtMonthDay(b)}${a.slice(0, 4) !== b.slice(0, 4) || a.slice(0, 4) !== ymd(now()).slice(0, 4) ? `, ${b.slice(0, 4)}` : ''}`;
 
@@ -161,10 +162,10 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
     return (
       <div className="cz-term-edit">
         <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => store.write('terms', term.id, { name: e.target.value })} /></label>
-        <label className="field"><span>Starts</span><input className="input" type="date" value={term.start}
-          onChange={(e) => { if (e.target.value && e.target.value <= term.end) { store.write('terms', term.id, { start: e.target.value }); syncTerm(term.id); } }} /></label>
-        <label className="field"><span>Ends</span><input className="input" type="date" value={term.end} min={term.start}
-          onChange={(e) => { if (e.target.value && e.target.value >= term.start) { store.write('terms', term.id, { end: e.target.value }); syncTerm(term.id); } }} /></label>
+        <div className="field"><span>Starts</span><DateField value={term.start} ariaLabel="Term starts"
+          onChange={(d) => { if (d <= term.end) { store.write('terms', term.id, { start: d }); syncTerm(term.id); } }} /></div>
+        <div className="field"><span>Ends</span><DateField value={term.end} min={term.start} ariaLabel="Term ends"
+          onChange={(d) => { if (d >= term.start) { store.write('terms', term.id, { end: d }); syncTerm(term.id); } }} /></div>
         <button className="btn small primary" onClick={() => setEditing(false)}>Done</button>
         <button className="btn small danger" onClick={async () => {
           if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.', ok: 'Delete term', danger: true })) deleteTerm(term.id);
@@ -203,8 +204,8 @@ function PlanForm({ space, spaceTerms, courses, onDone }: { space: Space; spaceT
       <p className="muted">{last ? `Name and dates are a guess from ${last.name}: the same length, and the same break as before it.` : 'Name and dates are a guess.'} Correct them to match the real calendar.</p>
       <div className="row">
         <label className="field grow"><span>Name</span><input className="input" value={name} dir="auto" onChange={(e) => setName(e.target.value)} autoFocus /></label>
-        <label className="field"><span>Starts</span><input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
-        <label className="field"><span>Ends</span><input className="input" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
+        <div className="field"><span>Starts</span><DateField value={start} ariaLabel="Starts" onChange={setStart} /></div>
+        <div className="field"><span>Ends</span><DateField value={end} min={start} ariaLabel="Ends" onChange={setEnd} /></div>
       </div>
       {fromLast.length > 0 && (
         <div className="field"><span>Carry over from {last!.name}, with their meeting times</span>

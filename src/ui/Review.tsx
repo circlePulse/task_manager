@@ -5,6 +5,7 @@ import { isMultiDay, lastDoDay } from '../lib/span';
 import type { Task } from '../data/types';
 import { setUI, toast, useUI } from './state';
 import { X, ic } from './icons';
+import { DateField } from './Pickers';
 
 /** End-of-day review: planned vs tracked, and one-tap moves for unfinished tasks (spec §5.4). */
 export function Review() {
@@ -66,9 +67,7 @@ function ReviewBody() {
               {t.status === 'open' && (
                 <div className="row">
                   {lastDoDay(t)! <= today && <button className="btn small" onClick={() => move(t.id, toTomorrow(t), isMultiDay(t) ? 'One more day: through tomorrow' : 'Moved to tomorrow')}>{isMultiDay(t) ? 'Add tomorrow' : 'Move to tomorrow'}</button>}
-                  <label className="btn small" style={{ position: 'relative' }}>Pick a day
-                    <input type="date" style={{ position: 'absolute', inset: 0, opacity: 0 }} onChange={(e) => e.target.value && move(t.id, { doDate: e.target.value }, 'Moved')} />
-                  </label>
+                  <DateField className="btn small" ariaLabel={`Pick a day for ${t.title}`} min={today} onChange={(d) => move(t.id, { doDate: d }, 'Moved')}>Pick a day</DateField>
                   <button className="btn small" onClick={() => move(t.id, { doDate: undefined }, t.dueAt ? 'Back to Needs a day' : 'Back to Inbox')}>Back to {t.dueAt ? 'Needs a day' : 'Inbox'}</button>
                 </div>
               )}
