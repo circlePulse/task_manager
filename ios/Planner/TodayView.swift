@@ -224,7 +224,16 @@ struct TaskLists: View {
     @ViewBuilder private func section(_ title: String, _ note: String, _ items: [PTask]) -> some View {
         if !items.isEmpty {
             Section {
-                ForEach(items) { TaskRow(task: $0).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line) }
+                ForEach(items) { t in
+                    TaskRow(task: t).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    // Its parts, when opened: open ones first, then ticked ones.
+                    if store.openParts.contains(t.id) {
+                        let ps = store.parts(of: t)
+                        ForEach(ps.filter { !$0.done } + ps.filter(\.done)) { k in
+                            PartRow(part: k, parent: t).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                        }
+                    }
+                }
             } header: {
                 HStack { SmallLabel(title); Spacer(); SmallLabel(note) }
             }
@@ -413,11 +422,16 @@ struct ItemView: View {
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         } else if let b = item.block, let t = store.task(b.taskId) {
             let live = store.timerTask == t.id && store.timerPhase != .idle
+            // A part names its parent: on its own line when the block is tall enough, else inline.
+            let parent = t.isPart ? store.task(t.parentId)?.title : nil
+            let roomy = CGFloat(b.end.timeIntervalSince(b.start) / 3600) * store.hourHeight >= 58
             VStack(alignment: .leading, spacing: 1) {
+                if let p = parent, roomy { Text("\(p) ›").font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1) }
                 HStack(spacing: 6) {
                     if b.done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accentInk) } else { Dot(color: store.color(of: t), size: 7) }
-                    Text(t.title).font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
+                    (parent.map { roomy ? Text("") : Text("\($0) › ").foregroundStyle(Theme.muted).fontWeight(.regular) } ?? Text("")) + Text(t.title)
                 }
+                .font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
                 Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1)
             }
             .foregroundStyle(Theme.ink)

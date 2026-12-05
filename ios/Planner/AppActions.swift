@@ -72,7 +72,7 @@ import WidgetKit
 
 extension Store {
     /// Open tasks in Today and Scheduled: the "N left today" the app shows, and the widgets too.
-    var leftToday: Int { let g = groups(); return (g.today + g.scheduled).filter { !$0.doneOn(Date()) }.count }
+    var leftToday: Int { let g = groups(); return (g.today + g.scheduled).filter { !$0.doneOn(Date()) && !$0.isPart }.count }
 
     /// What the widgets show: Today (in Today, no time yet), Up next (Scheduled: today's blocked
     /// tasks and parts, by the time of their next block still to do), Due soon and Inbox.

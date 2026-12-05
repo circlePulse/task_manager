@@ -133,6 +133,8 @@ extension Store {
     /// every day of a several-day task; the next week for an unplanned one.
     func blockDays(_ t: PTask) -> [Date] {
         let today = startOfDay(Date())
+        // A part: its parent's coming days that it's on.
+        if t.isPart, let p = task(t.parentId) { let ds = blockDays(p).filter { t.partOn($0, parent: p) }; return ds.isEmpty ? [today] : ds }
         if t.isMultiDay, let a = t.doDate, let b = t.doEnd { return (0...max(0, daysBetween(a, b))).map { addDays(startOfDay(a), $0) } }
         guard let first = t.doDate.map(startOfDay) else { return (0..<7).map { addDays(today, $0) } }
         var out = [first]
@@ -343,6 +345,8 @@ extension Store {
         t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
         t.createdAt = d["createdAt"]?.string ?? ""
         t.onlyOnDay = d["onlyOnDay"]?.bool ?? false
+        t.partWeekdays = (d["partWeekdays"]?.array ?? []).compactMap(\.int)
+        t.partDay = d["partDay"]?.int
         return t
     }
 
@@ -376,6 +380,8 @@ extension Store {
             "completions": t.completions.isEmpty ? .null : .of(t.completions),
             "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
             "onlyOnDay": t.onlyOnDay ? .bool(true) : .null,
+            "partWeekdays": t.partWeekdays.isEmpty ? .null : .array(t.partWeekdays.map { .number(Double($0)) }),
+            "partDay": .of(t.partDay),
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }
@@ -560,8 +566,10 @@ extension Store {
     }
 
     /// Time tracked on a task, and how many pomodoros it finished.
+    /// Time tracked on a task, its subtasks' included (a parent's parts add up on it).
     func tracked(_ id: String) -> (minutes: Int, pomodoros: Int) {
-        let es = entries.filter { $0.taskId == id }
+        let ids = Set([id] + tasks.filter { $0.parentId == id }.map(\.id))
+        let es = entries.filter { $0.taskId.map(ids.contains) ?? false }
         let secs = es.reduce(0.0) { $0 + max(0, ($1.end ?? Date()).timeIntervalSince($1.start)) }
         return (Int(secs / 60), es.filter(\.pomodoro).count)
     }

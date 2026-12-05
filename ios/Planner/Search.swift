@@ -91,10 +91,9 @@ struct SearchField: View {
 
     /// Add what's typed, and stay in the box for the next one.
     private func addNow() {
-        let p = parseQuickAdd(query, store: store)
-        guard !p.title.isEmpty else { return }
-        store.add(p)
-        store.say("Added \(p.title)")
+        let n = store.addBatch(query)
+        guard n.first != nil else { return }
+        store.sayAdded(n)
         query = ""
         focused.wrappedValue = true
     }
@@ -137,6 +136,22 @@ struct SearchResults: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     if mode == .add {
+                        // Another task, or a part of the last task: once there's something to follow.
+                        if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                            ForEach([("+", "task"), ("→", "part")], id: \.0) { sep, name in
+                                Button { addSeparator(sep) } label: {
+                                    HStack(spacing: 4) {
+                                        Text(sep).font(.mono(14, .semibold)).foregroundStyle(Theme.accentInk)
+                                        Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
+                                    }
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.accentInk.opacity(0.5)))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(name == "task" ? "Add another task" : "Add a part to the last task")
+                            }
+                            Rectangle().fill(Theme.line).frame(width: 1, height: 20)
+                        }
                         ForEach(suggest(query, store: store), id: \.self) { s in
                             Button { query = applySuggestion(query, s) } label: {
                                 HStack(spacing: 5) {
@@ -184,15 +199,18 @@ struct SearchResults: View {
             }
         }
         if !q.isEmpty {
-            let p = parseQuickAdd(query, store: store)
+            let batch = splitBatch(query)
+            let p = parseQuickAdd(batch.count > 1 ? batch.last!.text : query, store: store)
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        SmallLabel("Will add")
+                        let nt = batch.filter { !$0.child }.count, np = batch.count - nt
+                        SmallLabel(batch.count > 1 ? "Will add \(nt) task\(nt == 1 ? "" : "s")" + (np > 0 ? ", \(np) part\(np == 1 ? "" : "s")" : "") : "Will add")
                         Spacer()
-                        Button { addNow(p) } label: { Text("Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 4) }
-                            .buttonStyle(.borderedProminent).controlSize(.small).tint(Theme.btn).disabled(p.title.isEmpty)
+                        Button { addNow(p) } label: { Text(batch.count > 1 ? "Add all" : "Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 4) }
+                            .buttonStyle(.borderedProminent).controlSize(.small).tint(Theme.btn).disabled(batch.isEmpty || p.title.isEmpty)
                     }
+                    if batch.count > 1 { BatchPreview(items: batch) } else {
                     Flow(spacing: 6) {
                         if p.title.isEmpty { QAChip(text: "Title needed", style: .needed) }
                         else { Text(p.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).padding(.vertical, 4).padding(.trailing, 4) }
@@ -203,6 +221,7 @@ struct SearchResults: View {
                         if let d = p.due { QAChip(text: "Due \(fmtDay(d))" + (minutesOf(d) == 1439 ? "" : " \(fmtTime(d))"), style: .outline(Theme.dueInk)) }
                         if let e = p.estimate { QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk)) }
                         if let r = p.repeats { QAChip(text: r, style: .outline(Theme.accentInk)) }
+                    }
                     }
                 }
                 .padding(14)
@@ -244,8 +263,15 @@ struct SearchResults: View {
     }
 
     private func addNow(_ p: Parsed) {
-        guard !p.title.isEmpty else { return }
-        store.add(p); store.say("Added \(p.title)"); query = ""; showAll = false; focused.wrappedValue = true
+        let n = store.addBatch(query)
+        guard n.first != nil else { return }
+        store.sayAdded(n); query = ""; showAll = false; focused.wrappedValue = true
+    }
+
+    /// " + " or " → " at the end of the line, for the keyboard chips.
+    private func addSeparator(_ sep: String) {
+        query = query.trimmingCharacters(in: .whitespaces) + " \(sep) "
+        focused.wrappedValue = true
     }
 
     private func insert(_ s: String) { query += (query.isEmpty || query.hasSuffix(" ") ? "" : " ") + s + " "; focused.wrappedValue = true }
@@ -330,6 +356,84 @@ struct SearchScreen: View {
                 SearchResults(query: $query, mode: $mode, focused: $focused)
             }
             .onAppear { focused = true }
+        }
+    }
+}
+
+// MARK: Several at once
+
+/// One piece of a batch line: " + " starts another task, " -> " or " → " adds a part to the last
+/// task before it ("a -> b -> c + d -> e" is a with b and c, and d with e). As `src/lib/batch.ts`.
+struct BatchItem: Equatable { let text: String; let child: Bool }
+
+func splitBatch(_ input: String) -> [BatchItem] {
+    var s = input.trimmingCharacters(in: .whitespaces)
+    // A leading separator is dropped. Separators need a space on each side, so "C++" stays.
+    for sep in ["+ ", "-> ", "→ "] where s.hasPrefix(sep) { s = String(s.dropFirst(sep.count)); break }
+    var out: [BatchItem] = []
+    var child = false
+    var cur: [Substring] = []
+    func flush() {
+        let text = cur.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+        if !text.isEmpty { out.append(BatchItem(text: text, child: child && !out.isEmpty)) }
+        cur = []
+    }
+    for w in s.split(separator: " ", omittingEmptySubsequences: true) {
+        if w == "+" { flush(); child = false }
+        else if w == "->" || w == "→" { flush(); child = true }
+        else { cur.append(w) }
+    }
+    flush()
+    return out
+}
+
+extension Store {
+    /// Add every task and part in a quick-add line, all at once. Returns how many were added.
+    @discardableResult
+    func addBatch(_ line: String) -> (tasks: Int, parts: Int, first: String?) {
+        var parent: String?
+        var n = (tasks: 0, parts: 0, first: String?.none)
+        for item in splitBatch(line) {
+            let p = parseQuickAdd(item.text, store: self)
+            guard !p.title.isEmpty else { continue }
+            if item.child, let pid = parent { add(p, parent: pid); n.parts += 1 }
+            else { parent = add(p); n.tasks += 1 }
+            n.first = n.first ?? p.title
+        }
+        return n
+    }
+
+    /// What adding a line says: "Added Lab 2", or "Added 2 tasks and 3 parts".
+    func sayAdded(_ n: (tasks: Int, parts: Int, first: String?)) {
+        guard let first = n.first else { return }
+        if n.tasks + n.parts == 1 { say("Added \(first)"); return }
+        let t = "\(n.tasks) task\(n.tasks == 1 ? "" : "s")"
+        say(n.parts == 0 ? "Added \(t)" : "Added \(t) and \(n.parts) part\(n.parts == 1 ? "" : "s")")
+    }
+}
+
+/// The batch preview under the bar: each task, its parts indented under it.
+struct BatchPreview: View {
+    @Environment(Store.self) private var store
+    let items: [BatchItem]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                let p = parseQuickAdd(item.text, store: store)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if item.child { Text("↳").font(.system(size: 14)).foregroundStyle(Theme.faint) }
+                    Text(p.title.isEmpty ? "Title needed" : p.title)
+                        .font(.system(size: item.child ? 14.5 : 16, weight: item.child ? .regular : .semibold))
+                        .italic(p.title.isEmpty)
+                        .foregroundStyle(p.title.isEmpty ? Theme.faint : Theme.ink)
+                    let extras = [store.course(p.courseId)?.alias ?? store.space(p.spaceId)?.name,
+                                  p.doDate.map { "do " + doLabel($0).lowercased() },
+                                  p.due.map { "due " + fmtDay($0) },
+                                  p.estimate.map { fmtMinutes($0) }].compactMap { $0 }
+                    if !extras.isEmpty { Text(extras.joined(separator: " · ")).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(1) }
+                }
+                .padding(.leading, item.child ? 14 : 0)
+            }
         }
     }
 }

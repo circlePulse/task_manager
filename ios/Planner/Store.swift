@@ -67,6 +67,10 @@ struct PTask: Identifiable, Hashable {
     var createdAt = ""
     /// Only shows from its do day: kept out of Later (for daily routines like Quran or Anki).
     var onlyOnDay = false
+    /// A part's own days within its parent's (see Parts.swift): weekdays (0 = Sunday) under a
+    /// repeating parent, or which day of a multi-day parent's span (0 = the first).
+    var partWeekdays: [Int] = []
+    var partDay: Int?
 
     /// "Every day", "Every Mon, Wed", "3 days after done"…; nil when it doesn't repeat. Setting it
     /// sets the schedule (Sync/Codec.swift reads and writes the rule).
@@ -211,6 +215,8 @@ enum TimerPhase { case idle, running, paused }
         // By the time of today's next block still to do (not the task's first block ever, which can
         // be on an earlier day), as the laptop sorts Scheduled.
         let at = { (t: PTask) in self.blocks(of: t.id).first { sameDay($0.start, today) && !$0.done }?.start ?? .distantFuture }
+        // Parts blocked today join Scheduled at their time (their parent stays where it is).
+        g.scheduled += scheduledParts(parents: Set((g.today + g.scheduled).map(\.id)), on: today)
         g.scheduled.sort { at($0) < at($1) }
         g.later.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
         g.everyDay.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
@@ -279,6 +285,8 @@ enum TimerPhase { case idle, running, paused }
         let finishing = !t.done
         update(id) { $0.done.toggle() }
         if finishing { settle(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
+        // The last of today's parts asks whether the parent is done.
+        if finishing, t.isPart, let k = task(id) { askAboutParent(of: k) }
     }
 
     /// Finishing early: blocks under way are ticked, later ones go (that day, or from now on).
@@ -316,12 +324,20 @@ enum TimerPhase { case idle, running, paused }
         let day = blocks.filter { $0.taskId == t.id && sameDay($0.start, b.start) }
         say("Done: \(t.title) \(fmtTime(b.start))")
         if day.allSatisfy(\.done) {
+            // A part's last block today just ticks the part (and may ask about its parent).
+            if t.isPart { if !t.done { toggle(t.id) }; return }
             if t.isMultiDay && !sameDay(b.start, t.doEnd!) { update(t.id) { $0.daysDone.insert(startOfDay(b.start)) }; say("Done: \(t.title). Day done.") }
             else { pendingFinish = t.id }
         }
     }
     /// Set when a task's last block was ticked: the UI asks whether to finish it.
     var pendingFinish: String?
+    /// Set when the last of a parent's parts today was ticked: the UI asks about the parent.
+    var pendingParent: String?
+    /// Parents whose parts are shown under them (kept on this phone).
+    var openParts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "openParts") ?? []) {
+        didSet { UserDefaults.standard.set(Array(openParts), forKey: "openParts") }
+    }
 
     func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
     func blockTomorrow(_ id: String) {
@@ -336,7 +352,8 @@ enum TimerPhase { case idle, running, paused }
     func addBlock(_ taskId: String, start: Date) {
         let len = Double((task(taskId)?.estimate ?? 60) * 60)
         blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: taskId, start: start, end: start.addingTimeInterval(len)))
-        if task(taskId)?.doDate == nil { update(taskId) { $0.doDate = startOfDay(start) } }
+        // The first block plans a task for that day; a part follows its parent's days instead.
+        if let t = task(taskId), t.doDate == nil, !t.isPart { update(taskId) { $0.doDate = startOfDay(start) } }
     }
 
     // Timer
@@ -395,8 +412,8 @@ enum TimerPhase { case idle, running, paused }
         tasks = [
             PTask(id: "t1", title: "Final Paper", spaceId: "uci", courseId: "rel", doDate: today, doEnd: addDays(today, 4), due: at(addDays(today, 4), 1439), estimate: 120, notes: "Thesis ideas\nCompare ritual purity in the two traditions.\n☐ Find 3 primary sources\n• Chapter 4 of Smith", order: 0),
             PTask(id: "t1a", title: "Choose thesis", spaceId: "uci", courseId: "rel", done: true, parentId: "t1"),
-            PTask(id: "t1b", title: "Skeleton outline", spaceId: "uci", courseId: "rel", parentId: "t1"),
-            PTask(id: "t1c", title: "Compile sources", spaceId: "uci", courseId: "rel", parentId: "t1"),
+            PTask(id: "t1b", title: "Skeleton outline", spaceId: "uci", courseId: "rel", estimate: 45, parentId: "t1"),
+            PTask(id: "t1c", title: "Compile sources", spaceId: "uci", courseId: "rel", estimate: 60, parentId: "t1"),
             PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, recurrence: "FREQ=DAILY", estimate: 30, order: 1),
             PTask(id: "t3", title: "Call home", spaceId: "me", doDate: today, estimate: 15, order: 2),
             PTask(id: "t4", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: today, estimate: 90, order: 3),
@@ -411,6 +428,7 @@ enum TimerPhase { case idle, running, paused }
             Block(id: "b2", taskId: "t4", start: at(today, 840), end: at(today, 900)),
             Block(id: "b3", taskId: "t3", start: at(today, 1140), end: at(today, 1155)),
             Block(id: "b4", taskId: "t1", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720)),
+            Block(id: "b5", taskId: "t1c", start: at(today, 1050), end: at(today, 1110)),
         ]
         let weekday = [FocusRange(start: 540, end: 660), FocusRange(start: 840, end: 960)]
         focus = [2: [FocusRange(start: 900, end: 1050)], 3: weekday, 4: [], 5: weekday, 6: [FocusRange(start: 900, end: 1050)], 7: [FocusRange(start: 600, end: 720)], 1: []]

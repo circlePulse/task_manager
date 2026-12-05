@@ -4,7 +4,7 @@
 import SwiftUI
 
 enum ScheduleKind: String, CaseIterable { case one = "One day", span = "Several", repeats = "Repeats", none = "None" }
-private enum Prop: Hashable { case space, course, schedule, due }
+private enum Prop: Hashable { case space, course, schedule, length, due }
 
 struct TaskPage: View {
     @Environment(Store.self) private var store
@@ -125,6 +125,13 @@ struct TaskPage: View {
             Divider()
             row(.schedule, "Schedule", Text(scheduleSummary(t)).lineLimit(2)) { ScheduleEditor(id: id) }
             Divider()
+            // How long: its own row. A parent with parts can take its length from them (Auto).
+            let hasParts = !store.tasks.filter { $0.parentId == id && $0.isPart }.isEmpty
+            let auto = t.estimate == nil && hasParts ? store.lengthToPlace(t) : nil
+            row(.length, "How long", Text(t.estimate.map { fmtMinutes($0) } ?? (hasParts ? "Auto · " + (auto.map { $0 == 0 ? "parts placed" : "\(fmtMinutes($0)) from its parts" } ?? "from its parts") : "Not set")).foregroundStyle(t.estimate == nil && !hasParts ? Theme.muted : Theme.ink)) {
+                HowLongEditor(id: id, hasParts: hasParts, fromParts: auto)
+            }
+            Divider()
             row(.due, "Due", Text(t.due.map { "\(fmtDay($0)) · \(fmtTime($0))" } ?? "No due date").font(.mono(14)).foregroundStyle(t.due == nil ? Theme.muted : Theme.due)) {
                 VStack(alignment: .leading) {
                     Toggle("Has a due date", isOn: Binding(get: { t.due != nil }, set: { on in store.update(id) { $0.due = on ? at(addDays(Date(), 1), 1439) : nil } }))
@@ -193,7 +200,13 @@ struct TaskPage: View {
         VStack(alignment: .leading, spacing: 8) {
             SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(kids.filter(\.done).count) of \(kids.count)")
             ForEach(kids) { k in
-                HStack { CheckButton(task: k); Text(k.title).strikethrough(k.done).foregroundStyle(k.done ? .secondary : .primary).onTapGesture { store.openTask = k.id } }
+                HStack {
+                    CheckButton(task: k); Text(k.title).strikethrough(k.done).foregroundStyle(k.done ? .secondary : .primary).onTapGesture { store.openTask = k.id }
+                    Spacer()
+                    // A part's time today, or its own days.
+                    if !k.done, let b = store.blocks(of: k.id).first(where: { sameDay($0.start, Date()) && !$0.done }) { Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk) }
+                    else if !k.done, k.isPart, let d = k.partDaysLabel(parent: store.task(id)) { Text(d).font(.mono(11, .medium)).foregroundStyle(Theme.faint) }
+                }
             }
             HStack {
                 Image(systemName: "plus").foregroundStyle(.secondary)
@@ -206,12 +219,13 @@ struct TaskPage: View {
 
     private func scheduleSummary(_ t: PTask) -> String {
         var parts: [String] = []
-        if let r = t.repeats { parts.append(r); if let d = t.doDate { parts.append("next \(doLabel(d).lowercased())") } }
+        if t.isPart, let p = store.task(t.parentId) {
+            parts.append(t.partDaysLabel(parent: p).map { "\($0) only" } ?? "Same as \(p.title)")
+        } else if let r = t.repeats { parts.append(r); if let d = t.doDate { parts.append("next \(doLabel(d).lowercased())") } }
         else if t.isMultiDay { parts.append("\(fmtDay(t.doDate!)) – \(fmtDay(t.doEnd!))"); if let sd = t.spanDay(Date()) { parts.append("day \(sd.n)/\(sd.of)") } }
         else if let d = t.doDate { parts.append(fmtDay(d)) } else { parts.append("Not planned") }
         let n = store.blocks(of: t.id).count
         if n > 0 { parts.append("\(n) block\(n > 1 ? "s" : "")") }
-        if let e = t.estimate { parts.append(fmtMinutes(e)) }
         return parts.joined(separator: " · ")
     }
 

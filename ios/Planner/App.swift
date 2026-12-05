@@ -126,6 +126,11 @@ struct SheetRoot: View {
             Button("Finish task") { if let id = store.pendingFinish { store.update(id) { $0.done = true }; store.say("Done: \(store.task(id)?.title ?? "")") }; store.pendingFinish = nil }
             Button("Keep open", role: .cancel) { store.pendingFinish = nil }
         } message: { Text("That was its last block. Finish it, or keep it open to block more time.") }
+        // The last of today's parts was ticked: is the parent done (for today)?
+        .alert(parentTitle, isPresented: Binding(get: { store.pendingParent != nil }, set: { if !$0 { store.pendingParent = nil } })) {
+            Button(parentForDay ? "Done for today" : "Finish task") { if let id = store.pendingParent { store.toggle(id) }; store.pendingParent = nil }
+            Button("Not yet", role: .cancel) { store.pendingParent = nil }
+        } message: { Text("All of today's parts are ticked.") }
         .alert("New task at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
             TextField("Title", text: $newTitle).autocorrectionDisabled()
             Button("Add") {
@@ -148,6 +153,8 @@ struct SheetRoot: View {
         .animation(.snappy, value: store.toast)
     }
 
+    private var parentForDay: Bool { store.task(store.pendingParent).map { $0.repeats != nil || ($0.isMultiDay && !sameDay(Date(), $0.doEnd!)) } ?? false }
+    private var parentTitle: String { let t = store.task(store.pendingParent)?.title ?? "it"; return parentForDay ? "\(t) done for today?" : "Finish \(t)?" }
     private var finishTitle: String { "Finish \(store.task(store.pendingFinish)?.title ?? "task")?" }
 }
 
@@ -174,11 +181,19 @@ struct TaskRow: View {
     let task: PTask
     var body: some View {
         let done = task.doneOn(Date())
+        let parent = task.isPart ? store.task(task.parentId) : nil
+        let parts = store.parts(of: task)
+        let partsLeft = parts.filter { !$0.done }
+        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, Date()) && !$0.done } }.count
         HStack(alignment: .top, spacing: 12) {
             CheckButton(task: task).padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
+                // A part shown in Scheduled names its parent.
+                if let p = parent {
+                    Text("↳ \(p.title)").font(.system(size: 12)).foregroundStyle(store.color(of: p)).lineLimit(1)
+                }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
-                let meta = store.meta(task)
+                let meta = [store.meta(task), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !meta.isEmpty {
                     HStack(spacing: 6) {
                         Dot(color: store.color(of: task), size: 7)
@@ -188,8 +203,25 @@ struct TaskRow: View {
             }
             Spacer(minLength: 0)
             if store.timerTask == task.id { Image(systemName: "timer").foregroundStyle(Theme.accentInk) }
+            // A parent's parts today: how many are done; tap to show them under it.
+            if !parts.isEmpty {
+                let open = store.openParts.contains(task.id)
+                Button { withAnimation(.snappy) { if open { store.openParts.remove(task.id) } else { store.openParts.insert(task.id) } } } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .bold))
+                        Text("\(parts.count - partsLeft.count)/\(parts.count)").font(.mono(12, .medium))
+                    }
+                    .foregroundStyle(open ? Theme.accentInk : Theme.muted)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(open ? Theme.accent.opacity(0.5) : Theme.lineStrong))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(open ? "Hide its parts" : "Show its parts")
+            }
         }
         .padding(.vertical, 4)
+        .padding(.leading, parent != nil ? 8 : 0)
+        .overlay(alignment: .leading) { if let p = parent { RoundedRectangle(cornerRadius: 1.5).fill(store.color(of: p)).frame(width: 3) } }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = task.id }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -197,10 +229,41 @@ struct TaskRow: View {
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
-            Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue)
+            if !task.isPart { Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue) }
         }
         // Hold a task for its actions, like a time block on the calendar.
         .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
+    }
+}
+
+/// A part under its open parent: its box, title, and its time today (green), own days or length.
+struct PartRow: View {
+    @Environment(Store.self) private var store
+    let part: PTask
+    let parent: PTask
+    var body: some View {
+        let next = store.blocks(of: part.id).first { sameDay($0.start, Date()) && !$0.done }
+        HStack(spacing: 10) {
+            CheckButton(task: part)
+            Text(part.title).font(.system(size: 15)).strikethrough(part.done).foregroundStyle(part.done ? Theme.faint : Theme.ink).lineLimit(1)
+            Spacer(minLength: 4)
+            if part.done {
+                EmptyView()
+            } else if let b = next {
+                Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.accent.opacity(0.5)))
+            } else if let days = part.partDaysLabel(parent: parent) {
+                Text(days).font(.mono(11, .medium)).foregroundStyle(Theme.faint)
+            } else if let e = part.estimate {
+                Text("~\(fmtMinutes(e))").font(.mono(11, .medium)).foregroundStyle(Theme.faint)
+            }
+        }
+        .padding(.vertical, 2).padding(.leading, 30)
+        .overlay(alignment: .leading) { Rectangle().fill(store.color(of: parent).opacity(0.45)).frame(width: 2).padding(.leading, 9) }
+        .contentShape(Rectangle())
+        .onTapGesture { store.openTask = part.id }
+        .contextMenu { TaskMenuItems(store: store, task: part) } preview: { TaskPreview(store: store, task: part) }
     }
 }
 
@@ -230,7 +293,8 @@ struct TaskMenuItems: View {
                   systemImage: t.done || dayDone ? "arrow.uturn.backward" : "checkmark")
         }
         if t.isMultiDay && !t.done { Button { store.update(t.id) { $0.done = true }; store.say("Done: \(t.title)") } label: { Label("Finish task", systemImage: "checkmark.seal") } }
-        if !t.done {
+        // A part follows its parent's days: no day of its own to move.
+        if !t.done && !t.isPart {
             Divider()
             if !t.isMultiDay, t.doDate.map({ !sameDay($0, today) }) ?? true {
                 Button { store.update(t.id) { $0.doDate = today; $0.doEnd = nil }; store.say("Moved to today") } label: { Label("Do today", systemImage: "calendar") }

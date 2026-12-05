@@ -50,6 +50,14 @@ struct ScheduleEditor: View {
         if let t = store.task(id) {
             let actual: ScheduleKind = t.repeats != nil ? .repeats : t.isMultiDay ? .span : t.doDate != nil ? .one : .none
             let kind = chosen == .span && actual == .one ? .span : actual
+            if t.isPart, let p = store.task(t.parentId) {
+                // A part: its parent's schedule, or its own within the parent's days.
+                VStack(alignment: .leading, spacing: 10) {
+                    partCard(t, parent: p)
+                    blocksCard(t)
+                }
+                .onAppear { blockDay = store.blockDays(t).first ?? startOfDay(Date()) }
+            } else {
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Kind", selection: Binding(get: { kind }, set: { setKind($0) })) {
                     ForEach(ScheduleKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -63,17 +71,60 @@ struct ScheduleEditor: View {
                         if kind == .span { Text(anchor != nil ? "Now tap the last day." : "Tap the first day, then the last. Hold a past day to mark it done.").font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
                     }
                 }
-                SchCard {
-                    SmallLabel("How long")
-                    Flow(spacing: 6) {
-                        ForEach([30, 60, 90, 120, 180], id: \.self) { m in
-                            Pill(text: fmtMinutes(m), on: t.estimate == m, mono: true) { store.update(id) { $0.estimate = $0.estimate == m ? nil : m } }
-                        }
-                    }
-                }
                 blocksCard(t)
             }
             .onAppear { month = t.doDate ?? startOfDay(Date()); blockDay = store.blockDays(t).first ?? startOfDay(Date()) }
+            }
+        }
+    }
+
+    // MARK: A part's schedule
+
+    @ViewBuilder private func partCard(_ t: PTask, parent p: PTask) -> some View {
+        let own = !t.partWeekdays.isEmpty || t.partDay != nil
+        let kind = p.repeats != nil ? "repeat" : p.isMultiDay ? "span" : "one"
+        let rule = Rule(p.recurrence)
+        let allowed = rule?.freq == "WEEKLY" && !(rule?.days.isEmpty ?? true) ? rule!.days : Array(0...6)
+        SchCard {
+            Picker("Its schedule", selection: Binding(get: { own }, set: { v in
+                if !v { store.update(t.id) { $0.partWeekdays = []; $0.partDay = nil }; return }
+                if kind == "repeat" { let wd = cal.component(.weekday, from: Date()) - 1; store.update(t.id) { $0.partWeekdays = [allowed.contains(wd) ? wd : allowed[0]]; $0.partDay = nil } }
+                if kind == "span", let s = p.doDate { store.update(t.id) { $0.partDay = max(0, min(daysBetween(s, Date()), daysBetween(s, p.doEnd!))); $0.partWeekdays = [] } }
+            })) {
+                Text("Same as \(p.title)").tag(false)
+                Text("Own schedule").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .disabled(kind == "one")
+            if !own {
+                Text(kind == "one" ? "\(p.title) is on one day, so its parts are too: plan it by blocking time that day." : "Follows \(p.title): \(kind == "repeat" ? (p.repeats ?? "").lowercased() : "each of its days").")
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+            } else if kind == "repeat" {
+                HStack(spacing: 0) {
+                    ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+                        let on = t.partWeekdays.contains(d)
+                        Button {
+                            let days = on ? t.partWeekdays.filter { $0 != d } : t.partWeekdays + [d]
+                            if !days.isEmpty { store.update(t.id) { $0.partWeekdays = days.sorted() } }
+                        } label: {
+                            Text(["S", "M", "T", "W", "T", "F", "S"][d]).font(.mono(13, .semibold))
+                                .foregroundStyle(on ? Theme.onAccent : Theme.muted)
+                                .frame(width: 36, height: 36)
+                                .background(on ? Theme.accent : Theme.raised, in: Circle())
+                        }
+                        .buttonStyle(.plain).disabled(!allowed.contains(d)).opacity(allowed.contains(d) ? 1 : 0.3)
+                        if d != 0 { Spacer(minLength: 0) }
+                    }
+                }
+                Text("Shown under \(p.title) on these days only.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+            } else if kind == "span", let s = p.doDate, let e = p.doEnd {
+                Flow(spacing: 6) {
+                    ForEach(0...max(0, daysBetween(s, e)), id: \.self) { i in
+                        Pill(text: addDays(s, i).formatted(.dateTime.weekday(.abbreviated).day()), on: t.partDay == i) { store.update(t.id) { $0.partDay = i } }
+                    }
+                }
+                Text("Day \((t.partDay ?? 0) + 1) of \(p.title): moving \(p.title) takes it along.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+            }
         }
     }
 
@@ -257,6 +308,29 @@ struct ScheduleEditor: View {
             case .span: t.repeats = nil; let s = t.doDate ?? startOfDay(Date()); t.doDate = s; t.doEnd = t.doEnd ?? addDays(s, 2)
             case .repeats: t.doEnd = nil; t.repeats = t.repeats ?? "Every day"; t.doDate = t.doDate ?? startOfDay(Date())
             case .none: t.repeats = nil; t.doDate = nil; t.doEnd = nil
+            }
+        }
+    }
+}
+
+/// How long a task takes: its own row on the task page. A parent with parts can leave it on Auto
+/// (its parts still to place today, added up).
+struct HowLongEditor: View {
+    @Environment(Store.self) private var store
+    let id: String
+    let hasParts: Bool
+    let fromParts: Int?
+    var body: some View {
+        if let t = store.task(id) {
+            VStack(alignment: .leading, spacing: 8) {
+                Flow(spacing: 6) {
+                    if hasParts { Pill(text: "Auto", on: t.estimate == nil) { store.update(id) { $0.estimate = nil } } }
+                    ForEach([30, 60, 90, 120, 180], id: \.self) { m in
+                        Pill(text: fmtMinutes(m), on: t.estimate == m, mono: true) { store.update(id) { $0.estimate = $0.estimate == m && !hasParts ? nil : m } }
+                    }
+                }
+                Text(t.estimate != nil ? "New blocks start this long." : hasParts ? (fromParts.map { "Auto: its parts still to place today add up to \(fmtMinutes($0))." } ?? "Auto: its parts have no lengths yet, so new blocks are 1h.") : "Not set: new blocks are 1h.")
+                    .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
             }
         }
     }
