@@ -318,7 +318,7 @@ extension Store {
             "estimate": .of(t.estimate), "recurrence": .of(t.recurrence), "repeatAfter": .of(t.repeatAfter),
             "completions": t.completions.isEmpty ? .null : .of(t.completions),
             "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
-            "parentId": .of(t.parentId), "createdAt": .string(t.createdAt.isEmpty ? localDT(Date()) : t.createdAt), "order": .number(Double(t.order)),
+            "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }
     private func encode(_ b: Block) -> RecordData {
