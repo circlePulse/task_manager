@@ -49,6 +49,16 @@ struct Glance: Codable, Equatable {
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }
     }
+
+    /// Up next for a widget with `room` rows: the timed ones, then Today's tasks in the rows left.
+    func upNext(room: Int) -> [GlanceTask] {
+        let timed = items(.upNext)
+        let fill = (lists["upNextFill"] ?? []).compactMap { id in tasks.first { $0.id == id } }
+        return Array((timed + fill).prefix(max(room, timed.count)))
+    }
+
+    /// A list for a widget with `room` rows (Up next fills its empty rows from Today).
+    func items(_ kind: GlanceListKind, room: Int) -> [GlanceTask] { kind == .upNext ? upNext(room: room) : items(kind) }
 }
 
 enum GlanceStore {

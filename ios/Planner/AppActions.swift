@@ -103,25 +103,25 @@ extension Store {
         let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }
         // Scheduled already holds today's scheduled parts: keep each task once.
         var seenIds = Set<String>()
-        var upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).filter { seenIds.insert($0.id).inserted }.sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
-        // Two or fewer timed: fill with Today's tasks, shown without a time. A task with parts is
-        // never shown itself: its unscheduled parts are ("Parent › part"), and one whose open parts
-        // are all scheduled is left out, since those parts are already here.
-        if upNext.count <= 2 {
-            let shown = Set(upNext.map(\.id))
-            for t in today where !shown.contains(t.id) {
-                let open = self.parts(of: t, on: now).filter { !$0.done }
-                if open.isEmpty { upNext.append(t) } else { upNext += open.filter { next($0) == nil && !shown.contains($0.id) } }
-            }
+        let upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).filter { seenIds.insert($0.id).inserted }.sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
+        // What fills Up next's empty rows, after the timed ones: Today's tasks, shown without a
+        // time. Each widget uses as many as it has room for (Glance.upNext(room:)). A task with parts
+        // is never shown itself: its unscheduled parts are ("Parent › part"), and one whose open
+        // parts are all scheduled is left out, since those parts are already there.
+        var upNextFill: [PTask] = []
+        let shown = Set(upNext.map(\.id))
+        for t in today where !shown.contains(t.id) {
+            let open = self.parts(of: t, on: now).filter { !$0.done }
+            if open.isEmpty { upNextFill.append(t) } else { upNextFill += open.filter { next($0) == nil && !shown.contains($0.id) } }
         }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
         let dayBlocks = blocks(on: now).filter { task($0.taskId) != nil }.sorted { $0.start < $1.start }
         func blockHex(_ b: Block) -> UInt32 { let t = task(b.taskId); return space(t?.spaceId ?? task(t?.parentId)?.spaceId)?.hex ?? 0xA3ACA8 }
         var all: [String: GlanceTask] = [:]
-        for t in today + upNext + dueSoon + inbox { all[t.id] = item(t) }
+        for t in today + upNext + upNextFill + dueSoon + inbox { all[t.id] = item(t) }
         return Glance(tasks: all.values.sorted { $0.id < $1.id },
-                      lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
+                      lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "upNextFill": upNextFill.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
                       made: startOfDay(now), left: leftToday,
                       blocks: dayBlocks.map { GlanceBlock(start: $0.start, end: $0.end, hex: blockHex($0), done: $0.done) },
                       planned: dayBlocks.filter { !$0.done && $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) })

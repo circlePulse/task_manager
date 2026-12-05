@@ -62,7 +62,7 @@ struct ListWidgetView: View {
     let entry: ListEntry
     /// Passed in (not read from the environment) so the app's debug gallery can draw both.
     var family: WidgetFamily = .systemSmall
-    private var items: [GlanceTask] { entry.glance.items(entry.config.list.kind) }
+    private var items: [GlanceTask] { entry.glance.items(entry.config.list.kind, room: family == .accessoryRectangular ? 2 : 3) }
 
     var body: some View {
         Group {
@@ -171,7 +171,8 @@ struct MediumWidgetView: View {
     let entry: ListEntry
     private var g: Glance { entry.glance }
     private var now: Date { entry.date }
-    private var next: [GlanceTask] { g.items(.upNext) }
+    /// Up next, filled from Today up to the rows this layout shows.
+    private var next: [GlanceTask] { g.upNext(room: [MediumLayout.count: 4, .twoLists: 3, .nextBig: 5, .dayStrip: 2][entry.config.layout] ?? 4) }
     private var today: [GlanceTask] { g.items(.today) }
 
     var body: some View {
@@ -229,7 +230,7 @@ struct MediumWidgetView: View {
     // A · How many are left on the left, four of the chosen list on the right.
     private var count: some View {
         let list = entry.config.list
-        let items = g.items(list.kind)
+        let items = g.items(list.kind, room: 4)
         let timed = list.kind == .upNext
         return HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
