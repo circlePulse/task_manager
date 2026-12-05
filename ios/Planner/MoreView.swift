@@ -34,7 +34,7 @@ struct MoreView: View {
                 Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }
             }
             .navigationTitle("More")
-            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { backToToday(store) } } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { store.showMore = false } } }
             .scrollContentBackground(.hidden)
             .navigationDestination(isPresented: $store.showRoutine) { RoutineView() }
             .fullScreenCover(isPresented: $searching) {

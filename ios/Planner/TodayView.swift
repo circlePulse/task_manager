@@ -119,7 +119,7 @@ struct TodayPanel: View {
                 SearchField(query: $query, mode: $mode, focused: $focused)
                 if !focused && query.isEmpty {
                     TimerButton()
-                    Button { store.tab = 2; store.detent = .large } label: {
+                    Button { store.showMore = true } label: {
                         Image(systemName: "person.fill").font(.system(size: 17)).foregroundStyle(Theme.muted).sheetCircle()
                     }
                     .buttonStyle(.plain).accessibilityLabel("More and settings")

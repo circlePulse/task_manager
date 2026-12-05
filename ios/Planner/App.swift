@@ -86,7 +86,7 @@ struct RootView: View {
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
     if let c = d.string(forKey: "shotTimerClass") { store.start(courseId: c) }
     if d.bool(forKey: "shotTimerFree") { store.start(mode: "stopwatch") }
-    if d.object(forKey: "shotTab") != nil { store.tab = d.integer(forKey: "shotTab") }
+    if d.object(forKey: "shotTab") != nil { let t = d.integer(forKey: "shotTab"); if t == 2 { store.showMore = true } else { store.tab = t } }
     switch d.string(forKey: "shotDetent") {
     case "small": store.detent = .height(140)
     case "medium": store.detent = .medium
@@ -110,12 +110,15 @@ struct SheetRoot: View {
         Group {
             switch store.tab {
             case 1: TimerView()
-            case 2: MoreView()
             default: TodayPanel()
             }
         }
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
+        // More opens over everything, the way a task does.
+        .sheet(isPresented: Binding(get: { store.showMore }, set: { store.showMore = $0 })) {
+            MoreView().environment(store).environment(sync).tint(Theme.accent).presentationDragIndicator(.visible)
+        }
         .sheet(item: Binding(get: { store.openTask.map(TaskRef.init) }, set: { store.openTask = $0?.id })) { ref in
             TaskPage(id: ref.id).environment(store).tint(Theme.accent).presentationDragIndicator(.visible)
         }

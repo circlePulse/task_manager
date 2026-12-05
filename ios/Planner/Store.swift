@@ -124,6 +124,8 @@ enum TimerPhase { case idle, running, paused }
     var detent: PresentationDetent = .height(140)
     var toast: String?
     var tab = 0
+    /// More (Routine, stats, settings, help), in its own sheet over everything, as a task opens.
+    var showMore = false
     /// How tall an hour is on the day calendar; pinch changes it.
     var hourHeight: CGFloat = { let h = UserDefaults.standard.double(forKey: "hourHeight"); return h > 0 ? h : 60 }()
     func saveZoom() { UserDefaults.standard.set(Double(hourHeight), forKey: "hourHeight") }

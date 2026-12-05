@@ -255,10 +255,10 @@ struct SearchResults: View {
             ("Go to today", "calendar", { store.day = startOfDay(Date()); store.weekView = false; store.tab = 0 }),
             ("Week view", "calendar.day.timeline.left", { store.weekView = true; store.tab = 0 }),
             ("Start pomodoro on…", "timer", { pickTask = true }),
-            ("Routine", "repeat", { store.showRoutine = true; store.tab = 2 }),
+            ("Routine", "repeat", { store.showRoutine = true; store.showMore = true }),
             ("Add class…", "book", { store.say("Add class asks its questions here (not in the prototype yet)") }),
             ("Add event…", "calendar.badge.plus", { store.say("Add event asks its questions here (not in the prototype yet)") }),
-            ("Settings", "gearshape", { store.tab = 2 }),
+            ("Settings", "gearshape", { store.showMore = true }),
         ]
         let q = query.lowercased()
         Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
