@@ -59,6 +59,7 @@ The app is static files, served by Cloudflare Workers with `wrangler.jsonc` (ass
 | `due wed`, `due jan 19`, `due 1/19`, `due fri 11:59pm` | Due date |
 | `do sun`, `do tomorrow` | Do day |
 | `fri 7:30pm`, `do fri 7:30pm for 30m` | Do day plus a time block (default length from settings) |
+| `for 30m`, `for 1h30m`, `for 1h 30m`, `for 90 min` | How long it takes (the estimate) |
 | a class alias, e.g. `wr39b` | Class and its space |
 | `#personal`, `#iok` | Space (matches the start of a space's name or its initials) |
 | anything else | Title |
