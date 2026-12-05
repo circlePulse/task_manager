@@ -199,8 +199,9 @@ select.input { appearance: auto; }
 .group-h small { font: 500 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .rail .group-h:first-child { margin-top: 12px; }
 /* Every group folds from its heading: a chevron before the name, turned down while it's open. */
-button.group-h.fold { width: calc(100% - 16px); border: 0; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
-button.group-h.fold h2 { display: flex; align-items: center; gap: 4px; }
+button.group-h.fold { width: calc(100% - 16px); border: 0; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; align-items: center; gap: 10px; }
+button.group-h.fold h2 { display: flex; align-items: center; gap: 4px; flex: none; }
+button.group-h.fold small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.group-h.fold .fold-ic { flex: none; color: var(--faint); transition: transform .15s; margin-left: -2px; }
 button.group-h.fold[aria-expanded="true"] .fold-ic { transform: rotate(90deg); }
 button.group-h.fold:hover h2, button.group-h.fold:hover .fold-ic { color: var(--ink); }
