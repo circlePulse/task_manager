@@ -165,6 +165,22 @@ struct ListWidgetView: View {
 
 // MARK: - The medium widget
 
+/// The Start button. In full colour it's a filled green capsule; when iOS tints or clears the Home
+/// Screen it draws everything in one shade, which would turn the fill and the words the same
+/// colour, so there it's an outline with the words in that shade.
+struct StartLabel: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        let label = Label("Start", systemImage: "play.fill").font(.system(size: 13, weight: .semibold))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+        if mode == .fullColor {
+            label.foregroundStyle(.white).background(W.btn, in: Capsule())
+        } else {
+            label.foregroundStyle(.primary).overlay(Capsule().stroke(.primary, lineWidth: 1.5)).widgetAccentable()
+        }
+    }
+}
+
 /// Four layouts, picked in the widget's settings: count and list, Up next beside Today, the next
 /// block large with Start, and today's day strip.
 struct MediumWidgetView: View {
@@ -287,11 +303,8 @@ struct MediumWidgetView: View {
                     .buttonStyle(.plain)
                     Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
                     Spacer(minLength: 4)
-                    Button(intent: StartTimerIntent(id: t.id)) {
-                        Label("Start", systemImage: "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 12).padding(.vertical, 6).background(W.btn, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    Button(intent: StartTimerIntent(id: t.id)) { StartLabel() }
+                        .buttonStyle(.plain)
                 }
                 .frame(width: 138, alignment: .leading)
                 VStack(spacing: 0) {
