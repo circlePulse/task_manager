@@ -27,7 +27,10 @@ describe('rail groups', () => {
   it('"only on the day" keeps a routine out of Later and off the days ahead', () => {
     const quran = T({ id: 'q', doDate: '2027-01-16', recurrence: 'FREQ=DAILY', onlyOnDay: true });
     const workout = T({ id: 'w', doDate: '2027-01-16', repeatAfter: 3 });
-    expect(groupTasks([quran, workout], today).later.map((i) => i.task.id)).toEqual(['w']);
+    const g = groupTasks([quran, workout], today);
+    expect(g.later.map((i) => i.task.id)).toEqual(['w']);
+    // It waits in the folded Every day list, to plan ahead from.
+    expect(g.everyDay.map((i) => i.task.id)).toEqual(['q']);
     expect(unscheduledOn([quran, workout], new Map(), '2027-01-16', today).map((t) => t.id)).toEqual(['w']);
     // On its day it shows as usual.
     expect(groupTasks([quran], '2027-01-16').today.map((i) => i.task.id)).toEqual(['q']);

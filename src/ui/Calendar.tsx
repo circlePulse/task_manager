@@ -223,7 +223,10 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // The first block plans the task for that day. If it already has a block on its do day,
       // this one just adds time, and the do day stays.
       const planned = t && (byTask('blocks').get(taskId) ?? []).some((b) => b.start.slice(0, 10) !== date && onDoDay(t, b.start.slice(0, 10)));
-      if (t && !onDoDay(t, date) && !planned) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // A repeating task blocked on a later day keeps its next day: the block waits for the
+      // occurrence it's on (doing it moves the task along to that day).
+      const ahead = t && (t.recurrence || t.repeatAfter) && t.doDate && date > t.doDate;
+      if (t && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

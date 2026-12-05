@@ -175,6 +175,7 @@ struct TimerButton: View {
 /// Every list, grouped as on the laptop: Today, Scheduled, Needs a day, Later, Inbox.
 struct TaskLists: View {
     @Environment(Store.self) private var store
+    @State private var everyDayOpen = false
     var showAll: Bool
     var summary = ""
 
@@ -201,6 +202,17 @@ struct TaskLists: View {
                 section("Needs a day", "due soonest", g.needsDay)
                 section("Later", "", g.later)
                 section("Inbox", "no dates yet", g.inbox)
+                // Folded: routines that only show on their day, here to plan ahead.
+                if !g.everyDay.isEmpty {
+                    Section(isExpanded: $everyDayOpen) {
+                        ForEach(g.everyDay) { TaskRow(task: $0).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line) }
+                    } header: {
+                        Button { withAnimation(.snappy) { everyDayOpen.toggle() } } label: {
+                            HStack { SmallLabel("Every day"); Image(systemName: everyDayOpen ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint); Spacer(); SmallLabel("\(g.everyDay.count) to plan ahead") }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
         }
         .listStyle(.plain)

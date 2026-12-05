@@ -1230,3 +1230,9 @@ details.panel[open] summary::after { transform: rotate(90deg); }
    the window (double-click zooms); its controls stay clickable. */
 .mac-app .topbar { padding-left: 84px; -webkit-app-region: drag; }
 .mac-app .topbar :is(button, a, input, select, [role="button"], .menu, .crumb-pop, .date-pop) { -webkit-app-region: no-drag; }
+
+/* Every day: a folded list under Inbox. */
+details.every-day summary { cursor: pointer; list-style: none; }
+details.every-day summary::-webkit-details-marker { display: none; }
+details.every-day summary h2::after { content: ' ›'; color: var(--faint); }
+details.every-day[open] summary h2::after { content: ' ⌄'; }

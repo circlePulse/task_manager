@@ -144,7 +144,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   const g = groupTasks(tasks, today, filter);
   // Tasks with a time block today move from Today to Scheduled (still draggable for more time).
   const split = splitScheduled(g.today, byTask('blocks'), today);
-  const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length;
+  const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
   if (nothing) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
   }
@@ -155,6 +155,14 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />
+      {g.everyDay.length > 0 && (
+        // Folded by default: routines you don't need reminding of, kept here to plan ahead
+        // (drag one onto a later day to block time); on their day they're in Today or Scheduled.
+        <details className="every-day">
+          <summary className="group-h"><h2>Every day</h2><small>{g.everyDay.length} to plan ahead</small></summary>
+          {g.everyDay.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} showDoDay />)}
+        </details>
+      )}
       {withDone && <DoneHistory tasks={tasks} today={today} filter={filter} />}
     </>
   );

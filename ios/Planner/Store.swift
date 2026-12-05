@@ -175,7 +175,9 @@ enum TimerPhase { case idle, running, paused }
 
     // MARK: Lists
 
-    struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = [] }
+    struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = []
+        /// "Only show it on the day" tasks before their day, in a folded list.
+        var everyDay: [PTask] = [] }
 
     func groups(_ today: Date = Date(), allSpaces: Bool = false) -> Groups {
         var g = Groups()
@@ -185,12 +187,13 @@ enum TimerPhase { case idle, running, paused }
                 if startOfDay(d) <= startOfDay(today) {
                     let hasBlock = blocks(of: t.id).contains { sameDay($0.start, today) && !$0.done }
                     if hasBlock && !t.doneOn(today) { g.scheduled.append(t) } else { g.today.append(t) }
-                } else if !t.onlyOnDay { g.later.append(t) }
+                } else if t.onlyOnDay { g.everyDay.append(t) } else { g.later.append(t) }
             } else if t.due != nil { g.needsDay.append(t) } else { g.inbox.append(t) }
         }
         g.today.sort { ($0.doneOn(today) ? 1 : 0, $0.order) < ($1.doneOn(today) ? 1 : 0, $1.order) }
         g.scheduled.sort { (blocks(of: $0.id).first?.start ?? .distantFuture) < (blocks(of: $1.id).first?.start ?? .distantFuture) }
         g.later.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
+        g.everyDay.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
         g.needsDay.sort { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
         return g
     }
