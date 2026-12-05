@@ -45,12 +45,6 @@ function createWindow() {
     if (!url.startsWith(ORIGIN)) { e.preventDefault(); shell.openExternal(url); }
   });
   win.on('closed', () => { win = undefined; });
-  // For checking a build: PLANNER_SHOT=/path.png saves a picture of the page once it has loaded.
-  if (process.env.PLANNER_SHOT) {
-    win.webContents.once('did-finish-load', () => setTimeout(async () => {
-      fs.writeFileSync(process.env.PLANNER_SHOT, (await win.webContents.capturePage()).toPNG());
-    }, 3000));
-  }
   win.loadURL(`${ORIGIN}/`);
 }
 
