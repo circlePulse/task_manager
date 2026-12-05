@@ -44,7 +44,7 @@ function Group({ id, title, note, items, today, showDoDay, empty }: { id: string
   return (
     <section aria-label={title}>
       <GroupHead title={title} note={isFolded && items.length ? `${items.length}${note ? ` · ${note}` : ''}` : note} isFolded={isFolded} toggle={toggle} />
-      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} />) : <div className="empty">{empty}</div>)}
+      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} on={i.on} />) : <div className="empty">{empty}</div>)}
     </section>
   );
 }

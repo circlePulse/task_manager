@@ -57,3 +57,38 @@ extension Store {
         if !ps.isEmpty && ps.allSatisfy(\.done) { pendingParent = p.id }
     }
 }
+
+extension PTask {
+    /// A part with days of its own: its next day after today, if any (src/lib/group.ts partNextDay).
+    /// Under a repeating parent, the parent's next time on one of the part's weekdays; under a
+    /// multi-day parent, its day of the span. A part that follows all its parent's days has none.
+    func nextDay(parent p: PTask, after today: Date) -> Date? {
+        let today = startOfDay(today)
+        if let n = partDay, p.isMultiDay, let s = p.doDate {
+            let d = addDays(startOfDay(s), n)
+            return d > today ? d : nil
+        }
+        guard !partWeekdays.isEmpty, p.repeatAfter == nil, let r = Rule(p.recurrence), let anchor = p.doDate.map(startOfDay) else { return nil }
+        // The parent's own next time may be today or later; look from the day before so it counts.
+        var after = anchor > today ? addDays(anchor, -1) : today
+        for _ in 0..<60 {
+            guard let d = r.next(after: after, anchor: anchor) else { return nil }
+            if partWeekdays.contains(cal.component(.weekday, from: d) - 1) { return d }
+            after = d
+        }
+        return nil
+    }
+}
+
+extension Store {
+    /// Parts listed in Later: those with days of their own, on their next day, unless they're
+    /// already on today's list under their parent.
+    func partsAhead(_ today: Date, allSpaces: Bool) -> [(part: PTask, on: Date)] {
+        tasks.compactMap { k in
+            guard k.isPart, !k.done, let p = task(k.parentId), !p.done else { return nil }
+            guard allSpaces || filter == nil || (k.spaceId ?? p.spaceId) == filter else { return nil }
+            if let d = p.doDate, startOfDay(d) <= startOfDay(today), k.partOn(today, parent: p) { return nil }
+            return k.nextDay(parent: p, after: today).map { (k, $0) }
+        }
+    }
+}

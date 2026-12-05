@@ -2,11 +2,14 @@
 import type { Task } from '../data/types';
 import { addDays, daysBetween, weekday } from './dates';
 import { doneOnDay, isMultiDay, lastDoDay } from './span';
+import { nextDate } from './recur';
 
 export interface RailItem {
   task: Task;
   /** For a task rolled over from a past do day: the original do day. */
   rolledFrom?: string;
+  /** For a part listed in Later: its next day (it has no do day of its own). */
+  on?: string;
 }
 
 export interface RailGroups {
@@ -57,7 +60,21 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
     return da ? (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') : byOrder(a, b);
   });
   g.needsDay.sort((a, b) => a.task.dueAt!.localeCompare(b.task.dueAt!) || byOrder(a, b));
-  g.later.sort((a, b) => a.task.doDate!.localeCompare(b.task.doDate!) || byOrder(a, b));
+  // Parts with days of their own (Kahf on Fridays under a daily Quran, day 3 of a paper) are listed
+  // in Later on their next day, so they can be planned; on the day they're under their parent.
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  for (const t of tasks) {
+    if (t.deletedAt || t.status !== 'open' || !isPart(t)) continue;
+    const parent = byId.get(t.parentId!);
+    if (!parent || parent.deletedAt || parent.status !== 'open') continue;
+    if (spaceFilter && (t.spaceId ?? parent.spaceId) !== spaceFilter) continue;
+    // Already on today's list, under its parent: not listed ahead too.
+    if (parent.doDate && parent.doDate <= todayStr && partOnDay(t, parent, todayStr)) continue;
+    const on = partNextDay(t, parent, todayStr);
+    if (on) g.later.push({ task: t, on });
+  }
+  const dayOf = (i: RailItem) => i.on ?? i.task.doDate!;
+  g.later.sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || byOrder(a, b));
   g.inbox.sort(byOrder);
   g.everyDay.sort((a, b) => a.task.doDate!.localeCompare(b.task.doDate!) || byOrder(a, b));
   return g;
@@ -158,4 +175,26 @@ export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left:
     left += blocked + (firstBlockOn(t.id, today, blocks) || !blocked ? 1 : 0);
   }
   return { left, done };
+}
+
+/**
+ * A part with days of its own: its next day after today, if any. Under a repeating parent, the
+ * parent's next time that falls on one of the part's weekdays; under a multi-day parent, its day
+ * of the span. A part that follows all its parent's days has none (it's with its parent).
+ */
+export function partNextDay(part: Task, parent: Task, today: string): string | undefined {
+  if (part.partDay !== undefined && isMultiDay(parent) && parent.doDate) {
+    const d = addDays(parent.doDate, part.partDay);
+    return d > today ? d : undefined;
+  }
+  if (!part.partWeekdays?.length || !parent.recurrence || parent.repeatAfter || !parent.doDate) return undefined;
+  // The parent's own next time may be today or later; look from the day before so it counts.
+  let after = parent.doDate > today ? addDays(parent.doDate, -1) : today;
+  for (let k = 0; k < 60; k++) {
+    const d = nextDate(parent.recurrence, parent.doDate, after);
+    if (!d) return undefined;
+    if (part.partWeekdays.includes(weekday(d))) return d;
+    after = d;
+  }
+  return undefined;
 }

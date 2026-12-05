@@ -46,3 +46,22 @@ it('a multi-day task with some parts scheduled today and some not counts only th
   const parts = Array.from({ length: 8 }, (_, k) => task({ parentId: paper.id, title: `Part ${k}` }));
   expect(leftToday([paper, ...parts], today, blocksFor(parts[0].id, parts[1].id, parts[2].id)).left).toBe(3);
 });
+
+import { groupTasks } from '../lib/group';
+
+it('a part with its own days is listed in Later on its next day; on the day it is under its parent', () => {
+  const quran = task({ title: 'Quran', doDate: today, recurrence: 'FREQ=DAILY' });
+  const kahf = task({ parentId: quran.id, title: 'Kahf', partWeekdays: [5] }); // Fridays
+  const front = task({ parentId: quran.id, title: 'Front 2' }); // every day: never in Later
+  const later = groupTasks([quran, kahf, front], today).later;
+  expect(later.map((i) => [i.task.title, i.on])).toEqual([['Kahf', '2026-12-11']]);
+  // On Friday it's under Quran, not in Later.
+  const fri = '2026-12-11';
+  expect(groupTasks([{ ...quran, doDate: fri }, kahf, front], fri).later).toEqual([]);
+});
+
+it('a part pinned to a later day of a multi-day task is in Later on that day', () => {
+  const paper = task({ title: 'Paper', doDate: today, doEnd: '2026-12-08' });
+  const d3 = task({ parentId: paper.id, title: 'Draft', partDay: 2 });
+  expect(groupTasks([paper, d3], today).later.map((i) => i.on)).toEqual(['2026-12-07']);
+});

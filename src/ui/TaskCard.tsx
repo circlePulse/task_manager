@@ -130,9 +130,11 @@ interface Props {
   today: string;
   rolledFrom?: string;
   showDoDay?: boolean;
+  /** A part listed in Later: the day it's next on (it has no do day of its own). */
+  on?: string;
 }
 
-export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
+export function TaskCard({ task, today, rolledFrom, showDoDay, on }: Props) {
   const { openTask } = useUI();
   const timer = useTimer();
   const blocks = useTaskBlocks(task.id);
@@ -192,6 +194,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay }: Props) {
         {part && <div className="part-of" dir="auto"><CornerDownRight {...ic} size={11} /> {parent.title}</div>}
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
+          {showDoDay && on && <span style={sc((space ?? spaceById(parent?.spaceId))?.color)}><i className="dot" />{doLabel(on, today)}</span>}
           {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
           {span && !done && (
             <span className="num" title={`Day ${span.n} of ${span.of} you planned for this`}>

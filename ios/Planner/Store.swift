@@ -198,7 +198,9 @@ enum TimerPhase { case idle, running, paused }
 
     struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = []
         /// "Only show it on the day" tasks before their day, in a folded list.
-        var everyDay: [PTask] = [] }
+        var everyDay: [PTask] = []
+        /// Parts listed in Later: the day each is next on (they have no do day of their own).
+        var laterOn: [String: Date] = [:] }
 
     func groups(_ today: Date = Date(), allSpaces: Bool = false) -> Groups {
         var g = Groups()
@@ -218,7 +220,9 @@ enum TimerPhase { case idle, running, paused }
         // Parts blocked today join Scheduled at their time (their parent stays where it is).
         g.scheduled += scheduledParts(parents: Set((g.today + g.scheduled).map(\.id)), on: today)
         g.scheduled.sort { at($0) < at($1) }
-        g.later.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
+        // Parts with days of their own (Kahf on Fridays, day 3 of a paper), on their next day, to plan.
+        for (k, on) in partsAhead(today, allSpaces: allSpaces) { g.later.append(k); g.laterOn[k.id] = on }
+        g.later.sort { (g.laterOn[$0.id] ?? $0.doDate ?? .distantFuture) < (g.laterOn[$1.id] ?? $1.doDate ?? .distantFuture) }
         g.everyDay.sort { ($0.doDate ?? .distantFuture) < ($1.doDate ?? .distantFuture) }
         g.needsDay.sort { ($0.due ?? .distantFuture) < ($1.due ?? .distantFuture) }
         return g
@@ -235,6 +239,8 @@ enum TimerPhase { case idle, running, paused }
         if let e = t.estimate { parts.append("~\(fmtMinutes(e))") }
         if let d = t.due, !t.done { parts.append("due \(doLabel(d).lowercased())") }
         if let d = t.doDate, startOfDay(d) > startOfDay(today), !t.isMultiDay { parts.append(doLabel(d)) }
+        // A part listed in Later: the day it's next on.
+        if t.isPart, let on = partsAhead(today, allSpaces: true).first(where: { $0.part.id == t.id })?.on { parts.append(doLabel(on)) }
         return parts.joined(separator: " · ")
     }
 
@@ -446,6 +452,7 @@ enum TimerPhase { case idle, running, paused }
             PTask(id: "t1b", title: "Skeleton outline", spaceId: "uci", courseId: "rel", estimate: 45, parentId: "t1"),
             PTask(id: "t1c", title: "Compile sources", spaceId: "uci", courseId: "rel", estimate: 60, parentId: "t1"),
             PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, recurrence: "FREQ=DAILY", estimate: 30, order: 1),
+            { var k = PTask(id: "t2a", title: "Kahf", spaceId: "iok", parentId: "t2"); k.partWeekdays = [5]; return k }(),
             PTask(id: "t3", title: "Call home", spaceId: "me", doDate: today, estimate: 15, order: 2),
             PTask(id: "t4", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: today, estimate: 90, order: 3),
             PTask(id: "t5", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: at(today, 900), order: 4),

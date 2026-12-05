@@ -149,7 +149,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Today** | Tasks planned for today, and open tasks from past do days, that don't have a time yet | Your own order; drag to rearrange |
 | **Scheduled** | Today's tasks that have a time block today. Drag one onto the calendar again to block more time. | By time |
 | **Needs a day** | Tasks with a due date but no do day | Soonest due first |
-| **Later** | Tasks planned for a future day | By do day |
+| **Later** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. | By do day |
 | **Inbox** | Tasks with no dates at all | Newest first |
 
 **Left today.** Beside the Tasks panel's title, a ring and **4 left** say how much of today is still to do; the ring fills as you tick things off, and says **All done** at the end. The same number sits on the Tasks icon in the left bar, on Planner's Dock icon in the Mac app, and on the iPhone app's icon (allow it when asked), and the iPhone app shows the ring under its search bar. Everything in **Scheduled** counts once: a task with a time block today, and each part with one. A task in **Today** counts once too, unless any of its open parts is scheduled today: then only those scheduled parts count (a Final Paper with three parts at times today and others not yet planned counts 3; a Quran whose part Front 2 is at 1:15 counts as just Front 2). A task with parts but none scheduled counts once, however many there are (Anki with eight decks is 1), and so does a task whose parts are all ticked but isn't finished yet.
