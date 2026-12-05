@@ -152,7 +152,7 @@ struct TodayPanel: View {
 struct TimerButton: View {
     @Environment(Store.self) private var store
     var body: some View {
-        Button { store.tab = 1; store.detent = .large } label: {
+        Button { store.tab = 1; store.detent = .medium } label: {
             if store.timerPhase == .idle {
                 Image(systemName: "timer").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.muted).sheetCircle()
             } else {

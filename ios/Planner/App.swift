@@ -64,7 +64,7 @@ struct RootView: View {
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
                 switch url.host {
-                case "timer": store.tab = 1; store.detent = .large
+                case "timer": store.tab = 1; store.detent = .medium
                 case "task": store.tab = 0; store.openTask = url.lastPathComponent
                 default: store.tab = 0
                 }

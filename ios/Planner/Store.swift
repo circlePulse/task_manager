@@ -349,7 +349,8 @@ enum TimerPhase { case idle, running, paused }
             timerMode = mode; timerPhaseName = "work"; timerRound = 1; timerPhase = .running
             timerEnds = Date().addingTimeInterval(pomodoroLength); timerStarted = Date()
         } else { timerStart(taskId: taskId, courseId: courseId, spaceId: spaceId, mode: mode) }
-        tab = 1; detent = .large
+        // The Timer opens at mid height: it fits there, and the calendar stays in view.
+        tab = 1; detent = .medium
     }
     func pause() {
         if sampleMode { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerElapsed = Date().timeIntervalSince(timerStarted); timerPhase = .paused } else { timerPause() }
