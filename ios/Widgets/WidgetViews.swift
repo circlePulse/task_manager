@@ -63,7 +63,8 @@ struct ListWidgetView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.config.list.name).font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
                 Spacer(minLength: 4)
-                Text("\(items.count)").font(.system(size: 22, weight: .bold)).foregroundStyle(W.accent)
+                // Up next counts everything left today: its scheduled tasks plus those in Today.
+                Text("\(timed ? items.count + entry.glance.items(.today).count : items.count)").font(.system(size: 22, weight: .bold)).foregroundStyle(W.accent)
             }
             .padding(.bottom, 4)
             if items.isEmpty {
