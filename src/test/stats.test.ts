@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { totalsByClass, weeklyTotals } from '../lib/stats';
 import type { TimeEntry } from '../data/types';
+import { localDTs } from '../lib/dates';
 
 const E = (id: string, taskId: string, start: string, mins: number): TimeEntry => ({
-  id, taskId, start, end: new Date(Date.parse(start) + mins * 60000).toISOString().slice(0, 19), source: 'timer', updatedAt: '',
+  id, taskId, start, end: localDTs(new Date(Date.parse(start) + mins * 60000)), // local, as the app stores it (not UTC) source: 'timer', updatedAt: '',
 });
 const at = new Date('2027-01-15T15:00:00');
 const entries = [E('1', 'p1', '2027-01-15T14:00:00', 50), E('2', 'nahw', '2027-01-12T18:00:00', 30), E('3', 'p1', '2027-01-05T10:00:00', 60), E('4', 'free', '2027-01-14T09:00:00', 20)];
