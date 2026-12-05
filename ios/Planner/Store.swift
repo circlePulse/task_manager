@@ -363,6 +363,8 @@ enum TimerPhase { case idle, running, paused }
     // menu closes, unless the task was dragged out, in which case it waits for the drop.
     private var heightBeforePeek: PresentationDetent?
     var draggingTask = false
+    /// The task being dragged to the calendar, for its ghost block (title and length).
+    var draggedTaskId: String?
     func peekCalendar() {
         guard tab == 0, heightBeforePeek == nil, detent != .height(140) else { return }
         heightBeforePeek = detent

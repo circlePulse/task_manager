@@ -343,7 +343,7 @@ struct DragChip: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.raised, in: Capsule())
-        .onAppear { store.draggingTask = true; store.peekCalendar() }
+        .onAppear { store.draggingTask = true; store.draggedTaskId = task.id; store.peekCalendar() }
     }
 }
 

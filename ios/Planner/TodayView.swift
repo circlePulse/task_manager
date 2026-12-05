@@ -2,6 +2,7 @@
 // the laptop's, and the sheet sits over it. The sheet's Today contents are the add-or-find bar, with
 // the Timer and More buttons beside it (like the account button in Maps), and the task lists.
 import SwiftUI
+import UniformTypeIdentifiers
 
 func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
 
@@ -315,6 +316,24 @@ struct DayCalendar: View {
     @State private var insetTop: CGFloat = 0
     /// Space above the 7 AM line.
     private let topPad: CGFloat = 12
+    /// A task being dragged over the calendar: where its block would start (minutes), the visible
+    /// height, and which way to keep scrolling (-1 up, 1 down) while it's held near an edge.
+    @State private var dropAt: Int?
+    @State private var viewHeight: CGFloat = 0
+    @State private var scrollDir = 0
+
+    /// The block's start for a finger at `yy` (in the hours' space): its top a little above the
+    /// finger, to the quarter hour, within the day.
+    private func dropMinute(_ yy: CGFloat) -> Int {
+        let m = Int(((yy - 20) / hourH) * 60) + firstHour * 60
+        return min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), lastHour * 60 + 45)
+    }
+    /// Near the visible top, or just above the small card at the bottom (it covers about 140 pt
+    /// while you drag): scroll that way. In the hours' space, from the scroll offset.
+    private func edgeScroll(_ yy: CGFloat) {
+        let top = offsetY + insetTop - topPad, onScreen = yy - top
+        scrollDir = onScreen < 70 ? -1 : onScreen > viewHeight - insetTop - 140 - 70 ? 1 : 0
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -351,6 +370,24 @@ struct DayCalendar: View {
                         }
                         // Tasks due at a time: a dashed line with a label clear of block words.
                         DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
+                        // Where a dragged task would land: a ghost block with its times, as on the laptop.
+                        if let m = dropAt {
+                            let t = store.task(store.draggedTaskId)
+                            let len = t?.estimate ?? 60
+                            RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
+                                .overlay(alignment: .topLeading) {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        if let t { Text(t.title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1) }
+                                        Text("\(fmtTime(at(day, m)))–\(fmtTime(at(day, m + len)))").font(.mono(10.5, .medium)).foregroundStyle(Theme.accentInk)
+                                    }
+                                    .padding(.horizontal, 8).padding(.vertical, 5)
+                                }
+                                .frame(width: geo.size.width - 54, height: max(26, y(m + len) - y(m) - 2))
+                                .offset(x: 50, y: y(m))
+                                .allowsHitTesting(false)
+                                .animation(.snappy(duration: 0.15), value: m)
+                        }
                         if sameDay(day, Date()) {
                             let ny = y(minutesOf(Date()))
                             Rectangle().fill(Theme.due).frame(width: geo.size.width - 46, height: 1.5).offset(x: 46, y: ny)
@@ -365,19 +402,32 @@ struct DayCalendar: View {
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     store.createAt = at(day, m / 15 * 15)
                 }
-                // A task dragged from the list: a block where it's dropped, to the quarter hour.
-                .dropDestination(for: String.self) { ids, loc in
-                    guard let id = ids.first, store.task(id) != nil else { store.restorePeek(); return false }
-                    let m = max(0, Int((loc.y / hourH) * 60) + firstHour * 60)
-                    store.addBlock(id, start: at(day, min(m, 23 * 60 + 45) / 15 * 15))
-                    store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, min(m, 23 * 60 + 45) / 15 * 15)))")
-                    store.restorePeek()
-                    return true
-                }
+                // A task dragged from the list, anywhere in the day (over blocks and events too): a
+                // ghost block follows the finger in quarter hours, holding near an edge scrolls, and
+                // letting go makes the block where the ghost is.
+                .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
+                    moved: { loc in dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
+                    left: { dropAt = nil; scrollDir = 0 },
+                    dropped: { id in
+                        let m = dropAt ?? (firstHour * 60)
+                        dropAt = nil; scrollDir = 0
+                        guard let id, store.task(id) != nil else { store.restorePeek(); return }
+                        store.addBlock(id, start: at(day, m))
+                        store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, m)))")
+                        store.restorePeek()
+                    }))
                 .padding(.top, topPad).padding(.trailing, 10)
             }
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in viewHeight = h }
+            // While a dragged task is held near the top or bottom edge, keep scrolling that way.
+            .task(id: scrollDir) {
+                while scrollDir != 0 && !Task.isCancelled {
+                    position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * 14))
+                    try? await Task.sleep(for: .milliseconds(30))
+                }
+            }
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, i in insetTop = i }
             // Pinch to zoom the hours, as in Calendar: the time between your fingers stays where it
             // is and the hours above and below it stretch or squeeze.
@@ -558,5 +608,25 @@ struct WeekCalendar: View {
         .background(bg, in: RoundedRectangle(cornerRadius: 5))
         .overlay(alignment: .leading) { if let e = edge { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(e).frame(width: 2.5) } }
         .overlay(RoundedRectangle(cornerRadius: 5).stroke(edge == nil ? Color.clear : Theme.accent.opacity(0.35)))
+    }
+}
+
+/// A task dragged from the list over the day calendar: reports the finger as it moves, when it
+/// leaves, and the dropped task's id.
+struct CalendarDrop: DropDelegate {
+    let moved: (CGPoint) -> Void
+    let left: () -> Void
+    let dropped: (String?) -> Void
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
+    func dropEntered(info: DropInfo) { moved(info.location) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { moved(info.location); return DropProposal(operation: .copy) }
+    func dropExited(info: DropInfo) { left() }
+    func performDrop(info: DropInfo) -> Bool {
+        guard let p = info.itemProviders(for: [.plainText, .utf8PlainText, .text]).first else { dropped(nil); return false }
+        _ = p.loadObject(ofClass: NSString.self) { obj, _ in
+            let id = obj as? String
+            Task { @MainActor in dropped(id) }
+        }
+        return true
     }
 }
