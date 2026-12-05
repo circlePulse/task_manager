@@ -1299,9 +1299,11 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 /* A task card's hover toolbar (TaskTools.tsx), in place of the old play button */
 .ttools { display: inline-flex; align-items: center; gap: 1px; opacity: 0; transition: opacity .1s; pointer-events: none;
   /* Floats over the card's corner on hover, so it takes no width from the title. */
-  position: absolute; right: 6px; bottom: 5px; padding: 1px 2px; border-radius: 6px; background: var(--raised); box-shadow: -10px 0 10px var(--raised); }
-.card:hover .ttools, .card:focus-within .ttools { pointer-events: auto; }
-.card:hover .ttools, .card:focus-within .ttools { opacity: 1; }
+  position: absolute; right: 6px; top: 5px; padding: 1px 2px; border-radius: 6px; background: var(--raised); box-shadow: -10px 0 10px var(--raised); }
+.card:hover .ttools, .card:has(:focus-visible) .ttools { pointer-events: auto; }
+/* Beside the parts button, not on it. */
+.card:has(> .parts-tw) .ttools { right: 62px; }
+.card:hover .ttools, .card:has(:focus-visible) .ttools { opacity: 1; }
 .ttools button { border: 0; background: none; color: var(--muted); padding: 3px 5px; border-radius: 5px; cursor: pointer; display: inline-flex; align-items: center; line-height: 1; }
 .ttools button:hover { background: var(--line); color: var(--ink); }
 .ttools button.go { color: var(--accent-ink); }
