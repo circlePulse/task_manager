@@ -298,6 +298,8 @@ struct DayCalendar: View {
                                 .frame(width: w - 3, height: max(24, y(item.end) - y(item.start) - 2))
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
+                        // Tasks due at a time: a dashed line with a label clear of block words.
+                        DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
                         if sameDay(day, Date()) {
                             let ny = y(minutesOf(Date()))
                             Rectangle().fill(Theme.due).frame(width: geo.size.width - 46, height: 1.5).offset(x: 46, y: ny)
@@ -354,6 +356,19 @@ struct DayCalendar: View {
 
     private func hourLabel(_ h: Int) -> String { h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM" }
     private func y(_ m: Int) -> CGFloat { CGFloat(m - firstHour * 60) / 60 * hourH }
+
+    /// What a due label mustn't cover, in the items' area: each block's and event's words (title
+    /// and time) and the now line with its time.
+    private func dueAvoid(width: CGFloat) -> [CGRect] {
+        var out = layout().map { item -> CGRect in
+            let w = width / CGFloat(item.lanes)
+            let title = item.event?.title ?? store.task(item.block?.taskId)?.title ?? ""
+            let tall = y(item.end) - y(item.start)
+            return CGRect(x: w * CGFloat(item.lane), y: y(item.start), width: min(w - 3, CGFloat(24 + max(title.count * 7, 70))), height: min(tall, tall >= 36 ? 34 : 18))
+        }
+        if sameDay(day, Date()) { out.append(CGRect(x: -50, y: y(minutesOf(Date())) - 8, width: width + 50, height: 16)) }
+        return out
+    }
     private func y(_ d: Date) -> CGFloat { y(minutesOf(d)) }
 
     struct Item { let id: String; let start: Date; let end: Date; let event: CalEvent?; let block: Block?; var lane = 0; var lanes = 1 }

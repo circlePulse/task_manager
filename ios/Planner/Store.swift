@@ -400,7 +400,7 @@ enum TimerPhase { case idle, running, paused }
             PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, recurrence: "FREQ=DAILY", estimate: 30, order: 1),
             PTask(id: "t3", title: "Call home", spaceId: "me", doDate: today, estimate: 15, order: 2),
             PTask(id: "t4", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: today, estimate: 90, order: 3),
-            PTask(id: "t5", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: at(addDays(today, 3), 1080), order: 4),
+            PTask(id: "t5", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: at(today, 900), order: 4),
             PTask(id: "t6", title: "Midterm review", spaceId: "uci", courseId: "ics", doDate: addDays(today, 3), order: 5),
             PTask(id: "t7", title: "Buy notebook", spaceId: "me", order: 6),
             PTask(id: "t8", title: "Fiqh: review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: today, order: 7),
