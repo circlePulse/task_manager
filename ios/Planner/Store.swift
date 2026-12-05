@@ -24,7 +24,9 @@ func doLabel(_ d: Date, today: Date = Date()) -> String {
 
 // MARK: - Model
 
-struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String }
+struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String
+    /// The colour's dark-mode value, for widgets (which draw outside the app).
+    var hex: UInt32 = 0xA3ACA8 }
 struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String }
 struct CalEvent: Identifiable, Hashable { let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String; var routine = false }
 
@@ -69,6 +71,9 @@ enum TimerPhase { case idle, running, paused }
 // MARK: - Store
 
 @Observable final class Store {
+    /// The one store, so the widgets' and Live Activity's buttons reach it (AppActions.swift).
+    static let shared = Store()
+
     var spaces: [Space] = []
     var courses: [Course] = []
     var events: [CalEvent] = []
@@ -125,9 +130,9 @@ enum TimerPhase { case idle, running, paused }
 
     struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = [] }
 
-    func groups(_ today: Date = Date()) -> Groups {
+    func groups(_ today: Date = Date(), allSpaces: Bool = false) -> Groups {
         var g = Groups()
-        for t in tasks where t.parentId == nil && (filter == nil || t.spaceId == filter) {
+        for t in tasks where t.parentId == nil && (allSpaces || filter == nil || t.spaceId == filter) {
             if t.done && !(t.doDate.map { sameDay($0, today) } ?? false) { continue }
             if let d = t.doDate {
                 if startOfDay(d) <= startOfDay(today) {
@@ -262,9 +267,9 @@ enum TimerPhase { case idle, running, paused }
     private func loadSample() {
         let today = startOfDay(Date())
         spaces = [
-            Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci"),
-            Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute"),
-            Space(id: "me", name: "Personal", color: Theme.gray, tag: "personal"),
+            Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci", hex: 0x7FB0FF),
+            Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute", hex: 0xE6BF5C),
+            Space(id: "me", name: "Personal", color: Theme.gray, tag: "personal", hex: 0xA3ACA8),
         ]
         courses = [
             Course(id: "wr", name: "WR 39C", alias: "wr39", spaceId: "uci"),

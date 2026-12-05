@@ -4,7 +4,7 @@ import SwiftUI
 
 @main
 struct PlannerApp: App {
-    @State private var store = Store()
+    @State private var store = Store.shared
     init() { Theme.registerFonts() }
     var body: some Scene {
         WindowGroup { RootView().environment(store).tint(Theme.accent) }
@@ -16,6 +16,7 @@ struct TaskRef: Identifiable { let id: String }
 
 struct RootView: View {
     @Environment(Store.self) private var store
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         @Bindable var store = store
@@ -29,8 +30,24 @@ struct RootView: View {
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
+            // Widgets and the Live Activity follow the app's lists and timer.
+            .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
+            .onChange(of: phase) { _, p in if p == .active { AppActions.applyWidgetTicks(store) } else { AppActions.writeGlance(store.glance) } }
+            .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
+            .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
+            // Taps on a widget: planner://today, planner://timer.
+            .onOpenURL { url in
+                switch url.host {
+                case "timer": store.tab = 1; store.detent = .large
+                case "task": store.tab = 0; store.openTask = url.lastPathComponent
+                default: store.tab = 0
+                }
+            }
             #if DEBUG
             .task { try? await Task.sleep(for: .milliseconds(700)); applyShotArguments(store) }
+            .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
             #endif
     }
 }

@@ -1,0 +1,78 @@
+// The widget extension: the list widget (small Home Screen and the Lock Screen's wide one) and the
+// timer's Live Activity.
+import SwiftUI
+import WidgetKit
+import AppIntents
+
+@main
+struct PlannerWidgets: WidgetBundle {
+    var body: some Widget {
+        ListWidget()
+        TimerLiveActivity()
+    }
+}
+
+struct ListWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "PlannerList", intent: ListConfig.self, provider: ListProvider()) { entry in
+            FamilyReader { family in ListWidgetView(entry: entry, family: family) }
+        }
+        .configurationDisplayName("Planner")
+        .description("Today's tasks, or another list. Tick to mark done; tap to open.")
+        .supportedFamilies([.systemSmall, .accessoryRectangular])
+    }
+}
+
+/// Hands the widget's size to its view.
+struct FamilyReader<Content: View>: View {
+    @Environment(\.widgetFamily) private var family
+    @ViewBuilder let content: (WidgetFamily) -> Content
+    var body: some View { content(family) }
+}
+
+struct ListProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> ListEntry { ListEntry(date: .now, glance: .sample, config: ListConfig()) }
+    func snapshot(for configuration: ListConfig, in context: Context) async -> ListEntry {
+        let g = GlanceStore.read()
+        return ListEntry(date: .now, glance: g.tasks.isEmpty ? .sample : g, config: configuration)
+    }
+    func timeline(for configuration: ListConfig, in context: Context) async -> Timeline<ListEntry> {
+        // The app reloads widgets whenever its lists change; this also refreshes now and then
+        // so "Up next" drops blocks that have ended.
+        Timeline(entries: [ListEntry(date: .now, glance: GlanceStore.read(), config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
+    }
+}
+
+// MARK: - Live Activity (version A: the timer)
+
+struct TimerLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: TimerAttributes.self) { ctx in
+            TimerLockView(a: ctx.attributes, s: ctx.state)
+                .activityBackgroundTint(Color(hex: 0x141414).opacity(0.85))
+                .activitySystemActionForegroundColor(.white)
+        } dynamicIsland: { ctx in
+            let a = ctx.attributes, s = ctx.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { TimerRing(s: s).frame(width: 40, height: 40).padding(.leading, 4) }
+                DynamicIslandExpandedRegion(.trailing) { Countdown(s: s).font(W.mono(26, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(maxWidth: 110, alignment: .trailing) }
+                DynamicIslandExpandedRegion(.center) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(s.paused ? "PAUSED" : "POMODORO").font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                        Text(a.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                DynamicIslandExpandedRegion(.bottom) { TimerButtons(s: s).padding(.top, 4) }
+            } compactLeading: {
+                TimerRing(s: s).frame(width: 22, height: 22)
+            } compactTrailing: {
+                Countdown(s: s).font(W.mono(14, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(maxWidth: 52)
+            } minimal: {
+                TimerRing(s: s).frame(width: 22, height: 22)
+            }
+            .widgetURL(URL(string: "planner://timer"))
+        }
+    }
+}
+

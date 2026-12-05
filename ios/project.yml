@@ -1,4 +1,5 @@
-# XcodeGen spec: `xcodegen` in this folder writes Planner.xcodeproj (not committed).
+# XcodeGen spec: `xcodegen` in this folder writes Planner.xcodeproj (not committed), and the
+# Info.plist and entitlements files listed below (also not committed).
 name: Planner
 options:
   bundleIdPrefix: io.circlepulse
@@ -13,7 +14,21 @@ targets:
   Planner:
     type: application
     platform: iOS
-    sources: [Planner]
+    # WidgetViews.swift too, so the debug build can draw the widgets for screenshots.
+    sources: [Planner, Shared, Widgets/WidgetViews.swift]
+    dependencies:
+      - target: PlannerWidgets
+    info:
+      path: Generated/Planner-Info.plist
+      properties:
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: io.circlepulse.planner
+            CFBundleURLSchemes: [planner]
+    entitlements:
+      path: Generated/Planner.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.circlepulse.planner]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner
@@ -24,3 +39,30 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Planner
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         TARGETED_DEVICE_FAMILY: "1"
+  # The widgets (small Home Screen, Lock Screen) and the timer's Live Activity.
+  PlannerWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+      - path: Planner/Fonts/JetBrainsMono.ttf
+        buildPhase: resources
+    info:
+      path: Generated/PlannerWidgets-Info.plist
+      properties:
+        CFBundleDisplayName: Planner
+        UIAppFonts: [JetBrainsMono.ttf]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/PlannerWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.circlepulse.planner]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.widgets
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES

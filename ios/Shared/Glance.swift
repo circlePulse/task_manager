@@ -1,0 +1,70 @@
+// What the widgets show, shared by the app and the widget extension. The app writes a small
+// snapshot of its lists to the shared app-group folder whenever they change; widgets read it.
+// Ticks made on a widget are noted there too, and the app applies them when it next opens.
+import Foundation
+import WidgetKit
+
+let appGroup = "group.io.circlepulse.planner"
+
+struct GlanceTask: Codable, Hashable, Identifiable {
+    var id: String
+    var title: String
+    /// The space's colour (dark-mode value), for the dot.
+    var hex: UInt32
+    /// Today's next time block, if any.
+    var start: Date?
+    var due: Date?
+    var multiDay = false
+}
+
+/// The lists a widget can show.
+enum GlanceListKind: String, Codable, CaseIterable { case today, upNext, dueSoon, inbox }
+
+struct Glance: Codable, Equatable {
+    var tasks: [GlanceTask] = []
+    var lists: [String: [String]] = [:]
+    var made = Date.distantPast
+
+    func items(_ kind: GlanceListKind) -> [GlanceTask] {
+        (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }
+    }
+}
+
+enum GlanceStore {
+    private static var folder: URL? { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) }
+    private static var snapshotURL: URL? { folder?.appendingPathComponent("glance.json") }
+    private static var pendingURL: URL? { folder?.appendingPathComponent("ticked.json") }
+
+    static func read() -> Glance {
+        guard let u = snapshotURL, let d = try? Data(contentsOf: u), let g = try? JSONDecoder().decode(Glance.self, from: d) else { return Glance() }
+        return g
+    }
+
+    static func write(_ g: Glance) {
+        guard let u = snapshotURL, let d = try? JSONEncoder().encode(g) else { return }
+        try? d.write(to: u, options: .atomic)
+    }
+
+    /// A box ticked on a widget: take the task off the widget's lists now, and leave a note for
+    /// the app to mark it done (or done for today) when it next opens.
+    static func tick(_ id: String) {
+        var g = read()
+        for k in g.lists.keys { g.lists[k]?.removeAll { $0 == id } }
+        write(g)
+        var ids = pending()
+        ids.append(id)
+        if let u = pendingURL, let d = try? JSONEncoder().encode(ids) { try? d.write(to: u, options: .atomic) }
+    }
+
+    static func pending() -> [String] {
+        guard let u = pendingURL, let d = try? Data(contentsOf: u), let ids = try? JSONDecoder().decode([String].self, from: d) else { return [] }
+        return ids
+    }
+
+    /// The app takes the ticks waiting for it.
+    static func takePending() -> [String] {
+        let ids = pending()
+        if let u = pendingURL { try? FileManager.default.removeItem(at: u) }
+        return ids
+    }
+}

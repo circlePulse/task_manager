@@ -23,3 +23,10 @@ in `Planner/App.swift`):
 `-shotTimer <id>` (starts a pomodoro), `-shotWeek YES`, `-shotQuery "<text>"` (types into the
 bottom bar). Then
 `xcrun simctl io <device> screenshot shot.png`.
+
+## Widgets and the Live Activity
+
+`Widgets/` is the widget extension: the list widget (small Home Screen and the Lock Screen's wide
+one) and the timer's Live Activity. The app writes its lists to the shared app group
+(`Shared/Glance.swift`); boxes ticked on a widget are applied when the app next opens. Launch a
+debug build with `-shotWidgets YES` to see them drawn in the app.
