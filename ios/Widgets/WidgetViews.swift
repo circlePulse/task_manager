@@ -80,21 +80,22 @@ struct ListWidgetView: View {
         }
     }
 
+    /// A box in the space's colour, then the title with its time under it, so the title gets the
+    /// full width.
     private func row(_ t: GlanceTask) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
-                RoundedRectangle(cornerRadius: 5).stroke(W.line, lineWidth: 1.5).frame(width: 18, height: 18)
+                RoundedRectangle(cornerRadius: 5).stroke(Color(hex: t.hex).opacity(0.85), lineWidth: 1.6).frame(width: 18, height: 18)
                     .contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
             Button(intent: OpenTaskIntent(id: t.id)) {
-                HStack(spacing: 6) {
-                    Circle().fill(Color(hex: t.hex)).frame(width: 6, height: 6)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(t.title).font(.system(size: 14, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
-                    Spacer(minLength: 2)
-                    if entry.config.showTimes, let s = detail(t) { Text(s).font(W.mono(11, .medium)).foregroundStyle(W.muted) }
+                    if entry.config.showTimes, let s = detail(t) { Text(s).font(W.mono(10.5, .medium)).foregroundStyle(W.muted) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
