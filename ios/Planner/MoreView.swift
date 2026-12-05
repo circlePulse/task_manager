@@ -29,7 +29,7 @@ struct MoreView: View {
                     NavigationLink("Timer") { Form { Stepper("Pomodoro: \(Int(store.pomodoroLength / 60)) min", value: Binding(get: { store.pomodoroLength / 60 }, set: { store.pomodoroLength = $0 * 60 }), in: 5...90, step: 5) }.navigationTitle("Timer") }
                     NavigationLink("Notifications") { Placeholder(text: "Focus hours, time blocks and due dates.") }
                     NavigationLink("Calendar") { Placeholder(text: "Day start and end, week start, default block length.") }
-                    NavigationLink("Account & sync") { Placeholder(text: "Sign in and sync come after the prototype.") }
+                    NavigationLink("Account & sync") { AccountView() }
                 }
                 Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }
             }

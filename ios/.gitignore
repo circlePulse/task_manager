@@ -1,3 +1,4 @@
 Planner.xcodeproj/
 build/
 Generated/
+Config/Supabase.xcconfig

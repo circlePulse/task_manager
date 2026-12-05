@@ -1,0 +1,182 @@
+// The synced records, kept on this device: the Swift side of spec/SYNC_PROTOCOL.md (the web's
+// src/data/merge.ts and store.ts). Every record is (kind, id) with a data object and one
+// timestamp per field; merging takes the newer stamp per field. Records are saved to a file,
+// edits wait in an outbox until pushed, and `cursor` is how far pulls have read.
+import Foundation
+
+/// A JSON value, so record fields this app doesn't understand are kept as they are.
+enum JSON: Codable, Hashable {
+    case null, bool(Bool), number(Double), string(String), array([JSON]), object([String: JSON])
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let n = try? c.decode(Double.self) { self = .number(n) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([JSON].self) { self = .array(a) }
+        else { self = .object(try c.decode([String: JSON].self)) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): if n == n.rounded(), abs(n) < 1e15 { try c.encode(Int64(n)) } else { try c.encode(n) }
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+
+    var string: String? { if case .string(let s) = self { s } else { nil } }
+    var number: Double? { if case .number(let n) = self { n } else { nil } }
+    var int: Int? { number.map { Int($0) } }
+    var bool: Bool? { if case .bool(let b) = self { b } else { nil } }
+    var array: [JSON]? { if case .array(let a) = self { a } else { nil } }
+    var object: [String: JSON]? { if case .object(let o) = self { o } else { nil } }
+    subscript(_ k: String) -> JSON? { object?[k] }
+
+    /// An optional value as JSON: nil becomes null (a cleared field is stored as null, so it syncs).
+    static func of(_ s: String?) -> JSON { s.map { .string($0) } ?? .null }
+    static func of(_ n: Int?) -> JSON { n.map { .number(Double($0)) } ?? .null }
+    static func of(_ b: Bool?) -> JSON { b.map { .bool($0) } ?? .null }
+    static func of(_ a: [String]?) -> JSON { a.map { .array($0.map { .string($0) }) } ?? .null }
+}
+
+typealias RecordData = [String: JSON]
+
+struct WireRecord: Codable, Equatable {
+    var kind: String
+    var id: String
+    var data: RecordData
+    var clock: [String: String]
+    var seq: Int?
+
+    var deleted: Bool { if case .string = data["deletedAt"] ?? .null { true } else { false } }
+    var key: String { "\(kind):\(id)" }
+
+    enum CodingKeys: String, CodingKey { case kind, id, data, clock, seq }
+    init(kind: String, id: String, data: RecordData, clock: [String: String], seq: Int? = nil) {
+        self.kind = kind; self.id = id; self.data = data; self.clock = clock; self.seq = seq
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        id = try c.decode(String.self, forKey: .id)
+        data = try c.decodeIfPresent(RecordData.self, forKey: .data) ?? [:]
+        clock = try c.decodeIfPresent([String: String].self, forKey: .clock) ?? [:]
+        // Postgres bigint can arrive as a number or a string.
+        if let n = try? c.decodeIfPresent(Int.self, forKey: .seq) { seq = n }
+        else if let s = try? c.decodeIfPresent(String.self, forKey: .seq) { seq = Int(s) } else { seq = nil }
+    }
+}
+
+/// Per-field last-write-wins (§2). An incoming field wins when its stamp is newer, or equal and
+/// `incomingWinsTies` (applying the server's copy, so client and server agree).
+func mergeRecord(_ base: WireRecord?, _ incoming: WireRecord, incomingWinsTies: Bool) -> WireRecord {
+    guard var out = base else { return incoming }
+    for (k, ts) in incoming.clock {
+        let cur = out.clock[k]
+        if cur == nil || ts > cur! || (ts == cur! && incomingWinsTies) {
+            out.data[k] = incoming.data[k] ?? .null
+            out.clock[k] = ts
+        }
+    }
+    out.seq = incoming.seq ?? out.seq
+    return out
+}
+
+/// Timestamps for edits (§3): ISO 8601 UTC with milliseconds, always later than the last one from
+/// this device, and corrected by the server's clock when this device's is more than 2 s off.
+enum Stamp {
+    nonisolated(unsafe) private static var last: Double = 0
+    nonisolated(unsafe) private static var skew: Double = 0
+    nonisolated(unsafe) static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+    nonisolated(unsafe) static let isoPlain: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
+
+    static func setServerSkew(_ ms: Double) { skew = abs(ms) < 2000 ? 0 : ms.rounded() }
+    static func next() -> String {
+        let now = max(Date().timeIntervalSince1970 * 1000 + skew, last + 1)
+        last = now
+        return iso.string(from: Date(timeIntervalSince1970: now / 1000))
+    }
+    /// The current instant on the server's clock, for UTC instants (the timer).
+    static func nowISO() -> String { iso.string(from: Date().addingTimeInterval(skew / 1000)) }
+    static func parse(_ s: String?) -> Date? { s.flatMap { iso.date(from: $0) ?? isoPlain.date(from: $0) } }
+}
+
+/// The records on this device, the outbox, and the pull cursor, saved to a file.
+@MainActor final class RecordStore {
+    private(set) var recs: [String: WireRecord] = [:]
+    private(set) var outbox: Set<String> = []
+    var cursor = 0
+    var userId: String?
+    /// Called after records change from outside this device (pulls, live updates).
+    var onRemoteChange: (() -> Void)?
+    /// Called after a local write, so sync can push.
+    var onLocalWrite: (() -> Void)?
+
+    private struct Saved: Codable { var records: [WireRecord]; var outbox: [String]; var cursor: Int; var userId: String? }
+    private var saveTask: Task<Void, Never>?
+    private let file: URL = {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("planner-records.json")
+    }()
+
+    init() {
+        if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: d) {
+            for r in s.records { recs[r.key] = r }
+            outbox = Set(s.outbox); cursor = s.cursor; userId = s.userId
+        }
+    }
+
+    func live(_ kind: String) -> [WireRecord] { recs.values.filter { $0.kind == kind && !$0.deleted } }
+    func get(_ kind: String, _ id: String) -> WireRecord? { recs["\(kind):\(id)"] }
+
+    /// A local edit: every changed field gets the same new stamp, and the record joins the outbox.
+    func write(_ kind: String, _ id: String, _ patch: RecordData) {
+        guard !patch.isEmpty else { return }
+        let ts = Stamp.next()
+        var r = recs["\(kind):\(id)"] ?? WireRecord(kind: kind, id: id, data: [:], clock: [:])
+        for (k, v) in patch { r.data[k] = v; r.clock[k] = ts }
+        recs[r.key] = r
+        outbox.insert(r.key)
+        save()
+        onLocalWrite?()
+    }
+
+    /// Rows from the server (a pull, a push's reply, a live update): the server wins ties.
+    func apply(_ rows: [WireRecord], fromPush: Bool = false) {
+        guard !rows.isEmpty else { return }
+        for row in rows {
+            recs[row.key] = mergeRecord(recs[row.key], row, incomingWinsTies: true)
+            if let s = row.seq, !fromPush { cursor = max(cursor, s) }
+        }
+        save()
+        onRemoteChange?()
+    }
+
+    /// What to push: up to 200 records from the outbox.
+    func pending(limit: Int = 200) -> [WireRecord] { outbox.prefix(limit).compactMap { recs[$0] } }
+    /// Pushed: off the outbox, unless they changed again while the push was out.
+    func pushed(_ sent: [WireRecord]) {
+        for s in sent where recs[s.key]?.clock == s.clock { outbox.remove(s.key) }
+        save()
+    }
+
+    /// A different account signed in on this device: start clean.
+    func wipe() { recs = [:]; outbox = []; cursor = 0; save(); onRemoteChange?() }
+
+    func save() {
+        saveTask?.cancel()
+        let snapshot = Saved(records: Array(recs.values), outbox: Array(outbox), cursor: cursor, userId: userId)
+        let file = self.file
+        saveTask = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .milliseconds(300))
+            if Task.isCancelled { return }
+            if let d = try? JSONEncoder().encode(snapshot) { try? d.write(to: file, options: .atomic) }
+        }
+    }
+}

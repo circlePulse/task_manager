@@ -5,9 +5,10 @@ import SwiftUI
 @main
 struct PlannerApp: App {
     @State private var store = Store.shared
+    @State private var sync = SyncService.shared
     init() { Theme.registerFonts() }
     var body: some Scene {
-        WindowGroup { RootView().environment(store).tint(Theme.accent) }
+        WindowGroup { RootView().environment(store).environment(sync).tint(Theme.accent) }
     }
 }
 
@@ -16,7 +17,10 @@ struct TaskRef: Identifiable { let id: String }
 
 struct RootView: View {
     @Environment(Store.self) private var store
+    @Environment(SyncService.self) private var sync
     @Environment(\.scenePhase) private var phase
+    /// Ends a pomodoro phase that has run out (the same way on every device).
+    private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
     var body: some View {
         @Bindable var store = store
@@ -24,15 +28,27 @@ struct RootView: View {
             .sheet(isPresented: .constant(true)) {
                 SheetRoot()
                     .environment(store)
+                    .environment(sync)
                     .tint(Theme.accent)
                     .presentationDetents([.height(140), .medium, .large], selection: $store.detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
+            // Sync: sign-in state, edits written back as records, a sync on coming back.
+            .onAppear { sync.start(store.records) }
+            .onChange(of: store.tasks) { store.reconcile() }
+            .onChange(of: store.blocks) { store.reconcile() }
+            .onChange(of: store.focus) { store.reconcile() }
+            .onChange(of: store.dateHours) { store.reconcile() }
+            .onChange(of: store.pomodoroLength) { store.reconcile() }
+            .onReceive(tick) { _ in store.advanceTimer() }
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
-            .onChange(of: phase) { _, p in if p == .active { AppActions.applyWidgetTicks(store) } else { AppActions.writeGlance(store.glance) } }
+            .onChange(of: phase) { _, p in
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync() } }
+                else { store.reconcile(); AppActions.writeGlance(store.glance) }
+            }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
             .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
@@ -74,7 +90,11 @@ private func applyShotArguments(_ store: Store) {
 /// What the sheet holds: Today's search and lists, or the Timer, or More.
 struct SheetRoot: View {
     @Environment(Store.self) private var store
+    @Environment(SyncService.self) private var sync
     @State private var newTitle = ""
+
+    /// Signed out and not chosen to stay on this phone: ask to sign in first.
+    private var needsSignIn: Bool { sync.configured && sync.ready && sync.userId == nil && !sync.localOnly && !store.sampleMode }
 
     var body: some View {
         Group {
@@ -84,6 +104,7 @@ struct SheetRoot: View {
             default: TodayPanel()
             }
         }
+        .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
         .sheet(item: Binding(get: { store.openTask.map(TaskRef.init) }, set: { store.openTask = $0?.id })) { ref in
             TaskPage(id: ref.id).environment(store).tint(Theme.accent).presentationDragIndicator(.visible)

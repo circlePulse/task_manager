@@ -25,10 +25,22 @@ func doLabel(_ d: Date, today: Date = Date()) -> String {
 // MARK: - Model
 
 struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String
-    /// The colour's dark-mode value, for widgets (which draw outside the app).
-    var hex: UInt32 = 0xA3ACA8 }
-struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String }
-struct CalEvent: Identifiable, Hashable { let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String; var routine = false }
+    /// The colour's value, for widgets (which draw outside the app).
+    var hex: UInt32 = 0xA3ACA8
+    var order = 0
+    var archived = false }
+struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String; var archived = false }
+/// A class meeting, a routine or a one-off event. `start`/`end` are the first occurrence; `rrule`
+/// repeats it (see Sync/Codec.swift), skipping `exdates` and, for classes, dates outside `within`.
+struct CalEvent: Identifiable, Hashable {
+    let id: String; var title: String; var start: Date; var end: Date; var isClass: Bool; var spaceId: String; var routine = false
+    var courseId: String?
+    var location: String?
+    var rrule: String?
+    var exdates: [String] = []
+    var within: [DateSpan] = []
+}
+struct DateSpan: Hashable { var from: String; var to: String }
 
 struct PTask: Identifiable, Hashable {
     let id: String
@@ -42,12 +54,24 @@ struct PTask: Identifiable, Hashable {
     var done = false
     /// Days of a multi-day task marked done for that day.
     var daysDone: Set<Date> = []
-    /// "Every day", "Every 3 days"…; nil when it doesn't repeat.
-    var repeats: String?
+    /// Repeats on a fixed schedule (an rrule), or this many days after it's done.
+    var recurrence: String?
+    var repeatAfter: Int?
+    /// Days a repeating task was done (YYYY-MM-DD).
+    var completions: [String] = []
     var estimate: Int?
     var parentId: String?
     var notes = ""
     var order = 0
+    var completedAt: Date?
+    var createdAt = ""
+
+    /// "Every day", "Every Mon, Wed", "3 days after done"…; nil when it doesn't repeat. Setting it
+    /// sets the schedule (Sync/Codec.swift reads and writes the rule).
+    var repeats: String? {
+        get { describeRepeat(recurrence, repeatAfter, doDate) }
+        set { (recurrence, repeatAfter) = parseRepeat(newValue) }
+    }
 
     var isMultiDay: Bool { if let s = doDate, let e = doEnd { return e > s } else { return false } }
     func onDay(_ d: Date) -> Bool {
@@ -62,7 +86,9 @@ struct PTask: Identifiable, Hashable {
     }
 }
 
-struct Block: Identifiable, Hashable { let id: String; var taskId: String; var start: Date; var end: Date; var done = false }
+struct Block: Identifiable, Hashable { let id: String; var taskId: String; var start: Date; var end: Date; var done = false; var doneAt: Date? = nil }
+/// Time tracked on a task (a pomodoro, the stopwatch, or a ticked block).
+struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var start: Date; var end: Date?; var pomodoro = false }
 struct FocusRange: Identifiable, Hashable { var id = UUID(); var start: Int; var end: Int }
 struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
 
@@ -70,7 +96,7 @@ enum TimerPhase { case idle, running, paused }
 
 // MARK: - Store
 
-@Observable final class Store {
+@MainActor @Observable final class Store {
     /// The one store, so the widgets' and Live Activity's buttons reach it (AppActions.swift).
     static let shared = Store()
 
@@ -99,14 +125,29 @@ enum TimerPhase { case idle, running, paused }
     var hourHeight: CGFloat = { let h = UserDefaults.standard.double(forKey: "hourHeight"); return h > 0 ? h : 60 }()
     func saveZoom() { UserDefaults.standard.set(Double(hourHeight), forKey: "hourHeight") }
 
+    var entries: [Entry] = []
+    /// Synced: the records behind everything above (Sync/), and what was last read from them.
+    @ObservationIgnored let records = RecordStore()
+    @ObservationIgnored var shadow: [String: RecordData] = [:]
+    /// The screenshot sample: nothing is read from or written to the records.
+    @ObservationIgnored var sampleMode = false
+
     // Timer
     var timerTask: String?
+    /// "work", "short" or "long" (a pomodoro's break).
+    var timerPhaseName = "work"
     var timerPhase: TimerPhase = .idle
     var timerEnds = Date()
     var timerLeft: TimeInterval = 25 * 60
     var pomodoroLength: TimeInterval = 25 * 60
 
-    init() { loadSample() }
+    init() {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "shotSample") { sampleMode = true; loadSample(); return }
+        #endif
+        records.onRemoteChange = { [weak self] in self?.load() }
+        load()
+    }
 
     func space(_ id: String?) -> Space? { spaces.first { $0.id == id } }
     func course(_ id: String?) -> Course? { courses.first { $0.id == id } }
@@ -115,7 +156,8 @@ enum TimerPhase { case idle, running, paused }
     func subtasks(_ id: String) -> [PTask] { tasks.filter { $0.parentId == id } }
     func blocks(of id: String) -> [Block] { blocks.filter { $0.taskId == id }.sorted { $0.start < $1.start } }
     func blocks(on day: Date) -> [Block] { blocks.filter { sameDay($0.start, day) && task($0.taskId) != nil } }
-    func events(on day: Date) -> [CalEvent] { events.filter { sameDay($0.start, day) } }
+    /// Each event's occurrence on that day, if it has one, with its times moved to that day.
+    func events(on day: Date) -> [CalEvent] { events.compactMap { occurrence(of: $0, on: day) } }
     func focus(on day: Date) -> [FocusRange] {
         if let o = dateHours.first(where: { startOfDay(day) >= startOfDay($0.from) && startOfDay(day) <= startOfDay($0.to) }) {
             return o.hours[startOfDay(day)] ?? []
@@ -169,12 +211,15 @@ enum TimerPhase { case idle, running, paused }
 
     @discardableResult
     func add(_ p: Parsed, parent: String? = nil) -> String {
-        let id = UUID().uuidString
-        var t = PTask(id: id, title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate.map(startOfDay), due: p.due, repeats: p.repeats, estimate: p.estimate, parentId: parent, order: (tasks.map(\.order).min() ?? 0) - 1)
+        let id = UUID().uuidString.lowercased()
+        // A new task goes to the top of its list; a new subtask to the bottom of its parent's.
+        let order = parent.map { pid in (subtasks(pid).map(\.order).max() ?? 0) + 1 } ?? (min(0, tasks.map(\.order).min() ?? 0) - 1)
+        var t = PTask(id: id, title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate.map(startOfDay), due: p.due, estimate: p.estimate, parentId: parent, order: order, createdAt: localDT(Date()))
+        t.repeats = p.repeats
         if let s = parent.flatMap(task) { t.spaceId = t.spaceId ?? s.spaceId; t.courseId = t.courseId ?? s.courseId }
         if let e = p.doEnd { t.doEnd = startOfDay(e) }
         tasks.append(t)
-        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString, taskId: id, start: s, end: s.addingTimeInterval(Double((p.estimate ?? 60) * 60)))) }
+        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double((p.estimate ?? 60) * 60)))) }
         return id
     }
 
@@ -189,10 +234,21 @@ enum TimerPhase { case idle, running, paused }
             if task(id)!.daysDone.contains(d) { settle(id, day: day); say("Done for today: \(t.title). Back tomorrow.") }
             return
         }
+        // A repeating task is one record: today joins its completions and it moves to the next
+        // date (spec §5), reopening its subtasks.
         if t.repeats != nil && !t.done {
-            update(id) { $0.doDate = addDays(startOfDay(Date()), 1) }
+            let today = startOfDay(Date())
+            let next = nextOccurrence(t, doneOn: today)
+            update(id) { r in
+                r.completions.append(ymd(today))
+                if let n = next {
+                    let len = r.isMultiDay ? daysBetween(r.doDate!, r.doEnd!) : 0
+                    r.doDate = n
+                    if len > 0 { r.doEnd = addDays(n, len) }
+                }
+            }
             for k in subtasks(id) { update(k.id) { $0.done = false } }
-            say("Done: \(t.title). Next: tomorrow")
+            say("Done: \(t.title). Next: \(next.map { doLabel($0).lowercased() } ?? "not scheduled")")
             return
         }
         let finishing = !t.done
@@ -250,19 +306,23 @@ enum TimerPhase { case idle, running, paused }
     func duplicateBlock(_ id: String) {
         guard let b = blocks.first(where: { $0.id == id }) else { return }
         let len = b.end.timeIntervalSince(b.start)
-        blocks.append(Block(id: UUID().uuidString, taskId: b.taskId, start: b.end, end: b.end.addingTimeInterval(len))); say("Added a block after it")
+        blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: b.taskId, start: b.end, end: b.end.addingTimeInterval(len))); say("Added a block after it")
     }
     func addBlock(_ taskId: String, start: Date) {
         let len = Double((task(taskId)?.estimate ?? 60) * 60)
-        blocks.append(Block(id: UUID().uuidString, taskId: taskId, start: start, end: start.addingTimeInterval(len)))
+        blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: taskId, start: start, end: start.addingTimeInterval(len)))
         if task(taskId)?.doDate == nil { update(taskId) { $0.doDate = startOfDay(start) } }
     }
 
     // Timer
-    func start(_ id: String) { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength); tab = 1; detent = .large }
-    func pause() { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerPhase = .paused }
-    func resume() { timerEnds = Date().addingTimeInterval(timerLeft); timerPhase = .running }
-    func stop() { timerPhase = .idle; timerTask = nil }
+    // The timer is a synced record (Sync/Codec.swift), so one started here shows on the laptop.
+    func start(_ id: String) {
+        if sampleMode { timerTask = id; timerPhase = .running; timerEnds = Date().addingTimeInterval(pomodoroLength) } else { timerStart(id) }
+        tab = 1; detent = .large
+    }
+    func pause() { if sampleMode { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerPhase = .paused } else { timerPause() } }
+    func resume() { if sampleMode { timerEnds = Date().addingTimeInterval(timerLeft); timerPhase = .running } else { timerResume() } }
+    func stop() { if sampleMode { timerPhase = .idle; timerTask = nil } else { timerStop() } }
     func remaining(at now: Date = Date()) -> TimeInterval { timerPhase == .paused ? timerLeft : max(0, timerEnds.timeIntervalSince(now)) }
 
     // MARK: Sample data
@@ -290,14 +350,14 @@ enum TimerPhase { case idle, running, paused }
             PTask(id: "t1a", title: "Choose thesis", spaceId: "uci", courseId: "rel", done: true, parentId: "t1"),
             PTask(id: "t1b", title: "Skeleton outline", spaceId: "uci", courseId: "rel", parentId: "t1"),
             PTask(id: "t1c", title: "Compile sources", spaceId: "uci", courseId: "rel", parentId: "t1"),
-            PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, repeats: "Every day", estimate: 30, order: 1),
+            PTask(id: "t2", title: "Anki", spaceId: "iok", doDate: today, recurrence: "FREQ=DAILY", estimate: 30, order: 1),
             PTask(id: "t3", title: "Call home", spaceId: "me", doDate: today, estimate: 15, order: 2),
             PTask(id: "t4", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: today, estimate: 90, order: 3),
             PTask(id: "t5", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: at(addDays(today, 3), 1080), order: 4),
             PTask(id: "t6", title: "Midterm review", spaceId: "uci", courseId: "ics", doDate: addDays(today, 3), order: 5),
             PTask(id: "t7", title: "Buy notebook", spaceId: "me", order: 6),
             PTask(id: "t8", title: "Fiqh: review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: today, order: 7),
-            PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), repeats: "3 days after done", estimate: 60, order: 8),
+            PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), repeatAfter: 3, estimate: 60, order: 8),
         ]
         blocks = [
             Block(id: "b1", taskId: "t1", start: at(today, 900), end: at(today, 1020)),

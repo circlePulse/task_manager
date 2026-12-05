@@ -121,7 +121,8 @@ struct TaskPage: View {
                 }
             }
             Divider()
-            HStack { label("Tracked"); Text("1h 05m · 2 pomodoros").font(.system(size: 15)).foregroundStyle(Theme.ink); Spacer() }.padding(.vertical, 13).padding(.horizontal, 14)
+            let tr = store.tracked(t.id)
+            HStack { label("Tracked"); Text(tr.minutes == 0 ? "Nothing yet" : "\(fmtMinutes(tr.minutes))" + (tr.pomodoros > 0 ? " · \(tr.pomodoros) pomodoro\(tr.pomodoros == 1 ? "" : "s")" : "")).font(.system(size: 15)).foregroundStyle(tr.minutes == 0 ? Theme.muted : Theme.ink); Spacer() }.padding(.vertical, 13).padding(.horizontal, 14)
         }
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
@@ -232,7 +233,9 @@ struct ScheduleEditor: View {
                 .pickerStyle(.segmented)
                 if kind == .repeats {
                     Picker("Repeats", selection: Binding(get: { t.repeats ?? "Every day" }, set: { v in store.update(id) { $0.repeats = v } })) {
-                        ForEach(["Every day", "Every 3 days", "3 days after done", "Every Mon, Wed, Fri", "Weekly"], id: \.self) { Text($0) }
+                        // The task's own schedule stays in the list even when it's one the laptop set.
+                        let opts = ["Every day", "Every 3 days", "3 days after done", "Every Mon, Wed, Fri", "Weekly"]
+                        ForEach(opts + (t.repeats.map { opts.contains($0) ? [] : [$0] } ?? []), id: \.self) { Text($0) }
                     }
                 }
                 if kind != .none {

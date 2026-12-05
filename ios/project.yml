@@ -5,6 +5,11 @@ options:
   bundleIdPrefix: io.circlepulse
   deploymentTarget:
     iOS: "26.0"
+packages:
+  # Sign-in, the records table and live updates (Planner/Sync/SyncService.swift).
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.20.0
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -18,9 +23,18 @@ targets:
     sources: [Planner, Shared, Widgets/WidgetViews.swift]
     dependencies:
       - target: PlannerWidgets
+      - package: Supabase
+        product: Supabase
+    # The Supabase project's address and public key: Config/Supabase.xcconfig, not committed
+    # (copy Config/Supabase.example.xcconfig). Without it the app runs on this device only.
+    configFiles:
+      Debug: Config/Supabase.xcconfig
+      Release: Config/Supabase.xcconfig
     info:
       path: Generated/Planner-Info.plist
       properties:
+        SupabaseHost: $(SUPABASE_HOST)
+        SupabaseKey: $(SUPABASE_KEY)
         NSSupportsLiveActivities: true
         CFBundleURLTypes:
           - CFBundleURLName: io.circlepulse.planner

@@ -1,0 +1,481 @@
+// Records ↔ the app's model (spec/SYNC_PROTOCOL.md §5 is the field list). `load()` reads every
+// record into spaces, tasks, blocks and the rest; `reconcile()` writes back only the fields the
+// user changed, by comparing with what was last read (`shadow`), so a value this app can't show
+// exactly (rich notes, a date-only due date) is never rewritten unless it was edited here.
+import SwiftUI
+
+// MARK: - Local dates and times ("YYYY-MM-DD", "YYYY-MM-DDTHH:MM", wall-clock, no zone)
+
+private let posix = Locale(identifier: "en_US_POSIX")
+private func formatter(_ f: String) -> DateFormatter { let d = DateFormatter(); d.locale = posix; d.calendar = Calendar(identifier: .gregorian); d.timeZone = .current; d.dateFormat = f; return d }
+nonisolated(unsafe) private let ymdF = formatter("yyyy-MM-dd")
+nonisolated(unsafe) private let dtF = formatter("yyyy-MM-dd'T'HH:mm")
+nonisolated(unsafe) private let dtsF = formatter("yyyy-MM-dd'T'HH:mm:ss")
+
+func ymd(_ d: Date) -> String { ymdF.string(from: d) }
+func localDT(_ d: Date) -> String { dtF.string(from: d) }
+func localDTs(_ d: Date) -> String { dtsF.string(from: d) }
+func parseYMD(_ s: String?) -> Date? { guard let s, s.count >= 10 else { return nil }; return ymdF.date(from: String(s.prefix(10))) }
+/// A local datetime, with or without seconds; a bare date is midnight.
+func parseLocal(_ s: String?) -> Date? {
+    guard let s else { return nil }
+    if s.count == 10 { return ymdF.date(from: s) }
+    return dtF.date(from: String(s.prefix(16)))
+}
+private func minutes(_ hhmm: String?) -> Int? {
+    guard let p = hhmm?.split(separator: ":"), p.count >= 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
+    return h * 60 + m
+}
+private func hhmm(_ m: Int) -> String { String(format: "%02d:%02d", m / 60, m % 60) }
+
+func hexValue(_ s: String?) -> UInt32? {
+    guard var h = s?.trimmingCharacters(in: .whitespaces) else { return nil }
+    if h.hasPrefix("#") { h.removeFirst() }
+    if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
+    return UInt32(h.prefix(6), radix: 16)
+}
+extension Color {
+    init(hex v: UInt32) { self.init(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255) }
+}
+
+// MARK: - Repeating (rrules: DAILY, WEEKLY;BYDAY, MONTHLY;BYMONTHDAY, with INTERVAL and UNTIL)
+
+private let dayCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] // Calendar weekday - 1
+private let shortDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+private let longDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+struct Rule {
+    var freq: String
+    var interval = 1
+    var days: [Int] = []      // 0 = Sunday
+    var monthDay: Int?
+    var until: Date?
+
+    init?(_ s: String?) {
+        guard let s else { return nil }
+        var parts: [String: String] = [:]
+        for kv in s.replacingOccurrences(of: "RRULE:", with: "").split(separator: ";") {
+            let p = kv.split(separator: "=", maxSplits: 1); if p.count == 2 { parts[String(p[0])] = String(p[1]) }
+        }
+        guard let f = parts["FREQ"], ["DAILY", "WEEKLY", "MONTHLY"].contains(f) else { return nil }
+        freq = f
+        interval = Int(parts["INTERVAL"] ?? "") ?? 1
+        days = (parts["BYDAY"] ?? "").split(separator: ",").compactMap { dayCodes.firstIndex(of: String($0.suffix(2))) }
+        monthDay = Int(parts["BYMONTHDAY"] ?? "")
+        if let u = parts["UNTIL"], u.count >= 8 { until = ymdF.date(from: "\(u.prefix(4))-\(u.dropFirst(4).prefix(2))-\(u.dropFirst(6).prefix(2))") }
+    }
+
+    /// Does the rule, starting on `anchor`, fall on `day`?
+    func occurs(on day: Date, anchor: Date) -> Bool {
+        let d = startOfDay(day), a = startOfDay(anchor)
+        if d < a { return false }
+        if let u = until, d > u { return false }
+        switch freq {
+        case "DAILY":
+            return daysBetween(a, d) % max(1, interval) == 0
+        case "WEEKLY":
+            let wd = cal.component(.weekday, from: d) - 1
+            let on = days.isEmpty ? [cal.component(.weekday, from: a) - 1] : days
+            guard on.contains(wd) else { return false }
+            // Weeks counted Monday to Sunday, as rrule's default week start.
+            func monday(_ x: Date) -> Date { addDays(x, -((cal.component(.weekday, from: x) + 5) % 7)) }
+            return (daysBetween(monday(a), monday(d)) / 7) % max(1, interval) == 0
+        default:
+            let md = monthDay ?? cal.component(.day, from: a)
+            guard cal.component(.day, from: d) == md else { return false }
+            let months = cal.dateComponents([.month], from: a, to: d).month ?? 0
+            return months % max(1, interval) == 0
+        }
+    }
+
+    /// The first date strictly after `after` (looking up to two years ahead).
+    func next(after: Date, anchor: Date) -> Date? {
+        var d = addDays(startOfDay(after), 1)
+        for _ in 0..<731 { if occurs(on: d, anchor: anchor) { return d }; d = addDays(d, 1) }
+        return nil
+    }
+}
+
+/// How the web app words a schedule (src/lib/repeat.ts describeRepeat).
+func describeRepeat(_ recurrence: String?, _ repeatAfter: Int?, _ doDate: Date?) -> String? {
+    if let n = repeatAfter, n > 0 { return n == 1 ? "1 day after done" : "\(n) days after done" }
+    guard let rec = recurrence else { return nil }
+    guard let r = Rule(rec) else { return "Repeats" }
+    switch r.freq {
+    case "DAILY": return r.interval == 1 ? "Every day" : "Every \(r.interval) days"
+    case "MONTHLY": return (r.interval == 1 ? "Monthly" : "Every \(r.interval) months") + (r.monthDay.map { " on the \($0)\(ordinal($0))" } ?? "")
+    default:
+        let days = r.days.isEmpty ? doDate.map { [cal.component(.weekday, from: $0) - 1] } ?? [] : r.days
+        let weekdays = days.count == 5 && !days.contains(0) && !days.contains(6)
+        let list = weekdays ? "weekday" : days.count == 1 ? longDays[days[0]] : days.sorted().map { shortDays[$0] }.joined(separator: ", ")
+        return r.interval == 1 ? "Every \(list)" : "Every \(r.interval) weeks on \(list)"
+    }
+}
+private func ordinal(_ n: Int) -> String { (11...13).contains(n % 100) ? "th" : ["th", "st", "nd", "rd", "th", "th", "th", "th", "th", "th"][n % 10] }
+
+/// The other way: what the app's pickers and quick add say, as a rule.
+func parseRepeat(_ s: String?) -> (String?, Int?) {
+    guard let s = s?.trimmingCharacters(in: .whitespaces), !s.isEmpty else { return (nil, nil) }
+    let l = s.lowercased()
+    if let m = l.wholeMatch(of: /(\d+) days? after (it’s |it's )?done/) { return (nil, Int(m.1)) }
+    if l == "every day" { return ("FREQ=DAILY", nil) }
+    if let m = l.wholeMatch(of: /every (\d+) days/) { return ("FREQ=DAILY;INTERVAL=\(m.1)", nil) }
+    if l == "every weekday" { return ("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", nil) }
+    if l == "every week" || l == "weekly" { return ("FREQ=WEEKLY", nil) }
+    if l == "monthly" || l == "every month" { return ("FREQ=MONTHLY", nil) }
+    let names = l.replacingOccurrences(of: "every ", with: "").split(whereSeparator: { ", ".contains($0) })
+    let idx = names.compactMap { n in shortDays.firstIndex { $0.lowercased() == n.prefix(3) } }
+    if !idx.isEmpty, idx.count == names.count { return ("FREQ=WEEKLY;BYDAY=" + idx.sorted().map { dayCodes[$0] }.joined(separator: ","), nil) }
+    return ("FREQ=DAILY", nil)
+}
+
+/// The next do day after doing a repeating task on `doneOn` (src/lib/repeat.ts nextOccurrence).
+func nextOccurrence(_ t: PTask, doneOn: Date) -> Date? {
+    if let n = t.repeatAfter, n > 0 { return addDays(startOfDay(doneOn), n) }
+    guard let r = Rule(t.recurrence) else { return nil }
+    let anchor = t.doDate ?? doneOn
+    let after = t.doDate.map { $0 > doneOn ? $0 : doneOn } ?? doneOn
+    return r.next(after: after, anchor: anchor)
+}
+
+extension Store {
+    /// An event's occurrence on `day`, with start and end on that day, or nil.
+    func occurrence(of e: CalEvent, on day: Date) -> CalEvent? {
+        let d = startOfDay(day), key = ymd(d)
+        if e.exdates.contains(key) { return nil }
+        if !e.within.isEmpty, !e.within.contains(where: { key >= $0.from && key <= $0.to }) { return nil }
+        if let rule = Rule(e.rrule) {
+            guard rule.occurs(on: d, anchor: e.start) else { return nil }
+        } else if !sameDay(e.start, d) { return nil }
+        var o = e
+        let len = e.end.timeIntervalSince(e.start)
+        o.start = at(d, minutesOf(e.start))
+        o.end = min(o.start.addingTimeInterval(len), at(d, 1439))
+        return o
+    }
+}
+
+// MARK: - Notes: the web's editor JSON (TipTap) ↔ the phone's text
+
+/// Lines of text: "# " a heading, "## " a smaller one, "• " a bullet, "☐ "/"☑ " a checklist item,
+/// "> " a quote. Links to other tasks show as [[title]].
+func docToText(_ doc: JSON?) -> String {
+    func inline(_ n: JSON) -> String {
+        switch n["type"]?.string {
+        case "text": return n["text"]?.string ?? ""
+        case "hardBreak": return "\n"
+        case "taskRef": return "[[\(n["attrs"]?["title"]?.string ?? "task")]]"
+        default: return (n["content"]?.array ?? []).map(inline).joined()
+        }
+    }
+    func block(_ n: JSON, prefix: String = "") -> [String] {
+        let content = n["content"]?.array ?? []
+        switch n["type"]?.string {
+        case "heading": return [((n["attrs"]?["level"]?.int ?? 2) <= 2 ? "# " : "## ") + content.map(inline).joined()]
+        case "bulletList": return content.flatMap { item in (item["content"]?.array ?? []).flatMap { block($0, prefix: "• ") } }
+        case "orderedList": return content.enumerated().flatMap { i, item in (item["content"]?.array ?? []).flatMap { block($0, prefix: "\(i + 1). ") } }
+        case "taskList": return content.flatMap { item in (item["content"]?.array ?? []).flatMap { block($0, prefix: item["attrs"]?["checked"]?.bool == true ? "☑ " : "☐ ") } }
+        case "blockquote": return content.flatMap { block($0, prefix: "> ") }
+        case "codeBlock", "paragraph": return [prefix + content.map(inline).joined()]
+        case "horizontalRule": return ["---"]
+        default: return content.isEmpty ? [] : [prefix + content.map(inline).joined()]
+        }
+    }
+    guard let doc, case .object = doc else { return "" }
+    var lines = (doc["content"]?.array ?? []).flatMap { block($0) }
+    while lines.last == "" { lines.removeLast() }
+    return lines.joined(separator: "\n")
+}
+
+func textToDoc(_ text: String) -> JSON {
+    func para(_ s: String) -> JSON { .object(["type": .string("paragraph"), "content": s.isEmpty ? .array([]) : .array([.object(["type": .string("text"), "text": .string(s)])])]) }
+    var blocks: [JSON] = []
+    var list: (type: String, items: [JSON])?
+    func flush() { if let l = list { blocks.append(.object(["type": .string(l.type), "content": .array(l.items)])); list = nil } }
+    for line in text.components(separatedBy: "\n") {
+        if line.hasPrefix("• ") || line.hasPrefix("- ") {
+            if list?.type != "bulletList" { flush(); list = ("bulletList", []) }
+            list!.items.append(.object(["type": .string("listItem"), "content": .array([para(String(line.dropFirst(2)))])]))
+        } else if line.hasPrefix("☐ ") || line.hasPrefix("☑ ") {
+            if list?.type != "taskList" { flush(); list = ("taskList", []) }
+            list!.items.append(.object(["type": .string("taskItem"), "attrs": .object(["checked": .bool(line.hasPrefix("☑"))]), "content": .array([para(String(line.dropFirst(2)))])]))
+        } else {
+            flush()
+            if line.hasPrefix("## ") { blocks.append(.object(["type": .string("heading"), "attrs": .object(["level": .number(3)]), "content": .array([.object(["type": .string("text"), "text": .string(String(line.dropFirst(3)))])])])) }
+            else if line.hasPrefix("# ") { blocks.append(.object(["type": .string("heading"), "attrs": .object(["level": .number(2)]), "content": .array([.object(["type": .string("text"), "text": .string(String(line.dropFirst(2)))])])])) }
+            else if line.hasPrefix("> ") { blocks.append(.object(["type": .string("blockquote"), "content": .array([para(String(line.dropFirst(2)))])])) }
+            else { blocks.append(para(line)) }
+        }
+    }
+    flush()
+    return .object(["type": .string("doc"), "content": .array(blocks)])
+}
+
+// MARK: - Reading the records
+
+extension Store {
+    func load() {
+        guard !sampleMode else { return }
+        // Edits not yet written go first, so a remote change can't drop them.
+        if !shadow.isEmpty { reconcile() }
+        let r = records
+        spaces = r.live("spaces").map { rec in
+            let d = rec.data, hex = hexValue(d["color"]?.string) ?? 0x6B7470
+            let name = d["name"]?.string ?? "Space"
+            let short = d["short"]?.string ?? String(name.split(separator: " ").first ?? "")
+            return Space(id: rec.id, name: name, color: Color(hex: hex), tag: short.lowercased().filter { !$0.isWhitespace }, hex: hex,
+                         order: d["order"]?.int ?? 0, archived: d["archived"]?.bool ?? false)
+        }.sorted { $0.order < $1.order }
+        courses = r.live("courses").map { rec in
+            let d = rec.data
+            return Course(id: rec.id, name: d["name"]?.string ?? "Class", alias: d["alias"]?.string ?? "", spaceId: d["spaceId"]?.string ?? "", archived: d["archived"]?.bool ?? false)
+        }
+        events = r.live("events").compactMap { rec in
+            let d = rec.data
+            guard let s = parseLocal(d["start"]?.string), let e = parseLocal(d["end"]?.string) else { return nil }
+            let kind = d["kind"]?.string
+            return CalEvent(id: rec.id, title: d["title"]?.string ?? "", start: s, end: e, isClass: kind == "class", spaceId: d["spaceId"]?.string ?? "",
+                            routine: kind == "recurring", courseId: d["courseId"]?.string, location: d["location"]?.string, rrule: d["rrule"]?.string,
+                            exdates: d["exdates"]?.array?.compactMap(\.string) ?? [],
+                            within: d["within"]?.array?.compactMap { w in w["from"]?.string.flatMap { f in w["to"]?.string.map { DateSpan(from: f, to: $0) } } } ?? [])
+        }
+        tasks = r.live("tasks").compactMap(decodeTask)
+        blocks = r.live("blocks").compactMap { rec in
+            let d = rec.data
+            guard let tid = d["taskId"]?.string, let s = parseLocal(d["start"]?.string), let e = parseLocal(d["end"]?.string) else { return nil }
+            let doneAt = parseLocal(d["doneAt"]?.string)
+            return Block(id: rec.id, taskId: tid, start: s, end: e, done: doneAt != nil, doneAt: doneAt)
+        }
+        entries = r.live("entries").compactMap { rec in
+            let d = rec.data
+            guard let s = parseLocal(d["start"]?.string) else { return nil }
+            return Entry(id: rec.id, taskId: d["taskId"]?.string, start: s, end: parseLocal(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false)
+        }
+        if let f = r.get("focus", "singleton"), !f.deleted { focus = weekdayRanges(f.data["ranges"]) } else { focus = [:] }
+        dateHours = r.live("overrides").compactMap { rec in
+            let d = rec.data
+            guard let from = parseYMD(d["from"]?.string), let to = parseYMD(d["to"]?.string), to >= from else { return nil }
+            let byDay = weekdayRanges(d["ranges"])
+            var hours: [Date: [FocusRange]] = [:]
+            for i in 0...min(daysBetween(from, to), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
+            return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours)
+        }.sorted { $0.from < $1.from }
+        if let p = r.get("settings", "singleton")?.data["pomodoro"], let w = p["work"]?.number { pomodoroLength = w * 60 }
+        loadTimer()
+        // What these records say now, so reconcile() only writes real edits.
+        shadow = [:]
+        for t in tasks { shadow["tasks:\(t.id)"] = encode(t) }
+        for b in blocks { shadow["blocks:\(b.id)"] = encode(b) }
+        shadow["focus:singleton"] = encodeFocus()
+        for o in dateHours { shadow["overrides:\(o.id)"] = encode(o) }
+        shadow["settings:singleton"] = encodeSettings()
+    }
+
+    private func decodeTask(_ rec: WireRecord) -> PTask? {
+        let d = rec.data
+        guard let title = d["title"]?.string else { return nil }
+        var t = PTask(id: rec.id, title: title, spaceId: d["spaceId"]?.string, courseId: d["courseId"]?.string,
+                      doDate: parseYMD(d["doDate"]?.string), doEnd: parseYMD(d["doEnd"]?.string), due: nil,
+                      done: d["status"]?.string == "done")
+        if let due = d["dueAt"]?.string { t.due = due.count == 10 ? parseYMD(due).map { at($0, 1439) } : parseLocal(due) }
+        t.daysDone = Set((d["daysDone"]?.array ?? []).compactMap { parseYMD($0.string) })
+        t.recurrence = d["recurrence"]?.string
+        t.repeatAfter = d["repeatAfter"]?.int
+        t.completions = d["completions"]?.array?.compactMap(\.string) ?? []
+        t.estimate = d["estimate"]?.int
+        t.parentId = d["parentId"]?.string
+        t.notes = docToText(d["doc"])
+        t.order = d["order"]?.int ?? 0
+        t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
+        t.createdAt = d["createdAt"]?.string ?? ""
+        return t
+    }
+
+    /// {"0": [{start, end}], … "6": …} with 0 = Sunday → weekday (1 = Sunday) → minutes.
+    private func weekdayRanges(_ j: JSON?) -> [Int: [FocusRange]] {
+        var out: [Int: [FocusRange]] = [:]
+        for n in 0...6 {
+            out[n + 1] = (j?["\(n)"]?.array ?? []).compactMap { r in
+                guard let s = minutes(r["start"]?.string), let e = minutes(r["end"]?.string), e > s else { return nil }
+                return FocusRange(start: s, end: e)
+            }
+        }
+        return out
+    }
+    private func rangesJSON(_ byDay: [Int: [FocusRange]]) -> JSON {
+        var o: [String: JSON] = [:]
+        for n in 0...6 { o["\(n)"] = .array((byDay[n + 1] ?? []).map { .object(["start": .string(hhmm($0.start)), "end": .string(hhmm($0.end))]) }) }
+        return .object(o)
+    }
+
+    // MARK: Writing back
+
+    private func encode(_ t: PTask) -> RecordData {
+        [
+            "title": .string(t.title), "spaceId": .of(t.spaceId), "courseId": .of(t.courseId),
+            "doDate": .of(t.doDate.map(ymd)), "doEnd": .of(t.doEnd.map(ymd)),
+            "dueAt": .of(t.due.map { minutesOf($0) == 1439 ? ymd($0) : localDT($0) }),
+            "status": .string(t.done ? "done" : "open"), "completedAt": .of(t.completedAt.map(localDT)),
+            "doc": t.notes.isEmpty ? .null : textToDoc(t.notes),
+            "estimate": .of(t.estimate), "recurrence": .of(t.recurrence), "repeatAfter": .of(t.repeatAfter),
+            "completions": t.completions.isEmpty ? .null : .of(t.completions),
+            "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
+            "parentId": .of(t.parentId), "createdAt": .string(t.createdAt.isEmpty ? localDT(Date()) : t.createdAt), "order": .number(Double(t.order)),
+        ]
+    }
+    private func encode(_ b: Block) -> RecordData {
+        ["taskId": .string(b.taskId), "start": .string(localDT(b.start)), "end": .string(localDT(b.end)), "doneAt": .of(b.done ? b.doneAt.map(localDT) : nil)]
+    }
+    private func encode(_ o: DateHours) -> RecordData {
+        // The web keeps a date range's hours by weekday: the first date of each weekday speaks for it.
+        var byDay: [Int: [FocusRange]] = [:]
+        for day in o.hours.keys.sorted() { let wd = cal.component(.weekday, from: day); if byDay[wd] == nil { byDay[wd] = o.hours[day] } }
+        return ["label": .string(o.name), "from": .string(ymd(o.from)), "to": .string(ymd(o.to)), "ranges": rangesJSON(byDay)]
+    }
+    private func encodeFocus() -> RecordData { ["ranges": rangesJSON(focus)] }
+    private func encodeSettings() -> RecordData {
+        // pomodoro is one field: keep the laptop's other pomodoro settings as they are.
+        var p = records.get("settings", "singleton")?.data["pomodoro"]?.object ?? ["work": .number(25), "short": .number(5), "long": .number(15), "longEvery": .number(4), "sound": .bool(true)]
+        p["work"] = .number((pomodoroLength / 60).rounded())
+        return ["pomodoro": .object(p)]
+    }
+
+    /// Write the fields the user changed since the records were last read, and mark removed
+    /// tasks, blocks and date hours deleted.
+    func reconcile() {
+        guard !sampleMode else { return }
+        // Stamps the UI doesn't set itself: when a task was finished, when a block was ticked.
+        for i in tasks.indices where tasks[i].done != (tasks[i].completedAt != nil) { tasks[i].completedAt = tasks[i].done ? Date() : nil }
+        for i in blocks.indices where blocks[i].done != (blocks[i].doneAt != nil) { blocks[i].doneAt = blocks[i].done ? Date() : nil }
+        var current: [String: RecordData] = [:]
+        for t in tasks { current["tasks:\(t.id)"] = encode(t) }
+        for b in blocks { current["blocks:\(b.id)"] = encode(b) }
+        current["focus:singleton"] = encodeFocus()
+        for o in dateHours { current["overrides:\(o.id)"] = encode(o) }
+        current["settings:singleton"] = encodeSettings()
+        let now = Stamp.nowISO()
+        for (key, fields) in current {
+            let old = shadow[key]
+            let changed = fields.filter { k, v in old?[k] != v }
+            // A new record: write all its fields except empty ones.
+            let patch = old == nil ? fields.filter { $0.value != .null } : changed
+            if !patch.isEmpty {
+                let p = key.split(separator: ":", maxSplits: 1)
+                records.write(String(p[0]), String(p[1]), patch)
+            }
+            shadow[key] = fields
+        }
+        for key in shadow.keys where current[key] == nil {
+            let p = key.split(separator: ":", maxSplits: 1)
+            records.write(String(p[0]), String(p[1]), ["deletedAt": .string(now)])
+            shadow[key] = nil
+        }
+    }
+
+    // MARK: The timer (spec §6; the web's src/data/timer.ts)
+
+    private var timerRec: RecordData { records.get("timer", "singleton")?.data ?? [:] }
+    private func timerLengthMs(_ phase: String) -> Double {
+        let p = records.get("settings", "singleton")?.data["pomodoro"]
+        let min = phase == "short" ? p?["short"]?.number ?? 5 : phase == "long" ? p?["long"]?.number ?? 15 : pomodoroLength / 60
+        return min * 60000
+    }
+    private func elapsedMs(_ t: RecordData, at now: Date = Date()) -> Double {
+        let before = t["elapsedBeforeMs"]?.number ?? 0
+        if t["pausedAt"]?.string != nil { return before }
+        guard let s = Stamp.parse(t["phaseStartedAt"]?.string) else { return before }
+        return before + max(0, now.timeIntervalSince(s) * 1000)
+    }
+
+    /// The app's timer fields, from the record.
+    func loadTimer() {
+        let t = timerRec
+        let mode = t["mode"]?.string ?? "idle"
+        guard mode != "idle" else { timerPhase = .idle; timerTask = nil; return }
+        timerTask = t["taskId"]?.string
+        timerPhaseName = t["phase"]?.string ?? "work"
+        let len = timerLengthMs(timerPhaseName), el = elapsedMs(t)
+        if t["pausedAt"]?.string != nil {
+            timerPhase = .paused; timerLeft = max(0, (len - el) / 1000)
+        } else {
+            timerPhase = .running; timerEnds = Date().addingTimeInterval(max(0, (len - el) / 1000))
+        }
+    }
+
+    private func openEntry(_ taskId: String?, at: Date) -> String {
+        let id = UUID().uuidString.lowercased()
+        records.write("entries", id, ["taskId": .of(taskId), "start": .string(localDTs(at)), "source": .string("pomodoro")])
+        return id
+    }
+    private func closeEntry(_ id: String?, at: Date, completes: Bool = false) {
+        guard let id, let e = records.get("entries", id), e.data["end"]?.string == nil else { return }
+        records.write("entries", id, completes ? ["end": .string(localDTs(at)), "completesPomodoro": .bool(true)] : ["end": .string(localDTs(at))])
+    }
+
+    func timerStart(_ taskId: String) {
+        let t = timerRec, now = Date()
+        if (t["mode"]?.string ?? "idle") != "idle" { closeEntry(t["entryId"]?.string, at: now) }
+        let sameSet = t["mode"]?.string == "pomodoro" && t["taskId"]?.string == taskId
+        records.write("timer", "singleton", [
+            "mode": .string("pomodoro"), "taskId": .string(taskId), "phase": .string("work"),
+            "round": .number(Double(sameSet ? t["round"]?.int ?? 1 : 1)), "phaseStartedAt": .string(Stamp.nowISO()),
+            "pausedAt": .null, "elapsedBeforeMs": .number(0), "entryId": .string(openEntry(taskId, at: now)),
+        ])
+        loadTimer(); load()
+    }
+    func timerPause() {
+        let t = timerRec, now = Date()
+        guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string == nil else { return }
+        closeEntry(t["entryId"]?.string, at: now)
+        records.write("timer", "singleton", ["pausedAt": .string(Stamp.nowISO()), "elapsedBeforeMs": .number(elapsedMs(t, at: now).rounded()), "entryId": .null])
+        loadTimer()
+    }
+    func timerResume() {
+        let t = timerRec
+        guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string != nil else { return }
+        let working = t["phase"]?.string == "work"
+        records.write("timer", "singleton", ["pausedAt": .null, "phaseStartedAt": .string(Stamp.nowISO()),
+                                             "entryId": working ? .string(openEntry(t["taskId"]?.string, at: Date())) : .null])
+        loadTimer()
+    }
+    func timerStop() {
+        let t = timerRec
+        guard (t["mode"]?.string ?? "idle") != "idle" else { timerPhase = .idle; return }
+        closeEntry(t["entryId"]?.string, at: Date())
+        records.write("timer", "singleton", ["mode": .string("idle"), "taskId": .null, "phase": .null, "round": .null, "phaseStartedAt": .null,
+                                             "pausedAt": .null, "elapsedBeforeMs": .null, "entryId": .null])
+        loadTimer(); load()
+    }
+
+    /// A phase that has run out ends the same way on every device: a work phase closes its entry as
+    /// a finished pomodoro and starts the break; a break ends paused, waiting for the next round.
+    func advanceTimer() {
+        guard !sampleMode else { return }
+        let t = timerRec
+        guard t["mode"]?.string == "pomodoro", t["pausedAt"]?.string == nil, let started = Stamp.parse(t["phaseStartedAt"]?.string) else { return }
+        let phase = t["phase"]?.string ?? "work", len = timerLengthMs(phase)
+        guard elapsedMs(t) >= len else { return }
+        let endAt = started.addingTimeInterval((len - (t["elapsedBeforeMs"]?.number ?? 0)) / 1000)
+        let endISO = Stamp.iso.string(from: endAt)
+        let round = t["round"]?.int ?? 1
+        if phase == "work" {
+            closeEntry(t["entryId"]?.string, at: endAt, completes: true)
+            let every = records.get("settings", "singleton")?.data["pomodoro"]?["longEvery"]?.int ?? 4
+            records.write("timer", "singleton", ["phase": .string(round % max(1, every) == 0 ? "long" : "short"), "phaseStartedAt": .string(endISO),
+                                                 "elapsedBeforeMs": .number(0), "entryId": .null])
+            say("Pomodoro done. Take a break.")
+        } else {
+            records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
+                                                 "phaseStartedAt": .string(endISO), "pausedAt": .string(endISO), "elapsedBeforeMs": .number(0), "entryId": .null])
+            say("Break over")
+        }
+        loadTimer(); load()
+    }
+
+    /// Time tracked on a task, and how many pomodoros it finished.
+    func tracked(_ id: String) -> (minutes: Int, pomodoros: Int) {
+        let es = entries.filter { $0.taskId == id }
+        let secs = es.reduce(0.0) { $0 + max(0, ($1.end ?? Date()).timeIntervalSince($1.start)) }
+        return (Int(secs / 60), es.filter(\.pomodoro).count)
+    }
+}

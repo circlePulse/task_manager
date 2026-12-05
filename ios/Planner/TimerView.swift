@@ -28,7 +28,7 @@ struct TimerView: View {
                         .shadow(color: Theme.accent.opacity(0.4), radius: 8)
                     VStack(spacing: 4) {
                         Text(String(format: "%d:%02d", Int(left) / 60, Int(left) % 60)).font(.mono(54, .semibold)).foregroundStyle(Theme.ink)
-                        SmallLabel(store.timerPhase == .paused ? "Paused" : "Pomodoro")
+                        SmallLabel(store.timerPhase == .paused ? "Paused" : store.timerPhaseName == "work" ? "Pomodoro" : "Break")
                     }
                 }
                 .frame(width: 240, height: 240).padding(.top, 20)

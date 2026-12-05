@@ -1,0 +1,4 @@
+// Copy to Supabase.xcconfig (not committed) and fill in, as the web app's .env.local:
+// SUPABASE_HOST is VITE_SUPABASE_URL without https:// (xcconfig reads // as a comment).
+SUPABASE_HOST = your-project.supabase.co
+SUPABASE_KEY = your-anon-key

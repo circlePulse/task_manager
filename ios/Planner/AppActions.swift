@@ -12,6 +12,7 @@ import WidgetKit
         let s = Store.shared
         if s.timerPhase == .running { s.pause() } else if s.timerPhase == .paused { s.resume() }
         syncActivity(s)
+        Task { await SyncService.shared.sync() }
     }
 
     /// Done on the Live Activity: as Done on the Timer page, it ends the session and marks the task.
@@ -19,12 +20,15 @@ import WidgetKit
         let s = Store.shared
         if let id = s.timerTask { s.toggle(id) }
         s.stop()
+        s.reconcile()
         syncActivity(s)
+        Task { await SyncService.shared.sync() }
     }
 
     /// Boxes ticked on a widget since the app last looked.
     static func applyWidgetTicks(_ s: Store) {
         for id in GlanceStore.takePending() where s.task(id) != nil { s.toggle(id) }
+        s.reconcile()
     }
 
     static func writeGlance(_ g: Glance) {
