@@ -13,7 +13,7 @@ struct MoreView: View {
             List {
                 Section {
                     Button { searching = true } label: {
-                        HStack { Image(systemName: "magnifyingglass"); Text("Search, add a task, or run a command"); Spacer() }.foregroundStyle(Theme.muted)
+                        HStack { Image(systemName: "plus"); Text("Add a task, find one, or run a command"); Spacer() }.foregroundStyle(Theme.muted)
                     }
                 }
                 Section {

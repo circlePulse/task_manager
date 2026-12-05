@@ -34,6 +34,10 @@ enum Theme {
     /// A field or round button on the sheet: a faint shade of the text colour, so it shows on the
     /// sheet's glass in both modes (the laptop's surface grey vanishes on the dark sheet).
     static let field = Color(light: 0x000000, dark: 0xFFFFFF, alpha: 0.07)
+    /// Laid over the sheet in dark mode only: the sheet's glass is a lighter grey than the laptop's
+    /// dark panels, and this brings it down to about their shade (and to the page colour when the
+    /// sheet is all the way up). Light mode keeps the glass as it is.
+    static let sheetShade = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.4) : .clear })
 
     /// Space colours, from the web's palette (light, dark).
     static let blue = Color(light: 0x2F6FD6, dark: 0x7FB0FF)

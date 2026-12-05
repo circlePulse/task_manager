@@ -1,6 +1,6 @@
-// Today: the calendar fills the screen (swipe sideways between days or weeks) and the sheet sits
-// over it. The sheet's Today contents are search, with the Timer and More buttons beside it (like
-// the account button in Maps), and the task lists.
+// Today: the calendar fills the screen (swipe sideways between days or weeks) under a top bar like
+// the laptop's, and the sheet sits over it. The sheet's Today contents are the add-or-find bar, with
+// the Timer and More buttons beside it (like the account button in Maps), and the task lists.
 import SwiftUI
 
 func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
@@ -11,47 +11,77 @@ struct TodayView: View {
     private let base = startOfDay(Date())
 
     var body: some View {
-        @Bindable var store = store
-        NavigationStack {
-            Group {
-                if store.weekView {
-                    TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
-                        ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
-                    }
-                } else {
-                    TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
-                        ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
-                    }
+        Group {
+            if store.weekView {
+                TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
+                    ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                }
+            } else {
+                TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
+                    ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .padding(.bottom, 140)
-            .background(Theme.bg)
-            .toolbar {
-                // The title is text, not a button, so it sits on the bar without a glass pill.
-                ToolbarItem(placement: .topBarLeading) { title }.sharedBackgroundVisibility(.hidden)
-                // Dark icons, as on the laptop's top bar; green is kept for actions and "now".
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { store.day = addDays(store.day, store.weekView ? -7 : -1) } label: { Image(systemName: "chevron.left").foregroundStyle(Theme.ink) }
-                        .accessibilityLabel(store.weekView ? "Last week" : "Previous day")
-                    Button { store.day = startOfDay(Date()) } label: { Text("Today").font(.mono(13, .medium)).foregroundStyle(onToday ? Theme.faint : Theme.ink) }
-                        .disabled(onToday)
-                    Button { store.day = addDays(store.day, store.weekView ? 7 : 1) } label: { Image(systemName: "chevron.right").foregroundStyle(Theme.ink) }
-                        .accessibilityLabel(store.weekView ? "Next week" : "Next day")
-                }
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("View", selection: $store.weekView) { Label("Day", systemImage: "calendar.day.timeline.left").tag(false); Label("Week", systemImage: "calendar").tag(true) }
-                    } label: { Image(systemName: store.weekView ? "calendar" : "calendar.day.timeline.left").foregroundStyle(Theme.ink) }
-                    .accessibilityLabel("Day or week")
-                }
-            }
-            .toolbarTitleDisplayMode(.inline)
         }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        .padding(.bottom, 140)
+        .background(Theme.bg)
+        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .sensoryFeedback(.selection, trigger: store.day)
     }
 
     private var onToday: Bool { store.weekView ? sameDay(weekOf(store.day), weekOf(Date())) : sameDay(store.day, Date()) }
+
+    /// The laptop's top bar, drawn by hand rather than with Liquid Glass: the title and date, then
+    /// ‹ TODAY › in one outlined group and the Day | Week switch, on the page colour with a line under
+    /// it. TODAY is green while you're on today, as on the laptop.
+    private var header: some View {
+        HStack(spacing: 10) {
+            title.layoutPriority(1)
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                arrow("chevron.left", store.weekView ? "Last week" : "Previous day") { store.day = addDays(store.day, store.weekView ? -7 : -1) }
+                Theme.line.frame(width: 1)
+                Button { store.day = startOfDay(Date()) } label: {
+                    Text("TODAY").font(.mono(11, .medium)).kerning(0.3).foregroundStyle(onToday ? Theme.accentInk : Theme.muted)
+                        .padding(.horizontal, 10).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityLabel(store.weekView ? "This week" : "Today")
+                Theme.line.frame(width: 1)
+                arrow("chevron.right", store.weekView ? "Next week" : "Next day") { store.day = addDays(store.day, store.weekView ? 7 : 1) }
+            }
+            .frame(height: 32)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+            HStack(spacing: 0) {
+                seg("Day", !store.weekView) { store.weekView = false }
+                Theme.line.frame(width: 1)
+                seg("Week", store.weekView) { store.weekView = true }
+            }
+            .frame(height: 32)
+            .background(Theme.rail)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line))
+        }
+        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 10)
+        .background(Theme.bg.ignoresSafeArea(edges: .top))
+        .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
+    }
+
+    private func arrow(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+                .frame(width: 34).frame(maxHeight: .infinity).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+
+    private func seg(_ name: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(name).font(.system(size: 13, weight: on ? .medium : .regular)).foregroundStyle(on ? Theme.ink : Theme.muted)
+                .padding(.horizontal, 11).frame(maxHeight: .infinity).background(on ? Theme.raised : .clear).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
+    }
 
     /// "Today" in bold with the date small under it, as the laptop's title and date; another day
     /// shows its weekday, a week shows "This week" (or next, last) over its dates.
@@ -68,10 +98,9 @@ struct TodayView: View {
             sub = store.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         }
         return VStack(alignment: .leading, spacing: 0) {
-            Text(main).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink)
-            Text(sub).font(.mono(11)).foregroundStyle(Theme.muted)
+            Text(main).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
+            Text(sub).font(.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .fixedSize()
         .accessibilityElement(children: .combine)
     }
 }
@@ -81,7 +110,7 @@ struct TodayView: View {
 struct TodayPanel: View {
     @Environment(Store.self) private var store
     @State private var query = ""
-    @State private var mode: SearchMode = .search
+    @State private var mode: SearchMode = .add
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -97,7 +126,7 @@ struct TodayPanel: View {
                 }
             }
             .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 6)
-            if focused || !query.isEmpty || mode != .search {
+            if focused || !query.isEmpty || mode != .add {
                 SearchResults(query: $query, mode: $mode, focused: $focused)
             } else {
                 TaskLists(showAll: store.detent == .large, summary: summary)
@@ -105,6 +134,10 @@ struct TodayPanel: View {
         }
         .animation(.snappy, value: focused)
         .onChange(of: focused) { _, f in if f { store.detent = .large } }
+        #if DEBUG
+        // Screenshots: `-shotQuery "read ch 3 do fri"` types into the bar (see App.swift).
+        .task { if let q = UserDefaults.standard.string(forKey: "shotQuery") { try? await Task.sleep(for: .milliseconds(900)); query = q; focused = true } }
+        #endif
     }
 
     private var summary: String {

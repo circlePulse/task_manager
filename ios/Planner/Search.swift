@@ -1,10 +1,11 @@
-// Search, as on the laptop, with three modes switched by tapping (typing + or > first works too):
-// find things, add a task (with suggestions above the keyboard), or run a command.
+// The bar at the bottom adds by default: what you type becomes a task when you press Return
+// (suggestions above the keyboard), and things that match it are listed under it, so the same bar
+// finds things too. The other mode runs a command (tap it, or type > first).
 import SwiftUI
 
-enum SearchMode: String, CaseIterable { case search = "Search", add = "Add", command = "Command" }
+enum SearchMode: String, CaseIterable { case add = "Add or find", command = "Command" }
 
-/// The search box. No autocorrect, spellcheck or capitals; the mode switch shows while searching.
+/// The bar. No autocorrect, spellcheck or capitals; the mode switch shows while it's in use.
 struct SearchField: View {
     @Environment(Store.self) private var store
     @Binding var query: String
@@ -15,38 +16,33 @@ struct SearchField: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 HStack {
-                    Image(systemName: mode == .add ? "plus" : mode == .command ? "chevron.right" : "magnifyingglass").foregroundStyle(.secondary)
-                    TextField(mode == .add ? "read ch 3 do fri for 1h wr39" : mode == .command ? "Type a command" : "Search", text: $query)
+                    Image(systemName: mode == .add ? "plus" : "chevron.right").foregroundStyle(.secondary)
+                    TextField(mode == .add ? "Add a task, or find one" : "Type a command", text: $query)
                         .focused(focused)
                         .autocorrectionDisabled(true)
                         .textInputAutocapitalization(.never)
-                        .submitLabel(mode == .add ? .done : .search)
+                        .submitLabel(mode == .add ? .done : .go)
                         .onChange(of: query) { _, q in
-                            if mode == .search && q == "+" { mode = .add; query = "" }
-                            if mode == .search && q == ">" { mode = .command; query = "" }
+                            if mode == .add && q == ">" { mode = .command; query = "" }
                         }
                         .onSubmit { if mode == .add { addNow() } }
                     if !query.isEmpty || focused.wrappedValue {
-                        Button { query = ""; mode = .search; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        Button { query = ""; mode = .add; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .accessibilityLabel("Close")
                     }
                 }
                 .font(.system(size: 17))
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(Theme.field, in: Capsule())
             }
-            if focused.wrappedValue || !query.isEmpty || mode != .search {
+            if focused.wrappedValue || !query.isEmpty || mode != .add {
                 Picker("Mode", selection: $mode) {
-                    Label("Search", systemImage: "magnifyingglass").tag(SearchMode.search)
-                    Label("Add", systemImage: "plus").tag(SearchMode.add)
+                    Label("Add or find", systemImage: "plus").tag(SearchMode.add)
                     Label("Command", systemImage: "chevron.right").tag(SearchMode.command)
                 }
                 .pickerStyle(.segmented)
                 // Swipe the box sideways to change mode.
-                .gesture(DragGesture(minimumDistance: 30).onEnded { v in
-                    let all = SearchMode.allCases
-                    let i = all.firstIndex(of: mode)!
-                    mode = all[(i + (v.translation.width < 0 ? 1 : 2)) % 3]
-                })
+                .gesture(DragGesture(minimumDistance: 30).onEnded { _ in mode = mode == .add ? .command : .add })
             }
         }
         .toolbar {
@@ -67,16 +63,18 @@ struct SearchField: View {
         }
     }
 
+    /// Add what's typed, and stay in the box for the next one.
     private func addNow() {
         let p = parseQuickAdd(query, store: store)
         guard !p.title.isEmpty else { return }
         store.add(p)
         store.say("Added \(p.title)")
         query = ""
+        focused.wrappedValue = true
     }
 }
 
-/// Under the box while searching: results, the Add preview and cheat sheet, or commands.
+/// Under the bar while it's in use: what Return will add and what matches it, or commands.
 struct SearchResults: View {
     @Environment(Store.self) private var store
     @Binding var query: String
@@ -87,7 +85,6 @@ struct SearchResults: View {
     var body: some View {
         List {
             switch mode {
-            case .search: searchRows
             case .add: addRows
             case .command: commandRows
             }
@@ -98,29 +95,12 @@ struct SearchResults: View {
         .sheet(isPresented: $pickTask) { PomodoroPicker().environment(store).presentationDetents([.medium]) }
     }
 
-    @ViewBuilder private var searchRows: some View {
+    /// Empty: what you can type. Typing: the task Return will add, then what already matches it
+    /// (tap one to open it), so finding something is the same box.
+    @ViewBuilder private var addRows: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty {
-            Section {
-                Button { mode = .add } label: { Label("Add a task", systemImage: "plus") }
-                Button { mode = .command } label: { Label("Run a command", systemImage: "chevron.right") }
-            } header: { SmallLabel("Start here") }
-        } else {
-            let tasks = store.tasks.filter { $0.title.localizedStandardContains(q) || $0.notes.localizedStandardContains(q) }
-            let classes = store.courses.filter { $0.name.localizedStandardContains(q) || $0.alias.localizedStandardContains(q) }
-            let events = store.events.filter { $0.title.localizedStandardContains(q) && !$0.isClass }
-            if !tasks.isEmpty { Section(header: SmallLabel("Tasks")) { ForEach(tasks) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
-            if !classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
-            if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
-            Section(header: SmallLabel("Commands")) {
-                Button { mode = .add } label: { Label("Add a task: \(q)", systemImage: "plus") }
-            }
-        }
-    }
-
-    @ViewBuilder private var addRows: some View {
-        if query.isEmpty {
-            Section(header: SmallLabel("You can type")) {
+            Section(header: SmallLabel("Type a task, then Return")) {
                 cheat("Class", store.courses.map(\.alias))
                 cheat("Space", store.spaces.map { "#" + $0.tag })
                 cheat("Do", ["do fri", "do mon to wed", "fri 7pm"])
@@ -129,21 +109,38 @@ struct SearchResults: View {
                 cheat("Repeats", ["every day", "every 3 days"])
                 cheat("Title as typed", ["\"Weekly review\""])
             }
+            Section {
+                Button { mode = .command } label: { Label("Run a command (or type > first)", systemImage: "chevron.right") }
+            }
         } else {
             let p = parseQuickAdd(query, store: store)
-            Section(header: SmallLabel("Will add")) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(p.title.isEmpty ? "Title needed" : p.title).font(.headline).foregroundStyle(p.title.isEmpty ? .secondary : .primary)
-                    let chips = [store.course(p.courseId)?.name ?? store.space(p.spaceId)?.name, p.doDate.map { "Do \(doLabel($0))" + (p.doEnd.map { " – \(fmtDay($0))" } ?? "") },
-                                 p.blockStart.map { "at \(fmtTime($0))" }, p.due.map { "Due \(fmtDay($0))" }, p.estimate.map { "~\(fmtMinutes($0))" }, p.repeats].compactMap { $0 }
-                    if !chips.isEmpty { Text(chips.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary) }
-                }
-                Button("Add task") {
+            Section(header: SmallLabel("Return adds")) {
+                Button {
                     guard !p.title.isEmpty else { return }
-                    store.add(p); store.say("Added \(p.title)"); query = ""
+                    store.add(p); store.say("Added \(p.title)"); query = ""; focused.wrappedValue = true
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.onAccent)
+                            .frame(width: 22, height: 22).background(p.title.isEmpty ? Theme.faint : Theme.accent, in: RoundedRectangle(cornerRadius: 6))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(p.title.isEmpty ? "Type a title" : p.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(p.title.isEmpty ? Theme.faint : Theme.ink)
+                            let chips = [store.course(p.courseId)?.name ?? store.space(p.spaceId)?.name, p.doDate.map { "Do \(doLabel($0))" + (p.doEnd.map { " – \(fmtDay($0))" } ?? "") },
+                                         p.blockStart.map { "at \(fmtTime($0))" }, p.due.map { "Due \(fmtDay($0))" }, p.estimate.map { "~\(fmtMinutes($0))" }, p.repeats].compactMap { $0 }
+                            if !chips.isEmpty { Text(chips.joined(separator: " · ")).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+                        }
+                    }
                 }
                 .disabled(p.title.isEmpty)
             }
+            // Match on the title part, so "read ch 3 do fri wr39" still finds "Read ch. 3"; with no
+            // title left (just "wr39"), match what was typed.
+            let term = p.title.isEmpty ? q : p.title
+            let tasks = store.tasks.filter { !$0.done && ($0.title.localizedStandardContains(term) || $0.notes.localizedStandardContains(term)) }
+            let classes = store.courses.filter { $0.name.localizedStandardContains(term) || $0.alias.localizedStandardContains(term) }
+            let events = store.events.filter { $0.title.localizedStandardContains(term) && !$0.isClass }
+            if !tasks.isEmpty { Section(header: SmallLabel("Already there")) { ForEach(tasks.prefix(8)) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
+            if !classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
+            if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
         }
     }
 
@@ -178,7 +175,7 @@ struct SearchResults: View {
         }
     }
 
-    private func done() { query = ""; mode = .search; focused.wrappedValue = false }
+    private func done() { query = ""; mode = .add; focused.wrappedValue = false }
 }
 
 /// Pick a task to start a pomodoro on.
@@ -199,7 +196,7 @@ struct PomodoroPicker: View {
 /// Search from pages without the Today sheet (More): the same box and results, full screen.
 struct SearchScreen: View {
     @State private var query = ""
-    @State private var mode: SearchMode = .search
+    @State private var mode: SearchMode = .add
     @FocusState private var focused: Bool
     var body: some View {
         NavigationStack {

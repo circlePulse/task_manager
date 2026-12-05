@@ -67,6 +67,7 @@ struct SheetRoot: View {
             default: TodayPanel()
             }
         }
+        .background(Theme.sheetShade.ignoresSafeArea())
         .sheet(item: Binding(get: { store.openTask.map(TaskRef.init) }, set: { store.openTask = $0?.id })) { ref in
             TaskPage(id: ref.id).environment(store).tint(Theme.accent).presentationDragIndicator(.visible)
         }

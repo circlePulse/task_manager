@@ -1,7 +1,8 @@
 # Planner for iPhone (prototype)
 
-A plain SwiftUI prototype to try the iPhone layout before it gets real data and styling.
-Sample data lives in memory (`Planner/Store.swift`) and resets when the app restarts.
+A SwiftUI prototype of the iPhone app, styled like the laptop app (colours and type from
+`src/styles/tokens.css`, in `Planner/Theme.swift`), before it gets real data. Sample data lives in
+memory (`Planner/Store.swift`) and resets when the app restarts.
 
     cd ios
     xcodegen          # writes Planner.xcodeproj
@@ -9,3 +10,16 @@ Sample data lives in memory (`Planner/Store.swift`) and resets when the app rest
 
 Pick a simulator or your iPhone and press Run. For a phone, choose your team under
 Signing & Capabilities the first time.
+
+## Screenshots in the simulator
+
+Debug builds read launch arguments that open a screen without tapping (see `applyShotArguments`
+in `Planner/App.swift`):
+
+    xcrun simctl launch --terminate-running-process <device> io.circlepulse.planner -shotTask t1
+    xcrun simctl launch --terminate-running-process <device> io.circlepulse.planner -shotDetent large -shotTab 2
+
+`-shotDetent small|medium|large`, `-shotTab 0|1|2` (Today, Timer, More), `-shotTask <id>`,
+`-shotTimer <id>` (starts a pomodoro), `-shotWeek YES`, `-shotQuery "<text>"` (types into the
+bottom bar). Then
+`xcrun simctl io <device> screenshot shot.png`.
