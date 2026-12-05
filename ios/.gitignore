@@ -2,3 +2,4 @@ Planner.xcodeproj/
 build/
 Generated/
 Config/Supabase.xcconfig
+build-sim/
