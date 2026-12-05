@@ -13,28 +13,34 @@ struct TaskPage: View {
     @State private var open: Prop?
     @State private var newSub = ""
     @FocusState private var notesFocused: Bool
+    /// The big title has scrolled up under the bar, so the bar shows it small.
+    @State private var titleUnderBar = false
 
     var body: some View {
         if let t = store.task(id) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header(t)
-                        table(t)
-                        status(t)
-                        if t.parentId == nil { subtasks(t) }
-                        SmallLabel("Notes")
-                        NotesField(id: id, focused: $notesFocused).id("notes")
-                        Color.clear.frame(height: 200)
+            NavigationStack {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            header(t)
+                            table(t)
+                            status(t)
+                            if t.parentId == nil { subtasks(t) }
+                            SmallLabel("Notes")
+                            NotesField(id: id, focused: $notesFocused).id("notes")
+                            Color.clear.frame(height: 200)
+                        }
+                        .padding(.horizontal, 20).padding(.top, 4)
                     }
-                    .padding(.horizontal, 20).padding(.top, 8)
+                    .scrollDismissesKeyboard(.interactively)
+                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 64 } action: { _, under in
+                        withAnimation(.easeOut(duration: 0.15)) { titleUnderBar = under }
+                    }
+                    .background(Theme.bg)
+                    .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
                 }
-                .scrollDismissesKeyboard(.interactively)
-                // The bar stays put while the page scrolls under it (Liquid Glass buttons), and the
-                // page softens under it as it would under a navigation bar.
-                .safeAreaBar(edge: .top, spacing: 0) { topBar }
-                .background(Theme.bg)
-                .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { topBar(t) }
             }
         } else {
             Text("This task was deleted.").foregroundStyle(.secondary).padding()
@@ -43,24 +49,30 @@ struct TaskPage: View {
 
     // MARK: Top
 
-    private var topBar: some View {
-        GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 12) {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 30, height: 30) }
-                    .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Close")
-                Spacer()
-                Button { store.start(id); dismiss() } label: {
-                    Label("Start", systemImage: "play.fill").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 4).frame(height: 30)
-                }
-                .buttonStyle(.glassProminent).tint(Theme.btn)
-                Menu {
-                    Button { store.tomorrow(id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
-                    Button(role: .destructive) { store.delete(id); dismiss() } label: { Label("Delete task", systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 30, height: 30) }
-                .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("More")
-            }
+    /// iOS's own bar, so the buttons are standard Liquid Glass and the page fades out under them as
+    /// it scrolls: ✕ on the left, then Start (green) and ⋯ apart on the right, and the title small in
+    /// the middle once the big one has scrolled away.
+    @ToolbarContentBuilder private func topBar(_ t: PTask) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button { dismiss() } label: { Image(systemName: "xmark").foregroundStyle(Theme.ink) }.accessibilityLabel("Close")
         }
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+        ToolbarItem(placement: .principal) {
+            Text(t.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1)
+                .opacity(titleUnderBar ? 1 : 0)
+        }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { store.start(id); dismiss() } label: { Label("Start", systemImage: "play.fill").labelStyle(.titleAndIcon) }
+                .buttonStyle(.glassProminent).tint(Theme.btn)
+        }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button { store.tomorrow(id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
+                Button(role: .destructive) { store.delete(id); dismiss() } label: { Label("Delete task", systemImage: "trash") }
+            } label: { Image(systemName: "ellipsis").foregroundStyle(Theme.ink) }
+            .accessibilityLabel("More")
+        }
     }
 
     @ViewBuilder private func header(_ t: PTask) -> some View {
@@ -155,7 +167,7 @@ struct TaskPage: View {
     @ViewBuilder private func subtasks(_ t: PTask) -> some View {
         let kids = store.subtasks(id)
         VStack(alignment: .leading, spacing: 8) {
-            SmallLabel("Subtasks · \(kids.filter(\.done).count) of \(kids.count)")
+            SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(kids.filter(\.done).count) of \(kids.count)")
             ForEach(kids) { k in
                 HStack { CheckButton(task: k); Text(k.title).strikethrough(k.done).foregroundStyle(k.done ? .secondary : .primary).onTapGesture { store.openTask = k.id } }
             }
