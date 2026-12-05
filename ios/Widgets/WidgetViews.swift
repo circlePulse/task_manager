@@ -249,7 +249,7 @@ struct MediumWidgetView: View {
         }
     }
 
-    // B · Up next on the left (each time above its title), Today on the right.
+    // B · Up next on the left, Today on the right.
     private var twoLists: some View {
         HStack(alignment: .top, spacing: 12) {
             column("Up next", g.left ?? next.count, next, timed: true)
@@ -265,20 +265,15 @@ struct MediumWidgetView: View {
                 Text("\(n)").font(.system(size: 17, weight: .bold)).foregroundStyle(W.accent)
             }
             if items.isEmpty { allDone } else {
-                ForEach(items.prefix(3)) { t in
-                    VStack(alignment: .leading, spacing: 0) {
-                        if timed, let s = t.start { Text(W.time(s)).font(W.mono(9.5, .medium)).foregroundStyle(W.accentInk) }
-                        row(GlanceTask(id: t.id, title: t.title, hex: t.hex, repeats: t.repeats), size: 13, time: false)
-                    }
-                    .frame(maxHeight: .infinity)
-                }
+                // The same row as the small widget: parent above, time on the right, fading before it.
+                ForEach(items.prefix(3)) { row($0, size: 13, time: timed) }
                 if items.count < 3 { ForEach(0..<(3 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
             }
         }
         .frame(maxWidth: .infinity)
     }
 
-    // C · The next block large, with Start; the following three on the right.
+    // C · The next block large, with Start; the following four on the right.
     private var nextBig: some View {
         HStack(spacing: 14) {
             if let t = next.first {
@@ -299,8 +294,8 @@ struct MediumWidgetView: View {
                 }
                 .frame(width: 138, alignment: .leading)
                 VStack(spacing: 0) {
-                    ForEach(next.dropFirst().prefix(3)) { row($0, size: 13) }
-                    if next.count < 4 { ForEach(0..<(4 - max(1, next.count)), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
+                    ForEach(next.dropFirst().prefix(4)) { row($0, size: 13) }
+                    if next.count < 5 { ForEach(0..<(5 - max(1, next.count)), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
                 }
             } else { allDone }
         }
