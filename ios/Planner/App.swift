@@ -56,6 +56,8 @@ struct RootView: View {
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
             .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
+            // Pulling the sheet all the way down closes the Timer or More: the small sheet is Today's.
+            .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { store.tab = 0 } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
             .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
