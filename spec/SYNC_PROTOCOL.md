@@ -45,7 +45,7 @@ The table `public.records (user_id, kind, id, data, clock, seq, updated_at)` is 
 
 **Pull** with `select kind, id, data, clock, seq from records where seq > :cursor order by seq limit 1000`, repeating until fewer than 1000 rows return. Apply each row with the §2 rule and keep the highest `seq` as the new cursor. Because transactions can commit out of `seq` order, pull from `cursor − 200`; merging is idempotent, so re-reading rows is harmless.
 
-**Live updates:** subscribe to Supabase Realtime `postgres_changes` on `public.records` with the filter `user_id=eq.<user id>`, and merge each new row as it arrives. Pull again whenever the subscription (re)connects.
+**Live updates:** subscribe to Supabase Realtime `postgres_changes` on `public.records` with the filter `user_id=eq.<user id>`, and merge each new row as it arrives. Pull again whenever the subscription (re)connects. A live row can arrive without `data` or `clock` (Realtime may leave out large values): don't merge it, pull instead. Clients also skip, when listing, a live record missing a field it can't be shown without (a block's `taskId`, `start` or `end`; an entry's `start`; an event's or term's `start` and `end`; a task's `title`) until the rest of it arrives.
 
 **When to sync:** after local edits (debounced about 250 ms), on reconnecting to the network, when the app returns to the foreground, and when Realtime connects.
 

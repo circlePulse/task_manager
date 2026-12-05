@@ -56,8 +56,11 @@ export function supabaseRemote(client: SupabaseClient, userId: string): Remote {
           'postgres_changes',
           { event: '*', schema: 'public', table: 'records', filter: `user_id=eq.${userId}` },
           (payload) => {
-            const r = payload.new as Row | undefined;
-            if (r && r.kind) onRow(toWire(r));
+            const r = payload.new as Partial<Row> | undefined;
+            // A live row can arrive without its data (Realtime leaves out large values): pull the
+            // whole row instead of merging a part of it.
+            if (r?.kind && r.data && r.clock) onRow(toWire(r as Row));
+            else onReady();
           },
         )
         .subscribe((status) => {

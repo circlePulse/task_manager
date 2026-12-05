@@ -21,6 +21,19 @@ type Listener = () => void;
 const PULL_OVERLAP = 200;
 const PURGE_AFTER_DAYS = 90; // re-read a few rows behind the cursor; merging is idempotent
 
+/**
+ * Fields a record can't be drawn without. A record missing one (a partial row that arrived before
+ * the rest of it) is left out until it's whole, rather than breaking the screen.
+ */
+const REQUIRED: Partial<Record<Kind, string[]>> = {
+  blocks: ['taskId', 'start', 'end'],
+  entries: ['start'],
+  events: ['start', 'end'],
+  tasks: ['title'],
+  terms: ['start', 'end'],
+};
+const complete = (r: WireRecord) => (REQUIRED[r.kind] ?? []).every((f) => typeof r.data[f] === 'string');
+
 export class Store {
   private db!: IDBPDatabase;
   private recs = new Map<string, WireRecord>();
@@ -112,7 +125,7 @@ export class Store {
     let arr = this.cache.get(kind) as Tables[K][] | undefined;
     if (!arr) {
       arr = [];
-      for (const r of this.recs.values()) if (r.kind === kind && !r.data.deletedAt) arr.push(materialize<Tables[K]>(r));
+      for (const r of this.recs.values()) if (r.kind === kind && !r.data.deletedAt && complete(r)) arr.push(materialize<Tables[K]>(r));
       this.cache.set(kind, arr);
     }
     return arr;

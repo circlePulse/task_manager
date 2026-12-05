@@ -161,6 +161,8 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
                         default: nil
                         }
                         guard let rec, let d = try? JSONEncoder().encode(rec), let row = try? JSONDecoder().decode(Row.self, from: d) else { continue }
+                        // A live row without its data (Realtime can leave out large values): pull it whole.
+                        if row.data == nil || row.clock == nil { await self?.sync(); continue }
                         await MainActor.run { self?.records?.apply([row.wire]) }
                     }
                 }
