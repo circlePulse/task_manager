@@ -28,6 +28,18 @@ struct OpenTaskIntent: AppIntent {
     }
 }
 
+/// The medium widget's Start: a pomodoro on the next task, run in the app without opening it.
+struct StartTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Start a pomodoro"
+    @Parameter(title: "Task") var id: String
+    init() {}
+    init(id: String) { self.id = id }
+    @MainActor func perform() async throws -> some IntentResult {
+        AppActions.start(id)
+        return .result()
+    }
+}
+
 struct PauseTimerIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Pause or resume"
     init() {}
@@ -50,6 +62,7 @@ struct FinishTimerIntent: LiveActivityIntent {
 /// In the widget extension these never run (the system runs them in the app).
 enum AppActions {
     static func open(_ id: String) {}
+    static func start(_ id: String) {}
     static func pauseOrResume() {}
     static func finish() {}
 }
@@ -67,4 +80,16 @@ enum GlanceList: String, AppEnum {
     ]
     var kind: GlanceListKind { GlanceListKind(rawValue: rawValue)! }
     var name: String { switch self { case .today: "Today"; case .upNext: "Up next"; case .dueSoon: "Due soon"; case .inbox: "Inbox" } }
+}
+
+/// The medium widget's layout.
+enum MediumLayout: String, AppEnum {
+    case count, twoLists, nextBig, dayStrip
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Medium layout"
+    static var caseDisplayRepresentations: [MediumLayout: DisplayRepresentation] = [
+        .count: DisplayRepresentation(title: "Count and list", subtitle: "How many are left, and four tasks"),
+        .twoLists: DisplayRepresentation(title: "Up next and Today", subtitle: "Both lists side by side"),
+        .nextBig: DisplayRepresentation(title: "Next, with Start", subtitle: "The next block large, then the rest"),
+        .dayStrip: DisplayRepresentation(title: "Day strip", subtitle: "Today's blocks on a bar, then the next two"),
+    ]
 }

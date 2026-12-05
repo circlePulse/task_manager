@@ -17,6 +17,20 @@ struct GlanceTask: Codable, Hashable, Identifiable {
     var multiDay = false
     /// A part's parent ("Quran review"), shown above its title.
     var parent: String?
+    /// When today's next block ends (the medium widget's "30m").
+    var end: Date?
+    /// It repeats (a small ↻ on the medium widget).
+    var repeats: Bool?
+    /// Its class, or else its space ("World Religions II").
+    var label: String?
+}
+
+/// One of today's time blocks, for the medium widget's day strip.
+struct GlanceBlock: Codable, Hashable {
+    var start: Date
+    var end: Date
+    var hex: UInt32
+    var done: Bool
 }
 
 /// The lists a widget can show.
@@ -28,6 +42,9 @@ struct Glance: Codable, Equatable {
     var made = Date.distantPast
     /// "N left today", counted as the app's own label counts it (Up next shows it).
     var left: Int?
+    /// Today's time blocks (the day strip) and the minutes still planned in them.
+    var blocks: [GlanceBlock]?
+    var planned: Int?
 
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }

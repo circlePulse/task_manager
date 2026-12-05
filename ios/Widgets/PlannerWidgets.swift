@@ -19,7 +19,7 @@ struct ListWidget: Widget {
         }
         .configurationDisplayName("Planner")
         .description("Today's tasks, or another list. Tick to mark done; tap to open.")
-        .supportedFamilies([.systemSmall, .accessoryRectangular])
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
     }
 }
 

@@ -14,7 +14,7 @@ struct WidgetGallery: View {
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
-            if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
+            if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
                 TimerLockView(a: a, s: s)
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -123,6 +123,163 @@ private struct TitleFitMocks: View {
                         .clipped()
                         .mask(LinearGradient(stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
                         .clipped()
+                }
+            }
+        }
+    }
+}
+
+/// The real medium widget in each layout, from the app's lists (launch with -shotWidgets YES -shotMedium YES).
+private struct MediumGallery: View {
+    @Environment(Store.self) private var store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach([(MediumLayout.count, "Count and list"), (.twoLists, "Up next and Today"), (.nextBig, "Next, with Start"), (.dayStrip, "Day strip")], id: \.0) { layout, name in
+                let c: ListConfig = { let c = ListConfig(); c.list = .upNext; c.layout = layout; return c }()
+                VStack(alignment: .leading, spacing: 5) {
+                    ListWidgetView(entry: ListEntry(date: .now, glance: store.glance, config: c), family: .systemMedium)
+                        .padding(16).frame(width: 360, height: 170)
+                        .background(W.bg, in: RoundedRectangle(cornerRadius: 24))
+                    Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+                }
+            }
+        }
+        .padding(.top, 60).padding(.horizontal, 16)
+    }
+}
+
+/// Mock-ups: the medium Home Screen widget (launch with -shotWidgets YES -shotMedium YES).
+private struct MediumMocks: View {
+    struct Row: Identifiable { let id = UUID(); let title: String; var time: String? = nil; var hex: UInt32 = 0x7FB0FF; var parent: String? = nil; var repeats = false; var cls: String? = nil }
+    let next = [Row(title: "Choose thesis", time: "12:30", hex: 0x7FB0FF, parent: "Final Paper", cls: "World Religions II"),
+                Row(title: "Front 2", time: "1:15", hex: 0xB5BD68, parent: "Quran"),
+                Row(title: "Skeleton outline", time: "4:00", hex: 0x7FB0FF, parent: "Final Paper"),
+                Row(title: "Compile sources for the final paper", time: "5:30", hex: 0x7FB0FF, parent: "Final Paper")]
+    let today = [Row(title: "Anki (complete all decks)", hex: 0xE5C07B, repeats: true),
+                 Row(title: "Finish Exercise set 8 ICS H32", hex: 0x7FB0FF),
+                 Row(title: "Go over 9 and 10 with Claude", hex: 0xA3ACA8),
+                 Row(title: "Weightlifting", hex: 0xA3ACA8, repeats: true)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            card("A · Count and list (like the one you showed)") { a }
+            card("B · Up next beside Today") { b }
+            card("C · The next one, big, with Start") { c }
+            card("D · Today's day strip, then what's next") { d }
+        }
+        .padding(.top, 60).padding(.horizontal, 16)
+    }
+
+    private func card<V: View>(_ name: String, @ViewBuilder _ v: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            v().padding(16).frame(width: 360, height: 170).background(W.bg, in: RoundedRectangle(cornerRadius: 24)).environment(\.colorScheme, .dark)
+            Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
+        }
+    }
+
+    // Shared row: circle, (parent), title fading before the time.
+    private func row(_ r: Row, size: CGFloat = 14, showTime: Bool = true) -> some View {
+        HStack(spacing: 9) {
+            Circle().stroke(Color(hex: r.hex).opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18)
+            VStack(alignment: .leading, spacing: 0) {
+                if let p = r.parent { Text("\(p) ›").font(.system(size: 10)).foregroundStyle(W.muted).lineLimit(1) }
+                Text(r.title).font(.system(size: size, weight: .medium)).foregroundStyle(W.ink).lineLimit(1).fixedSize()
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped()
+            .mask(W.fade(beforeTime: nil))
+            if showTime, let t = r.time { Text(t).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
+            if r.repeats { Image(systemName: "repeat").font(.system(size: 11, weight: .semibold)).foregroundStyle(W.muted) }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    // A: the list's count on the left, four rows on the right.
+    private var a: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading) {
+                Image(systemName: "list.bullet.rectangle").font(.system(size: 18, weight: .semibold)).foregroundStyle(W.accent)
+                    .frame(width: 38, height: 38).background(W.accent.opacity(0.15), in: Circle())
+                Spacer()
+                Text("5").font(.system(size: 38, weight: .bold)).foregroundStyle(W.ink)
+                Text("Up next").font(.system(size: 14, weight: .bold)).foregroundStyle(W.ink)
+            }
+            .frame(width: 78, alignment: .leading)
+            VStack(spacing: 0) { ForEach(next) { row($0) } }
+        }
+    }
+
+    // B: two columns, timed on the left, Today on the right.
+    private var b: some View {
+        HStack(alignment: .top, spacing: 12) {
+            column("Up next", "4", next.prefix(3))
+            Rectangle().fill(W.line).frame(width: 1)
+            column("Today", "4", today.prefix(3))
+        }
+    }
+    private func column(_ name: String, _ n: String, _ rows: ArraySlice<Row>) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(.system(size: 13, weight: .bold)).foregroundStyle(W.ink)
+                Spacer()
+                Text(n).font(.system(size: 17, weight: .bold)).foregroundStyle(W.accent)
+            }
+            ForEach(Array(rows)) { r in
+                VStack(alignment: .leading, spacing: 0) {
+                    if let t = r.time { Text(t).font(W.mono(9.5, .medium)).foregroundStyle(W.accentInk) }
+                    row(Row(title: r.title, hex: r.hex, repeats: r.repeats), size: 13)
+                }
+            }
+        }
+    }
+
+    // C: the next block large on the left with Start; the rest on the right.
+    private var c: some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("NEXT · 12:30").font(W.mono(10.5, .semibold)).foregroundStyle(W.accentInk)
+                Text("Final Paper ›").font(.system(size: 11)).foregroundStyle(W.muted)
+                Text("Choose thesis").font(.system(size: 19, weight: .bold)).foregroundStyle(W.ink).lineLimit(2)
+                Text("in 32 min · 30m").font(.system(size: 11.5)).foregroundStyle(W.muted)
+                Spacer(minLength: 4)
+                Label("Start", systemImage: "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(W.btn, in: Capsule())
+            }
+            .frame(width: 140, alignment: .leading)
+            VStack(spacing: 0) { ForEach(next.dropFirst()) { row($0, size: 13) } }
+        }
+    }
+
+    // D: a strip of today's hours with the blocks on it and now; then the next two.
+    private var d: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Up next").font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
+                Text("4 left · 3h 10m planned").font(.system(size: 11.5)).foregroundStyle(W.muted)
+                Spacer()
+            }
+            GeometryReader { g in
+                let w = g.size.width, x = { (h: Double) in CGFloat((h - 9) / 13) * w }
+                ZStack(alignment: .leading) {
+                    Capsule().fill(W.line.opacity(0.5)).frame(height: 14)
+                    ForEach([(12.5, 13.0, 0x7FB0FF), (13.25, 13.92, 0xB5BD68), (14.5, 15.5, 0xA3ACA8), (16.0, 17.5, 0x7FB0FF), (17.5, 18.5, 0x7FB0FF), (19.25, 20.75, 0xA3ACA8)], id: \.0) { s, e, c in
+                        RoundedRectangle(cornerRadius: 3).fill(Color(hex: UInt32(c)).opacity(0.85)).frame(width: x(e) - x(s) - 1, height: 14).offset(x: x(s))
+                    }
+                    Rectangle().fill(Color(hex: 0xF87171)).frame(width: 2, height: 22).offset(x: x(11.97))
+                }
+                HStack { ForEach(["9", "12", "3", "6", "10"], id: \.self) { Text($0).font(W.mono(9)).foregroundStyle(W.muted); if $0 != "10" { Spacer() } } }
+                    .offset(y: 20)
+            }
+            .frame(height: 32)
+            // One line each: the parent goes in front of the title, smaller.
+            VStack(spacing: 6) {
+                ForEach(next.prefix(2)) { r in
+                    HStack(spacing: 8) {
+                        Circle().stroke(Color(hex: r.hex).opacity(0.9), lineWidth: 1.6).frame(width: 17, height: 17)
+                        (Text(r.parent.map { "\($0) › " } ?? "").font(.system(size: 11)).foregroundColor(W.muted) + Text(r.title).font(.system(size: 13.5, weight: .medium)).foregroundColor(W.ink))
+                            .lineLimit(1).fixedSize()
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped().mask(W.fade(beforeTime: nil))
+                        if let t = r.time { Text(t).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
+                    }
                 }
             }
         }

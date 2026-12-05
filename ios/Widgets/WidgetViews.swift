@@ -26,6 +26,8 @@ enum W {
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("JetBrains Mono", size: size).weight(weight) }
     /// "2:00", the way the laptop writes times in lists.
     static func time(_ d: Date) -> String { d.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) }
+    /// "30m", "1h", "1h 30m".
+    static func length(_ m: Int) -> String { m < 60 ? "\(m)m" : m % 60 == 0 ? "\(m / 60)h" : "\(m / 60)h \(m % 60)m" }
     /// The mask that fades a long title out: well before a time on the right, or at the edge.
     /// A title that fits is never touched by it (it ends before the fade starts).
     static func fade(beforeTime time: String?) -> some View {
@@ -46,6 +48,8 @@ struct ListConfig: WidgetConfigurationIntent {
     static var title: LocalizedStringResource = "Planner list"
     static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
     @Parameter(title: "List", default: .today) var list: GlanceList
+    /// Only the medium size uses it.
+    @Parameter(title: "Medium layout", default: .count) var layout: MediumLayout
 }
 
 struct ListEntry: TimelineEntry {
@@ -62,7 +66,7 @@ struct ListWidgetView: View {
 
     var body: some View {
         Group {
-            if family == .accessoryRectangular { lock } else { small }
+            if family == .accessoryRectangular { lock } else if family == .systemMedium { MediumWidgetView(entry: entry) } else { small }
         }
         .widgetURL(URL(string: "planner://today"))
         .containerBackground(for: .widget) { W.bg }
@@ -154,6 +158,200 @@ struct ListWidgetView: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+        }
+    }
+}
+
+// MARK: - The medium widget
+
+/// Four layouts, picked in the widget's settings: count and list, Up next beside Today, the next
+/// block large with Start, and today's day strip.
+struct MediumWidgetView: View {
+    let entry: ListEntry
+    private var g: Glance { entry.glance }
+    private var now: Date { entry.date }
+    private var next: [GlanceTask] { g.items(.upNext) }
+    private var today: [GlanceTask] { g.items(.today) }
+
+    var body: some View {
+        switch entry.config.layout {
+        case .count: count
+        case .twoLists: twoLists
+        case .nextBig: nextBig
+        case .dayStrip: dayStrip
+        }
+    }
+
+    // A circle to tick, then the title (and parent), fading before the time; a ↻ if it repeats.
+    private func row(_ t: GlanceTask, size: CGFloat = 14, time: Bool = true, oneLine: Bool = false) -> some View {
+        HStack(spacing: 9) {
+            Button(intent: ToggleTaskIntent(id: t.id)) {
+                Circle().stroke(Color(hex: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18).contentShape(Rectangle().inset(by: -6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Done: \(t.title)")
+            Button(intent: OpenTaskIntent(id: t.id)) {
+                let clock = (time ? t.start : nil).map { Text(W.time($0)).font(W.mono(10.5, .medium)).foregroundStyle(W.accentInk).fixedSize() }
+                let title = Group {
+                    if oneLine {
+                        (Text(t.parent.map { "\($0) › " } ?? "").font(.system(size: 11)).foregroundColor(W.muted) + Text(t.title).font(.system(size: size, weight: .medium)).foregroundColor(W.ink)).lineLimit(1)
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let p = t.parent { Text("\(p) ›").font(.system(size: 10)).foregroundStyle(W.muted).lineLimit(1) }
+                            Text(t.title).font(.system(size: size, weight: .medium)).foregroundStyle(W.ink).lineLimit(1)
+                        }
+                    }
+                }
+                .fixedSize()
+                HStack(spacing: 4) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 3) { title; Spacer(minLength: 0); clock }
+                        ZStack(alignment: .trailing) {
+                            title.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading).clipped().mask(W.fade(beforeTime: time ? t.start.map(W.time) : nil))
+                            clock
+                        }
+                    }
+                    if t.repeats == true { Image(systemName: "repeat").font(.system(size: 11, weight: .semibold)).foregroundStyle(W.muted) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var allDone: some View {
+        Text("All done").font(.system(size: 14)).foregroundStyle(W.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // A · How many are left on the left, four of the chosen list on the right.
+    private var count: some View {
+        let list = entry.config.list
+        let items = g.items(list.kind)
+        let timed = list.kind == .upNext
+        return HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                Image(systemName: timed ? "clock" : "list.bullet").font(.system(size: 17, weight: .semibold)).foregroundStyle(W.accent)
+                    .frame(width: 36, height: 36).background(W.accent.opacity(0.15), in: Circle())
+                Spacer(minLength: 0)
+                Text("\(timed ? g.left ?? items.count : items.count)").font(.system(size: 36, weight: .bold)).foregroundStyle(W.ink).minimumScaleFactor(0.6)
+                Text(list.name).font(.system(size: 14, weight: .bold)).foregroundStyle(W.ink).lineLimit(1)
+            }
+            .frame(width: 76, alignment: .leading)
+            if items.isEmpty { allDone } else {
+                VStack(spacing: 0) {
+                    ForEach(items.prefix(4)) { row($0, time: timed) }
+                    if items.count < 4 { ForEach(0..<(4 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
+                }
+            }
+        }
+    }
+
+    // B · Up next on the left (each time above its title), Today on the right.
+    private var twoLists: some View {
+        HStack(alignment: .top, spacing: 12) {
+            column("Up next", g.left ?? next.count, next, timed: true)
+            Rectangle().fill(W.line).frame(width: 1)
+            column("Today", today.count, today, timed: false)
+        }
+    }
+    private func column(_ name: String, _ n: Int, _ items: [GlanceTask], timed: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(name).font(.system(size: 13, weight: .bold)).foregroundStyle(W.ink)
+                Spacer(minLength: 4)
+                Text("\(n)").font(.system(size: 17, weight: .bold)).foregroundStyle(W.accent)
+            }
+            if items.isEmpty { allDone } else {
+                ForEach(items.prefix(3)) { t in
+                    VStack(alignment: .leading, spacing: 0) {
+                        if timed, let s = t.start { Text(W.time(s)).font(W.mono(9.5, .medium)).foregroundStyle(W.accentInk) }
+                        row(GlanceTask(id: t.id, title: t.title, hex: t.hex, repeats: t.repeats), size: 13, time: false)
+                    }
+                    .frame(maxHeight: .infinity)
+                }
+                if items.count < 3 { ForEach(0..<(3 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    // C · The next block large, with Start; the following three on the right.
+    private var nextBig: some View {
+        HStack(spacing: 14) {
+            if let t = next.first {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(t.start.map { "NEXT · \(W.time($0))" } ?? "NEXT").font(W.mono(10.5, .semibold)).foregroundStyle(W.accentInk)
+                    if let p = t.parent { Text("\(p) ›").font(.system(size: 11)).foregroundStyle(W.muted).lineLimit(1) }
+                    Button(intent: OpenTaskIntent(id: t.id)) {
+                        Text(t.title).font(.system(size: 19, weight: .bold)).foregroundStyle(W.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.plain)
+                    Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button(intent: StartTimerIntent(id: t.id)) {
+                        Label("Start", systemImage: "play.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 6).background(W.btn, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .frame(width: 138, alignment: .leading)
+                VStack(spacing: 0) {
+                    ForEach(next.dropFirst().prefix(3)) { row($0, size: 13) }
+                    if next.count < 4 { ForEach(0..<(4 - max(1, next.count)), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
+                }
+            } else { allDone }
+        }
+    }
+
+    /// "in 32 min · 30m", "now · until 1:00", or the class when it has no time.
+    private func when(_ t: GlanceTask) -> String {
+        guard let s = t.start else { return t.label ?? "" }
+        let len = t.end.map { " · " + W.length(Int($0.timeIntervalSince(s) / 60)) } ?? ""
+        if s <= now { return "now" + (t.end.map { " · until \(W.time($0))" } ?? "") }
+        let m = Int(s.timeIntervalSince(now) / 60)
+        return (m < 60 ? "in \(max(1, m)) min" : "in \(W.length(m))") + len
+    }
+
+    // D · Today's hours as a bar with each block and now on it, then the next two.
+    private var dayStrip: some View {
+        let blocks = g.blocks ?? []
+        let first = min(9, blocks.map { Calendar.current.component(.hour, from: $0.start) }.min() ?? 9)
+        let last = max(22, (blocks.map { Calendar.current.component(.hour, from: $0.end) + 1 }.max() ?? 22))
+        let day = Calendar.current.startOfDay(for: now)
+        func x(_ d: Date, _ w: CGFloat) -> CGFloat {
+            let h = d.timeIntervalSince(day) / 3600
+            return CGFloat((h - Double(first)) / Double(last - first)) * w
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("Up next").font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
+                Text("\(g.left ?? next.count) left" + ((g.planned ?? 0) > 0 ? " · \(W.length(g.planned!)) planned" : "")).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            GeometryReader { geo in
+                let w = geo.size.width
+                ZStack(alignment: .topLeading) {
+                    Capsule().fill(W.line.opacity(0.5)).frame(height: 14)
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
+                        RoundedRectangle(cornerRadius: 3).fill(Color(hex: b.hex).opacity(b.done ? 0.35 : 0.85))
+                            .frame(width: max(3, x(b.end, w) - x(b.start, w) - 1), height: 14).offset(x: x(b.start, w))
+                    }
+                    Rectangle().fill(Color(hex: 0xF87171)).frame(width: 2, height: 20).offset(x: min(max(0, x(now, w)), w - 2), y: -3)
+                    HStack(spacing: 0) {
+                        ForEach(Array(stride(from: first, through: last, by: 3)), id: \.self) { h in
+                            Text("\((h + 11) % 12 + 1)").font(W.mono(9)).foregroundStyle(W.muted)
+                            if h + 3 <= last { Spacer(minLength: 0) }
+                        }
+                    }
+                    .offset(y: 18)
+                }
+            }
+            .frame(height: 30)
+            if next.isEmpty { allDone } else {
+                VStack(spacing: 6) { ForEach(next.prefix(2)) { row($0, size: 13.5, oneLine: true) } }
             }
         }
     }

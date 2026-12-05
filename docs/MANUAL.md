@@ -377,6 +377,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
 - **The Home Screen widget** shows one list. **Up next** lists today's time blocks by time; when two or fewer are left it fills up with tasks from **Today**, without a time. A task whose parts are all scheduled is left out (its parts already show), and a task with unscheduled parts shows those parts instead, as *Parent › part*. A title too long for the widget fades out before the time.
+- **The medium widget** has four layouts, chosen in its settings (hold it, **Edit Widget**, **Medium layout**): **Count and list** (how many are left and four of the chosen list), **Up next and Today** (both lists side by side), **Next, with Start** (the next block large, with when it starts, its length, and **Start** for a pomodoro without opening the app, then the rest), and **Day strip** (today's blocks on a bar from morning to night with the time now, how much is still planned, then the next two).
 
 ---
 

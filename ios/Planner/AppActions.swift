@@ -8,6 +8,15 @@ import WidgetKit
 @MainActor enum AppActions {
     static func open(_ id: String) { let s = Store.shared; s.tab = 0; s.openTask = id }
 
+    /// Start on the medium widget: a pomodoro on that task.
+    static func start(_ id: String) {
+        let s = Store.shared
+        guard s.task(id) != nil else { return }
+        s.start(id)
+        syncActivity(s)
+        Task { await SyncService.shared.sync() }
+    }
+
     static func pauseOrResume() {
         let s = Store.shared
         if s.timerPhase == .running { s.pause() } else if s.timerPhase == .paused { s.resume() }
@@ -82,8 +91,11 @@ extension Store {
         func next(_ t: PTask) -> Date? { blocks(of: t.id).first { sameDay($0.start, now) && !$0.done }?.start }
         func item(_ t: PTask) -> GlanceTask {
             let isPart = t.parentId != nil && t.doDate == nil && t.due == nil
-            return GlanceTask(id: t.id, title: t.title, hex: space(t.spaceId ?? task(t.parentId)?.spaceId)?.hex ?? 0xA3ACA8, start: next(t), due: t.due,
-                              multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil)
+            let b = blocks(of: t.id).first { sameDay($0.start, now) && !$0.done }
+            let sp = space(t.spaceId ?? task(t.parentId)?.spaceId)
+            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? 0xA3ACA8, start: b?.start, due: t.due,
+                              multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil,
+                              end: b?.end, repeats: t.repeats != nil, label: course(t.courseId ?? task(t.parentId)?.courseId)?.name ?? sp?.name)
         }
         let today = g.today.filter { !$0.doneOn(now) }
         // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
@@ -104,10 +116,14 @@ extension Store {
         }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
+        let dayBlocks = blocks(on: now).filter { task($0.taskId) != nil }.sorted { $0.start < $1.start }
+        func blockHex(_ b: Block) -> UInt32 { let t = task(b.taskId); return space(t?.spaceId ?? task(t?.parentId)?.spaceId)?.hex ?? 0xA3ACA8 }
         var all: [String: GlanceTask] = [:]
         for t in today + upNext + dueSoon + inbox { all[t.id] = item(t) }
         return Glance(tasks: all.values.sorted { $0.id < $1.id },
                       lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
-                      made: startOfDay(now), left: leftToday)
+                      made: startOfDay(now), left: leftToday,
+                      blocks: dayBlocks.map { GlanceBlock(start: $0.start, end: $0.end, hex: blockHex($0), done: $0.done) },
+                      planned: dayBlocks.filter { !$0.done && $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) })
     }
 }
