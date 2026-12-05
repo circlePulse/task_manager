@@ -62,8 +62,11 @@ struct TaskPage: View {
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
-            Button { store.start(id); dismiss() } label: { Label("Start", systemImage: "play.fill").labelStyle(.titleAndIcon) }
-                .buttonStyle(.glassProminent).tint(Theme.btn)
+            // An HStack, not a Label: the bar would shrink a Label to its icon.
+            Button { store.start(id); dismiss() } label: {
+                HStack(spacing: 6) { Image(systemName: "play.fill"); Text("Start") }.font(.system(size: 15, weight: .semibold))
+            }
+            .buttonStyle(.glassProminent).tint(Theme.btn)
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {

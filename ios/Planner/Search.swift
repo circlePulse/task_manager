@@ -84,10 +84,15 @@ struct SearchResults: View {
 
     var body: some View {
         List {
-            switch mode {
-            case .add: addRows
-            case .command: commandRows
+            Group {
+                switch mode {
+                case .add: addRows
+                case .command: commandRows
+                }
             }
+            // On the sheet itself, not on lighter bands.
+            .listRowBackground(Color.clear)
+            .listRowSeparatorTint(Theme.line)
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -135,9 +140,9 @@ struct SearchResults: View {
             // Match on the title part, so "read ch 3 do fri wr39" still finds "Read ch. 3"; with no
             // title left (just "wr39"), match what was typed.
             let term = p.title.isEmpty ? q : p.title
-            let tasks = store.tasks.filter { !$0.done && ($0.title.localizedStandardContains(term) || $0.notes.localizedStandardContains(term)) }
-            let classes = store.courses.filter { $0.name.localizedStandardContains(term) || $0.alias.localizedStandardContains(term) }
-            let events = store.events.filter { $0.title.localizedStandardContains(term) && !$0.isClass }
+            let tasks = store.tasks.filter { !$0.done && (matches($0.title, term) || matches($0.notes, term)) }
+            let classes = store.courses.filter { matches($0.name, term) || matches($0.alias, term) }
+            let events = store.events.filter { matches($0.title, term) && !$0.isClass }
             if !tasks.isEmpty { Section(header: SmallLabel("Already there")) { ForEach(tasks.prefix(8)) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
             if !classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
             if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
@@ -160,6 +165,17 @@ struct SearchResults: View {
                 Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
             }
         }
+    }
+
+    /// Every typed word appears in the text, ignoring case, accents and punctuation, so "read ch 3"
+    /// finds "Read ch. 3" and "tahara" finds "Ṭahārah".
+    private func matches(_ text: String, _ term: String) -> Bool {
+        func words(_ s: String) -> String {
+            String(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).map { $0.isLetter || $0.isNumber ? $0 : " " })
+        }
+        let hay = words(text)
+        let needles = words(term).split(separator: " ")
+        return !needles.isEmpty && needles.allSatisfy { hay.contains($0) }
     }
 
     private func row(_ title: String, _ sub: String) -> some View {
