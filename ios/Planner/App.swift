@@ -47,7 +47,6 @@ struct RootView: View {
             }
             #if DEBUG
             .task { try? await Task.sleep(for: .milliseconds(700)); applyShotArguments(store) }
-            .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
             #endif
     }
 }
@@ -100,6 +99,10 @@ struct SheetRoot: View {
             }
             Button("Cancel", role: .cancel) { newTitle = ""; store.createAt = nil }
         }
+        #if DEBUG
+        // Presented from the sheet: the screen under it already has the sheet up.
+        .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
+        #endif
         .overlay(alignment: .top) {
             if let t = store.toast {
                 Text(t).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 11)
