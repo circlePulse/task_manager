@@ -94,7 +94,7 @@ function HowLong({ task, defaultLen }: { task: Task; defaultLen: number }) {
           <span className="muted">minutes</span><button className="btn small">Set</button>
         </form>
       )}
-      <p className="hint">{task.estimate ? 'Your estimate: new blocks start this long.' : `Not set: new blocks are ${fmtMinutes(defaultLen)} (Settings → Calendar).`}</p>
+      <p className="hint">{task.estimate ? 'New blocks start this long.' : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
     </div>
   );
 }
@@ -116,12 +116,21 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
     if (k === 'monthly') set(buildRule({ freq: 'MONTHLY', interval: 1, days: [], monthDay: +base.slice(8) }));
   };
   const done = task.completions ?? [];
+  const skip = () => {
+    const prev = task.doDate;
+    const next = skipOccurrence(task.id);
+    if (next) toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(task.id, { doDate: prev }, { keepBlocks: true }));
+  };
+  // One card: how it repeats, when it's next (and Skip), and whether it shows before its day.
   return (
-    <div className="sch-group">
-      <div className="row">
-        {[['daily', 'Every day'], ['days', 'Every few days'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([k, label]) => (
-          <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => choose(k)}>{label}</button>
-        ))}
+    <div className="sch-card">
+      <div className="sch-card-h">
+        <span className="small-h">Repeats</span>
+        <div className="row">
+          {[['daily', 'Daily'], ['days', 'Every few days'], ['weekly', 'Weekly'], ['monthly', 'Monthly']].map(([k, label]) => (
+            <button key={k} type="button" className="chip" aria-pressed={kind === k} onClick={() => choose(k)}>{label}</button>
+          ))}
+        </div>
       </div>
       {kind === 'days' && (
         <div className="row">
@@ -146,10 +155,12 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
               </button>
             ))}
           </div>
-          <span>every</span>
-          <select className="input" style={{ width: 'auto' }} value={p.interval} aria-label="Weeks between" onChange={(e) => set(buildRule({ ...p, interval: +e.target.value }))}>
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? 'week' : `${n} weeks`}</option>)}
-          </select>
+          <span className="nowrap-pair">
+            <span>every</span>
+            <select className="input" style={{ width: 'auto' }} value={p.interval} aria-label="Weeks between" onChange={(e) => set(buildRule({ ...p, interval: +e.target.value }))}>
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? 'week' : `${n} weeks`}</option>)}
+            </select>
+          </span>
         </div>
       )}
       {kind === 'monthly' && p && (
@@ -160,30 +171,33 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
           <span>of the month</span>
         </div>
       )}
-      <label className="row">
-        <input type="checkbox" checked={!!task.onlyOnDay} onChange={(e) => updateTask(task.id, { onlyOnDay: e.target.checked || undefined })} />
-        Only show it on the day (not in Later or on the days ahead)
+      <div className="sch-next">
+        <span><b>Next: {task.doDate ? (task.doDate === today ? 'today' : short(task.doDate)) : '—'}</b>
+          {done.length > 0 && <span className="hint"> · done {done.length} time{done.length > 1 ? 's' : ''}</span>}</span>
+        {task.status === 'open' && <button type="button" className="linkbtn" title="Moves it to its next day without marking it done" onClick={skip}>Skip this one</button>}
+      </div>
+      <label className="switch-row">
+        <input type="checkbox" className="switch" checked={!!task.onlyOnDay} onChange={(e) => updateTask(task.id, { onlyOnDay: e.target.checked || undefined })} />
+        Only show it on the day
       </label>
-      <p className="hint">
-        Done for today moves it to its next day{task.repeatAfter ? ` (${task.repeatAfter} day${task.repeatAfter > 1 ? 's' : ''} after)` : ''} with its subtasks unticked; notes stay. Click a day on the calendar to move the next time.
-        {done.length > 0 && ` Done ${done.length} time${done.length > 1 ? 's' : ''}, last ${fmtLongDate(done[done.length - 1])}.`}
-      </p>
-      {task.status === 'open' && (
-        <div className="row">
-          <button type="button" className="btn small" onClick={() => {
-            const prev = task.doDate;
-            const next = skipOccurrence(task.id);
-            if (next) toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(task.id, { doDate: prev }, { keepBlocks: true }));
-          }}>Skip this one</button>
-          <span className="hint" style={{ margin: 0 }}>Moves it to its next day without marking it done.</span>
-        </div>
-      )}
     </div>
   );
 }
 
+/** Days a block can go on: the do day, and for a repeat on a fixed schedule its next six times. */
+function upcomingDays(task: Task, today: string): string[] {
+  const first = task.doDate ?? today;
+  const out = [first];
+  if (task.recurrence) {
+    let d: string | undefined = first;
+    while (out.length < 7 && (d = nextDate(task.recurrence, first, d))) out.push(d);
+  }
+  return out;
+}
+
 function Blocks({ task, today, blocks, len }: { task: Task; today: string; blocks: TimeBlock[]; len: number }) {
-  const days = isMultiDay(task) ? spanDays(task) : [task.doDate ?? today];
+  // A repeating task can be blocked on any of its next few days (to plan several days ahead).
+  const days = isMultiDay(task) ? spanDays(task) : upcomingDays(task, today);
   const [day, setDay] = useState(days.includes(today) ? today : days[0]);
   const [time, setTime] = useState('');
   useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -222,12 +236,12 @@ function Blocks({ task, today, blocks, len }: { task: Task; today: string; block
         {days.length > 1
           ? <select className="input" value={day} aria-label="Block on" onChange={(e) => setDay(e.target.value)}>{days.map((d) => <option key={d} value={d}>{label(d)}</option>)}</select>
           : <span className="sch-bday">{label(days[0])}</span>}
+        <span className="muted">at</span>
         <input className="input" type="time" value={time} aria-label="Block start time" onChange={(e) => setTime(e.target.value)} style={{ width: 120 }} />
         <span className="muted">for {fmtMinutes(len)}</span>
         <span className="sch-grow" />
         <button type="button" className="btn primary small" disabled={!time} onClick={add}>Add block</button>
       </div>
-      <p className="hint">On a laptop you can also drag the task onto the calendar.</p>
     </div>
   );
 }
@@ -332,16 +346,13 @@ export function ScheduleEditor({ task, today }: { task: Task; today: string }) {
                 </div>
               )}
             </>}
-            {mode === 'repeat' && <>
-              <div className="small-h">Repeats</div>
-              <div className="sch-big">{describeRepeat(task)}</div>
-              {task.doDate && <p className="hint">Next: {task.doDate === today ? 'today' : short(task.doDate)}</p>}
-            </>}
-            <HowLong task={task} defaultLen={settings.defaultBlockMinutes} />
+            {mode === 'repeat' ? <>
+              <RepeatRules task={task} today={today} />
+              <div className="sch-card"><HowLong task={task} defaultLen={settings.defaultBlockMinutes} /></div>
+            </> : <HowLong task={task} defaultLen={settings.defaultBlockMinutes} />}
           </div>
         </div>
       )}
-      {mode === 'repeat' && <RepeatRules task={task} today={today} />}
       {mode !== 'none' || blocks.length ? <Blocks task={task} today={today} blocks={blocks} len={len} /> : <HowLong task={task} defaultLen={settings.defaultBlockMinutes} />}
     </div>
   );
