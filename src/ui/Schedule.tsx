@@ -84,13 +84,15 @@ function MonthGrid({ month, setMonth, today, weekStart, mark, onPick }: {
 const LENGTHS = [30, 60, 90, 120, 180];
 
 /** How long a task takes (its estimate): its own row on the task page. `fromParts` is a parent's auto length. */
-export function HowLong({ task, defaultLen, fromParts }: { task: Task; defaultLen: number; fromParts?: number }) {
+export function HowLong({ task, defaultLen, fromParts, hasParts }: { task: Task; defaultLen: number; fromParts?: number; hasParts?: boolean }) {
   const [custom, setCustom] = useState(false);
   const [mins, setMins] = useState(task.estimate ? String(task.estimate) : '');
   const set = (n?: number) => updateTask(task.id, { estimate: n });
   return (
     <div className="sch-group">
       <div className="row">
+        {/* A parent can take its length from its parts: Auto (no length of its own). */}
+        {hasParts && <button type="button" className="chip" aria-pressed={!task.estimate} onClick={() => set(undefined)}>Auto</button>}
         {LENGTHS.map((n) => <button key={n} type="button" className="chip" aria-pressed={task.estimate === n} onClick={() => set(task.estimate === n ? undefined : n)}>{fmtMinutes(n)}</button>)}
         {task.estimate && !LENGTHS.includes(task.estimate) && <button type="button" className="chip" aria-pressed onClick={() => set(undefined)}>{fmtMinutes(task.estimate)}</button>}
         <button type="button" className="chip" aria-pressed={custom} aria-label="Other length" onClick={() => setCustom(!custom)}>…</button>
@@ -101,7 +103,7 @@ export function HowLong({ task, defaultLen, fromParts }: { task: Task; defaultLe
           <span className="muted">minutes</span><button className="btn small">Set</button>
         </form>
       )}
-      <p className="hint">{task.estimate ? 'New blocks start this long.' : fromParts !== undefined ? `Not set: its parts still to place today add up to ${fmtMinutes(fromParts)}.` : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
+      <p className="hint">{task.estimate ? 'New blocks start this long.' : hasParts ? (fromParts !== undefined ? `Auto: its parts still to place today add up to ${fmtMinutes(fromParts)}.` : `Auto: its parts have no lengths yet, so new blocks are ${fmtMinutes(defaultLen)}.`) : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
     </div>
   );
 }

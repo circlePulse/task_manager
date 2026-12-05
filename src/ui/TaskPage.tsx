@@ -237,6 +237,7 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const spaces = useSpaces();
   const courses = useCourses();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === id).sort((a, b) => a.start.localeCompare(b.start));
+  const hasParts = useStore((s) => s.all('tasks').some((k) => k.parentId === id && !k.deletedAt && isPart(k)));
   // A parent with no length of its own: its parts still to place today (undefined if it has no parts).
   const fromParts = useStore((s) => { const t = s.get('tasks', id); return t && !t.estimate ? lengthToPlace(t, ymd(now()), s) : undefined; });
   const entries = useStore((s) => s.all('entries'));
@@ -340,9 +341,9 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
           <ScheduleEditor task={task} today={today} />
         </Prop>
 
-        <Prop k="length" label="How long" open={open} setOpen={setOpen} empty={!task.estimate && fromParts === undefined}
-          value={task.estimate ? fmtMinutes(task.estimate) : fromParts !== undefined ? `Auto · ${fromParts ? fmtMinutes(fromParts) : 'parts placed'} from its parts` : `Not set · blocks are ${fmtMinutes(getSettings().defaultBlockMinutes)}`}>
-          <HowLong task={task} defaultLen={getSettings().defaultBlockMinutes} fromParts={fromParts} />
+        <Prop k="length" label="How long" open={open} setOpen={setOpen} empty={!task.estimate && !hasParts}
+          value={task.estimate ? fmtMinutes(task.estimate) : hasParts ? (fromParts !== undefined ? `Auto · ${fromParts ? fmtMinutes(fromParts) : 'parts placed'} from its parts` : 'Auto · from its parts') : `Not set · blocks are ${fmtMinutes(getSettings().defaultBlockMinutes)}`}>
+          <HowLong task={task} defaultLen={getSettings().defaultBlockMinutes} fromParts={fromParts} hasParts={hasParts} />
         </Prop>
 
         <Prop k="due" label="Due" open={open} setOpen={setOpen} empty={!task.dueAt}
