@@ -20,7 +20,7 @@ function Group({ title, note, items, today, showDoDay, empty }: { title: string;
 }
 
 /** Today, with drag to reorder. Dropping a task from another list here plans it for today. */
-function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: string; scheduled: number }) {
+function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   const open = items.filter((i) => !finishedOn(i.task, today));
@@ -29,6 +29,17 @@ function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: str
     const clear = () => setDrop(null);
     window.addEventListener('dragend', clear);
     return () => window.removeEventListener('dragend', clear);
+  }, []);
+
+  // A task being dragged anywhere: an empty Today shows up to take it.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    const on = () => setTimeout(() => setDragging(!!drag.taskId), 0);
+    const off = () => setDragging(false);
+    window.addEventListener('dragstart', on);
+    window.addEventListener('dragend', off);
+    window.addEventListener('drop', off);
+    return () => { window.removeEventListener('dragstart', on); window.removeEventListener('dragend', off); window.removeEventListener('drop', off); };
   }, []);
 
   const indexAt = (clientY: number) => {
@@ -71,6 +82,10 @@ function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: str
   };
   const stale = open.filter((i) => i.rolledFrom && daysBetween(i.rolledFrom, today) >= 3).length;
 
+  // An empty Today hides, as on the iPhone, except while a task is being dragged: then it's
+  // there to drop on.
+  if (!items.length && !dragging) return null;
+
   return (
     <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
       <div className="group-h"><h2>Today</h2><small>{open.length} left</small></div>
@@ -86,7 +101,7 @@ function TodayGroup({ items, today, scheduled }: { items: RailItem[]; today: str
         </div>
       ))}
       {drop === open.length && <div className="drop-line" aria-hidden />}
-      {!items.length && <div className="empty">{scheduled ? 'Everything for today has a time; see Scheduled.' : 'Nothing planned for today. Drag a task here to plan it.'}</div>}
+      {!items.length && <div className="empty">Drop here to plan it for today.</div>}
       {done.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} />)}
     </section>
   );
@@ -150,7 +165,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   }
   return (
     <>
-      <TodayGroup items={split.today} today={today} scheduled={split.scheduled.length} />
+      <TodayGroup items={split.today} today={today} />
       <Group title="Scheduled" note="by time" items={split.scheduled} today={today} />
       <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
