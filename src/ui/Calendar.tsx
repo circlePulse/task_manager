@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
-import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
+import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
+import { placeDueLabel, type Rect } from '../lib/duePlace';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
@@ -90,6 +91,12 @@ export function spanOf(data: DayData, dates: string[]): { min: number; max: numb
   let min = Infinity, max = -Infinity;
   for (const o of data.occ) if (dates.includes(o.date)) { min = Math.min(min, minutesOf(o.start)); max = Math.max(max, minutesOf(o.end)); }
   for (const b of data.blocks) if (dates.includes(b.start.slice(0, 10)) && data.taskMap.has(b.taskId)) { min = Math.min(min, minutesOf(b.start)); max = Math.max(max, minutesOf(b.end)); }
+  // A due time outside the day's hours widens them too, with room for its label.
+  for (const t of store.all('tasks')) {
+    if (t.status !== 'open' || t.deletedAt || !t.dueAt || !hasTime(t.dueAt) || !dates.includes(t.dueAt.slice(0, 10))) continue;
+    const m = minutesOf(t.dueAt);
+    min = Math.min(min, Math.max(0, m - 30)); max = Math.max(max, Math.min(24 * 60, m + 30));
+  }
   return min === Infinity ? null : { min, max };
 }
 
@@ -400,9 +407,80 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         if (e <= frame.startMin || s >= frame.endMin || e - s < 1) return null;
         return <div key={en.id} className="stripe" style={{ top: y(frame, Math.max(s, frame.startMin)), height: Math.max(3, y(frame, Math.min(e, frame.endMin)) - y(frame, Math.max(s, frame.startMin)) - 2) }} aria-hidden />;
       })}
+      <DueMarks date={date} frame={frame} compact={compact} placed={placed} nowMin={date === todayStr && nowMin >= frame.startMin && nowMin <= frame.endMin ? nowMin : undefined} />
       {date === todayStr && nowMin >= frame.startMin && nowMin <= frame.endMin && (
         <div className="nowline" style={{ top: y(frame, nowMin) }} aria-label={`Now ${localDT(at).slice(11)}`}>{!compact && <span>{fmtTime(localDT(at).slice(11), false)}</span>}</div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Tasks due at a time on this day: a dashed red line at that time with "⚑ Title due 2:00" beside
+ * it, placed where it covers no block or event words, the now line or another label (see
+ * lib/duePlace). Several due at the same minute share one mark ("⚑ 2 due"). Click to open.
+ */
+function DueMarks({ date, frame, compact, placed, nowMin }: {
+  date: string; frame: Frame; compact?: boolean; nowMin?: number;
+  placed: { item: Item; s: number; e: number; lane: number; lanes: number }[];
+}) {
+  const { filter } = useUI();
+  const tasks = useStore((st) => st.all('tasks'));
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [list, setList] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.offsetWidth));
+    ro.observe(el);
+    setWidth(el.offsetWidth);
+    return () => ro.disconnect();
+  }, []);
+  const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && hasTime(t.dueAt) && (!filter || t.spaceId === filter));
+  const byMin = new Map<number, Task[]>();
+  for (const t of due) {
+    const m = minutesOf(t.dueAt!);
+    if (m < frame.startMin || m > frame.endMin) continue;
+    byMin.set(m, [...(byMin.get(m) ?? []), t]);
+  }
+  // What a label mustn't cover: each block's and event's words, and the now line with its time.
+  const inset = compact ? 2 : 14;
+  const avoid: Rect[] = width ? placed.map(({ item, s, e, lane, lanes }) => {
+    const colW = (width - inset * 2) / lanes;
+    const title = item.kind === 'event' ? item.occ.event.title : store.get('tasks', item.block.taskId)?.title ?? '';
+    const tall = ((e - s) / 60) * frame.hourH;
+    return { x: inset + colW * lane, y: y(frame, s), w: Math.min(colW, 24 + Math.max(title.length * 7, 70)), h: Math.min(tall, tall >= 36 ? 34 : 18) };
+  }) : [];
+  if (nowMin !== undefined) avoid.push({ x: 0, y: y(frame, nowMin) - 8, w: width, h: 16 }, { x: width - 56, y: y(frame, nowMin) - 20, w: 56, h: 14 });
+  const marks = [...byMin.entries()].sort((a, b) => a[0] - b[0]).map(([m, ts]) => {
+    const time = fmtTimeFull(fromMinutes(m)).replace(/ [AP]M$/, ''); // "8:00"
+    const title = ts.length > 1 ? `${ts.length} due` : ts[0].title;
+    const fullW = 30 + (ts.length > 1 ? title.length * 7 + time.length * 7 : title.length * 7 + 24 + time.length * 7);
+    const shortTitle = ts.length > 1 ? title : `${ts[0].title.slice(0, 6)}${ts[0].title.length > 6 ? '…' : ''}`;
+    const shortW = 30 + shortTitle.length * 7 + time.length * 7;
+    const at = width ? placeDueLabel({ lineY: y(frame, m), width, full: compact ? shortW : fullW, short: shortW, avoid }) : { x: 6, y: y(frame, m) - 18, short: true };
+    const short = compact || at.short;
+    avoid.push({ x: at.x, y: at.y, w: short ? shortW : fullW, h: 16 });
+    return { m, ts, at, short, time, title, shortTitle };
+  });
+  return (
+    <div ref={ref} className="due-marks" aria-hidden={!marks.length}>
+      {marks.map(({ m, ts, at, short, time, title, shortTitle }) => (
+        <div key={m}>
+          <div className="due-line" style={{ top: y(frame, m) }} />
+          <button type="button" className="due-label" style={{ left: at.x, top: at.y }}
+            title={ts.map((t) => `${t.title} · due ${fmtTime(fromMinutes(m))}`).join('\n')}
+            onClick={(ev) => { ev.stopPropagation(); if (ts.length > 1) setList(list === m ? null : m); else setUI({ openTask: ts[0].id }); }}>
+            ⚑ {short ? <><small>{time}</small> <b>{shortTitle}</b></> : ts.length > 1 ? <><b>{title}</b> <small>{time}</small></> : <><b>{title}</b> due <small>{time}</small></>}
+          </button>
+          {list === m && (
+            <div className="due-list" style={{ left: at.x, top: at.y + 18 }}>
+              {ts.map((t) => <button key={t.id} type="button" onClick={(ev) => { ev.stopPropagation(); setList(null); setUI({ openTask: t.id }); }}>{t.title}</button>)}
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
