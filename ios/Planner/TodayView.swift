@@ -371,7 +371,8 @@ struct DayCalendar: View {
                         // Tasks due at a time: a dashed line with a label clear of block words.
                         DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
                         // Where a dragged task would land: a ghost block with its times, as on the laptop.
-                        if let m = dropAt {
+                        // Only while a drag is on: a ghost never outlives it.
+                        if let m = dropAt, store.draggingTask {
                             let moving = store.blocks.first { $0.id == store.draggedBlockId }
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
                             let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t?.estimate ?? 60
@@ -409,18 +410,21 @@ struct DayCalendar: View {
                 // ghost block follows the finger in quarter hours, holding near an edge scrolls, and
                 // letting go makes the block where the ghost is.
                 .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
-                    moved: { loc in store.dragReachedCalendar = true; dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
+                    // Updates that arrive after the drop (iOS can send one) are ignored.
+                    moved: { loc in guard store.draggingTask else { return }; store.dragReachedCalendar = true; dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
                     left: { dropAt = nil; scrollDir = 0 },
                     dropped: { id in
                         let m = dropAt ?? (firstHour * 60)
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
                         if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
+                            store.restorePeek()
                             store.moveBlock(b.id, to: at(day, m))
                             store.say("Moved \(store.task(b.taskId)?.title ?? "") to \(fmtTime(at(day, m)))")
                             store.restorePeek(); return
                         }
                         guard let id, store.task(id) != nil else { store.restorePeek(); return }
+                        store.restorePeek()
                         store.addBlock(id, start: at(day, m))
                         store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, m)))")
                         store.restorePeek()
@@ -553,7 +557,7 @@ struct ItemView: View {
             .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(Theme.accent).frame(width: 3) }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : Theme.accent.opacity(0.4), lineWidth: live ? 2 : 1))
             .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
-            .opacity(store.draggedBlockId == b.id ? 0.3 : b.done ? 0.55 : 1)
+            .opacity(store.draggingTask && store.draggedBlockId == b.id ? 0.3 : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
             .onDrag { store.beginBlockDrag(b.id); return NSItemProvider(object: "block:\(b.id)" as NSString) } preview: {
