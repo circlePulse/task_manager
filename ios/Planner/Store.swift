@@ -362,7 +362,7 @@ enum TimerPhase { case idle, running, paused }
             PTask(id: "t6", title: "Midterm review", spaceId: "uci", courseId: "ics", doDate: addDays(today, 3), order: 5),
             PTask(id: "t7", title: "Buy notebook", spaceId: "me", order: 6),
             PTask(id: "t8", title: "Fiqh: review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: today, order: 7),
-            PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), repeatAfter: 3, estimate: 60, order: 8),
+            PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), recurrence: "FREQ=WEEKLY;BYDAY=SU,MO,FR,SA", estimate: 90, order: 8),
         ]
         blocks = [
             Block(id: "b1", taskId: "t1", start: at(today, 900), end: at(today, 1020)),

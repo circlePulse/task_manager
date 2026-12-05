@@ -92,6 +92,55 @@ struct Rule {
         for _ in 0..<731 { if occurs(on: d, anchor: anchor) { return d }; d = addDays(d, 1) }
         return nil
     }
+
+    init(freq: String, interval: Int = 1, days: [Int] = [], monthDay: Int? = nil, until: Date? = nil) {
+        self.freq = freq; self.interval = interval; self.days = days; self.monthDay = monthDay; self.until = until
+    }
+
+    /// Back to the RRULE text the web app writes (src/lib/repeat.ts buildRule).
+    var string: String {
+        var s = "FREQ=\(freq)"
+        if interval > 1 { s += ";INTERVAL=\(interval)" }
+        if freq == "WEEKLY", !days.isEmpty { s += ";BYDAY=" + days.sorted().map { dayCodes[$0] }.joined(separator: ",") }
+        if freq == "MONTHLY", let m = monthDay { s += ";BYMONTHDAY=\(m)" }
+        if let u = until { s += ";UNTIL=" + ymd(u).replacingOccurrences(of: "-", with: "") }
+        return s
+    }
+}
+
+/// The first do day on or after `from` that the rule allows (src/lib/repeat.ts firstOccurrence).
+func firstOccurrence(_ rule: String?, _ repeatAfter: Int?, from: Date) -> Date {
+    guard repeatAfter == nil, let r = Rule(rule) else { return from }
+    let wd = cal.component(.weekday, from: from) - 1
+    if r.freq == "WEEKLY", !r.days.isEmpty, !r.days.contains(wd) { return r.next(after: from, anchor: from) ?? from }
+    if r.freq == "MONTHLY", let m = r.monthDay, cal.component(.day, from: from) != m { return r.next(after: from, anchor: from) ?? from }
+    return from
+}
+
+extension Store {
+    /// Moves a repeating task to its next day without marking it done (src/data/app.ts skipOccurrence).
+    @discardableResult func skipOccurrence(_ id: String) -> Date? {
+        guard let t = task(id), t.repeats != nil else { return nil }
+        let today = startOfDay(Date())
+        let base = t.doDate.map { $0 > today ? $0 : today } ?? today
+        let next = t.repeatAfter.map { addDays(base, $0) } ?? Rule(t.recurrence)?.next(after: base, anchor: t.doDate ?? base)
+        if let next { update(id) { $0.doDate = next } }
+        return next
+    }
+
+    /// Days a block can go on: the do day and, for a repeat on a fixed schedule, its next six times;
+    /// every day of a several-day task; the next week for an unplanned one.
+    func blockDays(_ t: PTask) -> [Date] {
+        let today = startOfDay(Date())
+        if t.isMultiDay, let a = t.doDate, let b = t.doEnd { return (0...max(0, daysBetween(a, b))).map { addDays(startOfDay(a), $0) } }
+        guard let first = t.doDate.map(startOfDay) else { return (0..<7).map { addDays(today, $0) } }
+        var out = [first]
+        if let r = Rule(t.recurrence), t.repeatAfter == nil {
+            var d = first
+            while out.count < 7, let n = r.next(after: d, anchor: first) { out.append(n); d = n }
+        }
+        return out
+    }
 }
 
 /// How the web app words a schedule (src/lib/repeat.ts describeRepeat).

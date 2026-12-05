@@ -23,7 +23,7 @@ struct TaskPage: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             header(t)
-                            table(t)
+                            table(t).id("table")
                             status(t)
                             if t.parentId == nil { subtasks(t) }
                             SmallLabel("Notes")
@@ -38,6 +38,10 @@ struct TaskPage: View {
                     }
                     .background(Theme.bg)
                     .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
+                    #if DEBUG
+                    // Screenshots: -shotSchedule YES opens the Schedule row and scrolls to it.
+                    .task { if UserDefaults.standard.bool(forKey: "shotSchedule") { open = .schedule; try? await Task.sleep(for: .milliseconds(400)); proxy.scrollTo("table", anchor: .top) } }
+                    #endif
                 }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { topBar(t) }
@@ -209,99 +213,6 @@ struct TaskPage: View {
     }
 }
 
-// MARK: - Schedule editor
-
-/// Opens inside the Schedule row: the kind, a month calendar (tap the first day, then the last, for
-/// several days), how long, and the time blocks.
-struct ScheduleEditor: View {
-    @Environment(Store.self) private var store
-    let id: String
-    @State private var anchor: Date?
-    @State private var month = startOfDay(Date())
-    @State private var newBlock = Date()
-    /// The kind picked here: stays "Several" while a range is being picked (it's one day in between).
-    @State private var chosen: ScheduleKind?
-
-    var body: some View {
-        if let t = store.task(id) {
-            let actual: ScheduleKind = t.repeats != nil ? .repeats : t.isMultiDay ? .span : t.doDate != nil ? .one : .none
-            let kind = chosen == .span && actual == .one ? .span : actual
-            VStack(alignment: .leading, spacing: 12) {
-                Picker("Kind", selection: Binding(get: { kind }, set: { setKind($0) })) {
-                    ForEach(ScheduleKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                if kind == .repeats {
-                    Picker("Repeats", selection: Binding(get: { t.repeats ?? "Every day" }, set: { v in store.update(id) { $0.repeats = v } })) {
-                        // The task's own schedule stays in the list even when it's one the laptop set.
-                        let opts = ["Every day", "Every 3 days", "3 days after done", "Every Mon, Wed, Fri", "Weekly"]
-                        ForEach(opts + (t.repeats.map { opts.contains($0) ? [] : [$0] } ?? []), id: \.self) { Text($0) }
-                    }
-                    Toggle("Only show it on the day", isOn: Binding(get: { t.onlyOnDay }, set: { v in store.update(id) { $0.onlyOnDay = v } }))
-                        .font(.system(size: 15)).tint(Theme.accent)
-                    Text("Keeps it out of Later until its day, for a routine you don't need reminding of.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
-                }
-                if kind != .none {
-                    MonthGrid(month: $month, task: t, onPick: { pick($0, kind) })
-                    if kind == .span { Text(anchor != nil ? "Now tap the last day." : "Tap the first day, then the last. Tap a past day’s ✓ to mark it.").font(.caption).foregroundStyle(.secondary) }
-                }
-                SmallLabel("How long")
-                HStack {
-                    ForEach([30, 60, 90, 120, 180], id: \.self) { m in
-                        Button(fmtMinutes(m)) { store.update(id) { $0.estimate = $0.estimate == m ? nil : m } }
-                            .buttonStyle(.bordered).tint(t.estimate == m ? Theme.accentInk : Theme.muted).controlSize(.small).font(.mono(13, .medium))
-                    }
-                }
-                SmallLabel("Time blocks")
-                ForEach(store.blocks(of: id)) { b in
-                    HStack {
-                        Button { store.tickBlock(b.id) } label: { CheckBox(checked: b.done) }.buttonStyle(.plain)
-                        Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start))").font(.system(size: 14)).foregroundStyle(Theme.muted).frame(width: 56, alignment: .leading)
-                        Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(14)).strikethrough(b.done).foregroundStyle(b.done ? Theme.faint : Theme.ink)
-                        Spacer()
-                        Button { store.removeBlock(b.id) } label: { Image(systemName: "xmark").foregroundStyle(.secondary) }.buttonStyle(.plain)
-                    }
-                }
-                HStack {
-                    DatePicker("Add block", selection: $newBlock).labelsHidden()
-                    Button("Add block") { store.addBlock(id, start: newBlock) }.buttonStyle(.bordered).controlSize(.small)
-                }
-            }
-            .onAppear { month = t.doDate ?? startOfDay(Date()); newBlock = at(t.doDate ?? Date(), 15 * 60) }
-        }
-    }
-
-    /// One day (or a repeat's next day): the day tapped. Several days: the first tap starts a
-    /// range, the second sets its last day.
-    private func pick(_ d: Date, _ kind: ScheduleKind) {
-        switch kind {
-        case .one, .none: chosen = .one; store.update(id) { $0.doDate = d; $0.doEnd = nil }
-        case .repeats: store.update(id) { $0.doDate = d }
-        case .span:
-            if let a = anchor {
-                anchor = nil
-                if d > a { store.update(id) { $0.doDate = a; $0.doEnd = d } } else if d < a { store.update(id) { $0.doDate = d; $0.doEnd = a } }
-            } else {
-                anchor = d
-                store.update(id) { $0.doDate = d; $0.doEnd = nil }
-            }
-        }
-    }
-
-    private func setKind(_ k: ScheduleKind) {
-        anchor = nil
-        chosen = k
-        store.update(id) { t in
-            switch k {
-            case .one: t.repeats = nil; t.doEnd = nil; t.doDate = t.doDate ?? startOfDay(Date())
-            case .span: t.repeats = nil; let s = t.doDate ?? startOfDay(Date()); t.doDate = s; t.doEnd = t.doEnd ?? addDays(s, 2)
-            case .repeats: t.doEnd = nil; t.repeats = t.repeats ?? "Every day"; t.doDate = t.doDate ?? startOfDay(Date())
-            case .none: t.repeats = nil; t.doDate = nil; t.doEnd = nil
-            }
-        }
-    }
-}
-
 /// A month calendar: the do day or range shaded, ✓ on days done, missed days in red, a dot for a
 /// day with a block, a flag on the due day.
 struct MonthGrid: View {
@@ -321,11 +232,10 @@ struct MonthGrid: View {
                 Button { month = cal.date(byAdding: .month, value: 1, to: first)! } label: { Image(systemName: "chevron.right") }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach(["M", "T", "W", "T", "F", "S", "S"].indices, id: \.self) { i in Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.mono(10, .medium)).foregroundStyle(Theme.faint) }
-                ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 34) }
+                ForEach((0..<7).map { "h\($0)" }, id: \.self) { h in let i = Int(h.dropFirst())!; Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.mono(10, .medium)).foregroundStyle(Theme.faint) }
+                ForEach((0..<lead).map { "b\($0)" }, id: \.self) { _ in Color.clear.frame(height: 34) }
                 ForEach(1...count, id: \.self) { n in
-                    let d = addDays(first, n - 1)
-                    cell(d, n)
+                    cell(addDays(first, n - 1), n)
                 }
             }
         }

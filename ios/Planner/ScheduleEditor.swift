@@ -1,0 +1,263 @@
+// The Schedule row's editor on the task page, in cards as on the laptop: the kind, then the repeat
+// rule (or a month calendar for one day or several), how long, and the time blocks.
+import SwiftUI
+
+/// A rounded card on the editor's darker ground.
+private struct SchCard<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) { content }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+    }
+}
+
+/// A round chip: green when picked.
+private struct Pill: View {
+    let text: String
+    let on: Bool
+    var mono = false
+    var compact = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(mono ? .mono(13, on ? .semibold : .regular) : .system(size: 14, weight: on ? .semibold : .regular))
+                .foregroundStyle(on ? Theme.accentInk : Theme.muted)
+                .padding(.horizontal, compact ? 10 : 12).padding(.vertical, 6)
+                .background(on ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
+                .overlay(Capsule().stroke(on ? Theme.accent.opacity(0.45) : Theme.lineStrong))
+                .fixedSize()
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private enum RepeatKind: String, CaseIterable { case daily = "Daily", days = "Few days", weekly = "Weekly", monthly = "Monthly" }
+
+struct ScheduleEditor: View {
+    @Environment(Store.self) private var store
+    let id: String
+    @State private var anchor: Date?
+    @State private var month = startOfDay(Date())
+    @State private var blockDay = startOfDay(Date())
+    @State private var blockTime = at(Date(), 15 * 60)
+    /// The kind picked here: stays "Several" while a range is being picked (it's one day in between).
+    @State private var chosen: ScheduleKind?
+
+    var body: some View {
+        if let t = store.task(id) {
+            let actual: ScheduleKind = t.repeats != nil ? .repeats : t.isMultiDay ? .span : t.doDate != nil ? .one : .none
+            let kind = chosen == .span && actual == .one ? .span : actual
+            VStack(alignment: .leading, spacing: 10) {
+                Picker("Kind", selection: Binding(get: { kind }, set: { setKind($0) })) {
+                    ForEach(ScheduleKind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.bottom, 2)
+                if kind == .repeats { repeatCard(t) }
+                if kind == .one || kind == .span {
+                    SchCard {
+                        MonthGrid(month: $month, task: t, onPick: { pick($0, kind) })
+                        if kind == .span { Text(anchor != nil ? "Now tap the last day." : "Tap the first day, then the last. Hold a past day to mark it done.").font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+                    }
+                }
+                SchCard {
+                    SmallLabel("How long")
+                    Flow(spacing: 6) {
+                        ForEach([30, 60, 90, 120, 180], id: \.self) { m in
+                            Pill(text: fmtMinutes(m), on: t.estimate == m, mono: true) { store.update(id) { $0.estimate = $0.estimate == m ? nil : m } }
+                        }
+                    }
+                }
+                blocksCard(t)
+            }
+            .onAppear { month = t.doDate ?? startOfDay(Date()); blockDay = store.blockDays(t).first ?? startOfDay(Date()) }
+        }
+    }
+
+    // MARK: Repeats
+
+    @ViewBuilder private func repeatCard(_ t: PTask) -> some View {
+        let r = Rule(t.recurrence)
+        let rk: RepeatKind = t.repeatAfter != nil ? .days : r == nil ? .daily : r!.freq == "DAILY" ? (r!.interval > 1 ? .days : .daily) : r!.freq == "WEEKLY" ? .weekly : .monthly
+        let base = t.doDate ?? startOfDay(Date())
+        SchCard {
+            HStack(spacing: 6) {
+                ForEach(RepeatKind.allCases, id: \.self) { k in Pill(text: k.rawValue, on: rk == k, compact: true) { choose(k, base: base) } }
+            }
+            switch rk {
+            case .days:
+                let every = t.repeatAfter ?? r?.interval ?? 2
+                Stepper(value: Binding(get: { every }, set: { n in t.repeatAfter != nil ? set(t, nil, n) : set(t, Rule(freq: "DAILY", interval: n).string) }), in: 1...365) {
+                    Text("Every \(every) days").font(.system(size: 15))
+                }
+                HStack {
+                    Text("Counted").font(.system(size: 15))
+                    Spacer()
+                    Picker("Counted", selection: Binding(get: { t.repeatAfter != nil }, set: { after in after ? set(t, nil, every) : set(t, Rule(freq: "DAILY", interval: every).string) })) {
+                        Text("on the calendar").tag(false)
+                        Text("from when it's done").tag(true)
+                    }
+                    .pickerStyle(.menu).tint(Theme.muted)
+                }
+            case .weekly:
+                let rule = r ?? Rule(freq: "WEEKLY")
+                HStack(spacing: 0) {
+                    ForEach([1, 2, 3, 4, 5, 6, 0], id: \.self) { d in
+                        let on = rule.days.contains(d)
+                        Button {
+                            var x = rule
+                            x.days = on ? rule.days.filter { $0 != d } : rule.days + [d]
+                            if !x.days.isEmpty { set(t, x.string) }
+                        } label: {
+                            Text(["S", "M", "T", "W", "T", "F", "S"][d]).font(.mono(13, .semibold))
+                                .foregroundStyle(on ? Theme.onAccent : Theme.muted)
+                                .frame(width: 36, height: 36)
+                                .background(on ? Theme.accent : Theme.raised, in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d])
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        if d != 0 { Spacer(minLength: 0) }
+                    }
+                }
+                HStack {
+                    Text("Every").font(.system(size: 15))
+                    Spacer()
+                    Picker("Weeks between", selection: Binding(get: { rule.interval }, set: { n in var x = rule; x.interval = n; set(t, x.string) })) {
+                        ForEach(1...4, id: \.self) { n in Text(n == 1 ? "week" : "\(n) weeks").tag(n) }
+                    }
+                    .pickerStyle(.menu).tint(Theme.muted)
+                }
+            case .monthly:
+                let rule = r ?? Rule(freq: "MONTHLY")
+                let day = rule.monthDay ?? cal.component(.day, from: base)
+                Stepper(value: Binding(get: { day }, set: { n in var x = rule; x.monthDay = n; set(t, x.string) }), in: 1...31) {
+                    Text("On day \(day) of the month").font(.system(size: 15))
+                }
+            case .daily:
+                EmptyView()
+            }
+            Divider()
+            HStack(alignment: .firstTextBaseline) {
+                Text("Next: ").font(.system(size: 15, weight: .semibold))
+                + Text(t.doDate.map { doLabel($0).lowercased() } ?? "—").font(.system(size: 15, weight: .semibold))
+                + Text(t.completions.isEmpty ? "" : "  · done \(t.completions.count) time\(t.completions.count == 1 ? "" : "s")").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                Spacer()
+                if !t.done {
+                    Button("Skip this one") {
+                        if let n = store.skipOccurrence(id) { store.say("Skipped to \(fmtDay(n))") }
+                    }
+                    .font(.system(size: 15)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
+                }
+            }
+            Divider()
+            Toggle(isOn: Binding(get: { t.onlyOnDay }, set: { v in store.update(id) { $0.onlyOnDay = v } })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Only show it on the day").font(.system(size: 15))
+                    Text("Stays out of Later until its day.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                }
+            }
+            .tint(Theme.accent)
+        }
+    }
+
+    private func choose(_ k: RepeatKind, base: Date) {
+        guard let t = store.task(id) else { return }
+        switch k {
+        case .daily: set(t, "FREQ=DAILY")
+        case .days: set(t, "FREQ=DAILY;INTERVAL=2")
+        case .weekly: set(t, Rule(freq: "WEEKLY", days: [cal.component(.weekday, from: base) - 1]).string)
+        case .monthly: set(t, Rule(freq: "MONTHLY", monthDay: cal.component(.day, from: base)).string)
+        }
+    }
+
+    /// A new rule: the do day moves to the first day it allows, from today on.
+    private func set(_ t: PTask, _ recurrence: String?, _ repeatAfter: Int? = nil) {
+        let today = startOfDay(Date())
+        let from = t.doDate.map { $0 >= today ? startOfDay($0) : today } ?? today
+        store.update(id) {
+            $0.recurrence = recurrence; $0.repeatAfter = repeatAfter; $0.doEnd = nil
+            $0.doDate = firstOccurrence(recurrence, repeatAfter, from: from)
+        }
+    }
+
+    // MARK: Blocks
+
+    @ViewBuilder private func blocksCard(_ t: PTask) -> some View {
+        let days = store.blockDays(t)
+        SchCard {
+            SmallLabel("Time blocks")
+            let blocks = store.blocks(of: id)
+            ForEach(blocks) { b in
+                HStack(spacing: 10) {
+                    Button { store.tickBlock(b.id) } label: { CheckBox(checked: b.done) }.buttonStyle(.plain)
+                    Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start))").font(.system(size: 15)).foregroundStyle(b.done ? Theme.faint : Theme.ink)
+                    Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(14)).strikethrough(b.done).foregroundStyle(b.done ? Theme.faint : Theme.muted)
+                    Spacer()
+                    Button { store.removeBlock(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint) }
+                        .buttonStyle(.plain).accessibilityLabel("Remove block")
+                }
+                Divider()
+            }
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(days, id: \.self) { d in Button(dayName(d)) { blockDay = d } }
+                } label: {
+                    Text(dayName(days.contains(blockDay) ? blockDay : days.first ?? blockDay)).font(.system(size: 15)).foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 10).padding(.vertical, 7)
+                        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 8))
+                }
+                Text("at").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                DatePicker("Time", selection: $blockTime, displayedComponents: .hourAndMinute).labelsHidden()
+                Spacer(minLength: 0)
+                Button {
+                    let d = days.contains(blockDay) ? blockDay : days.first ?? blockDay
+                    store.addBlock(id, start: at(d, minutesOf(blockTime)))
+                } label: {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                        .frame(width: 34, height: 34).background(Theme.accent, in: Circle())
+                }
+                .buttonStyle(.plain).accessibilityLabel("Add block")
+            }
+            Text("New blocks are \(fmtMinutes(t.estimate ?? 60)).").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private func dayName(_ d: Date) -> String {
+        let n = daysBetween(startOfDay(Date()), d)
+        return n == 0 ? "Today" : n == 1 ? "Tomorrow" : d.formatted(.dateTime.weekday(.abbreviated).day())
+    }
+
+    // MARK: One day, several days
+
+    /// One day: the day tapped. Several days: the first tap starts a range, the second sets its last day.
+    private func pick(_ d: Date, _ kind: ScheduleKind) {
+        switch kind {
+        case .one, .none, .repeats: chosen = .one; store.update(id) { $0.doDate = d; $0.doEnd = nil }
+        case .span:
+            if let a = anchor {
+                anchor = nil
+                if d > a { store.update(id) { $0.doDate = a; $0.doEnd = d } } else if d < a { store.update(id) { $0.doDate = d; $0.doEnd = a } }
+            } else {
+                anchor = d
+                store.update(id) { $0.doDate = d; $0.doEnd = nil }
+            }
+        }
+    }
+
+    private func setKind(_ k: ScheduleKind) {
+        anchor = nil
+        chosen = k
+        store.update(id) { t in
+            switch k {
+            case .one: t.repeats = nil; t.doEnd = nil; t.doDate = t.doDate ?? startOfDay(Date())
+            case .span: t.repeats = nil; let s = t.doDate ?? startOfDay(Date()); t.doDate = s; t.doEnd = t.doEnd ?? addDays(s, 2)
+            case .repeats: t.doEnd = nil; t.repeats = t.repeats ?? "Every day"; t.doDate = t.doDate ?? startOfDay(Date())
+            case .none: t.repeats = nil; t.doDate = nil; t.doEnd = nil
+            }
+        }
+    }
+}
