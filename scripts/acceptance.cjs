@@ -77,7 +77,7 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(await p.locator('.checkcount').textContent() === '0 of 1 done', 'checklist shows x of y');
 
   // Pomodoro creates a time entry and tracked total updates.
-  await p.locator('.drawer').getByRole('button', { name: 'Start timer' }).click();
+  await p.locator('.drawer').getByRole('button', { name: 'Start a pomodoro' }).click();
   await p.waitForTimeout(2200);
   assert(await p.locator('.timelog li').count() === 1, 'starting a pomodoro creates a time entry');
   await p.locator('.drawer').getByRole('button', { name: 'Pause timer', exact: true }).click();

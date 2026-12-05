@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react';
 import { getTimer, now, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { checkReminders, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
-import { groupTasks } from '../lib/group';
 import type { TimerState } from '../data/types';
-import { fmtClock, ymd } from '../lib/dates';
+import { fmtClock } from '../lib/dates';
 import { completeWithUndo } from './TaskCard';
 import { Pause, Play, SkipForward, Square, Check, Settings as Gear, ic } from './icons';
 import { setUI, toast } from './state';
@@ -150,7 +149,6 @@ function TimerStart() {
   const settings = useSettings();
   const spaces = useSpaces();
   const courses = useActiveCourses();
-  const today = useStore((s) => groupTasks(s.all('tasks'), ymd(now())).today.filter((i) => i.task.status === 'open').slice(0, 5).map((i) => i.task));
   const [pick, setPickState] = useState(loadPick);
   const [gear, setGear] = useState(false);
   const setPick = (p: Partial<Pick>) => {
@@ -190,12 +188,6 @@ function TimerStart() {
       </div>
       <p className="timer-note muted">{name ? <>Counts toward <b dir="auto">{name}</b>.</> : 'Not tracked. Pick a class or space to log the time.'}</p>
       {gear && <div className="timer-gear"><PomodoroFields compact /></div>}
-      {today.length > 0 && <p className="label timer-or">Or start on a task</p>}
-      {today.map((x) => (
-        <button key={x.id} className="start-row" onClick={() => startTimer(x.id)} title="Start a pomodoro">
-          <Play {...ic} size={13} fill="currentColor" /><span dir="auto">{x.title}</span>
-        </button>
-      ))}
     </div>
   );
 }

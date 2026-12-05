@@ -14,12 +14,15 @@ import { completeWithUndo } from './TaskCard';
 
 export const blockTime = (b: TimeBlock) => fmtRange(b.start.slice(11, 16), b.end.slice(11, 16));
 
-/** Start the task's timer, or pause / resume it if it's this task's. */
+/** ▶: start the task's plain timer (it counts up), or pause / resume it if it's this task's. */
 export function toggleBlockTimer(taskId: string) {
   const t = getTimer();
   if (t.mode !== 'idle' && t.taskId === taskId) { if (isRunning(t)) pauseTimer(); else resumeTimer(); }
-  else startTimer(taskId);
+  else startTimer(taskId, 'stopwatch');
 }
+
+/** The stopwatch icon: a pomodoro on the task. */
+export const startPomodoro = (taskId: string) => startTimer(taskId, 'pomodoro');
 
 /**
  * Tick a block off. The last of the task's blocks that day rolls up: a multi-day task's day is

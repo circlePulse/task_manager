@@ -8,7 +8,7 @@ import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
 import { BlockCard, BlockToolbar, useLongPress } from './BlockTools';
-import { removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
+import { removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
@@ -164,7 +164,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   };
   const keepTools = () => clearTimeout(hideT.current);
   useEffect(() => () => { clearTimeout(showT.current); clearTimeout(hideT.current); }, []);
-  // While hovering a block: S starts its timer, D ticks it off, Backspace removes it.
+  // While hovering a block: S starts its timer, P a pomodoro, D ticks it off, Backspace removes it.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const id = hovered.current;
@@ -174,6 +174,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       if (!b) return;
       const k = e.key.toLowerCase();
       if (k === 's') { e.preventDefault(); toggleBlockTimer(b.taskId); }
+      else if (k === 'p') { e.preventDefault(); startPomodoro(b.taskId); }
       else if (k === 'd') { e.preventDefault(); if (b.doneAt) untickBlock(b); else tickBlock(b); }
       else if (k === 'backspace' || k === 'delete') { e.preventDefault(); hovered.current = null; setTools(null); removeBlock(b); }
     };

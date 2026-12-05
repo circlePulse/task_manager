@@ -213,7 +213,8 @@ struct TaskMenuItems: View {
             } else if mine {
                 Button { store.resume() } label: { Label("Resume timer", systemImage: "play.fill") }
             } else {
-                Button { store.start(t.id) } label: { Label("Start timer", systemImage: "play.fill") }
+                Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
+                Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
             }
         }
         Button { store.toggle(t.id) } label: {

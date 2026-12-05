@@ -72,12 +72,19 @@ struct TaskPage: View {
                 .opacity(titleUnderBar ? 1 : 0)
         }
         .sharedBackgroundVisibility(.hidden)
+        // The pomodoro as an icon, then Start: a plain timer that counts up.
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { store.start(taskId: id, mode: "pomodoro"); dismiss() } label: { Image(systemName: "timer").foregroundStyle(Theme.accentInk) }
+                .accessibilityLabel("Start a pomodoro")
+        }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             // An HStack, not a Label: the bar would shrink a Label to its icon.
-            Button { store.start(id); dismiss() } label: {
+            Button { store.start(taskId: id, mode: "stopwatch"); dismiss() } label: {
                 HStack(spacing: 6) { Image(systemName: "play.fill"); Text("Start") }.font(.system(size: 15, weight: .semibold))
             }
             .buttonStyle(.glassProminent).tint(Theme.btn)
+            .accessibilityHint("A timer that counts up until you stop it")
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {

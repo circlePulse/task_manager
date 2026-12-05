@@ -8,8 +8,8 @@ import { isRepeating } from '../lib/repeat';
 import { Check, isTopDialog, sc } from './common';
 import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
-import { ArrowUpRight, ChevronDown, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, Clock, ic } from './icons';
-import { noteDismiss, setUI, toast, useUI } from './state';
+import { ArrowUpRight, CornerDownRight, Link2, Minimize2, Pause, Play, Plus, TimerIcon, Trash2, X, ic } from './icons';
+import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { ScheduleEditor, scheduleSummary } from './Schedule';
 import { timerDisplay } from './Timer';
@@ -18,17 +18,10 @@ import { DateField, TimeField } from './Pickers';
 
 // ---------- timer start ----------
 
-function TimerButton({ taskId, onLog }: { taskId: string; onLog: () => void }) {
+/** A big Start (a plain timer: it counts up) and the pomodoro as an icon; this task's running timer instead. */
+function TimerButton({ taskId }: { taskId: string }) {
   const t = useTimer();
-  const [menu, setMenu] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
   useNow(1000);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) { noteDismiss(); setMenu(false); } };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [menu]);
   const mine = t.mode !== 'idle' && t.taskId === taskId;
   if (mine) {
     const d = timerDisplay(t);
@@ -39,18 +32,13 @@ function TimerButton({ taskId, onLog }: { taskId: string; onLog: () => void }) {
     );
   }
   return (
-    <div className="split-btn" ref={ref}>
-      <button className="btn primary" onClick={() => startTimer(taskId, 'pomodoro')} title={`Start a ${getSettings().pomodoro.work}-minute pomodoro`}>
-        <Play {...ic} fill="currentColor" /> Start timer
+    <div className="start-pair">
+      <button className="btn icon-only pomo" onClick={() => startTimer(taskId, 'pomodoro')} title={`Start a ${getSettings().pomodoro.work}-minute pomodoro`} aria-label="Start a pomodoro">
+        <TimerIcon {...ic} />
       </button>
-      <button className="btn primary" aria-label="More ways to track time" aria-expanded={menu} onClick={() => setMenu(!menu)}><ChevronDown {...ic} /></button>
-      {menu && (
-        <div className="menu" role="menu">
-          <button role="menuitem" onClick={() => { setMenu(false); startTimer(taskId, 'pomodoro'); }}><Play {...ic} /> Pomodoro <small>{getSettings().pomodoro.work} min</small></button>
-          <button role="menuitem" onClick={() => { setMenu(false); startTimer(taskId, 'stopwatch'); }}><TimerIcon {...ic} /> Plain timer <small>counts up</small></button>
-          <button role="menuitem" onClick={() => { setMenu(false); onLog(); }}><Clock {...ic} /> Log time later</button>
-        </div>
-      )}
+      <button className="btn primary" onClick={() => startTimer(taskId, 'stopwatch')} title="Start a timer: it counts up until you stop it">
+        <Play {...ic} fill="currentColor" /> Start
+      </button>
     </div>
   );
 }
@@ -304,7 +292,7 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
           {fullPage ? <Minimize2 {...ic} /> : <ArrowUpRight {...ic} />}<span className="btn-label">{fullPage ? 'Smaller window' : 'Open as full page'}</span>
         </button>
         <span style={{ flex: 1 }} />
-        {task.status === 'open' && <TimerButton taskId={id} onLog={() => setLogging(true)} />}
+        {task.status === 'open' && <TimerButton taskId={id} />}
       </div>
       <div className="crumb">{space?.name ?? 'No space'}{course ? ` › ${course.name}` : ''}</div>
       {parent && (

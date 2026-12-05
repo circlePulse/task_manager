@@ -1,7 +1,8 @@
 // The task list's quick actions, like the calendar blocks' (BlockTools.tsx): hovering a task card
 // shows Start, Done, Tomorrow and ⋯; ⋯, a right-click or (on a phone) a long press opens a card with
-// the task's details and every action. While hovering a card, S starts its timer, D ticks it off
-// and Backspace deletes it.
+// the task's details and every action. ▶ starts a plain timer (it counts up), the stopwatch a
+// pomodoro. While hovering a card, S starts its timer, P a pomodoro, D ticks it off and Backspace
+// deletes it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { courseById, deleteTask, now, skipOccurrence, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
 import { isRunning } from '../data/timer';
@@ -9,10 +10,10 @@ import type { Task } from '../data/types';
 import { addDays, doLabel, dueLabel, fmtDuration, fmtLongDate, ymd } from '../lib/dates';
 import { describeRepeat, isRepeating } from '../lib/repeat';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
-import { toggleBlockTimer } from './blockActions';
+import { startPomodoro, toggleBlockTimer } from './blockActions';
 import { sc } from './common';
 import { useDismiss } from './DatePicker';
-import { ArrowRight, ArrowUpRight, CalendarRange, Check, Inbox, Pause, Play, RotateCcw, SkipForward, Trash2, ic } from './icons';
+import { ArrowRight, ArrowUpRight, CalendarRange, Check, Inbox, Pause, Play, RotateCcw, SkipForward, TimerIcon, Trash2, ic } from './icons';
 import { DateField } from './Pickers';
 import { getUI, setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
@@ -56,13 +57,15 @@ export const hoverTask = (id: string | null) => { hovered = id; };
 export function TaskToolbar({ t, today }: { t: Task; today: string }) {
   const { label, Icon } = useTaskTimerLabel(t.id);
   const done = t.status === 'done' || doneOnDay(t, today);
+  const idle = label === 'Start';
   const btn = (text: string, icon: React.ReactNode, run: (e: React.MouseEvent) => void, cls = '') => (
     <button type="button" className={cls} title={text} aria-label={`${text}: ${t.title}`} draggable={false}
       onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); run(e); }}>{icon}</button>
   );
   return (
     <div className="ttools" role="toolbar" aria-label="Task actions" onClick={(e) => e.stopPropagation()}>
-      {!done && btn(label, <Icon {...ic} size={14} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(t.id), 'go')}
+      {!done && btn(idle ? 'Start timer' : label, <Icon {...ic} size={14} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(t.id), 'go')}
+      {!done && idle && btn('Start a pomodoro', <TimerIcon {...ic} size={14} />, () => startPomodoro(t.id), 'go')}
       {!done && t.status === 'open' && btn('Tomorrow', <ArrowRight {...ic} size={14} />, () => taskToTomorrow(t))}
       {btn('More', <span className="ttools-more">⋯</span>, (e) => { const r = e.currentTarget.getBoundingClientRect(); setUI({ taskMenu: { id: t.id, x: r.right - 260, y: r.bottom + 4 } }); })}
     </div>
@@ -106,7 +109,8 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
         {t.dueAt && open && <> · <span className="due">{dueLabel(t.dueAt, today)}</span></>}
       </div>
       <div className="bcard-acts">
-        {open && <button type="button" className="btn small primary" onClick={act(() => toggleBlockTimer(t.id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>}
+        {open && <button type="button" className="btn small primary" title={label === 'Start' ? 'A plain timer: it counts up' : undefined} onClick={act(() => toggleBlockTimer(t.id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>}
+        {open && label === 'Start' && <button type="button" className="btn small icon-only" title="Start a pomodoro" aria-label="Start a pomodoro" onClick={act(() => startPomodoro(t.id))}><TimerIcon {...ic} size={14} /></button>}
         {t.status === 'done' || dayDone
           ? <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><RotateCcw {...ic} size={13} /> {dayDone && open ? 'Not done today' : 'Reopen'}</button>
           : <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><Check {...ic} size={13} /> {multiDay ? 'Done for today' : isRepeating(t) ? 'Done for today' : 'Done'}</button>}
@@ -125,7 +129,7 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
         <button type="button" onClick={act(() => setUI({ openTask: t.id }))}><ArrowUpRight {...ic} size={13} /> Open task</button>
         <button type="button" className="danger" onClick={act(() => deleteWithUndo(t))}><Trash2 {...ic} size={13} /> Delete task<kbd>⌫</kbd></button>
       </div>
-      <p className="bcard-keys">While hovering a task: <kbd>S</kbd> start · <kbd>D</kbd> done · <kbd>⌫</kbd> delete</p>
+      <p className="bcard-keys">While hovering a task: <kbd>S</kbd> start · <kbd>P</kbd> pomodoro · <kbd>D</kbd> done · <kbd>⌫</kbd> delete</p>
     </div>
   );
 }
@@ -142,6 +146,7 @@ export function TaskMenuHost() {
       const k = e.key.toLowerCase();
       const today = ymd(now());
       if (k === 's' && t.status === 'open') { e.preventDefault(); toggleBlockTimer(t.id); }
+      else if (k === 'p' && t.status === 'open') { e.preventDefault(); startPomodoro(t.id); }
       else if (k === 'd') { e.preventDefault(); completeWithUndo(t, { day: today }); }
       else if (k === 'backspace' || k === 'delete') { e.preventDefault(); hovered = null; deleteWithUndo(t); }
     };

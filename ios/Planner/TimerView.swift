@@ -158,17 +158,6 @@ private struct TimerStart: View {
                 .accessibilityElement(children: .contain)
                 Text(p == nil ? "Not tracked. Pick a class or space to log the time." : "Counts toward \(p!.name).")
                     .font(.system(size: 13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).padding(.horizontal, 24)
-                NavigationLink { TaskStartList() } label: {
-                    HStack {
-                        Image(systemName: "play.fill").foregroundStyle(Theme.accentInk)
-                        Text("Start on a task").foregroundStyle(Theme.ink)
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint)
-                    }
-                    .padding(.horizontal, 16).frame(height: 48)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
-                }
-                .padding(.horizontal, 16).padding(.top, 8)
             }
         }
     }
@@ -185,22 +174,6 @@ private struct TimerStart: View {
         .font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink)
         .padding(.horizontal, 14).frame(height: 40)
         .glassEffect(.regular.interactive(), in: Capsule())
-    }
-}
-
-/// Today's tasks, each with ▶ to start a pomodoro on it.
-private struct TaskStartList: View {
-    @Environment(Store.self) private var store
-    var body: some View {
-        List {
-            ForEach((store.groups().today + store.groups().scheduled).filter { !$0.doneOn(Date()) }) { t in
-                Button { store.start(t.id) } label: {
-                    HStack { Image(systemName: "play.fill").foregroundStyle(Theme.accentInk); Text(t.title).foregroundStyle(Theme.ink); Spacer(); Text(store.meta(t)).font(.system(size: 12)).foregroundStyle(Theme.muted).lineLimit(1) }
-                }
-            }
-        }
-        .navigationTitle("Start on a task")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

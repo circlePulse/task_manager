@@ -45,7 +45,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 | Right bar | Shows |
 | --- | --- |
-| **Timer** | The running timer, or a dial to start a pomodoro or plain timer on nothing, a class, a space or one of today's tasks, with the timer settings under ⚙. |
+| **Timer** | The running timer, or a dial to start a pomodoro or plain timer on nothing, a class or a space, with the timer settings under ⚙. Start a task's timer from the task itself (its card, its block or its page). |
 | **Up next** | The rest of today: what's under way now, the next classes, events and time blocks, and when focus hours start or end. |
 | **Today so far** | Focus hours, time blocked and tracked, pomodoros, and the end-of-day review. |
 | **Time log** | Today's tracked sessions across all tasks. The pencil changes a session's start or end (or deletes it); **Log time** adds time you forgot to track. |
@@ -156,7 +156,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Unfinished tasks from a past do day** move into Today automatically, with a small note such as "from Tue". After 3 days the note turns red ("from Tue · 4 days"), and a line above Today offers the end-of-day review to reschedule them.
 - **Done** (its own panel in the left bar on a laptop; folded at the bottom of the list on a phone) shows what you finished in the past two weeks, by day. Untick one to reopen it.
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
-- **Hover a task** and a small toolbar appears on it: **▶ Start** (or **Pause** / **Resume** for its timer), **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox or Needs a day), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
+- **Hover a task** and a small toolbar appears on it: **▶** starts a plain timer (it counts up; **Pause** / **Resume** while it's this task's), the **stopwatch** starts a pomodoro, then **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox or Needs a day), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **P** a pomodoro, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
 - **Open a task** by clicking it.
 - **Subtasks** without dates aren't listed here; they live on their task's page. A task with subtasks shows how many are done (1/3).
 
@@ -209,7 +209,7 @@ You can also paste a link on an empty line to make a link card, or drop a file o
 
 **Time log** lists every session for the task. **Log time** adds one by hand (date, start time, minutes).
 
-**Start timer** in the page header starts a pomodoro. Its ▾ menu offers a **Plain timer** that counts up, or **Log time later**.
+**Start** in the page header starts a plain timer that counts up until you stop it; the **stopwatch** button beside it starts a pomodoro instead. To add time you forgot to track, use **Log time** in the time log.
 
 **Delete task** is at the bottom, with Undo.
 
@@ -237,7 +237,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Move a block** by dragging it. If it's the task's only block, the task's do day moves with it (a multi-day task keeps its days while the block stays within them).
 - **Resize a block** by dragging its bottom edge (changes the end) or its top edge (changes the start). Drag anywhere else on the block to move it.
 - **Click a block** to open its task.
-- **Hover a block** for a moment and a small toolbar appears above it (below it near the top of the view): **Start** (or **Pause** / **Resume** for that task's timer), **Done** (ticks this block off; **Not done** unticks it) and **Remove**. **⋯**, or a right-click on the block, opens a card with the task's class, which day of a multi-day task it is, time tracked in the block, subtasks and due date, plus **Done for today** or **Finish task**, **Move to tomorrow, same time**, **Duplicate block** (right after it) and **Open task**. While hovering a block (and not typing in a box), **S** starts its timer, **D** ticks it off and **Backspace** removes it. Everything has **Undo**. On a phone, hold a block to open its card.
+- **Hover a block** for a moment and a small toolbar appears above it (below it near the top of the view): **Start** (a plain timer; **Pause** / **Resume** for that task's timer), the **stopwatch** (a pomodoro), **Done** (ticks this block off; **Not done** unticks it) and **Remove**. **⋯**, or a right-click on the block, opens a card with the task's class, which day of a multi-day task it is, time tracked in the block, subtasks and due date, plus **Done for today** or **Finish task**, **Move to tomorrow, same time**, **Duplicate block** (right after it) and **Open task**. While hovering a block (and not typing in a box), **S** starts its timer, **P** a pomodoro, **D** ticks it off and **Backspace** removes it. Everything has **Undo**. On a phone, hold a block to open its card.
 
 **Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
 
@@ -290,14 +290,13 @@ The web app can't change Screen Time itself; copy the hours into it when they ch
 
 ## Timer and time tracking
 
-**Start** a timer from a task's ▶ button (hover it in the list), from **Start timer** on its page, from the focus screen on a phone, or from the **Timer** section (the Timer panel on a laptop, the Timer tab in the iPhone app) with or without a task.
+**Start** a timer on a task from its card in the list or its block on the calendar (hover it: ▶ for a plain timer, the stopwatch for a pomodoro), from **Start** or the stopwatch on its page, from the focus screen on a phone, or from the **Timer** section (the Timer panel on a laptop, the Timer tab in the iPhone app) with or without a task.
 
 **The Timer section** shows a dial with **Start** in the middle. Under it:
 
 - **Pomodoro** or **Timer (counts up)**: the kind of timer.
 - **Counts toward**: **Nothing**, a space, or a class. With **Nothing** it's a free timer: its time isn't saved anywhere (not in the stats, the time log or a task), and its pomodoros aren't counted. With a class or a space, the time is saved on it without a task: it counts in **Today so far**, **This week** and **By class this week**, and shows in the time log by that name. A line under the pills says which.
 - **⚙** opens the timer settings right there: work, short break and long break lengths, rounds before a long break, and the sound. They're the same settings as **Settings → Timer**, and they sync.
-- **Or start on a task** lists today's tasks (laptop) or **Start on a task** opens them (iPhone); a timer started on a task saves its time on the task, as ▶ does.
 
 Your last choice of kind and class is remembered on that device. Every timed session on a task, class or space is saved as a time entry.
 
@@ -365,7 +364,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 | **Stats** | Today so far, this week, the end-of-day review and the weekly routine. |
 
 - **+** opens the quick-add sheet.
-- **Hold a task** in a list for its card: Start, Done, Do today, Move to tomorrow, Pick a day, Skip this one, Open and Delete, the same as hovering a task on a laptop.
+- **Hold a task** in a list for its card: Start (a plain timer), the pomodoro, Done, Do today, Move to tomorrow, Pick a day, Skip this one, Open and Delete, the same as hovering a task on a laptop.
 - **Hold a time block** (in Agenda or Day) for half a second to bring up its card from the bottom: Start, Done, Finish task, Remove this block, Move to tomorrow, Duplicate and Open task, the same as hovering a block on a laptop. A plain tap still opens the task.
 - When a timer runs, a green timer appears at the top; tap it for the **focus screen**: a large ring, Pause, Done and Stop, plus today's tracked time and when focus hours and the current block end.
 - Tasks and settings open full screen.
@@ -437,8 +436,8 @@ On a laptop, when you're not typing in a box:
 | `+` / `-` | Zoom the calendar in or out |
 | `0` | Fit the calendar to the screen |
 | `space` | Pause or resume the timer |
-| `s` / `d` / `Backspace` | While hovering a time block: start its timer, tick it off, remove it |
-| `s` / `d` / `Backspace` | While hovering a task in a list: start its timer, tick it off, delete it |
+| `s` / `p` / `d` / `Backspace` | While hovering a time block: start a plain timer, start a pomodoro, tick it off, remove it |
+| `s` / `p` / `d` / `Backspace` | While hovering a task in a list: start a plain timer, start a pomodoro, tick it off, delete it |
 | `Esc` | Close the open task, popup or panel |
 
 In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.

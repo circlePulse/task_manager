@@ -415,7 +415,8 @@ struct ItemView: View {
             .opacity(b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             .contextMenu {
-                Button { store.start(t.id) } label: { Label("Start timer", systemImage: "play.fill") }
+                Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
+                Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
                 Button { store.tickBlock(b.id) } label: { Label(b.done ? "Not done" : "Done", systemImage: b.done ? "arrow.uturn.backward" : "checkmark") }
                 if t.isMultiDay && !t.done { Button { store.toggle(t.id, on: b.start) } label: { Label("Done for today", systemImage: "checkmark.circle") } }
                 Button { store.toggle(t.id) } label: { Label("Finish task", systemImage: "checkmark.seal") }

@@ -1306,3 +1306,6 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 @media (hover: none) { .ttools { opacity: 1; } .ttools button:not(.go) { display: none; } }
 .bcard-list .picker-wrap, .bcard-list .picker-wrap > button { width: 100%; }
 .bcard-list button.danger { color: var(--due); }
+.start-pair { display: inline-flex; gap: 6px; align-items: center; }
+.btn.icon-only { padding-left: 0; padding-right: 0; width: 32px; justify-content: center; }
+.btn.icon-only.pomo, .bcard-acts .icon-only { color: var(--accent-ink); }

@@ -1,4 +1,4 @@
-// Hovering a time block on the calendar shows a small toolbar (Start, Done, Remove, ⋯); ⋯ or a
+// Hovering a time block on the calendar shows a small toolbar (Start, Pomodoro, Done, Remove, ⋯); ⋯ or a
 // right-click opens a card with the task's details and every action. While hovering a block,
 // S starts its timer, D ticks it off and Backspace removes it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
@@ -10,10 +10,10 @@ import { dueLabel, fmtDuration, localDTs, ymd } from '../lib/dates';
 import { trackedIn } from '../lib/blocks';
 import { isRepeating } from '../lib/repeat';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
-import { blockTime, blockToTomorrow, duplicateBlock, removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
+import { blockTime, blockToTomorrow, duplicateBlock, removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { sc } from './common';
 import { useDismiss } from './DatePicker';
-import { ArrowRight, ArrowUpRight, Check, Copy, Pause, Play, RotateCcw, X, ic } from './icons';
+import { ArrowRight, ArrowUpRight, Check, Copy, Pause, Play, RotateCcw, TimerIcon, X, ic } from './icons';
 import { setUI } from './state';
 import { completeWithUndo } from './TaskCard';
 
@@ -37,6 +37,7 @@ export function BlockToolbar({ b, compact, style, onEnter, onLeave, onMore }: {
     <div className="btools" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={(e) => e.stopPropagation()} role="toolbar" aria-label="Block actions">
       <div className="btools-bar">
         {btn(label, <Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(b.taskId), 'go')}
+        {label === 'Start' && <button type="button" className="go" title="Start a pomodoro" aria-label="Start a pomodoro" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); startPomodoro(b.taskId); }}><TimerIcon {...ic} size={13} /></button>}
         {b.doneAt ? btn('Not done', <RotateCcw {...ic} size={13} />, () => untickBlock(b)) : btn('Done', <Check {...ic} size={13} />, () => tickBlock(b))}
         {btn('Remove', <X {...ic} size={13} />, () => removeBlock(b))}
         <span className="sep" />
@@ -84,7 +85,8 @@ export function BlockCard({ blockId, x, y, onClose }: { blockId: string; x: numb
         {t.dueAt && <> · <span className="due">{dueLabel(t.dueAt, today)}</span></>}
       </div>
       <div className="bcard-acts">
-        <button type="button" className="btn small primary" onClick={act(() => toggleBlockTimer(t.id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>
+        <button type="button" className="btn small primary" title={label === 'Start' ? 'A plain timer: it counts up' : undefined} onClick={act(() => toggleBlockTimer(t.id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>
+        {label === 'Start' && <button type="button" className="btn small icon-only" title="Start a pomodoro" aria-label="Start a pomodoro" onClick={act(() => startPomodoro(t.id))}><TimerIcon {...ic} size={14} /></button>}
         {b.doneAt
           ? <button type="button" className="btn small" onClick={act(() => untickBlock(b))}><RotateCcw {...ic} size={13} /> Not done</button>
           : <button type="button" className="btn small" onClick={act(() => tickBlock(b))}><Check {...ic} size={13} /> Done</button>}
@@ -99,7 +101,7 @@ export function BlockCard({ blockId, x, y, onClose }: { blockId: string; x: numb
         <button type="button" onClick={act(() => duplicateBlock(b))}><Copy {...ic} size={13} /> Duplicate block<small>right after it</small></button>
         <button type="button" onClick={act(() => setUI({ openTask: t.id }))}><ArrowUpRight {...ic} size={13} /> Open task</button>
       </div>
-      <p className="bcard-keys">While hovering a block: <kbd>S</kbd> start · <kbd>D</kbd> done · <kbd>⌫</kbd> remove</p>
+      <p className="bcard-keys">While hovering a block: <kbd>S</kbd> start · <kbd>P</kbd> pomodoro · <kbd>D</kbd> done · <kbd>⌫</kbd> remove</p>
     </div>
   );
 }
