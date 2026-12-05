@@ -25,13 +25,11 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: io.circlepulse.planner
             CFBundleURLSchemes: [planner]
-    # The app group (group.io.circlepulse.planner) that lets the widgets read the app's lists needs
-    # a paid Apple developer account; a free one can't sign it. Without it the widgets show sample
-    # tasks. Put these back on a paid account:
-    # entitlements:
-    #   path: Generated/Planner.entitlements
-    #   properties:
-    #     com.apple.security.application-groups: [group.io.circlepulse.planner]
+    # The app group lets the widgets read the app's lists (needs a paid developer account).
+    entitlements:
+      path: Generated/Planner.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.circlepulse.planner]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner
@@ -58,11 +56,10 @@ targets:
         UIAppFonts: [JetBrainsMono.ttf]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-    # (the same app group; see above)
-    # entitlements:
-    #   path: Generated/PlannerWidgets.entitlements
-    #   properties:
-    #     com.apple.security.application-groups: [group.io.circlepulse.planner]
+    entitlements:
+      path: Generated/PlannerWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.io.circlepulse.planner]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.widgets

@@ -234,12 +234,15 @@ struct TaskLists: View {
 
 // MARK: - Calendar
 
-private let hourH: CGFloat = 60
 private let firstHour = 7, lastHour = 23
 
 struct DayCalendar: View {
     @Environment(Store.self) private var store
     let day: Date
+    /// How tall an hour is: pinch to change it (Store.hourHeight, kept between launches).
+    private var hourH: CGFloat { store.hourHeight }
+    /// The height when the pinch began.
+    @State private var pinchFrom: CGFloat?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -251,7 +254,12 @@ struct DayCalendar: View {
                                 Text(hourLabel(h)).font(.mono(10, .medium)).foregroundStyle(Theme.faint).frame(width: 38, alignment: .trailing).offset(y: -6)
                                 Rectangle().fill(Theme.grid).frame(height: 1)
                             }
-                            .frame(height: hourH, alignment: .top).id(h)
+                            .frame(height: hourH, alignment: .top)
+                            // Zoomed in far enough, a fainter line marks each half hour.
+                            .overlay(alignment: .top) {
+                                if hourH >= 96 { Rectangle().fill(Theme.grid.opacity(0.6)).frame(height: 1).padding(.leading, 46).offset(y: hourH / 2) }
+                            }
+                            .id(h)
                         }
                     }
                     GeometryReader { geo in
@@ -285,6 +293,16 @@ struct DayCalendar: View {
                 }
                 .padding(.top, 12).padding(.trailing, 10)
             }
+            // Pinch to zoom the hours in or out, as in Calendar.
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { v in
+                        let from = pinchFrom ?? hourH
+                        pinchFrom = from
+                        store.hourHeight = min(180, max(32, from * v.magnification))
+                    }
+                    .onEnded { _ in pinchFrom = nil; store.saveZoom() }
+            )
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
         }
     }

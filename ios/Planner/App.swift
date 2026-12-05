@@ -54,10 +54,11 @@ struct RootView: View {
 #if DEBUG
 /// For screenshots in the simulator, which can't be tapped from a script. Launch arguments become
 /// defaults, e.g. `simctl launch <device> io.circlepulse.planner -shotDetent large -shotTask t1`.
-/// shotWeek YES, shotTimer <task id>, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
+/// shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
 private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
     if d.bool(forKey: "shotWeek") { store.weekView = true }
+    if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
     if d.object(forKey: "shotTab") != nil { store.tab = d.integer(forKey: "shotTab") }
     switch d.string(forKey: "shotDetent") {
