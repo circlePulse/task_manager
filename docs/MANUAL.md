@@ -162,7 +162,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Parts.** A task's subtasks without dates of their own are its parts, and they follow its days. Its card shows how many of today's parts are done (**1/3**); click that to open them under the card. Each part has its own checkbox; drag one onto the calendar to block time for just that part.
 - **A blocked part** shows in **Scheduled** at its time, marked **↳** with its parent's name and a stripe in the space's colour, and its block says "Parent ›" above its title. Under the parent it keeps its row, with its time in place of its length (click the time to see the block). The parent stays in Today until it's done, even when every part is blocked.
 - **Ticking a part** (its box, its card in Scheduled, or its last block of the day) moves it back under the parent, struck through. When the last of today's parts is ticked, the app asks whether the parent is **done for today** (a repeating or multi-day task) or **finished**; **Not yet** keeps it open. Ticking the parent ticks its open parts. Time tracked on parts adds up on the parent.
-- **Dragging the parent** itself makes one block for the whole thing, as long as its open parts added up (unless it has its own length).
+- **A parent's length** comes from its parts unless you set its own: the open parts not yet blocked today, added up. So as you drag parts onto the calendar, the parent's length and the day's **to place** shrink; once every part is blocked the parent still shows above the calendar, marked **parts placed**, but counts for nothing. **Dragging the parent** itself makes one block that long.
 
 ---
 

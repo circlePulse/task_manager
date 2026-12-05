@@ -140,12 +140,22 @@ export function addTask(p: Parsed, parentId?: string): string {
  */
 export function blockLength(taskId?: string): number {
   const t = taskId ? store.get('tasks', taskId) : undefined;
-  if (t?.estimate) return t.estimate;
-  if (t) {
-    const sum = partsOn(t, subtasksOf(t.id), ymd(now())).filter((k) => k.status === 'open').reduce((n, k) => n + (k.estimate ?? 0), 0);
-    if (sum) return sum;
-  }
-  return getSettings().defaultBlockMinutes;
+  return (t && lengthToPlace(t, ymd(now()))) || getSettings().defaultBlockMinutes;
+}
+
+/**
+ * How much of a task is still to place on `day`, in minutes: its own length if it has one; for a
+ * parent whose length comes from its parts, the open parts not yet blocked that day, added up
+ * (0 once they're all blocked or done). Undefined when it has no length of either kind.
+ */
+export function lengthToPlace(t: Task, day: string, s: Store = store): number | undefined {
+  if (t.estimate) return t.estimate;
+  const parts = partsOn(t, subtasksOf(t.id, s), day);
+  if (!parts.length) return undefined;
+  const blocks = byTask('blocks', s);
+  const left = parts.filter((k) => k.status === 'open' && !(blocks.get(k.id) ?? []).some((b) => !b.deletedAt && b.start.slice(0, 10) === day));
+  if (!left.length) return 0;
+  return left.reduce((n, k) => n + (k.estimate ?? 0), 0) || undefined;
 }
 
 export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = false } = {}) {

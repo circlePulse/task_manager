@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
-import type { CalEvent, Range, TimeBlock } from '../data/types';
+import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
@@ -475,8 +475,10 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, date) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, date, blocksByTask));
   const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
   // Tasks without an estimate count at the default block length (what dragging one makes).
-  const toPlace = todo.reduce((a, t) => a + (t.estimate ?? defaultLen), 0);
-  const unestimated = todo.filter((t) => !t.estimate).length;
+  // A parent sized by its parts counts only the parts still to place (nothing once all are blocked).
+  const lenOf = (t: Task) => lengthToPlace(t, date);
+  const toPlace = todo.reduce((a, t) => a + (lenOf(t) ?? defaultLen), 0);
+  const unestimated = todo.filter((t) => lenOf(t) === undefined).length;
   // Free focus time: what's left of today's focus hours (all of them on another day), minus
   // anything already on the calendar.
   const busy: [number, number][] = [
@@ -496,7 +498,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
       </div>
       <div className="dh-body">
         <div className="dh-plan">
-          {todo.length > 0 ? (
+          {todo.length > 0 && toPlace > 0 ? (
             <span className="dh-cap">
               <span title={unestimated ? `${unestimated} task${unestimated > 1 ? 's' : ''} without an estimate counted at ${fmtMinutes(defaultLen)}` : undefined}><b>{fmtMinutes(toPlace)}</b> to place</span>
               {!past && focus.length > 0 && <><span className="muted">·</span><span><b>{fmtMinutes(free)}</b> free in focus hours</span>
@@ -522,7 +524,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
               <button key={t.id} className="dh-chip" style={sc(spaceById(t.spaceId)?.color)} title={`${t.title}: drag onto a time to block it`}
                 onClick={() => setUI({ openTask: t.id })}
                 draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
-                <i className="dot" /><span dir="auto">{t.title}</span><small>~{fmtMinutes(t.estimate ?? defaultLen)}</small>{isRepeating(t) && <Repeat {...ic} size={11} />}
+                <i className="dot" /><span dir="auto">{t.title}</span><small>{lenOf(t) === 0 ? 'parts placed' : `~${fmtMinutes(lenOf(t) ?? defaultLen)}`}</small>{isRepeating(t) && <Repeat {...ic} size={11} />}
               </button>
             ))}
           </div>
