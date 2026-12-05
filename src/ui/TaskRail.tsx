@@ -5,16 +5,46 @@ import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
 import { drag } from './drag';
+import { ChevronRight, ic } from './icons';
 import { QuickAdd } from './QuickAdd';
 import { TaskCard } from './TaskCard';
 import { setUI, useUI } from './state';
 
-function Group({ title, note, items, today, showDoDay, empty }: { title: string; note?: string; items: RailItem[]; today: string; showDoDay?: boolean; empty?: string }) {
+/** Which groups are folded, remembered on this device (Every day and Done start folded). */
+const FOLD_KEY = 'foldedGroups';
+const foldListeners = new Set<() => void>();
+function readFolded(): Record<string, boolean> {
+  try { return { everyDay: true, done: true, ...JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') }; } catch { return { everyDay: true, done: true }; }
+}
+let folded = readFolded();
+function useFolded(id: string): [boolean, () => void] {
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((n) => n + 1); foldListeners.add(f); return () => { foldListeners.delete(f); }; }, []);
+  const toggle = () => {
+    folded = { ...folded, [id]: !folded[id] };
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(folded)); } catch { /* still folds for now */ }
+    foldListeners.forEach((f) => f());
+  };
+  return [!!folded[id], toggle];
+}
+
+/** A group's heading: click it to fold or unfold the group. */
+function GroupHead({ title, note, isFolded, toggle }: { title: string; note?: string; isFolded: boolean; toggle: () => void }) {
+  return (
+    <button type="button" className="group-h fold" aria-expanded={!isFolded} onClick={toggle}>
+      <h2><ChevronRight {...ic} size={12} className="fold-ic" aria-hidden />{title}</h2>
+      {note && <small>{note}</small>}
+    </button>
+  );
+}
+
+function Group({ id, title, note, items, today, showDoDay, empty }: { id: string; title: string; note?: string; items: RailItem[]; today: string; showDoDay?: boolean; empty?: string }) {
+  const [isFolded, toggle] = useFolded(id);
   if (!items.length && !empty) return null;
   return (
     <section aria-label={title}>
-      <div className="group-h"><h2>{title}</h2>{note && <small>{note}</small>}</div>
-      {items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} />) : <div className="empty">{empty}</div>}
+      <GroupHead title={title} note={isFolded && items.length ? `${items.length}${note ? ` · ${note}` : ''}` : note} isFolded={isFolded} toggle={toggle} />
+      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} />) : <div className="empty">{empty}</div>)}
     </section>
   );
 }
@@ -87,12 +117,14 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
 
   // An empty Today hides, as on the iPhone, except while a task is being dragged: then it's
   // there to drop on.
+  const [isFolded, toggle] = useFolded('today');
   if (!items.length && !dragging) return null;
 
   return (
     <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
       {/* No count here: the ring beside the Tasks title counts what is left today. */}
-      <div className="group-h"><h2>Today</h2></div>
+      <GroupHead title="Today" note={isFolded && items.length ? `${items.length}` : undefined} isFolded={isFolded} toggle={toggle} />
+      {!isFolded && <>
       {stale > 0 && (
         <button className="stale-note" onClick={() => setUI({ review: true })}>
           {stale} task{stale > 1 ? 's have' : ' has'} rolled over for days. Review
@@ -107,6 +139,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
       {drop === open.length && <div className="drop-line" aria-hidden />}
       {!items.length && <div className="empty">Drop here to plan it for today.</div>}
       {done.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} />)}
+      </>}
     </section>
   );
 }
@@ -136,12 +169,13 @@ function DoneDays({ days, today }: { days: [string, Task[]][]; today: string }) 
 }
 function DoneHistory({ tasks, today, filter }: { tasks: Task[]; today: string; filter?: string }) {
   const { count, days } = doneByDay(tasks, today, filter);
+  const [isFolded, toggle] = useFolded('done');
   if (!count) return null;
   return (
-    <details className="done-history">
-      <summary className="group-h"><h2>Done</h2><small>{count} in 2 weeks</small></summary>
-      <DoneDays days={days} today={today} />
-    </details>
+    <section className="done-history" aria-label="Done">
+      <GroupHead title="Done" note={`${count} in 2 weeks`} isFolded={isFolded} toggle={toggle} />
+      {!isFolded && <DoneDays days={days} today={today} />}
+    </section>
   );
 }
 
@@ -177,18 +211,13 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   return (
     <>
       <TodayGroup items={split.today} today={today} />
-      <Group title="Scheduled" note="by time" items={scheduled} today={today} />
-      <Group title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
-      <Group title="Later" note="by do day" items={g.later} today={today} showDoDay />
-      <Group title="Inbox" note="no dates yet" items={g.inbox} today={today} />
-      {g.everyDay.length > 0 && (
-        // Folded by default: routines you don't need reminding of, kept here to plan ahead
-        // (drag one onto a later day to block time); on their day they're in Today or Scheduled.
-        <details className="every-day">
-          <summary className="group-h"><h2>Every day</h2><small>{g.everyDay.length} to plan ahead</small></summary>
-          {g.everyDay.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} showDoDay />)}
-        </details>
-      )}
+      <Group id="scheduled" title="Scheduled" note="by time" items={scheduled} today={today} />
+      <Group id="needsDay" title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
+      <Group id="later" title="Later" note="by do day" items={g.later} today={today} showDoDay />
+      <Group id="inbox" title="Inbox" note="no dates yet" items={g.inbox} today={today} />
+      {/* Folded at first: routines you don't need reminding of, kept here to plan ahead (drag one
+          onto a later day to block time); on their day they're in Today or Scheduled. */}
+      <Group id="everyDay" title="Every day" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />
       {withDone && <DoneHistory tasks={tasks} today={today} filter={filter} />}
     </>
   );

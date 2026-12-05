@@ -198,6 +198,13 @@ select.input { appearance: auto; }
 .group-h h2 { margin: 0; }
 .group-h small { font: 500 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .rail .group-h:first-child { margin-top: 12px; }
+/* Every group folds from its heading: a chevron before the name, turned down while it's open. */
+button.group-h.fold { width: calc(100% - 16px); border: 0; background: none; padding: 0; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+button.group-h.fold h2 { display: flex; align-items: center; gap: 4px; }
+button.group-h.fold .fold-ic { flex: none; color: var(--faint); transition: transform .15s; margin-left: -2px; }
+button.group-h.fold[aria-expanded="true"] .fold-ic { transform: rotate(90deg); }
+button.group-h.fold:hover h2, button.group-h.fold:hover .fold-ic { color: var(--ink); }
+button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 
 .card {
   background: transparent; border-radius: var(--radius-btn); padding: 7px 8px; margin: 1px 0; display: flex; gap: 10px; align-items: flex-start;
@@ -637,10 +644,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .crash { font: 12px/1.5 var(--mono); background: var(--rail); border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--due-ink); max-height: 160px; overflow: auto; }
 .conflict { display: grid; gap: 8px; border: 1px solid color-mix(in srgb, var(--due) 45%, transparent); background: color-mix(in srgb, var(--due) 8%, var(--bg)); border-radius: var(--radius-card); padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
 .stale-note { display: block; width: calc(100% - 16px); margin: 0 8px 6px; text-align: left; border: 1px solid color-mix(in srgb, var(--due) 40%, transparent); background: color-mix(in srgb, var(--due) 7%, var(--bg)); color: var(--due-ink); border-radius: var(--radius-btn); padding: 5px 9px; font-size: 12.5px; }
-.done-history summary { cursor: pointer; list-style: none; }
-.done-history summary::-webkit-details-marker { display: none; }
-.done-history summary h2::before { content: '› '; display: inline-block; transition: transform .15s; }
-.done-history[open] summary h2::before { transform: rotate(90deg); }
+
 .done-day { font: 500 10.5px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); padding: 10px 8px 2px; }
 .done-history .card.done { opacity: .75; }
 .quick-create { position: absolute; left: 14px; right: 14px; z-index: 9; display: grid; gap: 6px; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-window); padding: 8px; min-width: 180px; }
@@ -1259,10 +1263,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .mac-app .topbar :is(button, a, input, select, [role="button"], .menu, .crumb-pop, .date-pop) { -webkit-app-region: no-drag; }
 
 /* Every day: a folded list under Inbox. */
-details.every-day summary { cursor: pointer; list-style: none; }
-details.every-day summary::-webkit-details-marker { display: none; }
-details.every-day summary h2::after { content: ' ›'; color: var(--faint); }
-details.every-day[open] summary h2::after { content: ' ⌄'; }
+
 
 /* The Schedule panel's cards (a repeating task): how it repeats, how long. */
 .sch-card { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--rail); }

@@ -338,6 +338,10 @@ enum TimerPhase { case idle, running, paused }
     var openParts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "openParts") ?? []) {
         didSet { UserDefaults.standard.set(Array(openParts), forKey: "openParts") }
     }
+    /// Task groups folded from their heading (Every day starts folded), kept on this phone.
+    var foldedGroups: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "foldedGroups") ?? ["everyDay"]) {
+        didSet { UserDefaults.standard.set(Array(foldedGroups), forKey: "foldedGroups") }
+    }
 
     func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
     func blockTomorrow(_ id: String) {

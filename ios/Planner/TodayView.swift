@@ -200,7 +200,6 @@ struct TimerButton: View {
 /// Every list, grouped as on the laptop: Today, Scheduled, Needs a day, Later, Inbox.
 struct TaskLists: View {
     @Environment(Store.self) private var store
-    @State private var everyDayOpen = false
     var showAll: Bool
     var summary = ""
 
@@ -224,23 +223,14 @@ struct TaskLists: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
             // No count here: the ring above (LeftPill) counts what is left today.
-            section("Today", "", g.today)
-            section("Scheduled", "by time", g.scheduled)
+            section("today", "Today", "", g.today)
+            section("scheduled", "Scheduled", "by time", g.scheduled)
             if showAll {
-                section("Needs a day", "due soonest", g.needsDay)
-                section("Later", "", g.later)
-                section("Inbox", "no dates yet", g.inbox)
-                // Folded: routines that only show on their day, here to plan ahead.
-                if !g.everyDay.isEmpty {
-                    Section(isExpanded: $everyDayOpen) {
-                        ForEach(g.everyDay) { TaskRow(task: $0).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line) }
-                    } header: {
-                        Button { withAnimation(.snappy) { everyDayOpen.toggle() } } label: {
-                            HStack { SmallLabel("Every day"); Image(systemName: everyDayOpen ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint); Spacer(); SmallLabel("\(g.everyDay.count) to plan ahead") }
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                section("needsDay", "Needs a day", "due soonest", g.needsDay)
+                section("later", "Later", "", g.later)
+                section("inbox", "Inbox", "no dates yet", g.inbox)
+                // Folded at first: routines that only show on their day, here to plan ahead.
+                section("everyDay", "Every day", "\(g.everyDay.count) to plan ahead", g.everyDay)
             }
         }
         .listStyle(.plain)
@@ -248,10 +238,12 @@ struct TaskLists: View {
         .contentMargins(.top, 0, for: .scrollContent)
     }
 
-    @ViewBuilder private func section(_ title: String, _ note: String, _ items: [PTask]) -> some View {
+    /// A group: its heading folds and unfolds it (a chevron before the name, turned down when open).
+    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask]) -> some View {
         if !items.isEmpty {
+            let folded = store.foldedGroups.contains(id)
             Section {
-                ForEach(items) { t in
+                if !folded { ForEach(items) { t in
                     TaskRow(task: t).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) {
@@ -260,9 +252,24 @@ struct TaskLists: View {
                             PartRow(part: k, parent: t).listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
                     }
-                }
+                } }
             } header: {
-                HStack { SmallLabel(title); Spacer(); SmallLabel(note) }
+                Button {
+                    withAnimation(.snappy) { if folded { store.foldedGroups.remove(id) } else { store.foldedGroups.insert(id) } }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                            .rotationEffect(.degrees(folded ? 0 : 90))
+                        SmallLabel(title)
+                        Spacer()
+                        // Folded, it says how many it holds.
+                        SmallLabel(folded ? (note.isEmpty ? "\(items.count)" : "\(items.count) · \(note)") : note)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(folded ? "Folded, \(items.count)" : "Open")
             }
         }
     }
