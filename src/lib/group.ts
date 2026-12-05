@@ -138,8 +138,8 @@ export function scheduledParts(tasks: Task[], parentsToday: Set<string>, blocks:
 /**
  * "N left today" (the Tasks title and icon on a laptop, the phone, the app's badge). Everything in
  * Scheduled counts once: a task with a time block today, and each part with one. A task in Today
- * counts once too, unless all its open parts today are scheduled (they are counted in Scheduled
- * instead); a task with parts still unscheduled counts once however many there are. `done` is
+ * counts once too, unless any of its open parts is scheduled today: then only those parts count
+ * (in Scheduled). A task with parts but none scheduled counts once however many there are. `done` is
  * counted alike (finished tasks, and parts ticked today), for the ring that fills as you go.
  */
 export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left: number; done: number } {
@@ -153,9 +153,9 @@ export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left:
     const open = parts.filter((p) => p.status === 'open');
     const blocked = open.filter((p) => firstBlockOn(p.id, today, blocks)).length;
     done += parts.filter((p) => p.status === 'done' && p.completedAt?.slice(0, 10) === today).length;
-    // Its scheduled parts, one each; the task itself if it's in Scheduled, has no open parts, or
-    // has some not yet scheduled.
-    left += blocked + (firstBlockOn(t.id, today, blocks) || !open.length || open.length > blocked ? 1 : 0);
+    // Its scheduled parts, one each; the task itself only if it's in Scheduled or none of its
+    // open parts is scheduled (no parts left, or parts not planned yet, like Anki's decks).
+    left += blocked + (firstBlockOn(t.id, today, blocks) || !blocked ? 1 : 0);
   }
   return { left, done };
 }

@@ -40,3 +40,9 @@ it('a part kept to another weekday does not count today', () => {
   // Dec 5 2026 is a Saturday (6); this part is Fridays only, so Quran has no parts today.
   expect(leftToday([q, task({ parentId: q.id, partWeekdays: [5] })], today, new Map()).left).toBe(1);
 });
+
+it('a multi-day task with some parts scheduled today and some not counts only the scheduled ones', () => {
+  const paper = task({ title: 'Final Paper', doDate: today, doEnd: '2026-12-08' });
+  const parts = Array.from({ length: 8 }, (_, k) => task({ parentId: paper.id, title: `Part ${k}` }));
+  expect(leftToday([paper, ...parts], today, blocksFor(parts[0].id, parts[1].id, parts[2].id)).left).toBe(3);
+});

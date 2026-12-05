@@ -104,9 +104,9 @@ import UserNotifications
 extension Store {
     /// "N left today" (the app, its icon's badge, the widgets), as the laptop counts it
     /// (src/lib/group.ts leftToday). Everything in Scheduled counts once: a task with a time block
-    /// today, and each part with one. A task in Today counts once too, unless all its open parts
-    /// today are scheduled (they're counted in Scheduled instead); a task with parts still
-    /// unscheduled counts once however many there are. `done` is counted alike, for the ring.
+    /// today, and each part with one. A task in Today counts once too, unless any of its open parts
+    /// is scheduled today: then only those parts count (in Scheduled). A task with parts but none
+    /// scheduled counts once however many there are. `done` is counted alike, for the ring.
     var todayCount: (left: Int, done: Int) {
         let now = Date()
         let g = groups(now, allSpaces: true)
@@ -118,9 +118,9 @@ extension Store {
             let open = ps.filter { !$0.done }
             let blocked = open.filter { hasBlock($0.id) }.count
             done += ps.filter { $0.done && ($0.completedAt.map { sameDay($0, now) } ?? false) }.count
-            // Its scheduled parts, one each; the task itself if it's in Scheduled, has no open
-            // parts, or has some not yet scheduled.
-            left += blocked + (hasBlock(t.id) || open.isEmpty || open.count > blocked ? 1 : 0)
+            // Its scheduled parts, one each; the task itself only if it's in Scheduled or none of
+            // its open parts is scheduled (no parts left, or parts not planned yet).
+            left += blocked + (hasBlock(t.id) || blocked == 0 ? 1 : 0)
         }
         return (left, done)
     }
@@ -149,13 +149,13 @@ extension Store {
         let upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).filter { seenIds.insert($0.id).inserted }.sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
         // What fills Up next's empty rows, after the timed ones: Today's tasks, shown without a
         // time. Each widget uses as many as it has room for (Glance.upNext(room:)). As "N left
-        // today" counts them (todayCount): a task whose open parts are all scheduled is left out,
-        // since those parts are already here; one with parts not yet scheduled shows once.
+        // today" counts them (todayCount): a task with any part scheduled today is left out, since
+        // those parts are already here; one whose parts aren't scheduled at all shows once.
         var upNextFill: [PTask] = []
         let shown = Set(upNext.map(\.id))
         for t in today where !shown.contains(t.id) {
             let open = self.parts(of: t, on: now).filter { !$0.done }
-            if open.isEmpty || open.contains(where: { next($0) == nil }) { upNextFill.append(t) }
+            if !open.contains(where: { next($0) != nil }) { upNextFill.append(t) }
         }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
