@@ -123,14 +123,23 @@ struct ListWidgetView: View {
 }
 
 extension Glance {
-    /// For the widget gallery, before the app has written anything.
+    /// For the widget gallery, and until the app can share its lists (that needs the paid
+    /// developer account's app group). Every list has at least three, so each shows full.
     static var sample: Glance {
-        let now = Date()
-        let ts = [GlanceTask(id: "t4", title: "Read ch. 3", hex: 0x7FB0FF, start: now.addingTimeInterval(1800)),
-                  GlanceTask(id: "t1", title: "Final Paper", hex: 0x7FB0FF, start: now.addingTimeInterval(5400), multiDay: true),
-                  GlanceTask(id: "t2", title: "Anki", hex: 0xE6BF5C)]
-        let ids = ts.map(\.id)
-        return Glance(tasks: ts, lists: ["today": ids, "upNext": Array(ids.prefix(2)), "dueSoon": [], "inbox": []], made: now)
+        let now = Date(), day: TimeInterval = 86400
+        let uci: UInt32 = 0x7FB0FF, iok: UInt32 = 0xE6BF5C, me: UInt32 = 0xA1A1A1
+        let ts = [GlanceTask(id: "t4", title: "Read ch. 3", hex: uci, start: now.addingTimeInterval(1800)),
+                  GlanceTask(id: "t1", title: "Final Paper", hex: uci, start: now.addingTimeInterval(5400), multiDay: true),
+                  GlanceTask(id: "t2", title: "Anki", hex: iok),
+                  GlanceTask(id: "t5", title: "Quran", hex: iok),
+                  GlanceTask(id: "t6", title: "Lab 2 quiz", hex: uci, due: now.addingTimeInterval(2 * day)),
+                  GlanceTask(id: "t7", title: "Problem set 5", hex: uci, due: now.addingTimeInterval(3 * day)),
+                  GlanceTask(id: "t8", title: "Naḥw review", hex: iok, due: now.addingTimeInterval(4 * day)),
+                  GlanceTask(id: "t9", title: "Call home", hex: me),
+                  GlanceTask(id: "t10", title: "Renew library book", hex: me),
+                  GlanceTask(id: "t11", title: "Book dentist", hex: me)]
+        return Glance(tasks: ts, lists: ["today": ["t4", "t1", "t2", "t5"], "upNext": ["t4", "t1", "t5"],
+                                         "dueSoon": ["t6", "t7", "t8"], "inbox": ["t9", "t10", "t11"]], made: now)
     }
 }
 
