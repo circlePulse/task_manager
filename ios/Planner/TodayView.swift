@@ -223,8 +223,12 @@ struct TaskLists: View {
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
             // No count here: the ring above (LeftPill) counts what is left today.
-            section("today", "Today", "", g.today)
+            // Today holds what's left; what's finished today (or done for today) is in Done.
+            let now = Date()
+            section("today", "Today", "", g.today.filter { !$0.doneOn(now) })
             section("scheduled", "Scheduled", "by time", g.scheduled)
+            let doneToday = g.today.filter { $0.doneOn(now) }
+            section("doneToday", "Done", doneToday.isEmpty ? "" : "today", doneToday, empty: "Nothing done yet today.")
             if showAll {
                 section("needsDay", "Needs a day", "due soonest", g.needsDay)
                 section("later", "Later", "", g.later)
@@ -239,10 +243,14 @@ struct TaskLists: View {
     }
 
     /// A group: its heading folds and unfolds it (a chevron before the name, turned down when open).
-    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask]) -> some View {
-        if !items.isEmpty {
+    /// `empty`: show the group even with nothing in it, with this line (Done: "Nothing done yet today.").
+    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil) -> some View {
+        if !items.isEmpty || empty != nil {
             let folded = store.foldedGroups.contains(id)
             Section {
+                if !folded, items.isEmpty, let empty {
+                    Text(empty).font(.system(size: 14)).foregroundStyle(Theme.faint).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
                 if !folded { ForEach(items) { t in
                     TaskRow(task: t).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts, when opened: open ones first, then ticked ones.

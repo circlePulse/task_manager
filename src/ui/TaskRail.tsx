@@ -53,8 +53,8 @@ function Group({ id, title, note, items, today, showDoDay, empty }: { id: string
 function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
+  // Only what's left: finished tasks are in the Done group.
   const open = items.filter((i) => !finishedOn(i.task, today));
-  const done = items.filter((i) => finishedOn(i.task, today));
   useEffect(() => {
     const clear = () => setDrop(null);
     window.addEventListener('dragend', clear);
@@ -118,12 +118,13 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   // An empty Today hides, as on the iPhone, except while a task is being dragged: then it's
   // there to drop on.
   const [isFolded, toggle] = useFolded('today');
-  if (!items.length && !dragging) return null;
+  // Finished ones are in Done (below Scheduled), so Today hides once nothing's left in it.
+  if (!open.length && !dragging) return null;
 
   return (
     <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
       {/* No count here: the ring beside the Tasks title counts what is left today. */}
-      <GroupHead title="Today" note={isFolded && items.length ? `${items.length}` : undefined} isFolded={isFolded} toggle={toggle} />
+      <GroupHead title="Today" note={isFolded && open.length ? `${open.length}` : undefined} isFolded={isFolded} toggle={toggle} />
       {!isFolded && <>
       {stale > 0 && (
         <button className="stale-note" onClick={() => setUI({ review: true })}>
@@ -137,8 +138,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
         </div>
       ))}
       {drop === open.length && <div className="drop-line" aria-hidden />}
-      {!items.length && <div className="empty">Drop here to plan it for today.</div>}
-      {done.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} />)}
+      {!open.length && <div className="empty">Drop here to plan it for today.</div>}
       </>}
     </section>
   );
@@ -172,8 +172,9 @@ function DoneHistory({ tasks, today, filter }: { tasks: Task[]; today: string; f
   const [isFolded, toggle] = useFolded('done');
   if (!count) return null;
   return (
-    <section className="done-history" aria-label="Done">
-      <GroupHead title="Done" note={`${count} in 2 weeks`} isFolded={isFolded} toggle={toggle} />
+    <section className="done-history" aria-label="Earlier">
+      {/* "Earlier": today's finished tasks have their own Done group near the top. */}
+      <GroupHead title="Earlier" note={`${count} done in 2 weeks`} isFolded={isFolded} toggle={toggle} />
       {!isFolded && <DoneDays days={days} today={today} />}
     </section>
   );
@@ -204,6 +205,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
     ...split.scheduled.map((item) => ({ item, at: firstBlockOn(item.task.id, today, blocks)! })),
     ...scheduledParts(tasks, parentsToday, blocks, today),
   ].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item);
+  const doneToday = split.today.filter((i) => finishedOn(i.task, today));
   const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
   if (nothing) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
@@ -212,6 +214,8 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
     <>
       <TodayGroup items={split.today} today={today} />
       <Group id="scheduled" title="Scheduled" note="by time" items={scheduled} today={today} />
+      {/* What's been finished today (and multi-day tasks done for today), most recent first. */}
+      <Group id="doneToday" title="Done" note={doneToday.length ? 'today' : undefined} items={doneToday} today={today} empty="Nothing done yet today." />
       <Group id="needsDay" title="Needs a day" note="soonest due first" items={g.needsDay} today={today} />
       <Group id="later" title="Later" note="by do day" items={g.later} today={today} showDoDay />
       <Group id="inbox" title="Inbox" note="no dates yet" items={g.inbox} today={today} />
