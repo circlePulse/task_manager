@@ -60,6 +60,7 @@ struct RootView: View {
             .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { store.tab = 0 } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
             .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
                 switch url.host {

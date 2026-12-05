@@ -152,7 +152,7 @@ struct TimerLockView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(Color(hex: a.hex)).frame(width: 7, height: 7)
-                Text("\(a.label) · \(s.paused ? "Paused" : "Pomodoro")".uppercased()).font(W.mono(10.5, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                Text("\(a.label) · \(s.paused ? "Paused" : s.countsUp ? "Timer" : "Pomodoro")".uppercased()).font(W.mono(10.5, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
             }
             HStack(alignment: .lastTextBaseline) {
                 Text(a.title).font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
@@ -170,12 +170,15 @@ struct TimerLockView: View {
     }
 }
 
-/// The time left: ticking while it runs, still while paused.
+/// The time left (a pomodoro) or so far (a plain timer): ticking while it runs, still while paused.
 struct Countdown: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         if s.paused {
-            Text(String(format: "%d:%02d", Int(s.left) / 60, Int(s.left) % 60))
+            let t = Int(s.left)
+            Text(t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60))
+        } else if s.countsUp {
+            Text(timerInterval: s.started...s.started.addingTimeInterval(24 * 3600), countsDown: false)
         } else {
             Text(timerInterval: Date.now...max(Date.now, s.ends), countsDown: true)
         }
@@ -186,7 +189,12 @@ struct TimerBar: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         Group {
-            if s.paused {
+            // A plain timer has no end: the ring fills over its first hour.
+            if s.countsUp && s.paused {
+                ProgressView(value: min(1, s.left / 3600))
+            } else if s.countsUp {
+                ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+            } else if s.paused {
                 ProgressView(value: max(0, min(1, (s.length - s.left) / s.length)))
             } else {
                 ProgressView(timerInterval: s.ends.addingTimeInterval(-s.length)...s.ends, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
@@ -201,7 +209,12 @@ struct TimerRing: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         Group {
-            if s.paused {
+            // A plain timer has no end: the ring fills over its first hour.
+            if s.countsUp && s.paused {
+                ProgressView(value: min(1, s.left / 3600))
+            } else if s.countsUp {
+                ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+            } else if s.paused {
                 ProgressView(value: max(0, min(1, (s.length - s.left) / s.length))) { EmptyView() }
             } else {
                 ProgressView(timerInterval: s.ends.addingTimeInterval(-s.length)...s.ends, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }

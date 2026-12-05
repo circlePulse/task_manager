@@ -14,6 +14,9 @@ struct TimerAttributes: ActivityAttributes {
         var length: Double
         /// "3:00 Final Paper", the next block today.
         var next: String?
+        /// A plain timer: it counts up from `started` (and `left` holds the time so far while paused).
+        var countsUp = false
+        var started = Date.distantPast
     }
     var taskId: String
     var title: String
