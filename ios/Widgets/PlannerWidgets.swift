@@ -84,7 +84,11 @@ struct TimerLiveActivity: Widget {
             } compactLeading: {
                 TimerRing(s: s).frame(width: 22, height: 22)
             } compactTrailing: {
-                Countdown(s: s).font(W.mono(14, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(maxWidth: 52)
+                // A fixed width: a ticking time otherwise asks for room for its longest value (hours,
+                // for a plain timer), and the island grows on both sides to match.
+                Countdown(s: s).font(W.mono(14, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E))
+                    .multilineTextAlignment(.trailing).minimumScaleFactor(0.75).lineLimit(1)
+                    .frame(width: 44, alignment: .trailing)
             } minimal: {
                 TimerRing(s: s).frame(width: 22, height: 22)
             }
