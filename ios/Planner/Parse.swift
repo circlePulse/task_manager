@@ -51,7 +51,7 @@ private func readLength(_ s: String?) -> Int? {
     return Int(m.2.hasPrefix("h") ? n * 60 : n)
 }
 
-func parseQuickAdd(_ input: String, store: Store, today: Date = startOfDay(Date())) -> Parsed {
+@MainActor func parseQuickAdd(_ input: String, store: Store, today: Date = startOfDay(Date())) -> Parsed {
     parseWithMarks(input, store: store, today: today).parsed
 }
 
@@ -62,7 +62,7 @@ struct QAMark { var range: Range<String.Index>; var kind: MarkKind }
 /// Words that only steer the reading ("do", "due", "every"…); they're coloured as keywords.
 private let keywords: Set<String> = ["due", "by", "do", "for", "every", "and", "&", "to", "through", "until", "-", "–"]
 
-func parseWithMarks(_ input: String, store: Store, today: Date = startOfDay(Date())) -> (parsed: Parsed, marks: [QAMark]) {
+@MainActor func parseWithMarks(_ input: String, store: Store, today: Date = startOfDay(Date())) -> (parsed: Parsed, marks: [QAMark]) {
     var p = Parsed()
     var title: [String] = []
     var marks: [QAMark] = []
@@ -116,7 +116,7 @@ func parseWithMarks(_ input: String, store: Store, today: Date = startOfDay(Date
 /// What the word being typed could become: class aliases, #spaces, days after do/due, schedules after every, lengths after for.
 struct Suggestion: Hashable { var insert: String; var detail: String; var kind: MarkKind = .cls }
 
-func suggest(_ text: String, store: Store, today: Date = startOfDay(Date())) -> [Suggestion] {
+@MainActor func suggest(_ text: String, store: Store, today: Date = startOfDay(Date())) -> [Suggestion] {
     if text.filter({ $0 == "\"" }).count % 2 == 1 { return [] }
     let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
     let word = (parts.last ?? "").lowercased()
