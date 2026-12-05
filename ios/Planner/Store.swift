@@ -366,9 +366,36 @@ enum TimerPhase { case idle, running, paused }
             timerMode = mode; timerPhaseName = "work"; timerRound = 1; timerPhase = .running
             timerEnds = Date().addingTimeInterval(pomodoroLength); timerStarted = Date()
         } else { timerStart(taskId: taskId, courseId: courseId, spaceId: spaceId, mode: mode) }
-        // The Timer opens at mid height: it fits there, and the calendar stays in view.
-        tab = 1; detent = .medium
+        // Started from a task, a widget or the Live Activity: the Timer opens at mid height (it fits
+        // there, and the calendar stays in view). Started on the Timer itself, it stays as it is.
+        openTimer(fromButton: false)
     }
+
+    /// The card's height when the Timer opened, and the Timer's own then: closing goes back to the
+    /// first unless the Timer was resized meanwhile (the latest choice wins). Not kept between launches.
+    private var heightBeforeTimer: PresentationDetent?
+    private var timerOpenedAt: PresentationDetent?
+
+    /// Opens the Timer. From the timer button it opens at the card's height but never below medium
+    /// (small or medium: medium; large: large); from anywhere else, at medium.
+    func openTimer(fromButton: Bool) {
+        guard tab != 1 else { return }
+        heightBeforeTimer = detent
+        let at: PresentationDetent = fromButton && detent == .large ? .large : .medium
+        tab = 1; detent = at; timerOpenedAt = at
+    }
+
+    /// The Timer's close button: back to the card at the height it had, unless the Timer was resized
+    /// (then the card keeps the Timer's height). Pulling it to the bottom closes it at small.
+    func closeTimer() {
+        let resized = detent != timerOpenedAt
+        tab = 0
+        if !resized, let h = heightBeforeTimer { detent = h }
+        heightBeforeTimer = nil; timerOpenedAt = nil
+    }
+
+    /// Pulled to the bottom: the Timer closes and the card stays small.
+    func timerPulledDown() { tab = 0; heightBeforeTimer = nil; timerOpenedAt = nil }
     func pause() {
         if sampleMode { timerLeft = max(0, timerEnds.timeIntervalSinceNow); timerElapsed = Date().timeIntervalSince(timerStarted); timerPhase = .paused } else { timerPause() }
     }

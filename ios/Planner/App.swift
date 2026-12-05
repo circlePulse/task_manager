@@ -57,14 +57,14 @@ struct RootView: View {
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
             .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
             // Pulling the sheet all the way down closes the Timer or More: the small sheet is Today's.
-            .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { store.tab = 0 } }
+            .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { if store.tab == 1 { store.timerPulledDown() } else { store.tab = 0 } } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
             .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
             .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
                 switch url.host {
-                case "timer": store.tab = 1; store.detent = .medium
+                case "timer": store.openTimer(fromButton: false)
                 case "task": store.tab = 0; store.openTask = url.lastPathComponent
                 default: store.tab = 0
                 }
@@ -98,6 +98,17 @@ struct RootView: View {
     default: break
     }
     if let t = d.string(forKey: "shotTask") { store.openTask = t }
+    // The Timer's heights: -shotTimerButton YES presses the timer button (or -shotStartLater <task>
+    // starts a pomodoro on a task), -shotTimerClose YES then presses its close button, and
+    // -shotTimerResize large resizes it in between.
+    if d.bool(forKey: "shotTimerButton") || d.string(forKey: "shotStartLater") != nil {
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if let t = d.string(forKey: "shotStartLater") { store.start(t) } else { store.openTimer(fromButton: true) }
+            if let r = d.string(forKey: "shotTimerResize") { try? await Task.sleep(for: .seconds(1.5)); store.detent = r == "large" ? .large : .medium }
+            if d.bool(forKey: "shotTimerClose") { try? await Task.sleep(for: .seconds(1.5)); store.closeTimer() }
+        }
+    }
 }
 #endif
 
@@ -162,8 +173,6 @@ struct SheetRoot: View {
     private var finishTitle: String { "Finish \(store.task(store.pendingFinish)?.title ?? "task")?" }
 }
 
-/// Close a Timer or More page back to Today.
-@MainActor func backToToday(_ store: Store) { store.tab = 0; if store.detent == .large { store.detent = .medium } }
 
 /// A task's checkbox: done, or done for today on a multi-day task.
 struct CheckButton: View {

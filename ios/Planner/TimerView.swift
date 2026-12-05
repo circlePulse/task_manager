@@ -15,7 +15,7 @@ struct TimerView: View {
             .navigationTitle("Timer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { CloseButton { backToToday(store) } }
+                ToolbarItem(placement: .topBarLeading) { CloseButton { store.closeTimer() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { settings = true } label: { Image(systemName: "gearshape").foregroundStyle(Theme.ink) }.accessibilityLabel("Timer settings")
                 }
