@@ -80,6 +80,9 @@ struct Dot: View {
 
 /// Floating things (the toast, buttons over the page) are Liquid Glass.
 extension View {
+    /// A round button beside the search field in the sheet, the same height and fill as the field.
+    /// (The sheet is already glass, so these are plain, not glass on glass.)
+    func sheetCircle() -> some View { frame(width: 42, height: 42).background(Theme.surface.opacity(0.9), in: Circle()).contentShape(Circle()) }
     func glassPill() -> some View { glassEffect(.regular, in: Capsule()) }
     func glassCircle() -> some View { glassEffect(.regular.interactive(), in: Circle()) }
 }

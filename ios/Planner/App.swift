@@ -29,8 +29,30 @@ struct RootView: View {
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
+            #if DEBUG
+            .task { try? await Task.sleep(for: .milliseconds(700)); applyShotArguments(store) }
+            #endif
     }
 }
+
+#if DEBUG
+/// For screenshots in the simulator, which can't be tapped from a script. Launch arguments become
+/// defaults, e.g. `simctl launch <device> io.circlepulse.planner -shotDetent large -shotTask t1`.
+/// shotWeek YES, shotTimer <task id>, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
+private func applyShotArguments(_ store: Store) {
+    let d = UserDefaults.standard
+    if d.bool(forKey: "shotWeek") { store.weekView = true }
+    if let t = d.string(forKey: "shotTimer") { store.start(t) }
+    if d.object(forKey: "shotTab") != nil { store.tab = d.integer(forKey: "shotTab") }
+    switch d.string(forKey: "shotDetent") {
+    case "small": store.detent = .height(140)
+    case "medium": store.detent = .medium
+    case "large": store.detent = .large
+    default: break
+    }
+    if let t = d.string(forKey: "shotTask") { store.openTask = t }
+}
+#endif
 
 /// What the sheet holds: Today's search and lists, or the Timer, or More.
 struct SheetRoot: View {

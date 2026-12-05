@@ -28,11 +28,15 @@ struct TodayView: View {
             .padding(.bottom, 140)
             .background(Theme.bg)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { title }
+                // The title is text, not a button, so it sits on the bar without a glass pill.
+                ToolbarItem(placement: .topBarLeading) { title }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { store.day = addDays(store.day, store.weekView ? -7 : -1) } label: { Image(systemName: "chevron.left") }
-                    Button { store.day = startOfDay(Date()) } label: { Text(store.weekView ? "This week" : "Today").font(.mono(13, .medium)) }
+                        .accessibilityLabel(store.weekView ? "Last week" : "Previous day")
+                    Button { store.day = startOfDay(Date()) } label: { Text("Today").font(.mono(13, .medium)) }
+                        .disabled(onToday)
                     Button { store.day = addDays(store.day, store.weekView ? 7 : 1) } label: { Image(systemName: "chevron.right") }
+                        .accessibilityLabel(store.weekView ? "Next week" : "Next day")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
@@ -45,14 +49,28 @@ struct TodayView: View {
         }
     }
 
-    /// "Today" big, with the date small beside it, as on the laptop; another day shows its date.
+    private var onToday: Bool { store.weekView ? sameDay(weekOf(store.day), weekOf(Date())) : sameDay(store.day, Date()) }
+
+    /// "Today" in bold with the date small under it, as the laptop's title and date; another day
+    /// shows its weekday, a week shows "This week" (or next, last) over its dates.
     private var title: some View {
-        let rel = store.weekView ? nil : sameDay(store.day, Date()) ? "Today" : sameDay(store.day, addDays(Date(), 1)) ? "Tomorrow" : sameDay(store.day, addDays(Date(), -1)) ? "Yesterday" : nil
-        return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(store.weekView ? "Week of \(fmtDay(weekOf(store.day)))" : rel ?? fmtDay(store.day)).font(.system(size: 20, weight: .bold))
-            if rel != nil { Text(fmtDay(store.day)).font(.mono(12)).foregroundStyle(Theme.muted) }
+        let main: String, sub: String
+        if store.weekView {
+            let w = daysBetween(weekOf(Date()), weekOf(store.day)) / 7
+            main = w == 0 ? "This week" : w == 1 ? "Next week" : w == -1 ? "Last week" : "Week"
+            let s = weekOf(store.day)
+            sub = "\(s.formatted(.dateTime.month(.abbreviated).day())) – \(addDays(s, 6).formatted(.dateTime.month(.abbreviated).day()))"
+        } else {
+            let n = daysBetween(Date(), store.day)
+            main = n == 0 ? "Today" : n == 1 ? "Tomorrow" : n == -1 ? "Yesterday" : store.day.formatted(.dateTime.weekday(.wide))
+            sub = store.day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(main).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink)
+            Text(sub).font(.mono(11)).foregroundStyle(Theme.muted)
         }
         .fixedSize()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -71,7 +89,7 @@ struct TodayPanel: View {
                 if !focused && query.isEmpty {
                     TimerButton()
                     Button { store.tab = 2; store.detent = .large } label: {
-                        Image(systemName: "person.crop.circle").font(.system(size: 30)).foregroundStyle(Theme.muted)
+                        Image(systemName: "person.fill").font(.system(size: 17)).foregroundStyle(Theme.muted).sheetCircle()
                     }
                     .buttonStyle(.plain).accessibilityLabel("More and settings")
                 }
@@ -101,7 +119,7 @@ struct TimerButton: View {
     var body: some View {
         Button { store.tab = 1; store.detent = .large } label: {
             if store.timerPhase == .idle {
-                Image(systemName: "timer").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.muted).frame(width: 34, height: 34)
+                Image(systemName: "timer").font(.system(size: 17, weight: .medium)).foregroundStyle(Theme.muted).sheetCircle()
             } else {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     let left = store.remaining(at: ctx.date)
@@ -110,7 +128,8 @@ struct TimerButton: View {
                         Circle().trim(from: 0, to: 1 - left / store.pomodoroLength).stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round)).rotationEffect(.degrees(-90))
                         Text("\(Int(ceil(left / 60)))").font(.mono(12, .semibold)).foregroundStyle(Theme.accentInk)
                     }
-                    .frame(width: 32, height: 32)
+                    .frame(width: 30, height: 30)
+                    .sheetCircle()
                 }
             }
         }
@@ -149,6 +168,7 @@ struct TaskLists: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .contentMargins(.top, 0, for: .scrollContent)
     }
 
     @ViewBuilder private func section(_ title: String, _ note: String, _ items: [PTask]) -> some View {

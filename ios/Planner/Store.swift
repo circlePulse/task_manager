@@ -87,7 +87,7 @@ enum TimerPhase { case idle, running, paused }
     /// The calendar asked to add a task at this time (the sheet shows the question).
     var createAt: Date?
     /// How far up the sheet is.
-    var detent: PresentationDetent = .height(150)
+    var detent: PresentationDetent = .height(140)
     var toast: String?
     var tab = 0
 
