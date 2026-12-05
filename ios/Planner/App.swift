@@ -194,13 +194,15 @@ struct TaskRow: View {
             Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue)
         }
         // Hold a task for its actions, like a time block on the calendar.
-        .contextMenu { TaskMenuItems(task: task) } preview: { TaskPreview(task: task) }
+        .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
     }
 }
 
-/// A task's long-press menu: the same actions as the laptop's task card.
+/// A task's long-press menu: the same actions as the laptop's task card. The store is passed in:
+/// iOS builds context menus and their previews outside the view tree, where the environment's
+/// Store isn't there (reading it from the environment crashes).
 struct TaskMenuItems: View {
-    @Environment(Store.self) private var store
+    let store: Store
     let task: PTask
     var body: some View {
         let t = task
@@ -242,7 +244,7 @@ struct TaskMenuItems: View {
 
 /// What a held task shows above its menu.
 struct TaskPreview: View {
-    @Environment(Store.self) private var store
+    let store: Store
     let task: PTask
     var body: some View {
         let tr = store.tracked(task.id)
