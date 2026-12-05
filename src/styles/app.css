@@ -1307,5 +1307,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .bcard-list .picker-wrap, .bcard-list .picker-wrap > button { width: 100%; }
 .bcard-list button.danger { color: var(--due); }
 .start-pair { display: inline-flex; gap: 6px; align-items: center; }
+/* Same height, the pomodoro square beside Start */
+.start-pair .btn { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.start-pair .btn.icon-only { width: 34px; }
 .btn.icon-only { padding-left: 0; padding-right: 0; width: 32px; justify-content: center; }
 .btn.icon-only.pomo, .bcard-acts .icon-only { color: var(--accent-ink); }
