@@ -1,6 +1,14 @@
-// Quick add, a smaller Swift version of the web's parser (src/lib/parse.ts): "do fri", "due tue 5pm",
-// "fri 7pm", "for 1h", "for 1h30m", "every day", "#space", a class alias and "quoted titles". Later this gets
-// checked against the shared cases in spec/fixtures/quick-add.json.
+// Quick add: the web's parser (src/lib/parse.ts) in Swift, rule for rule, so a line reads the same on
+// every client. It's checked against the shared cases in spec/fixtures/quick-add.json (see
+// checkQuickAddFixtures below). Grammar:
+//   due <date> [time] | due <time>      due date (a time alone is today)
+//   do <date> [to <date>] [time]        do day(s); a time also makes a block ("do mon-wed", "do fri thru tue")
+//   <date> <time> [length]              do day plus a block ("fri 7:30pm", "fri 7pm 30m")
+//   for 30m | for 1h30m | for 90 min    how long it takes
+//   every day | every 3 days | every mon wed fri | every 2 weeks | every month | every weekday
+//   <class alias> | #space | "quoted title"
+// Dates: today, tomorrow, mon…sun, next fri, dec 16, december 16th, 12/16.
+// Times: 7pm, 7:30pm, 7 pm, 19:30, noon, midnight.
 import Foundation
 
 struct Parsed {
@@ -10,39 +18,95 @@ struct Parsed {
     var doDate: Date?
     var doEnd: Date?
     var due: Date?
+    /// Whether the due date was given a time (without one it's due by the end of the day).
+    var dueHasTime = false
     var blockStart: Date?
     var estimate: Int?
-    var repeats: String?
+    /// The repeat rule ("FREQ=WEEKLY;BYDAY=MO,WE"), as the web stores it.
+    var recurrence: String?
+    /// The repeat in words, for showing.
+    var repeats: String? { describeRepeat(recurrence, nil, doDate) }
 }
 
-private let weekdays: [String: Int] = ["sun": 1, "sunday": 1, "mon": 2, "monday": 2, "tue": 3, "tues": 3, "tuesday": 3, "wed": 4, "wednesday": 4,
-                                       "thu": 5, "thur": 5, "thurs": 5, "thursday": 5, "fri": 6, "friday": 6, "sat": 7, "saturday": 7]
-
-private func readDay(_ w: [String], _ i: Int, _ today: Date) -> (Date, Int)? {
-    guard i < w.count else { return nil }
-    let t = w[i]
-    if t == "today" || t == "tonight" { return (today, 1) }
-    if ["tomorrow", "tmr", "tmrw"].contains(t) { return (addDays(today, 1), 1) }
-    if t == "next", i + 1 < w.count, let wd = weekdays[w[i + 1]] {
-        var n = (wd - cal.component(.weekday, from: today) + 7) % 7; if n == 0 { n = 7 }
-        return (addDays(today, n), 2)
+/// What the parser needs to know: the spaces and classes to match.
+struct QACtx {
+    var spaces: [(id: String, name: String, tag: String)]
+    var courses: [(id: String, alias: String, spaceId: String?)]
+    @MainActor init(_ store: Store) {
+        spaces = store.spaces.map { ($0.id, $0.name, $0.tag) }
+        courses = store.courses.map { ($0.id, $0.alias, $0.spaceId) }
     }
-    if let wd = weekdays[t] { return (addDays(today, (wd - cal.component(.weekday, from: today) + 7) % 7), 1) }
+    init(spaces: [(id: String, name: String, tag: String)], courses: [(id: String, alias: String, spaceId: String?)]) { self.spaces = spaces; self.courses = courses }
+}
+
+// 0 = Sunday, as the web.
+private let weekdayNums: [String: Int] = ["sun": 0, "sunday": 0, "mon": 1, "monday": 1, "tue": 2, "tues": 2, "tuesday": 2, "wed": 3, "weds": 3, "wednesday": 3,
+                                          "thu": 4, "thur": 4, "thurs": 4, "thursday": 4, "fri": 5, "friday": 5, "sat": 6, "saturday": 6]
+private let monthNums: [String: Int] = ["jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4, "may": 5,
+                                        "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+                                        "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12]
+private let rangeWords: Set<String> = ["to", "through", "thru", "until", "till", "-", "–"]
+private let ruleCodes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+private let literal = "\u{1}"
+
+private func weekdayOf(_ d: Date) -> Int { cal.component(.weekday, from: d) - 1 }
+
+/// The word at w[i], lowercased, without a trailing comma or full stop.
+private func word(_ w: [String], _ i: Int) -> String? {
+    guard i >= 0, i < w.count else { return nil }
+    var t = w[i].lowercased()
+    if t.hasSuffix(",") || t.hasSuffix(".") { t.removeLast() }
+    return t
+}
+
+/// A month and day without a year: this year, or next year if that's more than 60 days ago.
+private func resolveMonthDay(_ month: Int, _ day: Int, _ today: Date) -> Date? {
+    let y = cal.component(.year, from: today)
+    guard let cand = cal.date(from: DateComponents(year: y, month: month, day: day)) else { return nil }
+    if daysBetween(cand, today) > 60 { return cal.date(from: DateComponents(year: y + 1, month: month, day: day)) }
+    return cand
+}
+
+/// A date at w[i]: the day and how many words it used.
+private func readDate(_ w: [String], _ i: Int, _ today: Date) -> (date: Date, used: Int)? {
+    guard let t = word(w, i), !t.isEmpty else { return nil }
+    if t == "today" || t == "tonight" { return (today, 1) }
+    if ["tomorrow", "tmr", "tmrw", "tom"].contains(t) { return (addDays(today, 1), 1) }
+    if t == "next", let n = word(w, i + 1), let wd = weekdayNums[n] {
+        let diff = (wd - weekdayOf(today) + 7) % 7
+        return (addDays(today, diff == 0 ? 7 : diff), 2)
+    }
+    if let wd = weekdayNums[t] { return (addDays(today, (wd - weekdayOf(today) + 7) % 7), 1) }
+    if let m = monthNums[t] {
+        guard let n = word(w, i + 1)?.replacing(/(st|nd|rd|th)$/, with: ""), n.wholeMatch(of: /\d{1,2}/) != nil, let d = Int(n),
+              let date = resolveMonthDay(m, d, today) else { return nil }
+        return (date, 2)
+    }
+    if let md = t.wholeMatch(of: /(\d{1,2})\/(\d{1,2})/), let m = Int(md.1), let d = Int(md.2), (1...12).contains(m), let date = resolveMonthDay(m, d, today) {
+        return (date, 1)
+    }
     return nil
 }
 
-private func readTime(_ w: [String], _ i: Int) -> Int? {
-    guard i < w.count else { return nil }
-    let t = w[i]
-    if t == "noon" { return 720 }
-    let re = /^(\d{1,2})(?::(\d{2}))?(am|pm|a|p)$/
-    if let m = t.wholeMatch(of: re), var h = Int(m.1) {
-        let min = m.2.flatMap { Int($0) } ?? 0
-        guard h >= 1, h <= 12, min < 60 else { return nil }
-        let pm = m.3.hasPrefix("p")
-        if h == 12 { h = pm ? 12 : 0 } else if pm { h += 12 }
-        return h * 60 + min
+/// A time at w[i] ("7:30pm", "7pm", "7 pm", "19:30", "noon", "midnight"): minutes and words used.
+private func readTime(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
+    guard let t = word(w, i), !t.isEmpty else { return nil }
+    if t == "noon" { return (720, 1) }
+    if t == "midnight" { return (1439, 1) }
+    var hour: Substring?, minute: Substring?, ampm: String?
+    var used = 1
+    if let m = t.wholeMatch(of: /(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)/) { hour = m.1; minute = m.2; ampm = String(m.3) }
+    else if let m = t.wholeMatch(of: /(\d{1,2})(?::(\d{2}))?/), let next = word(w, i + 1), next.wholeMatch(of: /am|pm|a|p/) != nil {
+        hour = m.1; minute = m.2; ampm = next; used = 2
     }
+    if let hs = hour, var h = Int(hs), let ap = ampm {
+        let min = minute.flatMap { Int($0) } ?? 0
+        guard h >= 1, h <= 12, min <= 59 else { return nil }
+        let pm = ap.hasPrefix("p")
+        if h == 12 { h = pm ? 12 : 0 } else if pm { h += 12 }
+        return (h * 60 + min, used)
+    }
+    if let m = t.wholeMatch(of: /([01]?\d|2[0-3]):([0-5]\d)/), let h = Int(m.1), let min = Int(m.2) { return (h * 60 + min, 1) }
     return nil
 }
 
@@ -52,21 +116,21 @@ private let minuteUnits: Set<String> = ["m", "min", "mins", "minute", "minutes"]
 /// One amount and its unit: "90m", "1.5h", or as two words, "90 min", "2 hours".
 private func readAmount(_ w: [String], _ i: Int) -> (n: Double, hours: Bool, used: Int)? {
     guard i < w.count else { return nil }
+    let t = w[i].lowercased()
     let amount: Substring, unit: Substring
     var used = 1
-    if let m = w[i].wholeMatch(of: /(\d+(?:\.\d+)?)([a-z]+)/) { amount = m.1; unit = m.2 }
-    else if w[i].wholeMatch(of: /\d+(?:\.\d+)?/) != nil, i + 1 < w.count, w[i + 1].wholeMatch(of: /[a-z]+/) != nil { amount = Substring(w[i]); unit = Substring(w[i + 1]); used = 2 }
+    if let m = t.wholeMatch(of: /(\d+(?:\.\d+)?)([a-z]+)/) { amount = m.1; unit = m.2 }
+    else if t.wholeMatch(of: /\d+(?:\.\d+)?/) != nil, i + 1 < w.count, w[i + 1].lowercased().wholeMatch(of: /[a-z]+/) != nil { amount = Substring(t); unit = Substring(w[i + 1].lowercased()); used = 2 }
     else { return nil }
     let hours = hourUnits.contains(String(unit))
     guard hours || minuteUnits.contains(String(unit)), let n = Double(amount) else { return nil }
     return (n, hours, used)
 }
 
-/// A length at w[i], as the laptop reads it (src/lib/parse.ts readLength): "30m", "90 min", "1h", "1.5h",
-/// "2 hours", and hours with minutes "1h30m", "1h30", "1h 30m", "1 hour 30 minutes". Minutes and words used.
+/// A length at w[i]: "30m", "90 min", "1h", "1.5h", "2 hours", "1h30m", "1h30", "1h 30m", "1 hour 30 minutes".
 private func readLength(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
     guard i < w.count else { return nil }
-    if let m = w[i].wholeMatch(of: /(\d+)(?:h|hrs?|hours?)(\d{1,2})(?:m|mins?|minutes?)?/), let h = Int(m.1), let min = Int(m.2) {
+    if let m = w[i].lowercased().wholeMatch(of: /(\d+)(?:h|hrs?|hours?)(\d{1,2})(?:m|mins?|minutes?)?/), let h = Int(m.1), let min = Int(m.2) {
         return min < 60 ? (h * 60 + min, 1) : nil
     }
     guard let a = readAmount(w, i) else { return nil }
@@ -78,8 +142,63 @@ private func readLength(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
     return (Int((a.n * 60).rounded()), a.used)
 }
 
+/// "every …" at w[i] (src/lib/repeat.ts readRepeat): the rule and how many words it used.
+private func readRepeat(_ w: [String], _ i: Int) -> (rule: String, used: Int)? {
+    // Only "every …": words like "weekly" stay in titles ("Weekly review").
+    guard word(w, i) == "every", let w1 = word(w, i + 1) else { return nil }
+    switch w1 {
+    case "day": return ("FREQ=DAILY", 2)
+    case "week": return ("FREQ=WEEKLY", 2)
+    case "month": return ("FREQ=MONTHLY", 2)
+    case "weekday", "weekdays": return ("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR", 2)
+    default: break
+    }
+    if let n = Int(w1) ?? (w1 == "other" ? 2 : nil) {
+        guard (1...365).contains(n), let unit = word(w, i + 2) else { return nil }
+        for (names, freq) in [(["day", "days"], "DAILY"), (["week", "weeks"], "WEEKLY"), (["month", "months"], "MONTHLY")] where names.contains(unit) {
+            return (n == 1 ? "FREQ=\(freq)" : "FREQ=\(freq);INTERVAL=\(n)", 3)
+        }
+        return nil
+    }
+    // every mon wed fri / every mon, thu / every tue and thu
+    var days: [Int] = []
+    var k = 1
+    while let x = word(w, i + k) {
+        if x == "and" || x == "&" { k += 1; continue }
+        let parts = x.split(whereSeparator: { $0 == "," || $0 == "/" }).map(String.init)
+        guard !parts.isEmpty, parts.allSatisfy({ weekdayNums[$0] != nil }) else { break }
+        for p in parts where !days.contains(weekdayNums[p]!) { days.append(weekdayNums[p]!) }
+        k += 1
+    }
+    while k > 1, let x = word(w, i + k - 1), x == "and" || x == "&" { k -= 1 }
+    guard !days.isEmpty else { return nil }
+    return ("FREQ=WEEKLY;BYDAY=" + days.sorted().map { ruleCodes[$0] }.joined(separator: ","), k)
+}
+
+/// A weekly or monthly rule without its day takes it from the do day ("every week" = that weekday).
+private func anchorRule(_ rule: String, _ doDate: Date) -> String {
+    if rule.hasPrefix("FREQ=WEEKLY"), !rule.contains("BYDAY") { return rule + ";BYDAY=" + ruleCodes[weekdayOf(doDate)] }
+    if rule.hasPrefix("FREQ=MONTHLY"), !rule.contains("BYMONTHDAY") { return rule + ";BYMONTHDAY=\(cal.component(.day, from: doDate))" }
+    return rule
+}
+
+/// A space by what's typed after #: its tag, its name run together, or its initials.
+private func matchSpace(_ tag: String, _ spaces: [(id: String, name: String, tag: String)]) -> String? {
+    guard !tag.isEmpty else { return nil }
+    return spaces.first { s in
+        let words = s.name.lowercased().split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
+        return [s.tag, words.joined(), String(words.compactMap(\.first))].contains { $0.hasPrefix(tag) }
+    }?.id
+}
+
+/// Capitalise the first letter, looking past a leading ʿ, ʾ, quote or bracket ("ʿaqīdah" becomes "ʿAqīdah").
+func capitalizeTitle(_ s: String) -> String {
+    guard let i = s.firstIndex(where: { !"\u{02BE}\u{02BF}\u{02BB}\u{2018}\u{2019}'\"([".contains($0) }), s[i].isLowercase else { return s }
+    return s.replacingCharacters(in: i...i, with: s[i].uppercased())
+}
+
 @MainActor func parseQuickAdd(_ input: String, store: Store, today: Date = startOfDay(Date())) -> Parsed {
-    parseWithMarks(input, store: store, today: today).parsed
+    parseWithMarks(input, ctx: QACtx(store), today: today).parsed
 }
 
 /// What a stretch of the typed text was read as, for colouring it as the laptop does.
@@ -87,84 +206,184 @@ enum MarkKind: Hashable { case key, when, due, repeats, length, cls, space, quot
 struct QAMark { var range: Range<String.Index>; var kind: MarkKind }
 
 /// Words that only steer the reading ("do", "due", "every"…); they're coloured as keywords.
-private let keywords: Set<String> = ["due", "by", "do", "for", "every", "and", "&", "to", "through", "until", "-", "–"]
+private let keywords: Set<String> = Set(["due", "by", "do", "for", "every", "and", "&"]).union(rangeWords)
 
 @MainActor func parseWithMarks(_ input: String, store: Store, today: Date = startOfDay(Date())) -> (parsed: Parsed, marks: [QAMark]) {
+    parseWithMarks(input, ctx: QACtx(store), today: today)
+}
+
+func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed, marks: [QAMark]) {
     var p = Parsed()
     var title: [String] = []
     var marks: [QAMark] = []
-    // Quoted words stay as the title.
-    var words: [String] = []
-    var raw: [String] = []
+    // Words; a "quoted phrase" (straight or curly quotes) is one word that can only be title.
+    var w: [String] = []
     var ranges: [Range<String.Index>] = []
-    for m in input.matches(of: /"([^"]*)"|\S+/) {
+    for m in input.matches(of: /["“”]([^"“”]*)["“”]|\S+/) {
+        if let q = m.1 {
+            let t = q.trimmingCharacters(in: .whitespaces)
+            if t.isEmpty { continue }
+            w.append(literal + t)
+        } else { w.append(String(m.0)) }
         ranges.append(m.range)
-        if let q = m.1 { raw.append("\u{1}" + String(q)); words.append("\u{1}") } else { raw.append(String(m.0)); words.append(String(m.0).lowercased()) }
     }
     func mark(_ from: Int, _ n: Int, _ kind: MarkKind) {
-        for k in from..<min(from + n, words.count) { marks.append(QAMark(range: ranges[k], kind: keywords.contains(words[k]) ? .key : kind)) }
+        for k in from..<min(from + n, w.count) {
+            let low = w[k].lowercased()
+            marks.append(QAMark(range: ranges[k], kind: keywords.contains(low) ? .key : kind))
+        }
     }
+    var blockTime: Int?
+    var blockMinutes: Int?
+    var firstQuoted = false
     var i = 0
-    while i < words.count {
-        let w = words[i]
-        let start = i
-        if (w == "due" || w == "by"), let (d, used) = readDay(words, i + 1, today) {
-            let t = readTime(words, i + 1 + used)
-            p.due = at(d, t ?? 1439); i += 1 + used + (t == nil ? 0 : 1); mark(start, i - start, .due); continue
+    while i < w.count {
+        let raw = w[i]
+        let low = raw.lowercased()
+
+        // due <date> [time] | due <time>
+        if low == "due" || low == "by", i + 1 < w.count {
+            if let d = readDate(w, i + 1, today) {
+                let tm = readTime(w, i + 1 + d.used)
+                p.due = at(d.date, tm?.minutes ?? 1439); p.dueHasTime = tm != nil
+                let n = 1 + d.used + (tm?.used ?? 0)
+                mark(i, n, .due); i += n; continue
+            }
+            if low == "due", let tm = readTime(w, i + 1) {
+                p.due = at(today, tm.minutes); p.dueHasTime = true
+                mark(i, 1 + tm.used, .due); i += 1 + tm.used; continue
+            }
         }
-        if w == "do", let (d, used) = readDay(words, i + 1, today) {
-            p.doDate = d; i += 1 + used
-            if i < words.count, ["to", "through", "-"].contains(words[i]), let (e, u2) = readDay(words, i + 1, today) { p.doEnd = e; i += 1 + u2 }
-            if let t = readTime(words, i) { p.blockStart = at(d, t); i += 1 }
-            mark(start, i - start, .when); continue
+
+        // do <date> [to <date>] [time]
+        if low == "do", i + 1 < w.count {
+            var j = i + 1
+            var first: Date?, last: Date?
+            if let dash = w[j].lowercased().wholeMatch(of: /([a-z]+)[-–]([a-z]+)/),
+               let a = readDate([String(dash.1)], 0, today), let b = readDate([String(dash.2)], 0, today) {
+                first = a.date; last = b.date; j += 1
+            } else if let d = readDate(w, j, today) {
+                first = d.date; j += d.used
+                if let r = word(w, j), rangeWords.contains(r), let e = readDate(w, j + 1, today) { last = e.date; j += 1 + e.used }
+            }
+            if let first {
+                p.doDate = first
+                // "fri-mon": a weekday before the start means the next one after it.
+                while let l = last, l < first { last = addDays(l, 7) }
+                if let l = last, l > first { p.doEnd = l }
+                let tm = readTime(w, j)
+                if let tm { blockTime = tm.minutes }
+                let n = j + (tm?.used ?? 0) - i
+                mark(i, n, .when); i += n; continue
+            }
         }
-        if w == "every", i + 1 < words.count {
-            let n = words[i + 1]
-            if n == "day" { p.repeats = "Every day"; i += 2; mark(start, 2, .repeats); continue }
-            if let k = Int(n), i + 2 < words.count, words[i + 2].hasPrefix("day") { p.repeats = "Every \(k) days"; i += 3; mark(start, 3, .repeats); continue }
-            if weekdays[n] != nil { var j = i + 1; var names: [String] = []; while j < words.count, weekdays[words[j]] != nil { names.append(raw[j].capitalized); j += 1 }; p.repeats = "Every " + names.joined(separator: ", "); i = j; mark(start, i - start, .repeats); continue }
+
+        // every day | every 3 days | every mon wed fri | every month
+        if p.recurrence == nil, let rep = readRepeat(w, i) {
+            p.recurrence = rep.rule; mark(i, rep.used, .repeats); i += rep.used; continue
         }
-        if w == "for", let len = readLength(words, i + 1) { p.estimate = len.minutes; i += 1 + len.used; mark(start, i - start, .length); continue }
-        if let (d, used) = readDay(words, i, today), let t = readTime(words, i + used) { p.doDate = d; p.blockStart = at(d, t); i += used + 1; mark(start, i - start, .when); continue }
-        if w.hasPrefix("#"), let s = store.spaces.first(where: { $0.tag.hasPrefix(String(w.dropFirst())) && w.count > 1 }) { p.spaceId = s.id; i += 1; mark(start, 1, .space); continue }
-        if p.courseId == nil, let c = store.courses.first(where: { $0.alias == w }) { p.courseId = c.id; p.spaceId = c.spaceId; i += 1; mark(start, 1, .cls); continue }
+
+        // for 30m | for 1h30m | for 1h 30m | for 90 min
+        if low == "for", let len = readLength(w, i + 1) {
+            blockMinutes = len.minutes; mark(i, 1 + len.used, .length); i += 1 + len.used; continue
+        }
+
+        // a bare <date> <time>: do day plus a block
+        if let d = readDate(w, i, today), let tm = readTime(w, i + d.used) {
+            p.doDate = d.date; blockTime = tm.minutes
+            mark(i, d.used + tm.used, .when); i += d.used + tm.used; continue
+        }
+
+        // a bare length right after a block time: "fri 7pm 30m"
+        if blockTime != nil, blockMinutes == nil, let len = readLength(w, i) {
+            blockMinutes = len.minutes; mark(i, len.used, .length); i += len.used; continue
+        }
+
+        // #space
+        if raw.hasPrefix("#"), raw.count > 1, let id = matchSpace(String(low.dropFirst()), ctx.spaces) {
+            p.spaceId = id; mark(i, 1, .space); i += 1; continue
+        }
+
+        // a class alias (the first class with it wins)
+        if p.courseId == nil, let c = ctx.courses.first(where: { $0.alias.lowercased() == low }) {
+            p.courseId = c.id; p.spaceId = c.spaceId; mark(i, 1, .cls); i += 1; continue
+        }
+
         // A keyword still being typed ("do", "due" at the end) waits for what comes next instead
         // of becoming the title.
-        if i == words.count - 1, ["do", "due", "by", "for", "every"].contains(w) { mark(start, 1, .key); i += 1; continue }
-        if raw[i].hasPrefix("\u{1}") { title.append(String(raw[i].dropFirst())); mark(start, 1, .quote) } else { title.append(raw[i]) }
+        if i == w.count - 1, ["do", "due", "by", "for", "every"].contains(low) { mark(i, 1, .key); i += 1; continue }
+
+        if raw.hasPrefix(literal) { mark(i, 1, .quote) }
+        if title.isEmpty { firstQuoted = raw.hasPrefix(literal) }
+        title.append(raw.hasPrefix(literal) ? String(raw.dropFirst()) : raw)
         i += 1
     }
-    if p.repeats != nil && p.doDate == nil { p.doDate = today }
+
+    // A repeating task starts on its first scheduled day; "every week" means the do day's weekday.
+    if let r = p.recurrence {
+        if p.doDate == nil { p.doDate = firstOccurrence(r, nil, from: today) }
+        p.recurrence = anchorRule(r, p.doDate!)
+    }
+    p.estimate = blockMinutes
+    if let bt = blockTime, let d = p.doDate { p.blockStart = at(d, bt) }
+
     let t = title.joined(separator: " ")
-    p.title = t.prefix(1).uppercased() + t.dropFirst()
+    // A title that starts with a quoted phrase stays exactly as typed.
+    p.title = firstQuoted ? t : capitalizeTitle(t)
     return (p, marks)
 }
 
-/// What the word being typed could become: class aliases, #spaces, days after do/due, schedules after every, lengths after for.
+/// What the word being typed could become, as the laptop offers (src/lib/suggest.ts): class aliases,
+/// #spaces, days after do/due, schedules after every, lengths after for.
 struct Suggestion: Hashable { var insert: String; var detail: String; var kind: MarkKind = .cls }
 
+private let repeatSuggestions: [(String, String)] = [
+    ("day", "Every day"), ("weekday", "Monday to Friday"), ("week", "Weekly, on the do day"), ("month", "Monthly, on the do day"),
+    ("2 days", "Every other day"), ("3 days", "Every 3 days"), ("mon wed fri", "Mon, Wed, Fri"), ("tue thu", "Tue, Thu"), ("2 weeks", "Every other week"),
+]
+private let lengthSuggestions: [(String, String)] = [("15m", "15 minutes"), ("30m", "30 minutes"), ("45m", "45 minutes"), ("1h", "1 hour"), ("1.5h", "1½ hours"), ("2h", "2 hours"), ("3h", "3 hours")]
+private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).lowercased() }
+
 @MainActor func suggest(_ text: String, store: Store, today: Date = startOfDay(Date())) -> [Suggestion] {
-    if text.filter({ $0 == "\"" }).count % 2 == 1 { return [] }
+    if text.filter({ "\"“”".contains($0) }).count % 2 == 1 { return [] }
     let parts = text.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
     let word = (parts.last ?? "").lowercased()
-    let prev = parts.count > 1 ? parts[parts.count - 2].lowercased() : ""
+    let prev = parts.dropLast().last { !$0.isEmpty }?.lowercased() ?? ""
     if word.hasPrefix("#") {
-        let q = word.dropFirst()
-        return store.spaces.filter { q.isEmpty || $0.tag.hasPrefix(q) }.map { Suggestion(insert: "#" + $0.tag, detail: $0.name, kind: .space) }
+        let q = String(word.dropFirst())
+        return store.spaces.filter { q.isEmpty || $0.tag.hasPrefix(q) || fold($0.name).hasPrefix(q) }
+            .filter { "#" + $0.tag != word || store.spaces.count > 1 }
+            .map { Suggestion(insert: "#" + $0.tag, detail: $0.name, kind: .space) }
     }
     if ["do", "due", "by"].contains(prev) {
         let kind: MarkKind = prev == "do" ? .when : .due
-        func short(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).day()) }
-        var out = [Suggestion(insert: "today", detail: short(today), kind: kind), Suggestion(insert: "tomorrow", detail: short(addDays(today, 1)), kind: kind)]
-        for k in 2...6 { let d = addDays(today, k); out.append(Suggestion(insert: fmtWeekday(d).lowercased(), detail: short(d), kind: kind)) }
-        return out.filter { $0.insert.hasPrefix(word) && $0.insert != word }
+        func label(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + (sameDay(d, today) ? " · today" : "") }
+        var opts: [(String, Date)] = [("today", today), ("tomorrow", addDays(today, 1))]
+        for k in 2...7 { let d = addDays(today, k); opts.append((["sun", "mon", "tue", "wed", "thu", "fri", "sat"][weekdayOf(d)], d)) }
+        return opts.filter { $0.0.hasPrefix(word) && $0.0 != word }.map { Suggestion(insert: $0.0, detail: label($0.1), kind: kind) }
     }
-    if prev == "every" { return ["day", "3 days", "mon wed fri", "tue thu"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "repeats", kind: .repeats) } }
-    if prev == "for" { return ["30m", "1h", "1.5h", "2h"].filter { $0.hasPrefix(word) && $0 != word }.map { Suggestion(insert: $0, detail: "how long", kind: .length) } }
-    guard !word.isEmpty, !word.first!.isNumber else { return [] }
-    let hits = store.courses.filter { $0.alias.hasPrefix(word) || $0.name.lowercased().split(separator: " ").contains { $0.hasPrefix(word) } }
-    if hits.count == 1 && hits[0].alias == word { return [] }
-    return hits.map { Suggestion(insert: $0.alias, detail: $0.name, kind: .cls) }
+    if prev == "every" { return repeatSuggestions.filter { $0.0.hasPrefix(word) && $0.0 != word }.map { Suggestion(insert: $0.0, detail: $0.1, kind: .repeats) } }
+    if prev == "for" { return lengthSuggestions.filter { $0.0.hasPrefix(word) && $0.0 != word }.map { Suggestion(insert: $0.0, detail: $0.1, kind: .length) } }
+    guard let c0 = word.first, !c0.isNumber, !"\"“”".contains(c0) else { return [] }
+    var seen = Set<String>()
+    var hits: [Suggestion] = []
+    for c in store.courses {
+        let alias = c.alias.lowercased()
+        if seen.contains(alias) { continue }
+        let byName = fold(c.name).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).contains { $0.hasPrefix(fold(word)) }
+        guard alias.hasPrefix(word) || byName else { continue }
+        seen.insert(alias)
+        let sp = store.space(c.spaceId)
+        hits.append(Suggestion(insert: alias, detail: c.name + (sp.map { " · \($0.name)" } ?? ""), kind: .cls))
+    }
+    // Aliases that start with the word first, shortest first.
+    hits.sort { (a, b) in
+        let pa = a.insert.hasPrefix(word), pb = b.insert.hasPrefix(word)
+        return pa != pb ? pa : a.insert.count < b.insert.count
+    }
+    // The word already is the only match: it's been read, nothing to add.
+    if hits.count == 1 && hits[0].insert == word { return [] }
+    return hits
 }
 
 /// Put a suggestion in place of the last word.
@@ -174,3 +393,44 @@ func applySuggestion(_ text: String, _ s: Suggestion) -> String {
     parts[parts.count - 1] = s.insert
     return parts.joined(separator: " ") + " "
 }
+
+#if DEBUG
+/// Runs the shared quick-add cases (spec/fixtures/quick-add.json) through this parser and prints
+/// each mismatch. Simulator only: `-checkFixtures <path to the json>`; the app quits afterwards.
+func checkQuickAddFixtures(_ path: String) {
+    guard let data = FileManager.default.contents(atPath: path),
+          let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let c = json["context"] as? [String: Any], let cases = json["cases"] as? [[String: Any]],
+          let todayS = c["today"] as? String, let today = parseYMD(todayS) else { print("FIXTURES: can't read \(path)"); exit(1) }
+    let spaces = (c["spaces"] as? [[String: String]] ?? []).map { s -> (id: String, name: String, tag: String) in
+        let words = s["name"]!.lowercased().split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
+        let joined = words.joined()
+        return (s["id"]!, s["name"]!, joined.count <= 12 ? joined : words[0])
+    }
+    let courses = (c["courses"] as? [[String: String]] ?? []).map { (id: $0["id"]!, alias: $0["alias"]!, spaceId: $0["spaceId"]) }
+    let ctx = QACtx(spaces: spaces, courses: courses)
+    let def = c["defaultBlockMinutes"] as? Int ?? 60
+    func dt(_ d: Date) -> String { "\(ymd(d))T" + String(format: "%02d:%02d", minutesOf(d) / 60, minutesOf(d) % 60) }
+    var failed = 0
+    for k in cases {
+        let input = k["input"] as! String
+        let exp = k["expect"] as! [String: Any]
+        let p = parseWithMarks(input, ctx: ctx, today: today).parsed
+        var got: [String: Any] = ["title": p.title]
+        if let v = p.courseId { got["courseId"] = v }
+        if let v = p.spaceId { got["spaceId"] = v }
+        if let v = p.doDate { got["doDate"] = ymd(v) }
+        if let v = p.doEnd { got["doEnd"] = ymd(v) }
+        if let v = p.due { got["dueAt"] = p.dueHasTime ? dt(v) : ymd(v) }
+        if let v = p.recurrence { got["recurrence"] = v }
+        if let v = p.estimate { got["estimate"] = v }
+        if let s = p.blockStart {
+            let end = min(minutesOf(s) + (p.estimate ?? def), 1439)
+            got["block"] = ["start": dt(s), "end": dt(at(s, end))]
+        }
+        if !NSDictionary(dictionary: got).isEqual(to: exp) { failed += 1; print("FIXTURE FAIL: \(input)\n  want \(exp)\n  got  \(got)") }
+    }
+    print("FIXTURES: \(cases.count - failed)/\(cases.count) passed")
+    exit(failed == 0 ? 0 : 1)
+}
+#endif

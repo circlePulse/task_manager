@@ -246,7 +246,7 @@ enum TimerPhase { case idle, running, paused }
         // A new task goes to the top of its list; a new subtask to the bottom of its parent's.
         let order = parent.map { pid in (subtasks(pid).map(\.order).max() ?? 0) + 1 } ?? (min(0, tasks.map(\.order).min() ?? 0) - 1)
         var t = PTask(id: id, title: p.title, spaceId: p.spaceId, courseId: p.courseId, doDate: p.doDate.map(startOfDay), due: p.due, estimate: p.estimate, parentId: parent, order: order, createdAt: localDT(Date()))
-        t.repeats = p.repeats
+        t.recurrence = p.recurrence
         if let s = parent.flatMap(task) { t.spaceId = t.spaceId ?? s.spaceId; t.courseId = t.courseId ?? s.courseId }
         if let e = p.doEnd { t.doEnd = startOfDay(e) }
         tasks.append(t)

@@ -209,6 +209,10 @@ struct SearchResults: View {
                         Spacer()
                         Button { addNow(p) } label: { Text(batch.count > 1 ? "Add all" : "Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 4) }
                             .buttonStyle(.borderedProminent).controlSize(.small).tint(Theme.btn).disabled(batch.isEmpty || p.title.isEmpty)
+                            // The laptop's ⌘↵: hold Add to add and open the task.
+                            .contextMenu {
+                                Button { addNow(p, open: true) } label: { Label(batch.count > 1 ? "Add all and open the first" : "Add and open", systemImage: "arrow.up.forward.square") }
+                            }
                     }
                     if batch.count > 1 { BatchPreview(items: batch) } else {
                     Flow(spacing: 6) {
@@ -218,7 +222,7 @@ struct SearchResults: View {
                         else if let sp = store.space(p.spaceId) { QAChip(text: sp.name, style: .filled(Theme.mkClass)) }
                         if let d = p.doDate { QAChip(text: "Do \(doLabel(d).lowercased())" + (p.doEnd.map { " – \(fmtDay($0))" } ?? ""), style: .outline(Theme.accentInk)) }
                         if let t = p.blockStart { QAChip(text: "at \(fmtTime(t))", style: .outline(Theme.accentInk)) }
-                        if let d = p.due { QAChip(text: "Due \(fmtDay(d))" + (minutesOf(d) == 1439 ? "" : " \(fmtTime(d))"), style: .outline(Theme.dueInk)) }
+                        if let d = p.due { QAChip(text: "Due \(fmtDay(d))" + (p.dueHasTime ? " \(fmtTime(d))" : ""), style: .outline(Theme.dueInk)) }
                         if let e = p.estimate { QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk)) }
                         if let r = p.repeats { QAChip(text: r, style: .outline(Theme.accentInk)) }
                     }
@@ -248,6 +252,11 @@ struct SearchResults: View {
                     }
                     .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 8, trailing: 16))
                     .listRowSeparator(.hidden)
+                    // The laptop's footer: Return adds, ⌘↵ adds and opens, Tab completes.
+                    Text("Return adds · hold Add to add and open · tap a suggestion to complete · + task, → part")
+                        .font(.system(size: 12)).foregroundStyle(Theme.faint)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
                 }
             }
             // Match on the title part, so "read ch 3 do fri wr39" still finds "Read ch. 3"; with no
@@ -262,10 +271,10 @@ struct SearchResults: View {
         }
     }
 
-    private func addNow(_ p: Parsed) {
-        let n = store.addBatch(query)
+    private func addNow(_ p: Parsed, open: Bool = false) {
+        let n = store.addBatch(query, open: open)
         guard n.first != nil else { return }
-        store.sayAdded(n); query = ""; showAll = false; focused.wrappedValue = true
+        store.sayAdded(n); query = ""; showAll = false; focused.wrappedValue = !open
     }
 
     /// " + " or " → " at the end of the line, for the keyboard chips.
@@ -388,18 +397,21 @@ func splitBatch(_ input: String) -> [BatchItem] {
 }
 
 extension Store {
-    /// Add every task and part in a quick-add line, all at once. Returns how many were added.
+    /// Add every task and part in a quick-add line, all at once. Returns how many were added, and
+    /// the first one's title and id. `open` opens the first task afterwards (the laptop's ⌘↵).
     @discardableResult
-    func addBatch(_ line: String) -> (tasks: Int, parts: Int, first: String?) {
+    func addBatch(_ line: String, open: Bool = false) -> (tasks: Int, parts: Int, first: String?) {
         var parent: String?
+        var firstId: String?
         var n = (tasks: 0, parts: 0, first: String?.none)
         for item in splitBatch(line) {
             let p = parseQuickAdd(item.text, store: self)
             guard !p.title.isEmpty else { continue }
             if item.child, let pid = parent { add(p, parent: pid); n.parts += 1 }
-            else { parent = add(p); n.tasks += 1 }
+            else { parent = add(p); n.tasks += 1; firstId = firstId ?? parent }
             n.first = n.first ?? p.title
         }
+        if open, let firstId { openTask = firstId }
         return n
     }
 

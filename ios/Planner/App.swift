@@ -81,6 +81,7 @@ struct RootView: View {
 /// shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotTimerClass <class id>, shotTimerFree YES, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
 @MainActor private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
+    if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
