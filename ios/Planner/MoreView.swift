@@ -12,8 +12,14 @@ struct MoreView: View {
         NavigationStack {
             List {
                 Section {
+                    // One line, like iOS's own search field.
                     Button { searching = true } label: {
-                        HStack { Image(systemName: "plus"); Text("Add a task, find one, or run a command"); Spacer() }.foregroundStyle(Theme.muted)
+                        HStack(spacing: 8) {
+                            Image(systemName: "magnifyingglass")
+                            Text("Search, add or run a command").lineLimit(1).minimumScaleFactor(0.85)
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(Theme.muted)
                     }
                 }
                 Section {
