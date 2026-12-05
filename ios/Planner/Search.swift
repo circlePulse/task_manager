@@ -17,9 +17,9 @@ struct SearchField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Image(systemName: mode == .add ? "plus" : "chevron.right").font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.muted)
-                ZStack(alignment: .topLeading) {
+                ZStack(alignment: .leading) {
                     colored.font(.system(size: 16)).lineLimit(1...4).allowsHitTesting(false)
                     TextField("", text: $query, axis: .vertical)
                         .font(.system(size: 16))
@@ -190,8 +190,8 @@ struct SearchResults: View {
                     HStack {
                         SmallLabel("Will add")
                         Spacer()
-                        Button { addNow(p) } label: { Text("Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 4) }
-                            .buttonStyle(.borderedProminent).tint(Theme.btn).disabled(p.title.isEmpty)
+                        Button { addNow(p) } label: { Text("Add").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 4) }
+                            .buttonStyle(.borderedProminent).controlSize(.small).tint(Theme.btn).disabled(p.title.isEmpty)
                     }
                     Flow(spacing: 6) {
                         if p.title.isEmpty { QAChip(text: "Title needed", style: .needed) }
@@ -200,7 +200,7 @@ struct SearchResults: View {
                         else if let sp = store.space(p.spaceId) { QAChip(text: sp.name, style: .filled(Theme.mkClass)) }
                         if let d = p.doDate { QAChip(text: "Do \(doLabel(d).lowercased())" + (p.doEnd.map { " – \(fmtDay($0))" } ?? ""), style: .outline(Theme.accentInk)) }
                         if let t = p.blockStart { QAChip(text: "at \(fmtTime(t))", style: .outline(Theme.accentInk)) }
-                        if let d = p.due { QAChip(text: "Due \(fmtDay(d))", style: .outline(Theme.dueInk)) }
+                        if let d = p.due { QAChip(text: "Due \(fmtDay(d))" + (minutesOf(d) == 1439 ? "" : " \(fmtTime(d))"), style: .outline(Theme.dueInk)) }
                         if let e = p.estimate { QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk)) }
                         if let r = p.repeats { QAChip(text: r, style: .outline(Theme.accentInk)) }
                     }
