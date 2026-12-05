@@ -1,8 +1,13 @@
 # Planner for iPhone (prototype)
 
-A SwiftUI prototype of the iPhone app, styled like the laptop app (colours and type from
-`src/styles/tokens.css`, in `Planner/Theme.swift`), before it gets real data. Sample data lives in
-memory (`Planner/Store.swift`) and resets when the app restarts.
+The iPhone app, styled like the laptop app (colours and type from `src/styles/tokens.css`, in
+`Planner/Theme.swift`). It syncs with the same Supabase records as the web app, following
+`spec/SYNC_PROTOCOL.md`: `Planner/Sync/Records.swift` (records, per-field merging, outbox),
+`Sync/SyncService.swift` (sign-in, push, pull, Realtime) and `Sync/Codec.swift` (records to the
+app's tasks, blocks, classes, events, focus hours and timer, and back, writing only edited fields).
+
+Sync needs `Config/Supabase.xcconfig` (not committed): copy `Config/Supabase.example.xcconfig` and
+fill in the web app's Supabase address (without `https://`) and public key.
 
     cd ios
     xcodegen          # writes Planner.xcodeproj
@@ -13,7 +18,8 @@ Signing & Capabilities the first time.
 
 ## Screenshots in the simulator
 
-Debug builds read launch arguments that open a screen without tapping (see `applyShotArguments`
+Debug builds read launch arguments that open a screen without tapping (add `-shotSample YES` for
+the built-in sample data instead of the synced records) (see `applyShotArguments`
 in `Planner/App.swift`):
 
     xcrun simctl launch --terminate-running-process <device> io.circlepulse.planner -shotTask t1
