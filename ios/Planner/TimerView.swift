@@ -45,6 +45,11 @@ struct TimerView: View {
             let shown = watch ? store.elapsed(at: ctx.date) : store.remaining(at: ctx.date)
             let progress = watch ? 1 : 1 - store.remaining(at: ctx.date) / store.phaseLength
             let target = store.timerTarget
+            // A scroll view anchored at the top, as before a timer starts: the dial keeps its place in
+            // the sheet and moves with it while the sheet is dragged or rises; a shorter sheet only
+            // covers the bottom. (A plain stack was re-centred in the sheet's changing height, so the
+            // dial slid up under the title.)
+            ScrollView {
             VStack(spacing: 14) {
                 ZStack {
                     Circle().stroke(Theme.line, lineWidth: 12)
@@ -86,15 +91,29 @@ struct TimerView: View {
                     }
                     .font(.system(size: 16, weight: .semibold))
                 }
-                List {
-                    Section(header: SmallLabel("Up next")) {
-                        ForEach(store.blocks(on: Date()).filter { $0.start > Date() && !$0.done }.sorted { $0.start < $1.start }.prefix(3)) { b in
-                            HStack { Text(fmtTime(b.start)).font(.mono(14)).foregroundStyle(Theme.muted); Text(store.task(b.taskId)?.title ?? "").foregroundStyle(Theme.ink) }
+                let next = store.blocks(on: Date()).filter { $0.start > Date() && !$0.done }.sorted { $0.start < $1.start }.prefix(3)
+                if !next.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SmallLabel("Up next").padding(.horizontal, 16).padding(.bottom, 6)
+                        VStack(spacing: 0) {
+                            ForEach(Array(next.enumerated()), id: \.element.id) { i, b in
+                                if i > 0 { Divider().padding(.leading, 16) }
+                                HStack(spacing: 10) {
+                                    Text(fmtTime(b.start)).font(.mono(14)).foregroundStyle(Theme.muted)
+                                    Text(store.task(b.taskId)?.title ?? "").foregroundStyle(Theme.ink).lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 16).frame(height: 44)
+                            }
                         }
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
                     }
+                    .padding(.horizontal, 16).padding(.top, 10)
                 }
-                .listStyle(.insetGrouped)
             }
+            .padding(.bottom, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }
