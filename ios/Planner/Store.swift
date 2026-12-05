@@ -359,6 +359,35 @@ enum TimerPhase { case idle, running, paused }
         let len = b.end.timeIntervalSince(b.start)
         blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: b.taskId, start: b.end, end: b.end.addingTimeInterval(len))); say("Added a block after it")
     }
+    // Holding a task in the list: the card drops to show the calendar, and comes back up when the
+    // menu closes, unless the task was dragged out, in which case it waits for the drop.
+    private var heightBeforePeek: PresentationDetent?
+    var draggingTask = false
+    func peekCalendar() {
+        guard tab == 0, heightBeforePeek == nil, detent != .height(140) else { return }
+        heightBeforePeek = detent
+        withAnimation(.snappy) { detent = .height(140) }
+    }
+    /// The menu closed: back up, after a moment (a drag that started takes over instead).
+    func endPeek() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            if !draggingTask { restorePeek(); return }
+            // A drag let go somewhere other than the calendar sends no word: give it a while, then
+            // bring the card back anyway.
+            try? await Task.sleep(for: .seconds(15))
+            if draggingTask { restorePeek() }
+        }
+    }
+    /// The card was moved by hand while it was down: that's where it stays.
+    func peekOverridden() { heightBeforePeek = nil; draggingTask = false }
+    /// A dragged task was dropped (or the drag ended): back to the card's height.
+    func restorePeek() {
+        draggingTask = false
+        if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
+        heightBeforePeek = nil
+    }
+
     func addBlock(_ taskId: String, start: Date) {
         let len = Double((task(taskId)?.estimate ?? 60) * 60)
         blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: taskId, start: start, end: start.addingTimeInterval(len)))

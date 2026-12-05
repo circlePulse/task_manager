@@ -365,6 +365,15 @@ struct DayCalendar: View {
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     store.createAt = at(day, m / 15 * 15)
                 }
+                // A task dragged from the list: a block where it's dropped, to the quarter hour.
+                .dropDestination(for: String.self) { ids, loc in
+                    guard let id = ids.first, store.task(id) != nil else { store.restorePeek(); return false }
+                    let m = max(0, Int((loc.y / hourH) * 60) + firstHour * 60)
+                    store.addBlock(id, start: at(day, min(m, 23 * 60 + 45) / 15 * 15))
+                    store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, min(m, 23 * 60 + 45) / 15 * 15)))")
+                    store.restorePeek()
+                    return true
+                }
                 .padding(.top, topPad).padding(.trailing, 10)
             }
             .scrollPosition($position)

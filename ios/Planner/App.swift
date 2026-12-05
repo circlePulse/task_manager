@@ -58,6 +58,8 @@ struct RootView: View {
             .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
             // Pulling the sheet all the way down closes the Timer or More: the small sheet is Today's.
             .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { if store.tab == 1 { store.timerPulledDown() } else { store.tab = 0 } } }
+            // Pulled back up by hand while it was down for a drag: it stays where it was put.
+            .onChange(of: store.detent) { _, d in if d != .height(140) { store.peekOverridden() } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
             .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
             .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
@@ -244,7 +246,9 @@ struct TaskRow: View {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
             if !task.isPart { Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue) }
         }
-        // Hold a task for its actions, like a time block on the calendar.
+        // Hold a task for its actions, like a time block on the calendar. While held, the card
+        // drops to show the calendar; drag the task out and drop it on a time to block it.
+        .draggable(task.id) { DragChip(store: store, task: task) }
         .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
     }
 }
@@ -276,6 +280,7 @@ struct PartRow: View {
         .overlay(alignment: .leading) { Rectangle().fill(store.color(of: parent).opacity(0.45)).frame(width: 2).padding(.leading, 9) }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = part.id }
+        .draggable(part.id) { DragChip(store: store, task: part) }
         .contextMenu { TaskMenuItems(store: store, task: part) } preview: { TaskPreview(store: store, task: part) }
     }
 }
@@ -326,6 +331,22 @@ struct TaskMenuItems: View {
 }
 
 /// What a held task shows above its menu.
+/// What follows your finger while you drag a task to the calendar. Showing it means a drag began,
+/// so the card stays down (Store.peekCalendar) until the task is dropped.
+struct DragChip: View {
+    let store: Store
+    let task: PTask
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(store.color(of: task)).frame(width: 8, height: 8)
+            Text(task.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(Theme.raised, in: Capsule())
+        .onAppear { store.draggingTask = true; store.peekCalendar() }
+    }
+}
+
 struct TaskPreview: View {
     let store: Store
     let task: PTask
@@ -342,5 +363,8 @@ struct TaskPreview: View {
             if let d = task.due { Text("Due \(fmtDay(d)) · \(fmtTime(d))").font(.mono(12)).foregroundStyle(Theme.due) }
         }
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
+        // The menu is up: drop the card to show the calendar; it comes back when the menu closes.
+        .onAppear { store.peekCalendar() }
+        .onDisappear { store.endPeek() }
     }
 }
