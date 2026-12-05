@@ -141,8 +141,7 @@ struct TodayPanel: View {
     }
 
     private var summary: String {
-        let g = store.groups()
-        let left = (g.today + g.scheduled).filter { !$0.doneOn(Date()) }.count
+        let left = store.leftToday
         let next = store.blocks(on: Date()).filter { $0.start > Date() && !$0.done }.sorted { $0.start < $1.start }.first
         return "\(left) left today" + (next.map { " · next: \(store.task($0.taskId)?.title ?? "") at \(fmtTime($0.start))" } ?? "")
     }

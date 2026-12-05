@@ -26,6 +26,8 @@ struct Glance: Codable, Equatable {
     var tasks: [GlanceTask] = []
     var lists: [String: [String]] = [:]
     var made = Date.distantPast
+    /// "N left today", counted as the app's own label counts it (Up next shows it).
+    var left: Int?
 
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }

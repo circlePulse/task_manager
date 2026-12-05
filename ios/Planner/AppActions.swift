@@ -71,6 +71,9 @@ import WidgetKit
 }
 
 extension Store {
+    /// Open tasks in Today and Scheduled: the "N left today" the app shows, and the widgets too.
+    var leftToday: Int { let g = groups(); return (g.today + g.scheduled).filter { !$0.doneOn(Date()) }.count }
+
     /// What the widgets show: Today (in Today, no time yet), Up next (Scheduled: today's blocked
     /// tasks and parts, by the time of their next block still to do), Due soon and Inbox.
     var glance: Glance {
@@ -93,6 +96,6 @@ extension Store {
         for t in today + upNext + dueSoon + inbox { all[t.id] = item(t) }
         return Glance(tasks: all.values.sorted { $0.id < $1.id },
                       lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
-                      made: startOfDay(now))
+                      made: startOfDay(now), left: leftToday)
     }
 }
