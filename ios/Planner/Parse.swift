@@ -1,5 +1,5 @@
 // Quick add, a smaller Swift version of the web's parser (src/lib/parse.ts): "do fri", "due tue 5pm",
-// "fri 7pm", "for 1h", "every day", "#space", a class alias and "quoted titles". Later this gets
+// "fri 7pm", "for 1h", "for 1h30m", "every day", "#space", a class alias and "quoted titles". Later this gets
 // checked against the shared cases in spec/fixtures/quick-add.json.
 import Foundation
 
@@ -46,9 +46,36 @@ private func readTime(_ w: [String], _ i: Int) -> Int? {
     return nil
 }
 
-private func readLength(_ s: String?) -> Int? {
-    guard let s, let m = s.wholeMatch(of: /^(\d+(?:\.\d+)?)(m|min|h|hr|hrs?)$/), let n = Double(m.1) else { return nil }
-    return Int(m.2.hasPrefix("h") ? n * 60 : n)
+private let hourUnits: Set<String> = ["h", "hr", "hrs", "hour", "hours"]
+private let minuteUnits: Set<String> = ["m", "min", "mins", "minute", "minutes"]
+
+/// One amount and its unit: "90m", "1.5h", or as two words, "90 min", "2 hours".
+private func readAmount(_ w: [String], _ i: Int) -> (n: Double, hours: Bool, used: Int)? {
+    guard i < w.count else { return nil }
+    let amount: Substring, unit: Substring
+    var used = 1
+    if let m = w[i].wholeMatch(of: /(\d+(?:\.\d+)?)([a-z]+)/) { amount = m.1; unit = m.2 }
+    else if w[i].wholeMatch(of: /\d+(?:\.\d+)?/) != nil, i + 1 < w.count, w[i + 1].wholeMatch(of: /[a-z]+/) != nil { amount = Substring(w[i]); unit = Substring(w[i + 1]); used = 2 }
+    else { return nil }
+    let hours = hourUnits.contains(String(unit))
+    guard hours || minuteUnits.contains(String(unit)), let n = Double(amount) else { return nil }
+    return (n, hours, used)
+}
+
+/// A length at w[i], as the laptop reads it (src/lib/parse.ts readLength): "30m", "90 min", "1h", "1.5h",
+/// "2 hours", and hours with minutes "1h30m", "1h30", "1h 30m", "1 hour 30 minutes". Minutes and words used.
+private func readLength(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
+    guard i < w.count else { return nil }
+    if let m = w[i].wholeMatch(of: /(\d+)(?:h|hrs?|hours?)(\d{1,2})(?:m|mins?|minutes?)?/), let h = Int(m.1), let min = Int(m.2) {
+        return min < 60 ? (h * 60 + min, 1) : nil
+    }
+    guard let a = readAmount(w, i) else { return nil }
+    if !a.hours { return (Int(a.n.rounded()), a.used) }
+    // Whole hours can be followed by minutes: "1h 30m".
+    if a.n == a.n.rounded(), let b = readAmount(w, i + a.used), !b.hours, b.n == b.n.rounded(), b.n < 60 {
+        return (Int(a.n) * 60 + Int(b.n), a.used + b.used)
+    }
+    return (Int((a.n * 60).rounded()), a.used)
 }
 
 @MainActor func parseQuickAdd(_ input: String, store: Store, today: Date = startOfDay(Date())) -> Parsed {
@@ -97,7 +124,7 @@ private let keywords: Set<String> = ["due", "by", "do", "for", "every", "and", "
             if let k = Int(n), i + 2 < words.count, words[i + 2].hasPrefix("day") { p.repeats = "Every \(k) days"; i += 3; mark(start, 3, .repeats); continue }
             if weekdays[n] != nil { var j = i + 1; var names: [String] = []; while j < words.count, weekdays[words[j]] != nil { names.append(raw[j].capitalized); j += 1 }; p.repeats = "Every " + names.joined(separator: ", "); i = j; mark(start, i - start, .repeats); continue }
         }
-        if w == "for", let len = readLength(i + 1 < words.count ? words[i + 1] : nil) { p.estimate = len; i += 2; mark(start, 2, .length); continue }
+        if w == "for", let len = readLength(words, i + 1) { p.estimate = len.minutes; i += 1 + len.used; mark(start, i - start, .length); continue }
         if let (d, used) = readDay(words, i, today), let t = readTime(words, i + used) { p.doDate = d; p.blockStart = at(d, t); i += used + 1; mark(start, i - start, .when); continue }
         if w.hasPrefix("#"), let s = store.spaces.first(where: { $0.tag.hasPrefix(String(w.dropFirst())) && w.count > 1 }) { p.spaceId = s.id; i += 1; mark(start, 1, .space); continue }
         if p.courseId == nil, let c = store.courses.first(where: { $0.alias == w }) { p.courseId = c.id; p.spaceId = c.spaceId; i += 1; mark(start, 1, .cls); continue }

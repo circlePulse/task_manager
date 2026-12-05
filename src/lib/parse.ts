@@ -3,7 +3,8 @@
 //   do <date> [time]         do day (a time also makes a block)
 //   do <date> to <date>      several do days: "do mon-wed", "do fri through tue"
 //   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
-//   for 30m | for 1h | 1.5h  how long it takes (the estimate; also the block length with a time)
+//   for 30m | for 1h | for 1.5h | for 1h30m | for 1h 30m | for 90 min   how long it takes
+//                            (the estimate; also the block length with a time, where "for" may be left out)
 //   every day | every 3 days | every mon wed fri | every 2 weeks | every month   repeats
 //   <class alias>            class and its space
 //   #space                   space
@@ -116,12 +117,41 @@ export function readTime(tokens: string[], i: number): { time: string; used: num
   return null;
 }
 
-function readDuration(s: string | undefined): number | null {
-  if (!s) return null;
-  const m = /^(\d+(?:\.\d+)?)(m|min|mins|h|hr|hrs|hour|hours)$/i.exec(s);
+const HOUR_UNITS = new Set(['h', 'hr', 'hrs', 'hour', 'hours']);
+const MINUTE_UNITS = new Set(['m', 'min', 'mins', 'minute', 'minutes']);
+
+/** One amount and its unit: "90m", "1.5h", or as two words, "90 min", "2 hours". */
+function readAmount(tokens: string[], i: number): { n: number; hours: boolean; used: number } | null {
+  const t = tokens[i]?.toLowerCase();
+  if (!t) return null;
+  let m = /^(\d+(?:\.\d+)?)([a-z]+)$/.exec(t);
+  let used = 1;
+  if (!m && /^\d+(?:\.\d+)?$/.test(t)) {
+    const unit = tokens[i + 1]?.toLowerCase();
+    if (unit && /^[a-z]+$/.test(unit)) { m = [t, t, unit] as unknown as RegExpExecArray; used = 2; }
+  }
   if (!m) return null;
-  const n = parseFloat(m[1]);
-  return Math.round(m[2].toLowerCase().startsWith('h') ? n * 60 : n);
+  const hours = HOUR_UNITS.has(m[2]);
+  if (!hours && !MINUTE_UNITS.has(m[2])) return null;
+  return { n: parseFloat(m[1]), hours, used };
+}
+
+/**
+ * Try to read a length at tokens[i]: "30m", "90 min", "1h", "1.5h", "2 hours", and hours with
+ * minutes "1h30m", "1h30", "1h 30m", "1 hour 30 minutes". Returns minutes and how many tokens it used.
+ */
+export function readLength(tokens: string[], i: number): { minutes: number; used: number } | null {
+  const t = tokens[i]?.toLowerCase();
+  if (!t) return null;
+  const hm = /^(\d+)(?:h|hrs?|hours?)(\d{1,2})(?:m|mins?|minutes?)?$/.exec(t);
+  if (hm) return +hm[2] < 60 ? { minutes: +hm[1] * 60 + +hm[2], used: 1 } : null;
+  const a = readAmount(tokens, i);
+  if (!a) return null;
+  if (!a.hours) return { minutes: Math.round(a.n), used: a.used };
+  // Whole hours can be followed by minutes: "1h 30m".
+  const b = Number.isInteger(a.n) ? readAmount(tokens, i + a.used) : null;
+  if (b && !b.hours && Number.isInteger(b.n) && b.n < 60) return { minutes: a.n * 60 + b.n, used: a.used + b.used };
+  return { minutes: Math.round(a.n * 60), used: a.used };
 }
 
 function spaceKey(name: string): string[] {
@@ -256,13 +286,13 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
       }
     }
 
-    // for 30m
+    // for 30m | for 1h30m | for 1h 30m | for 90 min
     if (low === 'for') {
-      const dur = readDuration(tokens[i + 1]);
-      if (dur) {
-        blockMinutes = dur;
-        mark(i, 2, 'length');
-        i += 2;
+      const len = readLength(tokens, i + 1);
+      if (len) {
+        blockMinutes = len.minutes;
+        mark(i, 1 + len.used, 'length');
+        i += 1 + len.used;
         continue;
       }
     }
@@ -284,11 +314,11 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
 
     // bare duration only right after a block time was set: "fri 7pm 30m"
     if (blockTime && blockMinutes === undefined) {
-      const dur = readDuration(raw);
-      if (dur) {
-        blockMinutes = dur;
-        mark(i, 1, 'length');
-        i += 1;
+      const len = readLength(tokens, i);
+      if (len) {
+        blockMinutes = len.minutes;
+        mark(i, len.used, 'length');
+        i += len.used;
         continue;
       }
     }

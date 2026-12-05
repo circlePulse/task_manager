@@ -104,7 +104,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 | `do sun`, `do tomorrow`, `do today` | Do day |
 | `do mon-wed`, `do today to sun`, `do fri through tue` | Several do days (a multi-day task) |
 | `fri 7:30pm`, `do fri 7:30pm` | Do day plus a time block |
-| `for 30m`, `for 2h` | How long it takes (its **estimate**). With a time, also that block's length |
+| `for 30m`, `for 2h`, `for 1.5h`, `for 1h30m`, `for 1h 30m`, `for 90 min`, `for 2 hours` | How long it takes (its **estimate**). With a time, also that block's length, and the *for* can be left out: `fri 7pm 1h30m` |
 | `every day`, `every 3 days`, `every mon wed fri`, `every tue and thu`, `every other week`, `every month` | Repeats (see Repeating tasks under The task page). Words like *weekly* on their own stay in the title. |
 | a class alias, e.g. `wr39b` | Sets the class and its space |
 | `#personal`, `#iok` | Sets the space (start of its name, or its initials) |
@@ -119,6 +119,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 - `read ch 3 wr39b due wed do sun` → the same, planned for Sunday.
 - `call home fri 7pm for 30m` → planned for Friday with a 7:00–7:30 PM block.
 - `study for midterm do mon-thu` → planned for Monday through Thursday.
+- `workout every mon fri sat sun for 1h30m` → "Workout", repeating on those days, with a 1½-hour estimate. A *for* that isn't followed by a length stays in the title: `gift for mom`.
 - `ʿaqīdah review #iok` → "ʿAqīdah review" in the Institute space. Titles are capitalized past a leading ʿ or ʾ.
 
 A word that only looks like a date stays in the title: `monday meeting notes` is just a title. When a name would be read as something else, put it in quotes: `"Do the reading" due fri` is titled "Do the reading", due Friday. Straight or curly quotes both work, and a title that starts with a quoted phrase keeps its capitals as typed.

@@ -305,6 +305,81 @@
         "dueAt": "2027-01-15",
         "estimate": 120
       }
+    },
+    {
+      "input": "Workout every mon fri sat sun for 1h30m",
+      "expect": {
+        "title": "Workout",
+        "doDate": "2027-01-15",
+        "recurrence": "FREQ=WEEKLY;BYDAY=SU,MO,FR,SA",
+        "estimate": 90
+      }
+    },
+    {
+      "input": "read ch 4 for 1h30",
+      "expect": {
+        "title": "Read ch 4",
+        "estimate": 90
+      }
+    },
+    {
+      "input": "read ch 4 for 1h 30m",
+      "expect": {
+        "title": "Read ch 4",
+        "estimate": 90
+      }
+    },
+    {
+      "input": "read ch 4 for 2h15m due fri",
+      "expect": {
+        "title": "Read ch 4",
+        "dueAt": "2027-01-15",
+        "estimate": 135
+      }
+    },
+    {
+      "input": "read ch 4 for 90 min",
+      "expect": {
+        "title": "Read ch 4",
+        "estimate": 90
+      }
+    },
+    {
+      "input": "read ch 4 for 1 hour 30 minutes",
+      "expect": {
+        "title": "Read ch 4",
+        "estimate": 90
+      }
+    },
+    {
+      "input": "gym fri 7pm 1h30m",
+      "expect": {
+        "title": "Gym",
+        "doDate": "2027-01-15",
+        "estimate": 90,
+        "block": {
+          "start": "2027-01-15T19:00",
+          "end": "2027-01-15T20:30"
+        }
+      }
+    },
+    {
+      "input": "gift for mom",
+      "expect": {
+        "title": "Gift for mom"
+      }
+    },
+    {
+      "input": "plan for 2 people",
+      "expect": {
+        "title": "Plan for 2 people"
+      }
+    },
+    {
+      "input": "notes for 1h90",
+      "expect": {
+        "title": "Notes for 1h90"
+      }
     }
   ]
 }
