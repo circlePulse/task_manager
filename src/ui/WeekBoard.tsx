@@ -7,7 +7,7 @@ import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { Check, ic } from './icons';
 import { setUI, useUI } from './state';
-import { firstBlockOn, groupTasks, isPart, unscheduledOn } from '../lib/group';
+import { groupTasks, isPart, unscheduledOn } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 
 /** Tasks shown at the top of a day before "+N more". */
@@ -53,8 +53,10 @@ export function WeekBoard() {
           <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
-            // A task with a time block on this day is on the timeline, so it leaves the top.
-            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, d, blocksByTask));
+            // A multi-day task's bar runs across every one of its days, even one with a time block
+            // (else the bar would break off there), in the same order each day so the pieces line up.
+            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter))
+              .sort((a, b) => a.doDate!.localeCompare(b.doDate!) || a.id.localeCompare(b.id));
             const todo = unscheduledOn(tasks, blocksByTask, d, today, filter);
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
