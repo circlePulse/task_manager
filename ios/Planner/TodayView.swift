@@ -30,19 +30,21 @@ struct TodayView: View {
             .toolbar {
                 // The title is text, not a button, so it sits on the bar without a glass pill.
                 ToolbarItem(placement: .topBarLeading) { title }.sharedBackgroundVisibility(.hidden)
+                // Dark icons, as on the laptop's top bar; green is kept for actions and "now".
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    Button { store.day = addDays(store.day, store.weekView ? -7 : -1) } label: { Image(systemName: "chevron.left") }
+                    Button { store.day = addDays(store.day, store.weekView ? -7 : -1) } label: { Image(systemName: "chevron.left").foregroundStyle(Theme.ink) }
                         .accessibilityLabel(store.weekView ? "Last week" : "Previous day")
-                    Button { store.day = startOfDay(Date()) } label: { Text("Today").font(.mono(13, .medium)) }
+                    Button { store.day = startOfDay(Date()) } label: { Text("Today").font(.mono(13, .medium)).foregroundStyle(onToday ? Theme.faint : Theme.ink) }
                         .disabled(onToday)
-                    Button { store.day = addDays(store.day, store.weekView ? 7 : 1) } label: { Image(systemName: "chevron.right") }
+                    Button { store.day = addDays(store.day, store.weekView ? 7 : 1) } label: { Image(systemName: "chevron.right").foregroundStyle(Theme.ink) }
                         .accessibilityLabel(store.weekView ? "Next week" : "Next day")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("View", selection: $store.weekView) { Label("Day", systemImage: "calendar.day.timeline.left").tag(false); Label("Week", systemImage: "calendar").tag(true) }
-                    } label: { Image(systemName: store.weekView ? "calendar" : "calendar.day.timeline.left") }
+                    } label: { Image(systemName: store.weekView ? "calendar" : "calendar.day.timeline.left").foregroundStyle(Theme.ink) }
+                    .accessibilityLabel("Day or week")
                 }
             }
             .toolbarTitleDisplayMode(.inline)
@@ -148,6 +150,7 @@ struct TaskLists: View {
         List {
             if !summary.isEmpty {
                 Text(summary).font(.system(size: 13)).foregroundStyle(Theme.muted).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
             if showAll {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -157,6 +160,7 @@ struct TaskLists: View {
                     }
                 }
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
             section("Today", "\(g.today.filter { !$0.doneOn(Date()) }.count) left", g.today)
             section("Scheduled", "by time", g.scheduled)

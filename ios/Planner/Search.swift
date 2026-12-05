@@ -32,7 +32,7 @@ struct SearchField: View {
                 }
                 .font(.system(size: 17))
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(Theme.surface.opacity(0.9), in: Capsule())
+                .background(Theme.field, in: Capsule())
             }
             if focused.wrappedValue || !query.isEmpty || mode != .search {
                 Picker("Mode", selection: $mode) {

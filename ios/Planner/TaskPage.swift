@@ -30,8 +30,9 @@ struct TaskPage: View {
                     .padding(.horizontal, 20).padding(.top, 8)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                // The bar stays put while the page scrolls under it (Liquid Glass buttons).
-                .safeAreaInset(edge: .top, spacing: 0) { topBar }
+                // The bar stays put while the page scrolls under it (Liquid Glass buttons), and the
+                // page softens under it as it would under a navigation bar.
+                .safeAreaBar(edge: .top, spacing: 0) { topBar }
                 .background(Theme.bg)
                 .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
             }
@@ -45,18 +46,18 @@ struct TaskPage: View {
     private var topBar: some View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 12) {
-                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44) }
+                Button { dismiss() } label: { Image(systemName: "xmark").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 30, height: 30) }
                     .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Close")
                 Spacer()
                 Button { store.start(id); dismiss() } label: {
-                    Label("Start", systemImage: "play.fill").font(.system(size: 16, weight: .semibold)).padding(.horizontal, 6).frame(height: 44)
+                    Label("Start", systemImage: "play.fill").font(.system(size: 15, weight: .semibold)).padding(.horizontal, 4).frame(height: 30)
                 }
                 .buttonStyle(.glassProminent).tint(Theme.btn)
                 Menu {
                     Button { store.tomorrow(id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
                     Button(role: .destructive) { store.delete(id); dismiss() } label: { Label("Delete task", systemImage: "trash") }
-                } label: { Image(systemName: "ellipsis").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44) }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
+                } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink).frame(width: 30, height: 30) }
+                .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("More")
             }
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
@@ -141,11 +142,13 @@ struct TaskPage: View {
                         .buttonStyle(.borderedProminent).tint(t.doneOn(Date()) ? Theme.faint : Theme.btn)
                 }
                 Button("Finish task") { store.update(id) { $0.done = true }; store.say("Done: \(t.title)") }.buttonStyle(.bordered)
-                Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.caption).foregroundStyle(.secondary)
+                Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.mono(12)).foregroundStyle(Theme.muted)
             } else {
                 Button { store.toggle(id) } label: { Label(t.repeats != nil ? "Done for today" : "Mark done", systemImage: "checkmark") }.buttonStyle(.borderedProminent).tint(Theme.btn)
             }
         }
+        // Small, like the laptop's buttons; the page's one big action is Start.
+        .font(.system(size: 15, weight: .medium))
         .controlSize(.regular)
     }
 
@@ -341,6 +344,9 @@ struct NotesField: View {
         TextEditor(text: $text, selection: $selection)
             .focused(focused)
             .scrollDisabled(true)
+            // Written on the page itself, as on the laptop, not in a box.
+            .scrollContentBackground(.hidden)
+            .padding(.horizontal, -5)
             .frame(minHeight: 160)
             .fixedSize(horizontal: false, vertical: true)
             .overlay(alignment: .topLeading) { if text.isEmpty { Text("Write notes, a checklist, links…").foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false) } }

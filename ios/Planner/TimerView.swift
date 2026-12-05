@@ -11,7 +11,8 @@ struct TimerView: View {
                 if store.timerPhase == .idle { idle } else { running }
             }
             .navigationTitle("Timer")
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button { backToToday(store) } label: { Image(systemName: "xmark") }.accessibilityLabel("Back to Today") } }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { backToToday(store) } } }
             .scrollContentBackground(.hidden)
         }
     }
@@ -35,12 +36,12 @@ struct TimerView: View {
                 GlassEffectContainer(spacing: 12) {
                     HStack(spacing: 12) {
                         if store.timerPhase == .running {
-                            Button { store.pause() } label: { Label("Pause", systemImage: "pause.fill").frame(height: 30) }.buttonStyle(.glass)
+                            Button { store.pause() } label: { Label("Pause", systemImage: "pause.fill").foregroundStyle(Theme.ink).frame(height: 30) }.buttonStyle(.glass)
                         } else {
                             Button { store.resume() } label: { Label("Resume", systemImage: "play.fill").frame(height: 30) }.buttonStyle(.glassProminent).tint(Theme.btn)
                         }
-                        Button { if let id = store.timerTask { store.toggle(id) }; store.stop() } label: { Label("Done", systemImage: "checkmark").frame(height: 30) }.buttonStyle(.glass)
-                        Button(role: .destructive) { store.stop() } label: { Label("Stop", systemImage: "stop.fill").frame(height: 30) }.buttonStyle(.glass)
+                        Button { if let id = store.timerTask { store.toggle(id) }; store.stop() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Theme.accentInk).frame(height: 30) }.buttonStyle(.glass)
+                        Button(role: .destructive) { store.stop() } label: { Label("Stop", systemImage: "stop.fill").foregroundStyle(Theme.due).frame(height: 30) }.buttonStyle(.glass)
                     }
                     .font(.system(size: 16, weight: .semibold))
                 }

@@ -31,6 +31,9 @@ enum Theme {
     static let due = Color(light: 0xC2283D, dark: 0xF87171)
     static let focus = Color(light: 0x3ECF8E, dark: 0x3ECF8E, alpha: 0.09)
     static let focusBorder = Color(light: 0x10965F, dark: 0x3ECF8E, alpha: 0.3)
+    /// A field or round button on the sheet: a faint shade of the text colour, so it shows on the
+    /// sheet's glass in both modes (the laptop's surface grey vanishes on the dark sheet).
+    static let field = Color(light: 0x000000, dark: 0xFFFFFF, alpha: 0.07)
 
     /// Space colours, from the web's palette (light, dark).
     static let blue = Color(light: 0x2F6FD6, dark: 0x7FB0FF)
@@ -82,7 +85,18 @@ struct Dot: View {
 extension View {
     /// A round button beside the search field in the sheet, the same height and fill as the field.
     /// (The sheet is already glass, so these are plain, not glass on glass.)
-    func sheetCircle() -> some View { frame(width: 42, height: 42).background(Theme.surface.opacity(0.9), in: Circle()).contentShape(Circle()) }
+    func sheetCircle() -> some View { frame(width: 42, height: 42).background(Theme.field, in: Circle()).contentShape(Circle()) }
+}
+
+/// The ✕ that closes the Timer and More back to Today: dark, not green, as the laptop's icons are.
+struct CloseButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) { Image(systemName: "xmark").foregroundStyle(Theme.ink) }.accessibilityLabel("Back to Today")
+    }
+}
+
+extension View {
     func glassPill() -> some View { glassEffect(.regular, in: Capsule()) }
     func glassCircle() -> some View { glassEffect(.regular.interactive(), in: Circle()) }
 }
