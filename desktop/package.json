@@ -1,0 +1,32 @@
+{
+  "name": "planner-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Planner for the Mac: the web app in its own window.",
+  "main": "main.cjs",
+  "scripts": {
+    "web": "npm --prefix .. run build",
+    "icon": "sh scripts/icon.sh",
+    "start": "electron .",
+    "dev": "npm run web && electron .",
+    "pack": "npm run web && npm run icon && electron-builder --dir",
+    "dist": "npm run web && npm run icon && electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.circlepulse.planner.desktop",
+    "productName": "Planner",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.cjs", "package.json"],
+    "extraResources": [{ "from": "../dist", "to": "web" }],
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "target": ["dir"]
+    }
+  }
+}
