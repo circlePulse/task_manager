@@ -132,6 +132,8 @@ struct SheetRoot: View {
         }
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
+        // A task dragged back over the card: that cancels the drag, and the card comes back up.
+        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(entered: { if store.dragReachedCalendar { store.restorePeek() } }, cancel: { store.restorePeek() }))
         // More opens over everything, the way a task does.
         .sheet(isPresented: Binding(get: { store.showMore }, set: { store.showMore = $0 })) {
             MoreView().environment(store).environment(sync).tint(Theme.accent).presentationDragIndicator(.visible)
@@ -248,7 +250,7 @@ struct TaskRow: View {
         }
         // Hold a task for its actions, like a time block on the calendar. While held, the card
         // drops to show the calendar; drag the task out and drop it on a time to block it.
-        .draggable(task.id) { DragChip(store: store, task: task) }
+        .onDrag { store.beginDrag(task.id); return NSItemProvider(object: task.id as NSString) } preview: { DragChip(store: store, task: task) }
         .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
     }
 }
@@ -280,7 +282,7 @@ struct PartRow: View {
         .overlay(alignment: .leading) { Rectangle().fill(store.color(of: parent).opacity(0.45)).frame(width: 2).padding(.leading, 9) }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = part.id }
-        .draggable(part.id) { DragChip(store: store, task: part) }
+        .onDrag { store.beginDrag(part.id); return NSItemProvider(object: part.id as NSString) } preview: { DragChip(store: store, task: part) }
         .contextMenu { TaskMenuItems(store: store, task: part) } preview: { TaskPreview(store: store, task: part) }
     }
 }
@@ -331,8 +333,7 @@ struct TaskMenuItems: View {
 }
 
 /// What a held task shows above its menu.
-/// What follows your finger while you drag a task to the calendar. Showing it means a drag began,
-/// so the card stays down (Store.peekCalendar) until the task is dropped.
+/// What follows your finger while you drag a task to the calendar.
 struct DragChip: View {
     let store: Store
     let task: PTask
@@ -343,7 +344,6 @@ struct DragChip: View {
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.raised, in: Capsule())
-        .onAppear { store.draggingTask = true; store.draggedTaskId = task.id; store.peekCalendar() }
     }
 }
 

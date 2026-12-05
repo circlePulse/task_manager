@@ -406,7 +406,7 @@ struct DayCalendar: View {
                 // ghost block follows the finger in quarter hours, holding near an edge scrolls, and
                 // letting go makes the block where the ghost is.
                 .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
-                    moved: { loc in dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
+                    moved: { loc in store.dragReachedCalendar = true; dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
                     left: { dropAt = nil; scrollDir = 0 },
                     dropped: { id in
                         let m = dropAt ?? (firstHour * 60)
@@ -629,4 +629,16 @@ struct CalendarDrop: DropDelegate {
         }
         return true
     }
+}
+
+/// The card, as a place to drop a dragged task: bringing it back here cancels the drag.
+/// A drag starts over the card, so only coming back to it after reaching the calendar cancels;
+/// letting go over it always does.
+struct CardDrop: DropDelegate {
+    let entered: () -> Void
+    let cancel: () -> Void
+    func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
+    func dropEntered(info: DropInfo) { entered() }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .cancel) }
+    func performDrop(info: DropInfo) -> Bool { cancel(); return false }
 }

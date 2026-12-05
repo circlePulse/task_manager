@@ -365,6 +365,8 @@ enum TimerPhase { case idle, running, paused }
     var draggingTask = false
     /// The task being dragged to the calendar, for its ghost block (title and length).
     var draggedTaskId: String?
+    /// The dragged task has been over the calendar (so bringing it back to the card cancels).
+    var dragReachedCalendar = false
     func peekCalendar() {
         guard tab == 0, heightBeforePeek == nil, detent != .height(140) else { return }
         heightBeforePeek = detent
@@ -372,20 +374,20 @@ enum TimerPhase { case idle, running, paused }
     }
     /// The menu closed: back up, after a moment (a drag that started takes over instead).
     func endPeek() {
+        // A drag that started (beginDrag, called as it starts) keeps the card down until the task
+        // is dropped on the calendar or brought back over the card.
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            if !draggingTask { restorePeek(); return }
-            // A drag let go somewhere other than the calendar sends no word: give it a while, then
-            // bring the card back anyway.
-            try? await Task.sleep(for: .seconds(15))
-            if draggingTask { restorePeek() }
+            try? await Task.sleep(for: .milliseconds(150))
+            if !draggingTask { restorePeek() }
         }
     }
+    /// A task lifted from the list: the card stays down for the drag.
+    func beginDrag(_ id: String) { draggingTask = true; draggedTaskId = id; peekCalendar() }
     /// The card was moved by hand while it was down: that's where it stays.
     func peekOverridden() { heightBeforePeek = nil; draggingTask = false }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
-        draggingTask = false
+        draggingTask = false; dragReachedCalendar = false
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
         heightBeforePeek = nil
     }
