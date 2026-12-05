@@ -365,6 +365,8 @@ enum TimerPhase { case idle, running, paused }
     var draggingTask = false
     /// The task being dragged to the calendar, for its ghost block (title and length).
     var draggedTaskId: String?
+    /// A block being moved on the calendar (it dims while it's dragged).
+    var draggedBlockId: String?
     /// The dragged task has been over the calendar (so bringing it back to the card cancels).
     var dragReachedCalendar = false
     func peekCalendar() {
@@ -382,12 +384,20 @@ enum TimerPhase { case idle, running, paused }
         }
     }
     /// A task lifted from the list: the card stays down for the drag.
-    func beginDrag(_ id: String) { draggingTask = true; draggedTaskId = id; peekCalendar() }
+    func beginDrag(_ id: String) { draggingTask = true; draggedTaskId = id; draggedBlockId = nil; peekCalendar() }
+    /// A block lifted from the calendar to move it.
+    func beginBlockDrag(_ id: String) { draggingTask = true; draggedBlockId = id; draggedTaskId = nil; dragReachedCalendar = true; peekCalendar() }
+    /// A block moved to a new start, keeping its length.
+    func moveBlock(_ id: String, to start: Date) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        let len = blocks[i].end.timeIntervalSince(blocks[i].start)
+        blocks[i].start = start; blocks[i].end = start.addingTimeInterval(len)
+    }
     /// The card was moved by hand while it was down: that's where it stays.
-    func peekOverridden() { heightBeforePeek = nil; draggingTask = false }
+    func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; dragReachedCalendar = false }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
-        draggingTask = false; dragReachedCalendar = false
+        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
         heightBeforePeek = nil
     }

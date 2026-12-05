@@ -372,8 +372,9 @@ struct DayCalendar: View {
                         DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
                         // Where a dragged task would land: a ghost block with its times, as on the laptop.
                         if let m = dropAt {
-                            let t = store.task(store.draggedTaskId)
-                            let len = t?.estimate ?? 60
+                            let moving = store.blocks.first { $0.id == store.draggedBlockId }
+                            let t = store.task(moving?.taskId ?? store.draggedTaskId)
+                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t?.estimate ?? 60
                             RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                                 .overlay(alignment: .topLeading) {
@@ -399,6 +400,8 @@ struct DayCalendar: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
+                    // A drag let go off both the calendar and the card leaves no word: a tap clears it.
+                    if store.draggingTask { store.restorePeek(); return }
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     store.createAt = at(day, m / 15 * 15)
                 }
@@ -411,6 +414,12 @@ struct DayCalendar: View {
                     dropped: { id in
                         let m = dropAt ?? (firstHour * 60)
                         dropAt = nil; scrollDir = 0
+                        // A block already on the calendar, moved: same length, new start.
+                        if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
+                            store.moveBlock(b.id, to: at(day, m))
+                            store.say("Moved \(store.task(b.taskId)?.title ?? "") to \(fmtTime(at(day, m)))")
+                            store.restorePeek(); return
+                        }
                         guard let id, store.task(id) != nil else { store.restorePeek(); return }
                         store.addBlock(id, start: at(day, m))
                         store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, m)))")
@@ -422,8 +431,11 @@ struct DayCalendar: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
             .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in viewHeight = h }
             // While a dragged task is held near the top or bottom edge, keep scrolling that way.
+            // However a drag ends (a drop, a cancel over the card, which the calendar may not hear
+            // about), the ghost goes and the scrolling stops.
+            .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0 } }
             .task(id: scrollDir) {
-                while scrollDir != 0 && !Task.isCancelled {
+                while scrollDir != 0 && store.draggingTask && !Task.isCancelled {
                     position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * 14))
                     try? await Task.sleep(for: .milliseconds(30))
                 }
@@ -541,8 +553,13 @@ struct ItemView: View {
             .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(Theme.accent).frame(width: 3) }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : Theme.accent.opacity(0.4), lineWidth: live ? 2 : 1))
             .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
-            .opacity(b.done ? 0.55 : 1)
+            .opacity(store.draggedBlockId == b.id ? 0.3 : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
+            // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
+            .onDrag { store.beginBlockDrag(b.id); return NSItemProvider(object: "block:\(b.id)" as NSString) } preview: {
+                HStack(spacing: 6) { Dot(color: store.color(of: t), size: 8); Text(t.title).font(.system(size: 15, weight: .medium)).lineLimit(1) }
+                    .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
+            }
             .contextMenu {
                 Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
                 Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
