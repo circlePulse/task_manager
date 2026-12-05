@@ -53,6 +53,10 @@ import UserNotifications
     static func setIconBadge(_ n: Int) {
         guard n != shownBadge else { return }
         shownBadge = n
+        #if DEBUG
+        // Simulator screenshots of sample data: no permission prompt over them.
+        if UserDefaults.standard.bool(forKey: "shotSample") { return }
+        #endif
         let center = UNUserNotificationCenter.current()
         Task {
             let settings = await center.notificationSettings()
