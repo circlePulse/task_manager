@@ -196,6 +196,4 @@ struct DotGrid: View {
 extension Theme {
     /// The dots' colour, as the laptop's --dot.
     static let dot = Color(light: 0xDCDCDC, dark: 0x2A2A2A)
-    /// The laptop's task panel (--rail), for More → Look → Darker task card.
-    static let darkCard = Color(light: 0xF8F8F8, dark: 0x171717)
 }
