@@ -146,6 +146,10 @@ struct TaskPage: View {
                 }
             }
             Divider()
+            // Its own reminder (Reminders.swift): Default follows More → Notifications on each device.
+            HStack { label("Remind me"); RemindMenu(value: t.remind, isTask: true) { v in store.update(id) { $0.remind = v } }.font(.system(size: 15)); Spacer() }
+                .padding(.vertical, 13).padding(.horizontal, 14)
+            Divider()
             let tr = store.tracked(t.id)
             HStack { label("Tracked"); Text(tr.minutes == 0 ? "Nothing yet" : "\(fmtMinutes(tr.minutes))" + (tr.pomodoros > 0 ? " · \(tr.pomodoros) pomodoro\(tr.pomodoros == 1 ? "" : "s")" : "")).font(.system(size: 15)).foregroundStyle(tr.minutes == 0 ? Theme.muted : Theme.ink); Spacer() }.padding(.vertical, 13).padding(.horizontal, 14)
         }

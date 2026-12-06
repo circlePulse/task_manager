@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct PlannerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = Store.shared
     @State private var sync = SyncService.shared
     init() { Theme.registerFonts() }
@@ -39,8 +40,10 @@ struct RootView: View {
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
             .onAppear { sync.start(store.records) }
-            .onChange(of: store.tasks) { store.reconcile() }
-            .onChange(of: store.blocks) { store.reconcile() }
+            .onChange(of: store.tasks) { store.reconcile(); Notifier.reschedule(store) }
+            .onChange(of: store.blocks) { store.reconcile(); Notifier.reschedule(store) }
+            .onChange(of: store.events) { Notifier.reschedule(store) }
+            .onChange(of: store.focus) { Notifier.reschedule(store) }
             .onChange(of: store.focus) { store.reconcile() }
             .onChange(of: store.dateHours) { store.reconcile() }
             .onChange(of: store.pomodoroLength) { store.reconcile() }
@@ -53,11 +56,13 @@ struct RootView: View {
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
             .onChange(of: phase) { _, p in
-                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync() } }
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
-            .onChange(of: store.timerPhase) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerPhase) { AppActions.syncActivity(store); Notifier.reschedule(store) }
+            .onChange(of: store.timerEnds) { Notifier.reschedule(store) }
+            .onChange(of: sync.userId) { PushDevice.shared.update() }
             // Pulling the sheet all the way down closes the Timer or More: the small sheet is Today's.
             .onChange(of: store.detent) { _, d in if d == .height(140) && store.tab != 0 { if store.tab == 1 { store.timerPulledDown() } else { store.tab = 0 } } }
             // Pulled back up by hand while it was down for a drag: it stays where it was put.
@@ -86,6 +91,7 @@ struct RootView: View {
 @MainActor private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
+    if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f) }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
@@ -102,6 +108,7 @@ struct RootView: View {
     default: break
     }
     if let t = d.string(forKey: "shotTask") { store.openTask = t }
+    if d.bool(forKey: "renderNotifyMock") { renderNotifyMock() }
     // The Timer's heights: -shotTimerButton YES presses the timer button (or -shotStartLater <task>
     // starts a pomodoro on a task), -shotTimerClose YES then presses its close button, and
     // -shotTimerResize large resizes it in between.
@@ -163,6 +170,7 @@ struct SheetRoot: View {
         #if DEBUG
         // Presented from the sheet: the screen under it already has the sheet up.
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
+        .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotNotify"))) { NavigationStack { NotificationsView() }.environment(store) }
         #endif
         .overlay(alignment: .top) {
             if let t = store.toast {

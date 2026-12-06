@@ -537,6 +537,15 @@ struct ItemView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, 4)
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            // Hold an event for its own reminder (every meeting).
+            .contextMenu {
+                Section("Remind me · \(RemindMenu.label(e.remind, isTask: false))") {
+                    let opts: [(String?, String)] = [(nil, "Default (from Settings)"), ("none", "None"), ("0", "At start"), ("5", "5 min before"), ("10", "10 min before"), ("15", "15 min before"), ("30", "30 min before"), ("60", "1 hour before")]
+                    ForEach(opts, id: \.1) { v, name in
+                        Button { store.setEventRemind(e.id, v) } label: { if e.remind == v { Label(name, systemImage: "checkmark") } else { Text(name) } }
+                    }
+                }
+            }
         } else if let b = item.block, let t = store.task(b.taskId) {
             let live = store.timerTask == t.id && store.timerPhase != .idle
             // A part names its parent: on its own line when the block is tall enough, else inline.

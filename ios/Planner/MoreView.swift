@@ -33,7 +33,7 @@ struct MoreView: View {
                             .navigationTitle("Spaces & classes")
                     }
                     NavigationLink("Timer") { Form { TimerSettingsRows() }.navigationTitle("Timer") }
-                    NavigationLink("Notifications") { Placeholder(text: "Focus hours, time blocks and due dates.") }
+                    NavigationLink("Notifications") { NotificationsView() }
                     NavigationLink("Calendar") { Placeholder(text: "Day start and end, week start, default block length.") }
                     NavigationLink("Account & sync") { AccountView() }
                 }

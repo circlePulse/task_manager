@@ -39,11 +39,15 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: io.circlepulse.planner
             CFBundleURLSchemes: [planner]
+        UIBackgroundModes: [remote-notification]
     # The app group lets the widgets read the app's lists (needs a paid developer account).
     entitlements:
       path: Generated/Planner.entitlements
       properties:
         com.apple.security.application-groups: [group.io.circlepulse.planner]
+        # Push (the server's silent nudge to sync) and Time Sensitive reminders.
+        aps-environment: development
+        com.apple.developer.usernotifications.time-sensitive: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner

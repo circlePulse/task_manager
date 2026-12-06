@@ -287,7 +287,8 @@ extension Store {
             return CalEvent(id: rec.id, title: d["title"]?.string ?? "", start: s, end: e, isClass: kind == "class", spaceId: d["spaceId"]?.string ?? "",
                             routine: kind == "recurring", courseId: d["courseId"]?.string, location: d["location"]?.string, rrule: d["rrule"]?.string,
                             exdates: d["exdates"]?.array?.compactMap(\.string) ?? [],
-                            within: d["within"]?.array?.compactMap { w in w["from"]?.string.flatMap { f in w["to"]?.string.map { DateSpan(from: f, to: $0) } } } ?? [])
+                            within: d["within"]?.array?.compactMap { w in w["from"]?.string.flatMap { f in w["to"]?.string.map { DateSpan(from: f, to: $0) } } } ?? [],
+                            remind: d["remind"]?.string)
         }
         tasks = r.live("tasks").compactMap(decodeTask)
         blocks = r.live("blocks").compactMap { rec in
@@ -342,6 +343,7 @@ extension Store {
         t.parentId = d["parentId"]?.string
         if let doc = d["doc"], doc != .null { t.doc = doc }
         t.notes = docToText(d["doc"])
+        t.remind = d["remind"]?.string
         t.order = d["order"]?.int ?? 0
         t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
         t.createdAt = d["createdAt"]?.string ?? ""
@@ -382,7 +384,7 @@ extension Store {
             "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
             "onlyOnDay": t.onlyOnDay ? .bool(true) : .null,
             "partWeekdays": t.partWeekdays.isEmpty ? .null : .array(t.partWeekdays.map { .number(Double($0)) }),
-            "partDay": .of(t.partDay),
+            "partDay": .of(t.partDay), "remind": .of(t.remind),
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }

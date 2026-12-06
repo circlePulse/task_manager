@@ -39,6 +39,8 @@ struct CalEvent: Identifiable, Hashable {
     var rrule: String?
     var exdates: [String] = []
     var within: [DateSpan] = []
+    /// Its own reminder: "none" or minutes before each meeting (Reminders.swift). nil: the phone's choice.
+    var remind: String?
 }
 struct DateSpan: Hashable { var from: String; var to: String }
 
@@ -66,6 +68,8 @@ struct PTask: Identifiable, Hashable {
     /// The notes as the laptop's editor keeps them (TipTap JSON): edited as is by the phone's notes
     /// editor (NotesEditor.swift), so nothing the laptop wrote is lost. nil: none yet, or only `notes`.
     var doc: JSON?
+    /// Its own reminder: "none", minutes before each block, or a time (Reminders.swift). nil: the phone's choice.
+    var remind: String?
     var order = 0
     var completedAt: Date?
     var createdAt = ""
@@ -177,6 +181,11 @@ enum TimerPhase { case idle, running, paused }
     }
 
     func space(_ id: String?) -> Space? { spaces.first { $0.id == id } }
+    /// An event's own reminder (every meeting): written straight to its record, which the phone otherwise only reads.
+    func setEventRemind(_ id: String, _ v: String?) {
+        records.write("events", id, ["remind": .of(v)])
+        for i in events.indices where events[i].id == id { events[i].remind = v }
+    }
     func course(_ id: String?) -> Course? { courses.first { $0.id == id } }
     func task(_ id: String?) -> PTask? { tasks.first { $0.id == id } }
     func index(_ id: String) -> Int? { tasks.firstIndex { $0.id == id } }

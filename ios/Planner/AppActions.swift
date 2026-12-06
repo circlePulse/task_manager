@@ -50,7 +50,9 @@ import UserNotifications
     /// The number on the app's Home Screen icon: how many are left today. iOS shows it only once
     /// it's allowed, so the app asks (for the badge alone) the first time there's a count.
     private static var shownBadge: Int?
-    static func setIconBadge(_ n: Int) {
+    static func setIconBadge(_ count: Int) {
+        // Off in More → Notifications: no number.
+        let n = NotifyPrefs.load().badge ? count : 0
         guard n != shownBadge else { return }
         shownBadge = n
         #if DEBUG
