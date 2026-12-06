@@ -246,7 +246,7 @@ function Leads({ value, options, onChange, label }: { value: number; options: nu
   );
 }
 function NRow({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
-  return <div className="nrow"><div className="t">{title}{sub && <small>{sub}</small>}</div>{children}</div>;
+  return <div className="notif-row"><div className="t">{title}{sub && <small>{sub}</small>}</div>{children}</div>;
 }
 
 export function NotificationsSection() {
