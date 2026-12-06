@@ -10,6 +10,8 @@ export interface RailItem {
   rolledFrom?: string;
   /** For a part listed in Later: its next day (it has no do day of its own). */
   on?: string;
+  /** A repeating task ticked today (it has moved on to its next day): listed in Done today. */
+  doneToday?: boolean;
 }
 
 export interface RailGroups {
@@ -48,14 +50,20 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
         // task only rolls over once its last day has passed.
         const last = lastDoDay(t)!;
         g.today.push({ task: t, rolledFrom: last < todayStr && t.status === 'open' ? last : undefined });
-      } else (t.onlyOnDay ? g.everyDay : g.later).push({ task: t });
+      } else {
+        (t.onlyOnDay ? g.everyDay : g.later).push({ task: t });
+        // Ticked today and moved on to its next day: also in today's Done.
+        if (t.completions?.includes(todayStr)) g.today.push({ task: t, doneToday: true });
+      }
+      // A multi-day task done for today, with days still to come: also in Later on its next day.
+      if (d <= 0 && t.status === 'open' && doneOnDay(t, todayStr) && lastDoDay(t)! > todayStr) g.later.push({ task: t, on: addDays(todayStr, 1) });
     } else if (t.dueAt) g.needsDay.push({ task: t });
     else g.inbox.push({ task: t });
   }
   // Open tasks in their order; finished ones sink to the bottom, most recent first.
   // A multi-day task done for today sinks with them.
   g.today.sort((a, b) => {
-    const da = finishedOn(a.task, todayStr), db = finishedOn(b.task, todayStr);
+    const da = !!a.doneToday || finishedOn(a.task, todayStr), db = !!b.doneToday || finishedOn(b.task, todayStr);
     if (da !== db) return da ? 1 : -1;
     return da ? (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') : byOrder(a, b);
   });
@@ -69,7 +77,9 @@ export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string
     if (!parent || parent.deletedAt || parent.status !== 'open') continue;
     if (spaceFilter && (t.spaceId ?? parent.spaceId) !== spaceFilter) continue;
     // Already on today's list, under its parent: not listed ahead too.
-    if (parent.doDate && parent.doDate <= todayStr && partOnDay(t, parent, todayStr)) continue;
+    // Unless the parent is done for today: then its parts are listed ahead too.
+    const parentDone = doneOnDay(parent, todayStr) || !!parent.completions?.includes(todayStr);
+    if (!parentDone && parent.doDate && parent.doDate <= todayStr && partOnDay(t, parent, todayStr)) continue;
     const on = partNextDay(t, parent, todayStr);
     if (on) g.later.push({ task: t, on });
   }

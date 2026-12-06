@@ -139,9 +139,11 @@ interface Props {
   showDoDay?: boolean;
   /** A part listed in Later: the day it's next on (it has no do day of its own). */
   on?: string;
+  /** Listed in Done: a repeating task ticked today. */
+  doneToday?: boolean;
 }
 
-export function TaskCard({ task, today, rolledFrom, showDoDay, on }: Props) {
+export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: Props) {
   const { openTask } = useUI();
   const timer = useTimer();
   const blocks = useTaskBlocks(task.id);
@@ -169,7 +171,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on }: Props) {
   const tracked = trackedMs(task.id, now(), entries) + kidsTracked;
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   // A multi-day task ticked for today shows as done here; it's back tomorrow.
-  const dayDone = doneOnDay(task, today);
+  // Listed ahead (Later, on a coming day): not done there, even if done for today.
+  const dayDone = !on && (doneOnDay(task, today) || !!doneToday);
   const done = task.status === 'done' || dayDone;
   const prog = span ? spanProgress(task, today) : undefined;
   const isToday = task.doDate && task.doDate <= today;

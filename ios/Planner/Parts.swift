@@ -87,7 +87,9 @@ extension Store {
         tasks.compactMap { k in
             guard k.isPart, !k.done, let p = task(k.parentId), !p.done else { return nil }
             guard allSpaces || filter == nil || (k.spaceId ?? p.spaceId) == filter else { return nil }
-            if let d = p.doDate, startOfDay(d) <= startOfDay(today), k.partOn(today, parent: p) { return nil }
+            // On today's list under its parent, unless the parent is done for today: then listed ahead.
+            let parentDone = p.doneOn(today) || p.tickedOn(today)
+            if !parentDone, let d = p.doDate, startOfDay(d) <= startOfDay(today), k.partOn(today, parent: p) { return nil }
             return k.nextDay(parent: p, after: today).map { (k, $0) }
         }
     }

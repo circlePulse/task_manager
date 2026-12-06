@@ -44,7 +44,7 @@ function Group({ id, title, note, items, today, showDoDay, empty }: { id: string
   return (
     <section aria-label={title}>
       <GroupHead title={title} note={isFolded && items.length ? `${items.length}${note ? ` · ${note}` : ''}` : note} isFolded={isFolded} toggle={toggle} />
-      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} on={i.on} />) : <div className="empty">{empty}</div>)}
+      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} on={i.on} doneToday={i.doneToday} />) : <div className="empty">{empty}</div>)}
     </section>
   );
 }
@@ -54,7 +54,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   // Only what's left: finished tasks are in the Done group.
-  const open = items.filter((i) => !finishedOn(i.task, today));
+  const open = items.filter((i) => !i.doneToday && !finishedOn(i.task, today));
   useEffect(() => {
     const clear = () => setDrop(null);
     window.addEventListener('dragend', clear);
@@ -205,7 +205,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
     ...split.scheduled.map((item) => ({ item, at: firstBlockOn(item.task.id, today, blocks)! })),
     ...scheduledParts(tasks, parentsToday, blocks, today),
   ].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item);
-  const doneToday = split.today.filter((i) => finishedOn(i.task, today));
+  const doneToday = split.today.filter((i) => i.doneToday || finishedOn(i.task, today));
   const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
   if (nothing) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;

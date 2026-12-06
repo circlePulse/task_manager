@@ -93,6 +93,8 @@ struct PTask: Identifiable, Hashable {
         return startOfDay(d) >= startOfDay(s) && startOfDay(d) <= startOfDay(doEnd ?? s)
     }
     func doneOn(_ d: Date) -> Bool { done || (isMultiDay && daysDone.contains(startOfDay(d))) }
+    /// A repeating task ticked on `d`, so it has moved on to its next day: listed in that day's Done too.
+    func tickedOn(_ d: Date) -> Bool { !isMultiDay && completions.contains(ymd(d)) && (doDate.map { startOfDay($0) > startOfDay(d) } ?? false) }
     /// "Day 2 of 5" while it's under way.
     func spanDay(_ d: Date) -> (n: Int, of: Int)? {
         guard isMultiDay, onDay(d), let s = doDate, let e = doEnd else { return nil }
@@ -224,6 +226,12 @@ enum TimerPhase { case idle, running, paused }
                     let hasBlock = blocks(of: t.id).contains { sameDay($0.start, today) && !$0.done }
                     if hasBlock && !t.doneOn(today) { g.scheduled.append(t) } else { g.today.append(t) }
                 } else if t.onlyOnDay { g.everyDay.append(t) } else { g.later.append(t) }
+                // Ticked today and moved on: also in today's Done (routines still wait in Every day).
+                if t.tickedOn(today) { g.today.append(t) }
+                // Done for today with days still to come: also in Later, on its next day.
+                if t.isMultiDay, t.doneOn(today), !t.done, let e = t.doEnd, startOfDay(e) > startOfDay(today), startOfDay(d) <= startOfDay(today) {
+                    g.later.append(t); g.laterOn[t.id] = addDays(startOfDay(today), 1)
+                }
             } else if t.due != nil { g.needsDay.append(t) } else { g.inbox.append(t) }
         }
         g.today.sort { ($0.doneOn(today) ? 1 : 0, $0.order) < ($1.doneOn(today) ? 1 : 0, $1.order) }

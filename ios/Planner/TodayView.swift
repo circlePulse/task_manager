@@ -157,7 +157,7 @@ struct TodayPanel: View {
         let blocks = store.blocks(on: now).filter { !$0.done }.sorted { $0.start < $1.start }
         if let b = blocks.first(where: { $0.start <= now && $0.end > now }), let t = store.task(b.taskId) { return "Now: \(t.title) until \(fmtTime(b.end))" }
         if let b = blocks.first(where: { $0.start > now }), let t = store.task(b.taskId) { return "Next: \(t.title) at \(fmtTime(b.start))" }
-        if let t = store.groups().today.first(where: { !$0.doneOn(now) }) { return "Next: \(t.title)" }
+        if let t = store.groups().today.first(where: { !$0.doneOn(now) && !$0.tickedOn(now) }) { return "Next: \(t.title)" }
         return ""
     }
 }
@@ -242,9 +242,9 @@ struct TaskLists: View {
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
             let now = Date()
-            section("today", "Today", "", g.today.filter { !$0.doneOn(now) })
+            section("today", "Today", "", g.today.filter { !$0.doneOn(now) && !$0.tickedOn(now) })
             section("scheduled", "Scheduled", "by time", g.scheduled)
-            let doneToday = g.today.filter { $0.doneOn(now) }
+            let doneToday = g.today.filter { $0.doneOn(now) || $0.tickedOn(now) }
             section("doneToday", "Done", doneToday.isEmpty ? "" : "today", doneToday, empty: "Nothing done yet today.")
             if showAll {
                 section("needsDay", "Needs a day", "due soonest", g.needsDay)
@@ -269,7 +269,7 @@ struct TaskLists: View {
                     Text(empty).font(.system(size: 14)).foregroundStyle(Theme.faint).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if !folded { ForEach(items) { t in
-                    TaskRow(task: t).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    TaskRow(task: t, ahead: id == "later").listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) {
                         let ps = store.parts(of: t)

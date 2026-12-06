@@ -206,8 +206,10 @@ struct CheckButton: View {
 struct TaskRow: View {
     @Environment(Store.self) private var store
     let task: PTask
+    /// Listed ahead in Later: shown as still to do, even if done for today.
+    var ahead = false
     var body: some View {
-        let done = task.doneOn(Date())
+        let done = !ahead && (task.doneOn(Date()) || task.tickedOn(Date()))
         let parent = task.isPart ? store.task(task.parentId) : nil
         let parts = store.parts(of: task)
         let partsLeft = parts.filter { !$0.done }
