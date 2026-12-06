@@ -29,13 +29,26 @@ struct OpenTaskIntent: AppIntent {
 }
 
 /// The medium widget's Start: a pomodoro on the next task, run in the app without opening it.
+/// Start: an open-ended timer on a task.
 struct StartTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Start a timer"
+    @Parameter(title: "Task") var id: String
+    init() {}
+    init(id: String) { self.id = id }
+    @MainActor func perform() async throws -> some IntentResult {
+        AppActions.start(id, mode: "stopwatch")
+        return .result()
+    }
+}
+
+/// The round button beside Start: a pomodoro on a task.
+struct StartPomodoroIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Start a pomodoro"
     @Parameter(title: "Task") var id: String
     init() {}
     init(id: String) { self.id = id }
     @MainActor func perform() async throws -> some IntentResult {
-        AppActions.start(id)
+        AppActions.start(id, mode: "pomodoro")
         return .result()
     }
 }
@@ -62,7 +75,7 @@ struct FinishTimerIntent: LiveActivityIntent {
 /// In the widget extension these never run (the system runs them in the app).
 enum AppActions {
     static func open(_ id: String) {}
-    static func start(_ id: String) {}
+    static func start(_ id: String, mode: String = "stopwatch") {}
     static func pauseOrResume() {}
     static func finish() {}
 }

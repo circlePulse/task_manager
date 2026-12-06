@@ -9,11 +9,12 @@ import UserNotifications
 @MainActor enum AppActions {
     static func open(_ id: String) { let s = Store.shared; s.tab = 0; s.openTask = id }
 
-    /// Start on the medium widget: a pomodoro on that task.
-    static func start(_ id: String) {
+    /// Start on the medium widget: an open-ended timer on that task; its round button, a pomodoro.
+    /// Either one switches over from a timer running on another task.
+    static func start(_ id: String, mode: String = "stopwatch") {
         let s = Store.shared
         guard s.task(id) != nil else { return }
-        s.start(id)
+        s.start(taskId: id, mode: mode)
         syncActivity(s)
         Task { await SyncService.shared.sync() }
     }
@@ -164,11 +165,21 @@ extension Store {
         func blockHex(_ b: Block) -> UInt32 { let t = task(b.taskId); return space(t?.spaceId ?? task(t?.parentId)?.spaceId)?.hex ?? 0xA3ACA8 }
         var all: [String: GlanceTask] = [:]
         for t in today + upNext + upNextFill + dueSoon + inbox { all[t.id] = item(t) }
+        // The task a timer is running on, so the medium widget can show it large.
+        if let id = timerTask, timerPhase != .idle, let t = task(id) { all[id] = item(t) }
         return Glance(tasks: all.values.sorted { $0.id < $1.id },
                       lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "upNextFill": upNextFill.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
                       made: startOfDay(now), left: leftToday,
                       blocks: dayBlocks.map { GlanceBlock(start: $0.start, end: $0.end, hex: blockHex($0), done: $0.done) },
                       planned: dayBlocks.filter { !$0.done && $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) },
-                      done: todayCount.done, tomorrow: tomorrowGlance(now))
+                      done: todayCount.done, tomorrow: tomorrowGlance(now), timer: glanceTimer)
+    }
+
+    /// The timer on a task, for the medium widget (nil with none, or one on a class or space).
+    private var glanceTimer: GlanceTimer? {
+        guard timerPhase != .idle, let id = timerTask else { return nil }
+        let up = timerMode == "stopwatch"
+        return GlanceTimer(taskId: id, countsUp: up, ends: timerEnds, started: timerStarted, paused: timerPhase == .paused,
+                           left: up ? timerElapsed : timerLeft, minutes: Int(phaseLength / 60), onBreak: timerPhaseName != "work")
     }
 }

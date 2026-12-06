@@ -203,6 +203,50 @@ struct StartLabel: View {
     }
 }
 
+/// The pomodoro button beside Start: a round timer icon, outlined when iOS tints the Home Screen.
+struct PomodoroLabel: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        let icon = Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).frame(width: 29, height: 29)
+        Group {
+            if mode == .fullColor { icon.foregroundStyle(.white).background(Color.white.opacity(0.16), in: Circle()) }
+            else { icon.foregroundStyle(.primary).overlay(Circle().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
+        }
+        .accessibilityLabel("Start a pomodoro")
+    }
+}
+
+/// Pause/Resume and Done under a running timer: smaller than Start, so both fit.
+struct SmallPill: View {
+    @Environment(\.widgetRenderingMode) private var mode
+    let text: String, icon: String, filled: Bool
+    var body: some View {
+        let label = Label(text, systemImage: icon).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+            .padding(.horizontal, 9).padding(.vertical, 6)
+        if mode == .fullColor { label.foregroundStyle(.white).background(filled ? W.btn : Color.white.opacity(0.16), in: Capsule()) }
+        else { label.foregroundStyle(.primary).overlay(Capsule().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
+    }
+}
+
+/// A timer's time under the title: a pomodoro's time left, or an open-ended timer's time so far;
+/// ticking while it runs, still and grey while paused.
+struct TimerTime: View {
+    let t: GlanceTimer
+    var body: some View {
+        Group {
+            if t.paused {
+                let s = Int(t.left)
+                Text(String(format: "%d:%02d", s / 60, s % 60) + (t.countsUp ? " so far" : " left"))
+            } else if t.countsUp {
+                Text(timerInterval: t.started...t.started.addingTimeInterval(24 * 3600), countsDown: false)
+            } else {
+                Text(timerInterval: Date.now...max(Date.now, t.ends), countsDown: true)
+            }
+        }
+        .font(W.mono(15, .semibold)).foregroundStyle(t.paused ? W.muted : W.accentInk).lineLimit(1)
+    }
+}
+
 /// Four layouts, picked in the widget's settings: count and list, Up next beside Today, the next
 /// block large with Start, and today's day strip.
 struct MediumWidgetView: View {
@@ -349,24 +393,50 @@ struct MediumWidgetView: View {
 
     // C · The next block large, with Start; the following four on the right.
     private var nextBig: some View {
-        HStack(spacing: 14) {
-            if let t = next.first {
+        // A task with a timer running (or paused) is the big one; else the next.
+        let timed = g.timer.flatMap { tm in g.tasks.first { $0.id == tm.taskId } }
+        let big = timed ?? next.first
+        let rest = Array(next.filter { $0.id != big?.id }.prefix(4))
+        return HStack(spacing: 14) {
+            if let t = big {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(t.start.map { "NEXT · \(W.time($0))" } ?? "NEXT").font(W.mono(10.5, .semibold)).foregroundStyle(W.accentInk)
+                    if let tm = g.timer, timed != nil {
+                        // Its timer: what kind, then the time ticking under the title.
+                        HStack(spacing: 4) {
+                            Image(systemName: tm.countsUp ? "stopwatch" : "timer").font(.system(size: 10, weight: .bold))
+                            Text(tm.paused ? "PAUSED" : tm.countsUp ? "TIMER" : tm.onBreak ? "BREAK" : "POMODORO · \(tm.minutes)M")
+                        }
+                        .font(W.mono(10.5, .semibold)).foregroundStyle(tm.paused ? W.muted : W.accentInk)
+                    } else {
+                        Text(t.start.map { "NEXT · \(W.time($0))" } ?? "NEXT").font(W.mono(10.5, .semibold)).foregroundStyle(W.accentInk)
+                    }
                     if let p = t.parent { Text("\(p) ›").font(.system(size: 11)).foregroundStyle(W.muted).lineLimit(1) }
                     Button(intent: OpenTaskIntent(id: t.id)) {
                         Text(t.title).font(.system(size: 19, weight: .bold)).foregroundStyle(W.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.plain)
-                    Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
+                    if let tm = g.timer, timed != nil { TimerTime(t: tm) } else {
+                        Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
+                    }
                     Spacer(minLength: 4)
-                    Button(intent: StartTimerIntent(id: t.id)) { StartLabel() }
-                        .buttonStyle(.plain)
+                    if let tm = g.timer, timed != nil {
+                        HStack(spacing: 5) {
+                            Button(intent: PauseTimerIntent()) { SmallPill(text: tm.paused ? "Resume" : "Pause", icon: tm.paused ? "play.fill" : "pause.fill", filled: false) }.buttonStyle(.plain)
+                            Button(intent: FinishTimerIntent()) { SmallPill(text: "Done", icon: "checkmark", filled: true) }.buttonStyle(.plain)
+                        }
+                    } else {
+                        // Start: an open-ended timer; the round button beside it, a pomodoro. Either
+                        // switches over from a timer running on another task.
+                        HStack(spacing: 6) {
+                            Button(intent: StartTimerIntent(id: t.id)) { StartLabel() }.buttonStyle(.plain)
+                            Button(intent: StartPomodoroIntent(id: t.id)) { PomodoroLabel() }.buttonStyle(.plain)
+                        }
+                    }
                 }
-                .frame(width: 138, alignment: .leading)
+                .frame(width: 140, alignment: .leading)
                 VStack(spacing: 0) {
-                    ForEach(next.dropFirst().prefix(4)) { row($0, size: 13) }
-                    if next.count < 5 { ForEach(0..<(5 - max(1, next.count)), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
+                    ForEach(rest) { row($0, size: 13) }
+                    if rest.count < 4 { ForEach(0..<(4 - rest.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
                 }
             } else { allDone }
         }

@@ -33,6 +33,20 @@ struct GlanceBlock: Codable, Hashable {
     var done: Bool
 }
 
+/// A timer on a task: a pomodoro counts down to `ends`, an open-ended timer up from `started`;
+/// paused, `left` holds the time left (pomodoro) or so far (timer).
+struct GlanceTimer: Codable, Hashable {
+    var taskId: String
+    var countsUp: Bool
+    var ends: Date
+    var started: Date
+    var paused: Bool
+    var left: Double
+    /// The phase's length in minutes (a pomodoro, or a break).
+    var minutes: Int
+    var onBreak = false
+}
+
 /// The lists a widget can show.
 enum GlanceListKind: String, Codable, CaseIterable { case today, upNext, dueSoon, inbox }
 
@@ -48,6 +62,8 @@ struct Glance: Codable, Equatable {
     /// How many were done today, and tomorrow's first tasks (shown when nothing is left today).
     var done: Int?
     var tomorrow: [GlanceTask]?
+    /// The timer running (or paused) on a task, so the medium widget shows it in place of Start.
+    var timer: GlanceTimer?
 
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }

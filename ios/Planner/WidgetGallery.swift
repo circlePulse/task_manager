@@ -14,7 +14,7 @@ struct WidgetGallery: View {
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
-            if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
+            if UserDefaults.standard.bool(forKey: "shotTimerMock") { MediumTimerMock() } else if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
                 TimerLockView(a: a, s: s)
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -471,6 +471,79 @@ struct WeekFocusMock: View {
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
+    }
+}
+#endif
+
+#if DEBUG
+/// Mock-up: the medium widget's big task with a timer running (launch with -shotWidgets YES -shotTimerMock YES).
+struct MediumTimerMock: View {
+    enum State { case idle, pomodoro, timer, paused }
+    let rows: [(String, String)] = [("Compile sources", "5:30"), ("Quran", "Today"), ("Anki", "Today"), ("Call home", "7:00")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            cap("1 · Nothing running: Start (open-ended timer) and a pomodoro button")
+            widget(.idle)
+            cap("2 · A pomodoro running on it: time left, Pause and Done")
+            widget(.pomodoro)
+            cap("3 · An open-ended timer running on it: time so far")
+            widget(.timer)
+            cap("4 · Paused")
+            widget(.paused)
+        }
+        .padding(.horizontal, 16).padding(.top, 60)
+    }
+    private func cap(_ s: String) -> some View { Text(s).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.75)) }
+
+    private func widget(_ s: State) -> some View {
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                if s == .idle {
+                    Text("NEXT · 4:30").font(W.mono(10.5, .semibold)).foregroundStyle(W.accentInk)
+                } else {
+                    // The header becomes the timer's kind, with the ring of time.
+                    HStack(spacing: 4) {
+                        Image(systemName: s == .timer ? "stopwatch" : "timer").font(.system(size: 10, weight: .bold))
+                        Text(s == .paused ? "PAUSED" : s == .timer ? "TIMER" : "POMODORO · 25M")
+                    }
+                    .font(W.mono(10.5, .semibold)).foregroundStyle(s == .paused ? W.muted : W.accentInk)
+                }
+                Text("Final Paper ›").font(.system(size: 11)).foregroundStyle(W.muted)
+                Text("Skeleton outline").font(.system(size: 19, weight: .bold)).foregroundStyle(W.ink).lineLimit(2)
+                switch s {
+                case .idle: Text("in 32 min · 1h").font(.system(size: 11.5)).foregroundStyle(W.muted)
+                case .pomodoro: Text("18:32 left").font(W.mono(15, .semibold)).foregroundStyle(W.accentInk)
+                case .timer: Text("42:07 so far").font(W.mono(15, .semibold)).foregroundStyle(W.accentInk)
+                case .paused: Text("18:32 left").font(W.mono(15, .semibold)).foregroundStyle(W.muted)
+                }
+                Spacer(minLength: 4)
+                HStack(spacing: 6) {
+                    if s == .idle {
+                        pill("Start", "play.fill", filled: true)
+                        // The pomodoro: a round button beside Start.
+                        Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .frame(width: 30, height: 30).background(Color.white.opacity(0.16), in: Circle())
+                    } else {
+                        pill(s == .paused ? "Resume" : "Pause", s == .paused ? "play.fill" : "pause.fill", filled: false)
+                        pill("Done", "checkmark", filled: true)
+                    }
+                }
+            }
+            .frame(width: 150, alignment: .leading)
+            VStack(spacing: 0) {
+                ForEach(rows.indices, id: \.self) { i in
+                    HStack { Text(rows[i].0).font(.system(size: 13)).foregroundStyle(W.ink).lineLimit(1); Spacer(); Text(rows[i].1).font(W.mono(11)).foregroundStyle(W.muted) }
+                        .frame(maxHeight: .infinity)
+                    if i < rows.count - 1 { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5) }
+                }
+            }
+        }
+        .padding(16).frame(height: 170).background(W.bg, in: RoundedRectangle(cornerRadius: 24))
+    }
+    private func pill(_ t: String, _ icon: String, filled: Bool) -> some View {
+        Label(t, systemImage: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize()
+            .padding(.horizontal, 11).padding(.vertical, 6)
+            .background(filled ? W.btn : Color.white.opacity(0.16), in: Capsule())
     }
 }
 #endif
