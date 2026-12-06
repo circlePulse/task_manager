@@ -113,6 +113,8 @@ struct TodayPanel: View {
     @State private var query = ""
     @State private var mode: SearchMode = .add
     @FocusState private var focused: Bool
+    /// 0 to 1: how far the space chips have grown in with the card's height.
+    @State private var chipsShown: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -130,10 +132,15 @@ struct TodayPanel: View {
             if focused || !query.isEmpty || mode != .add {
                 SearchResults(query: $query, mode: $mode, focused: $focused)
             } else {
-                TaskLists(showAll: store.detent != .height(140), summary: summary)
+                TaskLists(showAll: true, summary: summary, chips: chipsShown)
             }
         }
         .animation(.snappy, value: focused)
+        // The space chips follow the card's height as it moves: none at the small card, all of
+        // them by the time it's a little taller (so they grow in with the drag, not after it).
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
+            chipsShown = min(1, max(0, (h - 170) / 90))
+        }
         .onChange(of: focused) { _, f in if f { store.detent = .large } }
         #if DEBUG
         // Screenshots: `-shotQuery "read ch 3 do fri"` types into the bar (see App.swift).
@@ -203,6 +210,7 @@ struct TaskLists: View {
     @Environment(Store.self) private var store
     var showAll: Bool
     var summary = ""
+    var chips: CGFloat = 1
 
     var body: some View {
         let g = store.groups()
@@ -213,16 +221,18 @@ struct TaskLists: View {
             }
             .listRowSeparator(.hidden).listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-            if showAll {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        chip("All", nil, nil)
-                        ForEach(store.spaces) { chip($0.name, $0.id, $0.color) }
-                    }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    chip("All", nil, nil)
+                    ForEach(store.spaces) { chip($0.name, $0.id, $0.color) }
                 }
-                .listRowSeparator(.hidden).listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             }
+            // Grows in with the card: height, fade and a slight drop, all from `chips`.
+            .frame(height: 40 * chips, alignment: .top).clipped()
+            .opacity(Double(chips)).offset(y: (chips - 1) * 6)
+            .allowsHitTesting(chips > 0.5)
+            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4 * chips, leading: 16, bottom: 4 * chips, trailing: 16))
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
             let now = Date()
