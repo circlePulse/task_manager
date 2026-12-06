@@ -180,13 +180,22 @@ function CheatSheet({ onInsert }: { onInsert: (text: string) => void }) {
 
 type Mode = 'search' | 'add' | 'cmd';
 const MODES: Mode[] = ['search', 'add', 'cmd'];
+/** What's typed in each mode, kept while the app is open; the add text also on this device. */
+const ADD_DRAFT = 'palette-add-draft';
+const drafts: Record<Mode, string> = { search: '', cmd: '', add: (() => { try { return localStorage.getItem(ADD_DRAFT) ?? ''; } catch { return ''; } })() };
 interface FlowState { f: Flow; step: number; values: Values; error?: string }
 
 function Palette() {
   const dialog = useDialogFocus<HTMLDivElement>();
   const [mode, setMode] = useState<Mode>(() => getUI().searchMode ?? 'search');
   useEffect(() => { if (getUI().searchMode) setUI({ searchMode: undefined }); }, []);
-  const [q, setQ] = useState('');
+  // Each mode keeps its own text, so Tab (or a click) to another mode and back loses nothing; the
+  // add text is also kept on this device until the task is added, so closing doesn't lose it.
+  const [q, setQ] = useState(() => drafts[getUI().searchMode ?? 'search'] ?? '');
+  useEffect(() => {
+    drafts[mode] = q;
+    if (mode === 'add') { try { if (q) localStorage.setItem(ADD_DRAFT, q); else localStorage.removeItem(ADD_DRAFT); } catch { /* not kept */ } }
+  }, [q, mode]);
   const [sel, setSel] = useState(0);
   const [flow, setFlow] = useState<FlowState | null>(null);
   const [cheat, setCheat] = useState(false);
@@ -201,7 +210,7 @@ function Palette() {
 
   const close = () => setUI({ search: false });
   const focusLater = () => requestAnimationFrame(() => (mode === 'add' ? addInput : input).current?.focus());
-  const switchMode = (m: Mode, text = '') => { setMode(m); setQ(text); setFlow(null); setSel(0); setCheat(false); requestAnimationFrame(() => (m === 'add' ? addInput : input).current?.focus()); };
+  const switchMode = (m: Mode, text = '') => { drafts[mode] = q; setMode(m); setQ(text || drafts[m] || ''); setFlow(null); setSel(0); setCheat(false); requestAnimationFrame(() => (m === 'add' ? addInput : input).current?.focus()); };
   const cycle = (back = false) => switchMode(MODES[(MODES.indexOf(mode) + (back ? 2 : 1)) % 3]);
 
   const step = flow?.f.steps[flow.step];
@@ -345,7 +354,7 @@ function Palette() {
           <div className="search-input pal-input">
             {flow && step ? step.icon : mode === 'cmd' ? <Terminal {...ic} size={17} /> : <SearchIcon {...ic} size={17} />}
             <input
-              ref={input} autoFocus value={q} dir="auto" placeholder={placeholder} aria-label={flow && step ? step.label : mode === 'cmd' ? 'Command' : 'Search'}
+              ref={input} autoFocus value={q} dir="auto" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false} placeholder={placeholder} aria-label={flow && step ? step.label : mode === 'cmd' ? 'Command' : 'Search'}
               role="combobox" aria-expanded="true" aria-controls="pal-list" aria-activedescendant={rows[safeSel] ? `pal-${safeSel}` : undefined}
               onChange={(e) => {
                 const v = e.target.value;

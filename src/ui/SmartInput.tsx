@@ -112,7 +112,7 @@ export function SmartInput({ value, onChange, onEnter, onKeyDown, onFocus, onBlu
       <textarea
         id={id}
         ref={(el) => { ta.current = el; if (typeof inputRef === 'function') inputRef(el); else if (inputRef) (inputRef as { current: HTMLTextAreaElement | null }).current = el; }}
-        rows={1} value={value} dir="auto" placeholder={placeholder} aria-label={ariaLabel} autoFocus={autoFocus} spellCheck={false}
+        rows={1} value={value} dir="auto" placeholder={placeholder} aria-label={ariaLabel} autoFocus={autoFocus} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
         role="combobox" aria-autocomplete="list" aria-expanded={!!list} aria-controls={list ? `${id ?? 'smart'}-list` : undefined}
         aria-activedescendant={list ? `${id ?? 'smart'}-opt-${sel}` : undefined}
         onChange={(e) => { onChange(e.target.value.replace(/\n/g, ' ')); setCaret(e.target.selectionStart ?? 0); }}
