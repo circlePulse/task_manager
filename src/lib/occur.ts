@@ -199,6 +199,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     const last = kind === 'span' ? t.doEnd! : t.doDate!;
     const rolled = (kind === 'oneoff' || kind === 'span') && t.status === 'open' && day === today && last < today;
     const on = occursOn(t, day, today) || rolled;
+    // Settled: its parts that day are all placed or ticked (see below); it moves on to its next day.
+    let settled = false;
     if (on) {
       onDayIds.add(t.id);
       if (isDoneOn(t, day)) {
@@ -210,7 +212,7 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
         // A parent whose parts that day are all placed or ticked isn't listed: its parts are on
         // the calendar (and lead to it), or there's nothing left of it that day.
         const ps = (kids.get(t.id) ?? []).filter((k) => occursOn(k, day, today, t));
-        const settled = ps.length > 0 && ps.every((k) => isDoneOn(k, day, t) || firstOpenBlockOn(k.id, day, blocks));
+        settled = ps.length > 0 && ps.every((k) => isDoneOn(k, day, t) || firstOpenBlockOn(k.id, day, blocks));
         if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? last : undefined });
         else if (!settled) L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
         else L.settled.push({ task: t });
@@ -220,9 +222,10 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     }
 
     // Coming up after the day (or Routines), unless it's still to do on the day.
-    if (t.status === 'open' && !(on && !isDoneOn(t, day))) {
+    if (t.status === 'open' && !(on && !isDoneOn(t, day) && !settled)) {
       const next = kind === 'oneoff' ? (t.doDate! > day ? t.doDate : undefined) : nextOpenDay(t, addDays(day, 1), today);
-      if (next) (kind === 'repeat' && t.onlyOnDay ? L.routines : L.comingUp).push({ task: t, on: next });
+      // A settled repeating task waits in Routines; a settled multi-day one in Coming up.
+      if (next) (kind === 'repeat' && (t.onlyOnDay || settled) ? L.routines : L.comingUp).push({ task: t, on: next });
     }
   }
 

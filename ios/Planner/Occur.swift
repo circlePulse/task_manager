@@ -161,6 +161,8 @@ enum Occur {
             let last = startOfDay(kind == .span ? t.doEnd! : t.doDate!)
             let rolled = (kind == .oneoff || kind == .span) && !t.done && day == today && last < today
             let on = occursOn(t, day, today: today) || rolled
+            // Settled: its parts that day are all placed or ticked; it moves on to its next day.
+            var settled = false
             if on {
                 onDayIds.insert(t.id)
                 if isDoneOn(t, day) {
@@ -172,18 +174,18 @@ enum Occur {
                     // A parent whose parts that day are all placed or ticked isn't listed: its parts
                     // are on the calendar (and lead to it), or there's nothing left of it that day.
                     let ps = (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) }
-                    let settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || firstOpenBlock($0.id, day, blocks) != nil }
+                    settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || firstOpenBlock($0.id, day, blocks) != nil }
                     if settled { L.settled.append(Item(task: t)) } else { L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil)) }
                 }
             } else if t.done && doneDay == day {
                 L.done.append(Item(task: t))
             }
             // Coming up after the day (or Routines), unless it's still to do on the day.
-            if !t.done && !(on && !isDoneOn(t, day)) {
+            if !t.done && !(on && !isDoneOn(t, day) && !settled) {
                 let next = kind == .oneoff ? (startOfDay(t.doDate!) > day ? startOfDay(t.doDate!) : nil) : nextOpenDay(t, from: addDays(day, 1), today: today)
                 if let next {
                     let item = Item(task: t, on: next)
-                    if kind == .repeating && t.onlyOnDay { L.routines.append(item) } else { L.comingUp.append(item) }
+                    if kind == .repeating && (t.onlyOnDay || settled) { L.routines.append(item) } else { L.comingUp.append(item) }
                 }
             }
         }
