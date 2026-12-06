@@ -214,7 +214,8 @@ function slashCommands(onFile: () => void): Cmd[] {
         const got = await askLink({ title: 'Add a link', ok: 'Add link' });
         if (!got) return;
         const href = fullHref(got.href);
-        e.chain().focus().insertContent({ type: 'linkCard', attrs: { href, title: got.name || titleOf(href), source: sourceOf(href) } }).run();
+        // A line after the card, with the cursor on it: Enter then makes a new line instead of jumping.
+        e.chain().focus().insertContent([{ type: 'linkCard', attrs: { href, title: got.name || titleOf(href), source: sourceOf(href) } }, { type: 'paragraph' }]).run();
       },
     },
     { id: 'file', label: 'File', hint: 'attach', run: () => onFile() },
@@ -303,7 +304,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
         const e = editorRef.current;
         if (!e || !text || !/^https?:\/\/\S+$/.test(text)) return false;
         if (e.state.selection.$from.parent.textContent.length) return false;
-        e.chain().focus().insertContent({ type: 'linkCard', attrs: { href: text, title: titleOf(text), source: sourceOf(text) } }).run();
+        e.chain().focus().insertContent([{ type: 'linkCard', attrs: { href: text, title: titleOf(text), source: sourceOf(text) } }, { type: 'paragraph' }]).run();
         return true;
       },
     },
@@ -378,7 +379,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
       try {
         toast(`Uploading ${f.name}…`);
         const id = await uploadAttachment(taskId, f);
-        editor.chain().focus().insertContent({ type: 'fileCard', attrs: { name: f.name, size: fmtSize(f.size), attachmentId: id } }).run();
+        editor.chain().focus().insertContent([{ type: 'fileCard', attrs: { name: f.name, size: fmtSize(f.size), attachmentId: id } }, { type: 'paragraph' }]).run();
         toast(`Attached ${f.name}`);
       } catch (e) {
         toast(`Couldn't attach ${f.name}: ${(e as Error).message}`);
