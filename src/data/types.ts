@@ -72,6 +72,16 @@ export interface Task extends Meta {
   remind?: string;
   status: 'open' | 'done';
   completedAt?: string;
+  /**
+   * Days finished (YYYY-MM-DD), for a task that happens on more than one day: a repeating task,
+   * a multi-day task, and the parts (subtasks) of either. Replaces `completions` and `daysDone`,
+   * which are still read (src/lib/occur.ts).
+   */
+  doneDays?: string[];
+  /** A repeating task's days skipped: not due, not missed. */
+  skipDays?: string[];
+  /** A repeating task's days moved to another day: { "2027-01-15": "2027-01-16" }. */
+  movedDays?: Record<string, string>;
   doc?: unknown;
   /** How long it takes, in minutes: the length of a block made by dragging it onto the calendar. */
   estimate?: number;

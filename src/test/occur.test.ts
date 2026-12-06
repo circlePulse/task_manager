@@ -1,0 +1,43 @@
+// The day model against the shared cases (spec/fixtures/days.json); the iPhone app checks the same.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { dayLists, leftOn, nextOpenDay, occursOn, type DayItem } from '../lib/occur';
+import type { Task } from '../data/types';
+
+const fx = JSON.parse(readFileSync('spec/fixtures/days.json', 'utf8'));
+const build = (patch: Record<string, Partial<Task>> = {}) => {
+  const tasks: Task[] = fx.tasks.map((t: Partial<Task>, i: number) => ({ status: 'open', order: i, createdAt: '2027-01-01T00:00', updatedAt: '', ...t, ...patch[t.id!] }));
+  const blocks = new Map<string, { start: string; doneAt?: string }[]>();
+  for (const b of fx.blocks) blocks.set(b.taskId, [...(blocks.get(b.taskId) ?? []), b]);
+  return { tasks, blocks };
+};
+const show = (xs: DayItem[]) => xs.map((i) => i.task.id + (i.on ? `@${i.on.slice(5)}` : '') + (i.rolledFrom ? `<${i.rolledFrom.slice(5)}` : '') + (i.at ? `@${i.at.slice(11)}` : ''));
+
+describe('day model (shared cases)', () => {
+  for (const c of fx.cases) {
+    it(c.name, () => {
+      const { tasks, blocks } = build(c.patch);
+      const L = dayLists(tasks, blocks, c.day, fx.today);
+      expect({ calendar: show(L.calendar), todo: show(L.todo), done: show(L.done), comingUp: show(L.comingUp), inbox: show(L.inbox), routines: show(L.routines) })
+        .toEqual({ calendar: c.calendar, todo: c.todo, done: c.done, comingUp: c.comingUp, inbox: c.inbox, routines: c.routines });
+      expect(leftOn(tasks, blocks, c.day, fx.today)).toEqual({ left: c.left, done: c.doneCount });
+    });
+  }
+});
+
+describe('day model', () => {
+  const { tasks } = build();
+  const t = (id: string) => tasks.find((x) => x.id === id)!;
+  it('a skipped day is not a day; a moved day is on its new day only', () => {
+    expect(occursOn(t('gym'), '2027-01-13', fx.today)).toBe(false);
+    expect(occursOn(t('review'), '2027-01-13', fx.today)).toBe(false);
+    expect(occursOn(t('review'), '2027-01-14', fx.today)).toBe(true);
+  });
+  it('a missed day stays missed: the next open day is ahead', () => {
+    expect(nextOpenDay(t('mondays'), fx.today, fx.today)).toBe('2027-01-18');
+  });
+  it('a part follows its parent, narrowed to its own days', () => {
+    expect(occursOn(t('kahf'), '2027-01-15', fx.today, t('quran'))).toBe(true);
+    expect(occursOn(t('kahf'), '2027-01-14', fx.today, t('quran'))).toBe(false);
+  });
+});

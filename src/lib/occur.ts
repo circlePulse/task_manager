@@ -1,0 +1,266 @@
+// The day model: what a task is on any day D, and what each list holds for D.
+//
+// Every task can have an *occurrence* on a day:
+//  - one-off (a do day, no repeat): on its do day; if it's still open after that day, it rolls
+//    into today.
+//  - multi-day (doDate to doEnd): on each day of the range.
+//  - repeating (recurrence or repeatAfter; doDate is the series' anchor and doesn't move): on each
+//    day its rule gives, minus skipped days, with moved days on their new day. A day that passes
+//    unticked is missed: it doesn't roll over.
+//  - part (a subtask with no dates): on its parent's days, narrowed by its own weekdays or day of
+//    the range.
+//
+// "Done" is per day for anything that happens on more than one day (doneDays; the older
+// `completions` and `daysDone` are read too), and done/open for a one-off task. The same rules
+// are in the iPhone app (ios/Planner/Occur.swift); spec/fixtures/days.json holds cases both check.
+// Pure: no store, no clock (today is passed in).
+import type { Task } from '../data/types';
+import { addDays, weekday } from './dates';
+import { nextDate } from './recur';
+
+export type Kind = 'oneoff' | 'span' | 'repeat' | 'undated';
+type Blocks = Map<string, { start: string; doneAt?: string }[]>;
+
+const isRepeat = (t: Task) => !!t.doDate && (!!t.recurrence || !!t.repeatAfter);
+const isSpan = (t: Task) => !!t.doDate && !!t.doEnd && t.doEnd > t.doDate;
+
+export function kindOf(t: Task): Kind {
+  if (!t.doDate) return 'undated';
+  if (isRepeat(t)) return 'repeat';
+  if (isSpan(t)) return 'span';
+  return 'oneoff';
+}
+
+/** A subtask with no dates of its own: it follows its parent's days. */
+export const isPart = (t: Task) => !!t.parentId && !t.doDate && !t.dueAt;
+
+/** Does it happen on more than one day (so "done" is per day)? A part follows its parent. */
+export const isCyclic = (t: Task, parent?: Task) => (isPart(t) ? !!parent && isCyclic(parent) : isRepeat(t) || isSpan(t));
+
+/** The days it was finished: doneDays, and the older completions (repeating) and daysDone (multi-day). */
+export function doneDaysOf(t: Task): Set<string> {
+  const s = new Set(t.doneDays ?? []);
+  for (const d of t.completions ?? []) s.add(d);
+  for (const d of t.daysDone ?? []) s.add(d);
+  return s;
+}
+
+// ---------- repeating ----------
+
+/** Does the rule itself (before skips and moves) fall on `day`? */
+function ruleDay(t: Task, day: string, today: string): boolean {
+  if (!t.doDate || day < t.doDate) return false;
+  if (t.repeatAfter) return day === afterDoneDue(t, day < today ? day : today, day);
+  if (!t.recurrence) return false;
+  return day === t.doDate || nextDate(t.recurrence, t.doDate, addDays(day, -1)) === day;
+}
+
+/**
+ * "N days after it's done": the day it's due, seen from `from`: the anchor, or n days after the
+ * last day done before `day`; once that's past it's due now (from), as it isn't tied to a calendar.
+ */
+function afterDoneDue(t: Task, from: string, day: string): string {
+  const done = [...doneDaysOf(t)].filter((d) => d < day).sort();
+  const last = done[done.length - 1];
+  const due = last ? addDays(last, t.repeatAfter!) : t.doDate!;
+  const base = due > t.doDate! ? due : t.doDate!;
+  return base < from ? from : base;
+}
+
+/** Is `day` one of the task's days? For a one-off task, its do day only (rolling is the lists' job). */
+export function occursOn(t: Task, day: string, today: string, parent?: Task): boolean {
+  if (t.deletedAt) return false;
+  if (isPart(t)) return !!parent && occursOn(parent, day, today) && partOnDay(t, parent, day);
+  switch (kindOf(t)) {
+    case 'oneoff': return t.doDate === day;
+    case 'span': return t.doDate! <= day && day <= t.doEnd!;
+    case 'repeat': {
+      // Done on a day counts as having happened then (the history), whatever the rule says now.
+      if (doneDaysOf(t).has(day)) return true;
+      if (t.skipDays?.includes(day)) return false;
+      const moved = t.movedDays ?? {};
+      if (Object.values(moved).includes(day)) return true;
+      if (day in moved) return false;
+      return ruleDay(t, day, today);
+    }
+    default: return false;
+  }
+}
+
+/** Is this part on `day`, given its parent is? It narrows the parent's days, never adds to them. */
+export function partOnDay(part: Task, parent: Task, day: string): boolean {
+  if (part.partWeekdays?.length && !part.partWeekdays.includes(weekday(day))) return false;
+  if (part.partDay !== undefined && isSpan(parent)) return addDays(parent.doDate!, part.partDay) === day;
+  return true;
+}
+
+/** Done on `day`: that day finished (a task on several days or its part), or done at all (one-off, or finished early). */
+export function isDoneOn(t: Task, day: string, parent?: Task): boolean {
+  if (t.status === 'done') return true;
+  if (!isCyclic(t, parent)) return false;
+  if (doneDaysOf(t).has(day)) return true;
+  return false;
+}
+
+/** The first of its days on or after `from` that's still to do. */
+export function nextOpenDay(t: Task, from: string, today: string, parent?: Task): string | undefined {
+  if (t.deletedAt || t.status === 'done') return undefined;
+  if (isPart(t)) {
+    if (!parent) return undefined;
+    for (let d = from, k = 0; k < 400; k++, d = addDays(d, 1)) if (occursOn(t, d, today, parent) && !isDoneOn(t, d, parent)) return d;
+    return undefined;
+  }
+  switch (kindOf(t)) {
+    case 'oneoff': return t.doDate! >= from ? t.doDate : undefined;
+    case 'span': {
+      for (let d = from < t.doDate! ? t.doDate! : from; d <= t.doEnd!; d = addDays(d, 1)) if (!doneDaysOf(t).has(d)) return d;
+      return undefined;
+    }
+    case 'repeat': {
+      if (t.repeatAfter) {
+        // Due n days after the last time it was done (or today, once that's past): until it's
+        // done again, that's its only day ahead.
+        const due = afterDoneDue(t, today, '9999-12-31');
+        return due >= from ? due : undefined;
+      }
+      for (let d = from, k = 0; k < 800; k++, d = addDays(d, 1)) if (occursOn(t, d, today) && !doneDaysOf(t).has(d)) return d;
+      return undefined;
+    }
+    default: return undefined;
+  }
+}
+
+// ---------- the lists for a day ----------
+
+export interface DayItem {
+  task: Task;
+  /** Coming up: the day it's next on. */
+  on?: string;
+  /** A one-off task rolled into today from an earlier do day. */
+  rolledFrom?: string;
+  /** On the calendar: its first block's start on the day. */
+  at?: string;
+}
+
+export interface DayLists {
+  /** Open, with a time block on the day: by time. Parts with their own block are here too. */
+  calendar: DayItem[];
+  /** Open, on the day, no block: in their order. */
+  todo: DayItem[];
+  /** Finished on the day. */
+  done: DayItem[];
+  /** Next days after the day: future one-off tasks, the next day of a repeating or multi-day task
+   *  that isn't still to do on the day, and parts with days of their own. */
+  comingUp: DayItem[];
+  /** No do day yet: with a due date first (soonest), then the rest. */
+  inbox: DayItem[];
+  /** "Only show it on the day" repeating tasks before their day. */
+  routines: DayItem[];
+}
+
+export interface DayOpts { spaceFilter?: string }
+
+/** The earliest start of a task's open blocks on a day. */
+export function firstOpenBlockOn(taskId: string, day: string, blocks: Blocks): string | undefined {
+  let first: string | undefined;
+  for (const b of blocks.get(taskId) ?? []) if (!b.doneAt && b.start.slice(0, 10) === day && (!first || b.start < first)) first = b.start;
+  return first;
+}
+
+const byOrder = (a: DayItem, b: DayItem) => a.task.order - b.task.order || a.task.createdAt.localeCompare(b.task.createdAt);
+
+/**
+ * What each list holds on `day`. `today` is the real date: one-off tasks roll into it, and done
+ * one-off tasks show on the day they were completed.
+ */
+export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: string, opts: DayOpts = {}): DayLists {
+  const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [] };
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const inSpace = (t: Task) => !opts.spaceFilter || (t.spaceId ?? (t.parentId ? byId.get(t.parentId)?.spaceId : undefined)) === opts.spaceFilter;
+  const onDayIds = new Set<string>();
+
+  for (const t of tasks) {
+    if (t.deletedAt || isPart(t) || !inSpace(t)) continue;
+    const kind = kindOf(t);
+    const doneDay = t.completedAt?.slice(0, 10);
+
+    if (kind === 'undated') {
+      if (t.status === 'done') { if (doneDay === day) L.done.push({ task: t }); }
+      else L.inbox.push({ task: t });
+      continue;
+    }
+
+    // On the day?
+    const rolled = kind === 'oneoff' && t.status === 'open' && day === today && t.doDate! < today;
+    const on = occursOn(t, day, today) || rolled;
+    if (on) {
+      onDayIds.add(t.id);
+      if (isDoneOn(t, day)) {
+        // Finished that day; or finished altogether (a one-off task, or a series ended early):
+        // then only on the day it was finished.
+        if (doneDaysOf(t).has(day) || !doneDay || doneDay === day) L.done.push({ task: t });
+      } else {
+        const at = firstOpenBlockOn(t.id, day, blocks);
+        if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? t.doDate : undefined });
+        else L.todo.push({ task: t, rolledFrom: rolled ? t.doDate : undefined });
+      }
+    } else if (t.status === 'done' && doneDay === day) {
+      L.done.push({ task: t });
+    }
+
+    // Coming up after the day (or Routines), unless it's still to do on the day.
+    if (t.status === 'open' && !(on && !isDoneOn(t, day))) {
+      const next = kind === 'oneoff' ? (t.doDate! > day ? t.doDate : undefined) : nextOpenDay(t, addDays(day, 1), today);
+      if (next) (kind === 'repeat' && t.onlyOnDay ? L.routines : L.comingUp).push({ task: t, on: next });
+    }
+  }
+
+  // Parts: with their own block on the day, on the calendar (their parent stays where it is);
+  // with days of their own, in Coming up on their next day unless they're still to do on the day.
+  for (const k of tasks) {
+    if (k.deletedAt || !isPart(k) || k.status === 'done') continue;
+    const p = byId.get(k.parentId!);
+    if (!p || p.deletedAt || p.status === 'done' || !inSpace(k)) continue;
+    const onDay = onDayIds.has(p.id) && occursOn(k, day, today, p);
+    const openOnDay = onDay && !isDoneOn(k, day, p);
+    if (openOnDay) {
+      const at = firstOpenBlockOn(k.id, day, blocks);
+      if (at) L.calendar.push({ task: k, at });
+    } else if (k.partWeekdays?.length || k.partDay !== undefined) {
+      const next = nextOpenDay(k, addDays(day, 1), today, p);
+      if (next) L.comingUp.push({ task: k, on: next });
+    }
+  }
+
+  L.calendar.sort((a, b) => a.at!.localeCompare(b.at!));
+  L.todo.sort(byOrder);
+  L.done.sort((a, b) => (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') || byOrder(a, b));
+  L.comingUp.sort((a, b) => a.on!.localeCompare(b.on!) || byOrder(a, b));
+  L.routines.sort((a, b) => a.on!.localeCompare(b.on!) || byOrder(a, b));
+  L.inbox.sort((a, b) => (a.task.dueAt ?? '9').localeCompare(b.task.dueAt ?? '9') || byOrder(a, b));
+  return L;
+}
+
+/**
+ * "N left" for a day: everything on the calendar counts once (a task with a block, and each part
+ * with one); a task to do counts once unless any of its open parts on the day has a block (then
+ * only those count). `done` counts finished tasks and parts ticked that day, for the ring.
+ */
+export function leftOn(tasks: Task[], blocks: Blocks, day: string, today: string): { left: number; done: number } {
+  const L = dayLists(tasks, blocks, day, today);
+  const kids = new Map<string, Task[]>();
+  for (const t of tasks) if (t.parentId && !t.deletedAt) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
+  const partsOnDay = (p: Task) => (kids.get(p.id) ?? []).filter((k) => isPart(k) && occursOn(k, day, today, p));
+  let left = L.calendar.length, done = 0;
+  for (const { task: t } of L.done) {
+    done++;
+    done += partsOnDay(t).filter((k) => isDoneOn(k, day, t)).length;
+  }
+  for (const { task: t } of [...L.todo, ...L.calendar.filter((i) => !isPart(i.task))]) {
+    const ps = partsOnDay(t);
+    done += ps.filter((k) => isDoneOn(k, day, t)).length;
+    const blocked = ps.some((k) => !isDoneOn(k, day, t) && firstOpenBlockOn(k.id, day, blocks));
+    if (L.todo.some((i) => i.task === t) && !blocked) left++;
+  }
+  return { left, done };
+}

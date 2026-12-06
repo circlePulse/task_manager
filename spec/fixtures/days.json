@@ -1,0 +1,314 @@
+{
+ "about": "The day model (src/lib/occur.ts, ios/Planner/Occur.swift): what each list holds on a day, and N left. Today is Wed 2027-01-13. Each case gives a day and the ids expected in each list (in order), and for Coming up and Routines the day each is next on.",
+ "today": "2027-01-13",
+ "tasks": [
+  {
+   "id": "workout",
+   "title": "Workout",
+   "doDate": "2027-01-04",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+   "doneDays": [
+    "2027-01-13"
+   ]
+  },
+  {
+   "id": "quran",
+   "title": "Quran",
+   "doDate": "2027-01-01",
+   "recurrence": "FREQ=DAILY"
+  },
+  {
+   "id": "juz",
+   "title": "Juz",
+   "parentId": "quran"
+  },
+  {
+   "id": "kahf",
+   "title": "Kahf",
+   "parentId": "quran",
+   "partWeekdays": [
+    5
+   ]
+  },
+  {
+   "id": "anki",
+   "title": "Anki",
+   "doDate": "2027-01-01",
+   "recurrence": "FREQ=DAILY",
+   "onlyOnDay": true,
+   "doneDays": [
+    "2027-01-13"
+   ]
+  },
+  {
+   "id": "paper",
+   "title": "Final Paper",
+   "doDate": "2027-01-12",
+   "doEnd": "2027-01-15",
+   "doneDays": [
+    "2027-01-12"
+   ]
+  },
+  {
+   "id": "outline",
+   "title": "Outline",
+   "parentId": "paper",
+   "partDay": 3
+  },
+  {
+   "id": "essay",
+   "title": "Essay",
+   "doDate": "2027-01-10"
+  },
+  {
+   "id": "exam",
+   "title": "Exam prep",
+   "doDate": "2027-01-20"
+  },
+  {
+   "id": "call",
+   "title": "Call home",
+   "doDate": "2027-01-13",
+   "status": "done",
+   "completedAt": "2027-01-13T09:00"
+  },
+  {
+   "id": "due",
+   "title": "PS 3",
+   "dueAt": "2027-01-18"
+  },
+  {
+   "id": "idea",
+   "title": "Idea"
+  },
+  {
+   "id": "gym",
+   "title": "Gym",
+   "doDate": "2027-01-04",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+   "skipDays": [
+    "2027-01-13"
+   ]
+  },
+  {
+   "id": "review",
+   "title": "Review",
+   "doDate": "2027-01-06",
+   "recurrence": "FREQ=WEEKLY;BYDAY=WE",
+   "movedDays": {
+    "2027-01-13": "2027-01-14"
+   }
+  },
+  {
+   "id": "stretch",
+   "title": "Stretch",
+   "doDate": "2027-01-05",
+   "repeatAfter": 3,
+   "doneDays": [
+    "2027-01-08"
+   ]
+  },
+  {
+   "id": "mondays",
+   "title": "Mondays",
+   "doDate": "2027-01-04",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO"
+  },
+  {
+   "id": "old",
+   "title": "Old habit",
+   "doDate": "2027-01-01",
+   "recurrence": "FREQ=DAILY",
+   "completions": [
+    "2027-01-12"
+   ],
+   "daysDone": []
+  }
+ ],
+ "blocks": [
+  {
+   "id": "b1",
+   "taskId": "paper",
+   "start": "2027-01-13T15:00",
+   "end": "2027-01-13T16:00"
+  },
+  {
+   "id": "b2",
+   "taskId": "juz",
+   "start": "2027-01-13T07:00",
+   "end": "2027-01-13T07:30"
+  },
+  {
+   "id": "b3",
+   "taskId": "exam",
+   "start": "2027-01-13T10:00",
+   "end": "2027-01-13T11:00",
+   "doneAt": "2027-01-13T11:00"
+  }
+ ],
+ "cases": [
+  {
+   "name": "today: rolled, skipped, moved, after-done due, missed, done then coming up",
+   "day": "2027-01-13",
+   "calendar": [
+    "juz@07:00",
+    "paper@15:00"
+   ],
+   "todo": [
+    "quran",
+    "essay<01-10",
+    "stretch",
+    "old"
+   ],
+   "done": [
+    "call",
+    "workout",
+    "anki"
+   ],
+   "comingUp": [
+    "review@01-14",
+    "workout@01-15",
+    "kahf@01-15",
+    "outline@01-15",
+    "gym@01-15",
+    "mondays@01-18",
+    "exam@01-20"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [
+    "anki@01-14"
+   ],
+   "left": 5,
+   "doneCount": 3
+  },
+  {
+   "name": "tomorrow: the moved day is here; nothing rolls",
+   "day": "2027-01-14",
+   "calendar": [],
+   "todo": [
+    "quran",
+    "anki",
+    "paper",
+    "review",
+    "old"
+   ],
+   "done": [],
+   "comingUp": [
+    "workout@01-15",
+    "kahf@01-15",
+    "outline@01-15",
+    "gym@01-15",
+    "mondays@01-18",
+    "exam@01-20"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [],
+   "left": 5,
+   "doneCount": 0
+  },
+  {
+   "name": "Friday: parts with their own days are under their parents",
+   "day": "2027-01-15",
+   "calendar": [],
+   "todo": [
+    "workout",
+    "quran",
+    "anki",
+    "paper",
+    "gym",
+    "old"
+   ],
+   "done": [],
+   "comingUp": [
+    "mondays@01-18",
+    "exam@01-20",
+    "review@01-20"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [],
+   "left": 6,
+   "doneCount": 0
+  },
+  {
+   "name": "after-done repeat ticked today: next in 3 days",
+   "day": "2027-01-13",
+   "patch": {
+    "stretch": {
+     "doneDays": [
+      "2027-01-08",
+      "2027-01-13"
+     ]
+    }
+   },
+   "calendar": [
+    "juz@07:00",
+    "paper@15:00"
+   ],
+   "todo": [
+    "quran",
+    "essay<01-10",
+    "old"
+   ],
+   "done": [
+    "call",
+    "workout",
+    "anki",
+    "stretch"
+   ],
+   "comingUp": [
+    "review@01-14",
+    "workout@01-15",
+    "kahf@01-15",
+    "outline@01-15",
+    "gym@01-15",
+    "stretch@01-16",
+    "mondays@01-18",
+    "exam@01-20"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [
+    "anki@01-14"
+   ],
+   "left": 4,
+   "doneCount": 4
+  },
+  {
+   "name": "Saturday: the paper's range is over (missed days don't roll)",
+   "day": "2027-01-16",
+   "calendar": [],
+   "todo": [
+    "quran",
+    "anki",
+    "old"
+   ],
+   "done": [],
+   "comingUp": [
+    "workout@01-18",
+    "gym@01-18",
+    "mondays@01-18",
+    "exam@01-20",
+    "review@01-20",
+    "kahf@01-22"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [],
+   "left": 3,
+   "doneCount": 0
+  }
+ ]
+}
