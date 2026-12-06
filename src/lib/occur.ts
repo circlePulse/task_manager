@@ -35,7 +35,7 @@ export function kindOf(t: Task): Kind {
 export const isPart = (t: Task) => !!t.parentId && !t.doDate && !t.dueAt;
 
 /** Does it happen on more than one day (so "done" is per day)? A part follows its parent. */
-export const isCyclic = (t: Task, parent?: Task) => (isPart(t) ? !!parent && isCyclic(parent) : isRepeat(t) || isSpan(t));
+export const isCyclic = (t: Task, parent?: Task): boolean => (isPart(t) ? !!parent && isCyclic(parent) : isRepeat(t) || isSpan(t));
 
 /** The days it was finished: doneDays, and the older completions (repeating) and daysDone (multi-day). */
 export function doneDaysOf(t: Task): Set<string> {
