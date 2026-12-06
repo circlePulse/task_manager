@@ -174,8 +174,8 @@ export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left:
   const kids = new Map<string, Task[]>();
   for (const t of tasks) if (t.parentId) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
   let left = 0, done = 0;
-  for (const { task: t } of g.today) {
-    if (finishedOn(t, today)) { done++; continue; }
+  for (const { task: t, doneToday } of g.today) {
+    if (doneToday || finishedOn(t, today)) { done++; continue; }
     const parts = partsOn(t, kids.get(t.id) ?? [], today);
     const open = parts.filter((p) => p.status === 'open');
     const blocked = open.filter((p) => firstBlockOn(p.id, today, blocks)).length;

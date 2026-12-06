@@ -115,7 +115,7 @@ extension Store {
         let hasBlock = { (id: String) in self.blocks(of: id).contains { sameDay($0.start, now) && !$0.done } }
         var left = 0, done = 0
         for t in g.today + g.scheduled where !t.isPart {
-            if t.doneOn(now) { done += 1; continue }
+            if t.doneOn(now) || t.tickedOn(now) { done += 1; continue }
             let ps = parts(of: t, on: now)
             let open = ps.filter { !$0.done }
             let blocked = open.filter { hasBlock($0.id) }.count
