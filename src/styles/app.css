@@ -373,7 +373,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .notif-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .nbox > .notif-row:first-child, .nbox > .nnote:first-child + .notif-row { border-top: 0; }
 .notif-row .t { flex: 1 1 180px; min-width: 160px; }
-.notif-row > :not(.t), .nsub > * { flex: 0 0 auto; width: auto; }
+.notif-row > :not(.t):not(.switch), .nsub > * { flex: 0 0 auto; width: auto; }
 .notif-row .time-field, .notif-row .date-field { width: 112px; }
 .notif-row .chip, .nsub .chip { font-size: 12.5px; }
 .notif-row .t small { display: block; color: var(--muted); font-size: 12.5px; }

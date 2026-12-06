@@ -345,21 +345,31 @@ The timer syncs: start it on your laptop and it's running on your phone.
 
 ## Notifications
 
-Planner can remind you about:
+**Each device has its own choices** (Settings → Notifications): your laptop, each browser and your iPhone keep theirs, so the phone can remind you about classes while the laptop stays quiet. A device that hasn't chosen yet starts from what you had chosen before.
 
-- **Focus hours starting**, a few minutes before (5 to start; choose 0 to 30).
-- **Time blocks starting**, with the same warning. Tap the notification to open the task.
-- **What's due tomorrow**, as one summary each evening (8 PM to start).
-- **The pomodoro timer** finishing a work phase or a break.
+What each device can remind you about, each switched on and off on its own:
 
-**Turn them on** in **Settings → Notifications** with **Turn on notifications**, then allow them when the browser asks. What you're reminded about syncs to all your devices; whether a device shows notifications is set on each one.
+- **Time blocks**: at the start or 5 to 30 minutes before; tick **Also when a block ends** for a nudge at its end. Tap the notification to open the task.
+- **Events & classes**: at the start or up to an hour before; choose which kinds: **Classes**, **Routines**, **One-off events** (routines are off to start).
+- **Focus hours starting**: at the start or a few minutes before.
+- **Due dates** with a time: **at the due time**, **1 hour before** and/or **1 day before**.
+- **Morning summary**: how many are planned today and when the first block is, at a time you pick (off to start).
+- **Evening summary**: what's due tomorrow (8 PM to start).
+- **Timer**: a pomodoro or break ending.
+
+**Only for:** untick a space and nothing in it reminds you on that device. **Quiet hours:** no reminders between two times (and, if you like, all day on weekends); the timer still comes through.
+
+**Remind me, on a task or event.** A task's page has a **Remind me** row, and an event's details have **Change reminder**: **Default** (each device's choices), **None** (never remind about it), a time before (at start, 5 to 30 minutes, 1 hour, 1 day; for a task, before each of its time blocks), or, for a task, **At a time…** on a date and time you pick. This one is saved with the task or event, so it applies on every device (each still only rings if its notifications are on).
+
+**Turn them on** with **Turn on notifications**, then allow them when asked. **Send a test** checks a device.
 
 **While Planner is open** (a tab or window, even in the background), the app sends the reminders itself.
 
-**When Planner is closed**, reminders come from the server. Press **Also remind me when Planner is closed** on each device that should get them, and **Send a test** to check. This needs you to be signed in, and the server side set up once (see `docs/NOTIFICATIONS.md`).
+**When Planner is closed**, reminders come from the server. Switch on **When Planner is closed** on each browser that should get them. This needs you to be signed in, and the server side set up once (see `docs/NOTIFICATIONS.md`). The Mac app reminds you while it's open; reminders when it's closed come with menu bar mode, later.
 
-- **iPhone and iPad:** notifications only work in the Home Screen app (iOS 16.4 or later), not in a Safari tab. Add Planner to the Home Screen, open it from there, then turn them on.
-- **Mac:** allow notifications for your browser in System Settings → Notifications.
+- **iPhone app:** reminders are scheduled on the phone itself, so they come even offline, and the server nudges the phone when you change something on another device. More → Notifications has the same choices, plus **Time Sensitive** (blocks, the timer and things due today can come through a Focus mode), the **app icon badge**, and **Start** and **Snooze 10 min** on a block's notification.
+- **iPhone and iPad in Safari:** web notifications only work in the Home Screen web app (iOS 16.4 or later).
+- **Mac:** allow notifications for Planner (or your browser) in System Settings → Notifications.
 - **Travelling:** each device's reminders follow its own time zone; opening the app updates it.
 
 ---
@@ -423,7 +433,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
 | **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. The same settings are under ⚙ in the Timer panel and the iPhone app's Timer tab. |
-| **Notifications** | Turn notifications on for this device, get them when the app is closed, send a test, and choose what to be reminded about and how early. |
+| **Notifications** | This device's own reminders: turn them on, send a test, get them when the app is closed; what to be reminded about and how early (time blocks, events and classes, focus hours, due dates, morning and evening summaries, the timer), which spaces, and quiet hours. |
 | **Calendar** | Day start and end, first day of the week, default block length, whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
