@@ -109,6 +109,20 @@ extension Store {
     /// today, and each part with one. A task in Today counts once too, unless any of its open parts
     /// is scheduled today: then only those parts count (in Scheduled). A task with parts but none
     /// scheduled counts once however many there are. `done` is counted alike, for the ring.
+    /// Tomorrow's tasks, timed ones first by their block, for the widgets' "all done" state.
+    func tomorrowGlance(_ now: Date) -> [GlanceTask] {
+        let day = addDays(startOfDay(now), 1)
+        let g = groups(day, allSpaces: true)
+        let block = { (id: String) in self.blocks(of: id).filter { sameDay($0.start, day) && !$0.done }.min { $0.start < $1.start } }
+        return (g.scheduled + g.today).filter { !$0.doneOn(day) }.map { t in
+            let b = block(t.id)
+            let sp = space(t.spaceId ?? task(t.parentId)?.spaceId)
+            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? 0xA3ACA8, start: b?.start, due: t.due, multiDay: t.isMultiDay,
+                              parent: t.isPart ? task(t.parentId)?.title : nil, end: b?.end, repeats: t.repeats != nil, label: nil)
+        }
+        .sorted { ($0.start ?? .distantFuture) < ($1.start ?? .distantFuture) }
+    }
+
     var todayCount: (left: Int, done: Int) {
         let now = Date()
         let g = groups(now, allSpaces: true)
@@ -169,6 +183,7 @@ extension Store {
                       lists: ["today": today.map(\.id), "upNext": upNext.map(\.id), "upNextFill": upNextFill.map(\.id), "dueSoon": dueSoon.map(\.id), "inbox": inbox.map(\.id)],
                       made: startOfDay(now), left: leftToday,
                       blocks: dayBlocks.map { GlanceBlock(start: $0.start, end: $0.end, hex: blockHex($0), done: $0.done) },
-                      planned: dayBlocks.filter { !$0.done && $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) })
+                      planned: dayBlocks.filter { !$0.done && $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) },
+                      done: todayCount.done, tomorrow: tomorrowGlance(now))
     }
 }

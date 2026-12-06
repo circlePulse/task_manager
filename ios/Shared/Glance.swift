@@ -45,6 +45,9 @@ struct Glance: Codable, Equatable {
     /// Today's time blocks (the day strip) and the minutes still planned in them.
     var blocks: [GlanceBlock]?
     var planned: Int?
+    /// How many were done today, and tomorrow's first tasks (shown when nothing is left today).
+    var done: Int?
+    var tomorrow: [GlanceTask]?
 
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }

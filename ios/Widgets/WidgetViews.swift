@@ -84,12 +84,17 @@ struct ListWidgetView: View {
             }
             .padding(.bottom, 4)
             if items.isEmpty {
-                // Where the first task would be, not floating in the middle.
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle").font(.system(size: 14, weight: .semibold)).foregroundStyle(W.accent)
-                    Text("All done today").font(.system(size: 14)).foregroundStyle(W.muted)
+                // S3: all done, then tomorrow's first.
+                Text("All done today").font(.system(size: 14, weight: .semibold)).foregroundStyle(W.ink).padding(.top, 4)
+                if let tm = entry.glance.tomorrow, let first = tm.first {
+                    Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, 8)
+                    HStack(spacing: 4) {
+                        if let s = first.start { Text(W.time(s)).font(W.mono(12, .medium)).fixedSize() }
+                        Text(first.title).font(.system(size: 14)).lineLimit(1)
+                    }
+                    .foregroundStyle(W.ink)
+                    Text("\(tm.count) planned").font(.system(size: 12)).foregroundStyle(W.muted)
                 }
-                .padding(.top, 6)
                 Spacer(minLength: 0)
             } else {
                 ForEach(items.prefix(3)) { t in
@@ -143,11 +148,13 @@ struct ListWidgetView: View {
         VStack(alignment: .leading, spacing: 1) {
             // The list's name, and on its right how many are left today (as the app counts them).
             HStack(alignment: .firstTextBaseline) {
-                Text(items.isEmpty ? "\(entry.config.list.name) · all done" : entry.config.list.name).font(.system(size: 15, weight: .bold))
+                Text(entry.config.list.name).font(.system(size: 15, weight: .bold))
                     .widgetAccentable()
                 Spacer(minLength: 4)
                 if !items.isEmpty { Text("\(timed ? entry.glance.left ?? items.count : items.count) left").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).fixedSize() }
             }
+            // L1: nothing left.
+            if items.isEmpty { Label("All done for today", systemImage: "checkmark").font(.system(size: 15)) }
             ForEach(items.prefix(2)) { t in
                 HStack(spacing: 5) {
                     Button(intent: ToggleTaskIntent(id: t.id)) { Image(systemName: "circle").font(.system(size: 15)) }
@@ -247,8 +254,33 @@ struct MediumWidgetView: View {
         .frame(maxHeight: .infinity)
     }
 
+    /// M3b: a narrow "all done" column, then tomorrow's first three.
     private var allDone: some View {
-        Text("All done").font(.system(size: 14)).foregroundStyle(W.muted).frame(maxWidth: .infinity, maxHeight: .infinity)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "checkmark").font(.system(size: 28, weight: .bold)).foregroundStyle(W.accent)
+                Text("All done").font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
+                if let d = g.done, d > 0 { Text("\(d) today").font(.system(size: 12)).foregroundStyle(W.muted) }
+                Spacer(minLength: 0)
+            }
+            .frame(width: 84, alignment: .leading)
+            Rectangle().fill(W.muted.opacity(0.3)).frame(width: 1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted)
+                if let tm = g.tomorrow, !tm.isEmpty {
+                    ForEach(tm.prefix(3)) { t in
+                        HStack(spacing: 5) {
+                            if let s = t.start { Text(W.time(s)).font(W.mono(12, .medium)).fixedSize() }
+                            Text(t.title).font(.system(size: 14)).lineLimit(1)
+                        }
+                        .foregroundStyle(W.ink)
+                    }
+                } else { Text("Nothing planned yet").font(.system(size: 13)).foregroundStyle(W.muted) }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     // A · How many are left on the left, four of the chosen list on the right.
