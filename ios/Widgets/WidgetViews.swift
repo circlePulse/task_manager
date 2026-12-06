@@ -85,9 +85,13 @@ struct ListWidgetView: View {
             .padding(.bottom, 4)
             if items.isEmpty {
                 // S3: all done, then tomorrow's first.
-                Text("All done today").font(.system(size: 14, weight: .semibold)).foregroundStyle(W.ink).padding(.top, 4)
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(W.accent)
+                    Text("All done today").font(.system(size: 14, weight: .semibold)).foregroundStyle(W.ink)
+                }
+                .padding(.top, 4)
                 if let tm = entry.glance.tomorrow, let first = tm.first {
-                    Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, 8)
+                    Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, 14)
                     HStack(spacing: 4) {
                         if let s = first.start { Text(W.time(s)).font(W.mono(12, .medium)).fixedSize() }
                         Text(first.title).font(.system(size: 14)).lineLimit(1)
