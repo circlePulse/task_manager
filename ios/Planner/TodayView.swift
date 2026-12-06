@@ -242,15 +242,15 @@ struct TaskLists: View {
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
             let now = Date()
+            section("scheduled", "On the calendar", "by time", g.scheduled)
             section("today", "Today", "", g.today.filter { !$0.doneOn(now) && !$0.tickedOn(now) })
-            section("scheduled", "Scheduled", "by time", g.scheduled)
             let doneToday = g.today.filter { $0.doneOn(now) || $0.tickedOn(now) }
             section("doneToday", "Done", doneToday.isEmpty ? "" : "today", doneToday, empty: "Nothing done yet today.")
             if showAll {
-                section("later", "Later", "", g.later)
+                section("later", "Coming up", "", g.later)
                 section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox)
                 // Folded at first: routines that only show on their day, here to plan ahead.
-                section("everyDay", "Every day", "\(g.everyDay.count) to plan ahead", g.everyDay)
+                section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay)
             }
         }
         .listStyle(.plain)

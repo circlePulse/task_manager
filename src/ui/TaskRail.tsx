@@ -212,16 +212,16 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   }
   return (
     <>
+      <Group id="scheduled" title="On the calendar" note="by time" items={scheduled} today={today} />
       <TodayGroup items={split.today} today={today} />
-      <Group id="scheduled" title="Scheduled" note="by time" items={scheduled} today={today} />
       {/* What's been finished today (and multi-day tasks done for today), most recent first. */}
       <Group id="doneToday" title="Done" note={doneToday.length ? 'today' : undefined} items={doneToday} today={today} empty="Nothing done yet today." />
-      <Group id="later" title="Later" note="by do day" items={g.later} today={today} showDoDay />
+      <Group id="later" title="Coming up" note="by day" items={g.later} today={today} showDoDay />
       {/* Not planned on a day yet: tasks with a due date first (soonest due), then the rest. */}
       <Group id="inbox" title="Inbox" note="no day yet" items={[...g.needsDay, ...g.inbox]} today={today} />
       {/* Folded at first: routines you don't need reminding of, kept here to plan ahead (drag one
           onto a later day to block time); on their day they're in Today or Scheduled. */}
-      <Group id="everyDay" title="Every day" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />
+      <Group id="everyDay" title="Routines" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />
       {withDone && <DoneHistory tasks={tasks} today={today} filter={filter} />}
     </>
   );
