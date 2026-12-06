@@ -373,6 +373,19 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 /* ---------- editor ---------- */
 .editor { min-height: 120px; line-height: 1.6; }
 .editor .ProseMirror { outline: none; min-height: 120px; padding-bottom: 20px; }
+/* The block handle, in the margin left of the hovered block (Notion's ⋮⋮). */
+.block-handle {
+  position: absolute; left: -26px; width: 20px; height: 24px; margin-top: 1px; border: 0; border-radius: 4px; padding: 0;
+  display: grid; place-items: center; background: none; color: var(--faint); cursor: grab; opacity: .75; z-index: 3;
+}
+.block-handle:hover { background: var(--raised); color: var(--ink); opacity: 1; }
+.block-handle:active { cursor: grabbing; }
+.block-menu { position: absolute; z-index: 40; width: 210px; }
+.block-menu .menu-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+.block-menu button.danger { color: var(--due); }
+.block-menu .opt-label { display: flex; align-items: center; gap: 8px; }
+/* No handle on touch screens: there's no hover there. */
+@media (hover: none) { .block-handle { display: none; } }
 .editor .ProseMirror p { margin: 0 0 8px; unicode-bidi: plaintext; }
 .editor .ProseMirror h2 { font-size: 15px; font-weight: 600; margin: 20px 0 6px; }
 .editor .ProseMirror h3 { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }

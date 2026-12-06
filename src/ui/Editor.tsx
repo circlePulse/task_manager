@@ -10,6 +10,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { fmtSize, openAttachment, uploadAttachment } from '../data/files';
+import { BlockHandle } from './BlockHandle';
 import { courseById, now, spaceById, store, useStore } from '../data/app';
 import { searchTasks } from '../lib/search';
 import { canonical } from '../lib/doc';
@@ -386,6 +387,8 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
         </div>
       )}
       <EditorContent editor={editor} />
+      {/* Hover a block for its handle: drag to move it, click to turn it into another kind. */}
+      <BlockHandle editor={editor} wrap={wrap} />
       <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void onFile(e.target.files); e.target.value = ''; }} />
       {menu && (filtered.length > 0 || menu.kind === 'ref') && (
         <div className={`slash-menu${menu.kind === 'ref' ? ' ref-menu' : ''}`} role="listbox" aria-label={menu.kind === 'ref' ? 'Link to a task' : 'Add a block'}
