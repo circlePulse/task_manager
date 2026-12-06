@@ -247,9 +247,8 @@ struct TaskLists: View {
             let doneToday = g.today.filter { $0.doneOn(now) || $0.tickedOn(now) }
             section("doneToday", "Done", doneToday.isEmpty ? "" : "today", doneToday, empty: "Nothing done yet today.")
             if showAll {
-                section("needsDay", "Needs a day", "due soonest", g.needsDay)
                 section("later", "Later", "", g.later)
-                section("inbox", "Inbox", "no dates yet", g.inbox)
+                section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox)
                 // Folded at first: routines that only show on their day, here to plan ahead.
                 section("everyDay", "Every day", "\(g.everyDay.count) to plan ahead", g.everyDay)
             }
