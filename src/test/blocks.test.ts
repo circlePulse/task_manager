@@ -30,4 +30,10 @@ describe('time blocks as sessions', () => {
     expect(settlePlan(blocks, 't', { day: '2026-12-04' }, '2026-12-04T15:00')).toEqual({ tick: ['past', 'now'], remove: ['later'] });
     expect(settlePlan(blocks, 't', 'task', '2026-12-04T15:00')).toEqual({ tick: ['past', 'now'], remove: ['later', 'tomorrow'] });
   });
+  test('finishing the task also ticks blocks from earlier days left unticked', () => {
+    const blocks = [blk('yesterday', '2026-12-03T09:00', '2026-12-03T10:00'), blk('now', '2026-12-04T14:30', '2026-12-04T15:30')];
+    expect(settlePlan(blocks, 't', 'task', '2026-12-04T15:00').tick).toEqual(['yesterday', 'now']);
+    // Done for one day: that day's blocks only.
+    expect(settlePlan(blocks, 't', { day: '2026-12-04' }, '2026-12-04T15:00').tick).toEqual(['now']);
+  });
 });

@@ -49,7 +49,8 @@ export const dayBlocksDone = (blocks: Block[], taskId: string, day: string) => {
 export function settlePlan(blocks: Block[], taskId: string, scope: { day: string } | 'task', now: string): { tick: string[]; remove: string[] } {
   const mine = blocks.filter((b) => b.taskId === taskId && (scope === 'task' || b.start.slice(0, 10) === scope.day));
   return {
-    tick: mine.filter((b) => !b.doneAt && b.start <= now && (scope === 'task' ? b.start.slice(0, 10) === now.slice(0, 10) : true)).map((b) => b.id),
+    // Every block that has started (from any day, for the whole task) is ticked.
+    tick: mine.filter((b) => !b.doneAt && b.start <= now).map((b) => b.id),
     remove: mine.filter((b) => !b.doneAt && b.start > now).map((b) => b.id),
   };
 }

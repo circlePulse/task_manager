@@ -268,13 +268,15 @@ enum TimerPhase { case idle, running, paused }
         if t.isMultiDay && t.onDay(day) && !sameDay(day, t.doEnd!) && !t.done {
             let d = startOfDay(day)
             update(id) { if $0.daysDone.contains(d) { $0.daysDone.remove(d) } else { $0.daysDone.insert(d) } }
-            if task(id)!.daysDone.contains(d) { settle(id, day: day); say("Done for today: \(t.title). Back tomorrow.") }
+            if task(id)!.daysDone.contains(d) { settleWithKids(id, day: day); say("Done for today: \(t.title). Back tomorrow.") }
             return
         }
         // A repeating task is one record: today joins its completions and it moves to the next
         // date (spec §5), reopening its subtasks.
         if t.repeats != nil && !t.done {
             let today = startOfDay(Date())
+            // Today's blocks, its own and its parts', are done with it.
+            settleWithKids(id, day: today)
             let next = nextOccurrence(t, doneOn: today)
             update(id) { r in
                 r.completions.append(ymd(today))
@@ -290,9 +292,15 @@ enum TimerPhase { case idle, running, paused }
         }
         let finishing = !t.done
         update(id) { $0.done.toggle() }
-        if finishing { settle(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
+        if finishing { settleWithKids(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
         // The last of today's parts asks whether the parent is done.
         if finishing, t.isPart, let k = task(id) { askAboutParent(of: k) }
+    }
+
+    /// A task and its open subtasks are done (for `day`, or for good): settle all their blocks.
+    func settleWithKids(_ id: String, day: Date?) {
+        for k in subtasks(id) where !k.done { settle(k.id, day: day) }
+        settle(id, day: day)
     }
 
     /// Finishing early: blocks under way are ticked, later ones go (that day, or from now on).

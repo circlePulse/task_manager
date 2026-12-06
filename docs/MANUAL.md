@@ -254,7 +254,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 **Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
 
 - When the last of a task's blocks on a day is ticked: a multi-day task's day is done ("Day 1 of 3 done"); a one-day task, or a multi-day task on its last day, asks whether to **Finish task** or **Keep open** (in case you need to block more time); a repeating task asks whether it's done for today.
-- Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks the blocks already under way that day and removes the ones still to come, which frees the time. **Undo** brings them back.
+- Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks its blocks that have already started and removes the ones still to come, which frees the time. Finishing a task covers all its blocks, from earlier days too; **Done for today** (and a repeating task done for today) covers that day's. Its open subtasks' blocks are settled the same way, and ticking a subtask settles its own. **Undo** brings them back.
 - Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
 - With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.
 

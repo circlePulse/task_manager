@@ -27,6 +27,12 @@ export async function okToFinish(t: Task): Promise<boolean> {
   });
 }
 
+/** Settle a task's blocks and those of its open subtasks (they're done with it). */
+function settleWithKids(id: string, scope: { day: string } | 'task'): () => void {
+  const undos = [id, ...subtasksOf(id).filter((k) => k.status === 'open').map((k) => k.id)].map((k) => settleBlocks(k, scope));
+  return () => undos.forEach((u) => u());
+}
+
 /**
  * The checkbox. On a multi-day task it means done for that day (`day`, today by default): the
  * task stays open for its other days. On its last day, or with `finish`, it finishes the task.
@@ -37,7 +43,7 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
     setDayDone(t.id, day, mark);
     if (!mark) return;
     // Done for the day: blocks under way are ticked, the rest of the day's blocks go.
-    const undoBlocks = settleBlocks(t.id, { day });
+    const undoBlocks = settleWithKids(t.id, { day });
     const next = addDays(day, 1);
     const back = next === addDays(ymd(now()), 1) ? 'tomorrow' : dayName(next);
     toast(`Done for ${day === ymd(now()) ? 'today' : dayName(day)}: ${t.title}. Back ${back}.`, () => { setDayDone(t.id, day, false); undoBlocks(); });
@@ -47,13 +53,14 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
   if (done && !asked && !(await okToFinish(t))) return;
   if (done && isPart(t)) {
     // A part: tick it (it goes back under its parent); the last of today's parts asks about the parent.
+    const undoBlocks = settleBlocks(t.id, 'task');
     setDone(t.id, true);
-    toast(`Done: ${t.title}`, () => setDone(t.id, false));
+    toast(`Done: ${t.title}`, () => { setDone(t.id, false); undoBlocks(); });
     await askParentDone(t);
     return;
   }
   // Finished early: blocks under way are ticked, blocks still to come go (a repeating task: today's).
-  const undoBlocks = done ? settleBlocks(t.id, isRepeating(t) ? { day: ymd(now()) } : 'task') : () => {};
+  const undoBlocks = done ? settleWithKids(t.id, isRepeating(t) ? { day: ymd(now()) } : 'task') : () => {};
   const next = setDone(t.id, done);
   const undo = () => { setDone(t.id, false); undoBlocks(); };
   // A repeating task stays open and moves to its next date.
