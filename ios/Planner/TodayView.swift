@@ -130,7 +130,7 @@ struct TodayPanel: View {
             if focused || !query.isEmpty || mode != .add {
                 SearchResults(query: $query, mode: $mode, focused: $focused)
             } else {
-                TaskLists(showAll: store.detent == .large, summary: summary)
+                TaskLists(showAll: store.detent != .height(140), summary: summary)
             }
         }
         .animation(.snappy, value: focused)
