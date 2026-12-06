@@ -10,7 +10,7 @@ import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
-import { doneDaysOf, isCyclic, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
+import { doneDaysOf, isCyclic, isDoneOn, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
 import { backlinkIndex } from '../lib/refs';
 import { isPart, partsOn } from '../lib/group';
 import { activeCourses } from './terms';
@@ -154,7 +154,7 @@ export function lengthToPlace(t: Task, day: string, s: Store = store): number | 
   const parts = partsOn(t, subtasksOf(t.id, s), day);
   if (!parts.length) return undefined;
   const blocks = byTask('blocks', s);
-  const left = parts.filter((k) => k.status === 'open' && !(blocks.get(k.id) ?? []).some((b) => !b.deletedAt && b.start.slice(0, 10) === day));
+  const left = parts.filter((k) => !isDoneOn(k, day, t) && !(blocks.get(k.id) ?? []).some((b) => !b.deletedAt && b.start.slice(0, 10) === day));
   if (!left.length) return 0;
   return left.reduce((n, k) => n + (k.estimate ?? 0), 0) || undefined;
 }
