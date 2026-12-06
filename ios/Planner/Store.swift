@@ -374,6 +374,8 @@ enum TimerPhase { case idle, running, paused }
     // Holding a task in the list: the card drops to show the calendar, and comes back up when the
     // menu closes, unless the task was dragged out, in which case it waits for the drop.
     private var heightBeforePeek: PresentationDetent?
+    /// The card is down for a held or dragged task: it stays down (its own pull can't raise it) until the drop.
+    var peeking: Bool { heightBeforePeek != nil }
     var draggingTask = false
     /// The task being dragged to the calendar, for its ghost block (title and length).
     var draggedTaskId: String?
@@ -391,7 +393,8 @@ enum TimerPhase { case idle, running, paused }
         // A drag that started (beginDrag, called as it starts) keeps the card down until the task
         // is dropped on the calendar or brought back over the card.
         Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(150))
+            // Long enough for a drag pulled out of the menu to have started.
+            try? await Task.sleep(for: .milliseconds(450))
             if !draggingTask { restorePeek() }
         }
     }

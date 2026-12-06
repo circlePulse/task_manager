@@ -30,7 +30,9 @@ struct RootView: View {
                     .environment(store)
                     .environment(sync)
                     .tint(Theme.accent)
-                    .presentationDetents([.height(140), .medium, .large], selection: $store.detent)
+                    // While a held task has the card down, only the low height is allowed, so the finger
+                    // moving off the menu into a drag can't pull the card back up.
+                    .presentationDetents(store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
