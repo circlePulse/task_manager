@@ -1,0 +1,53 @@
+{
+  "about": "Reminder rules (src/lib/reminders.ts, ios/Planner/Reminders.swift). Each case: the device's choices (prefs, merged over the defaults), a local date and minute, a window in minutes, and the reminders due: their keys and titles in order. 2027-01-15 is a Friday.",
+  "data": {
+    "tasks": [
+      { "id": "a", "title": "Essay", "status": "open", "spaceId": "uci", "dueAt": "2027-01-15T17:00" },
+      { "id": "b", "title": "Done thing", "status": "done", "spaceId": "uci" },
+      { "id": "c", "title": "Read ch. 3", "status": "open", "spaceId": "me", "doDate": "2027-01-15", "remind": "15" },
+      { "id": "d", "title": "Call home", "status": "open", "spaceId": "me", "remind": "2027-01-15T18:30" },
+      { "id": "e", "title": "Quiet one", "status": "open", "spaceId": "uci", "remind": "none" },
+      { "id": "f", "title": "PS 3", "status": "open", "spaceId": "uci", "dueAt": "2027-01-16" }
+    ],
+    "blocks": [
+      { "id": "x", "taskId": "a", "start": "2027-01-15T15:00", "end": "2027-01-15T16:00" },
+      { "id": "y", "taskId": "b", "start": "2027-01-15T15:00", "end": "2027-01-15T16:00" },
+      { "id": "z", "taskId": "c", "start": "2027-01-15T10:00", "end": "2027-01-15T11:00" },
+      { "id": "w", "taskId": "e", "start": "2027-01-15T15:00", "end": "2027-01-15T16:00" }
+    ],
+    "meetings": [
+      { "id": "ics", "title": "ICS 33 lecture", "start": "2027-01-15T10:00", "end": "2027-01-15T10:50", "location": "SSL 270", "kind": "class", "spaceId": "uci" },
+      { "id": "gym", "title": "Gym", "start": "2027-01-15T07:00", "end": "2027-01-15T08:00", "kind": "recurring", "spaceId": "me" },
+      { "id": "talk", "title": "Guest talk", "start": "2027-01-15T12:00", "end": "2027-01-15T13:00", "kind": "custom", "spaceId": "uci", "remind": "60" }
+    ],
+    "focus": { "5": [{ "start": "09:00", "end": "11:00" }, { "start": "11:00", "end": "12:00" }] },
+    "overrides": [],
+    "pomodoro": { "work": 25, "short": 5, "long": 15 }
+  },
+  "cases": [
+    { "name": "a block, the device's 5 minutes before; done and None tasks stay quiet", "prefs": {}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [["block:x:2027-01-15T15:00", "In 5 min: Essay"]] },
+    { "name": "a task's own 15 minutes wins", "prefs": {}, "date": "2027-01-15", "minutes": 585, "window": 1,
+      "expect": [["block:z:2027-01-15T10:00", "In 15 min: Read ch. 3"]] },
+    { "name": "focus hours at the start, back-to-back ranges as one", "prefs": {}, "date": "2027-01-15", "minutes": 540, "window": 1,
+      "expect": [["focus:2027-01-15:09:00", "Focus hours are starting"]] },
+    { "name": "a class 10 minutes before", "prefs": {}, "date": "2027-01-15", "minutes": 590, "window": 1,
+      "expect": [["event:ics:2027-01-15T10:00", "ICS 33 lecture at 10:00 AM"]] },
+    { "name": "routines are off by default", "prefs": {}, "date": "2027-01-15", "minutes": 410, "window": 1, "expect": [] },
+    { "name": "routines on", "prefs": { "events": { "routines": true } }, "date": "2027-01-15", "minutes": 410, "window": 1,
+      "expect": [["event:gym:2027-01-15T07:00", "Gym at 7:00 AM"]] },
+    { "name": "an event's own hour before", "prefs": {}, "date": "2027-01-15", "minutes": 660, "window": 1,
+      "expect": [["event:talk:2027-01-15T12:00", "Guest talk at 12:00 PM"]] },
+    { "name": "a block ending, and due in an hour", "prefs": { "blocks": { "ends": true } }, "date": "2027-01-15", "minutes": 960, "window": 1,
+      "expect": [["blockend:x:2027-01-15T16:00", "Block over: Essay"], ["due:a:2027-01-15T17:00:-60", "Due in 1 hour: Essay"]] },
+    { "name": "a task's own time", "prefs": {}, "date": "2027-01-15", "minutes": 1110, "window": 1,
+      "expect": [["at:d:2027-01-15T18:30", "Call home"]] },
+    { "name": "evening: what's due tomorrow", "prefs": {}, "date": "2027-01-15", "minutes": 1200, "window": 1,
+      "expect": [["due:2027-01-15", "Due tomorrow: 1 task"]] },
+    { "name": "morning summary", "prefs": { "morning": { "on": true, "at": "08:30" } }, "date": "2027-01-15", "minutes": 510, "window": 1,
+      "expect": [["morning:2027-01-15", "3 planned today"]] },
+    { "name": "a muted space", "prefs": { "mutedSpaces": ["uci"] }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] },
+    { "name": "quiet hours hold reminders", "prefs": { "quiet": { "on": true, "from": "14:00", "to": "16:00" } }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] },
+    { "name": "notifications off on this device", "prefs": { "on": false }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] }
+  ]
+}

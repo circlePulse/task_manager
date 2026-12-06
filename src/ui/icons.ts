@@ -4,7 +4,7 @@ export {
   Trash2, Repeat, Maximize2, Minimize2, Clock, Pencil, CloudOff, AlertCircle, ArrowUp, ArrowDown, Copy,
   Hash, Hourglass, Moon, Terminal, ArrowRight, SlidersHorizontal, SquareCheckBig, TextQuote,
   RotateCcw, SkipForward, Inbox, MapPin, Square, CalendarRange, Timer as TimerIcon, ListChecks, PanelRight, CalendarDays, Columns3, ClipboardCheck, CircleHelp, Calendar, Search, CornerDownRight, Link2, CircleCheck, Flag, BookOpen, Activity, ChartColumn,
-  GripVertical,
+  GripVertical, Bell,
 } from 'lucide-react';
 
 /** Default props for icons inside buttons and text. */

@@ -368,6 +368,25 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .timelog li { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .timelog li:first-child { border-top: 0; }
 .timelog li b { font: 500 12.5px/1 var(--mono); }
+/* Settings → Notifications */
+.nbox { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card); margin: 6px 0 18px; }
+.nrow { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.nbox > .nrow:first-child, .nbox > .nnote:first-child + .nrow { border-top: 0; }
+.nrow .t { flex: 1; min-width: 160px; }
+.nrow .t small { display: block; color: var(--muted); font-size: 12.5px; }
+.nsub { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 0 14px 12px; font-size: 13px; }
+.nsub label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); }
+.nnote { padding: 10px 14px; margin: 0; }
+.ndim { opacity: .55; }
+.ndot { width: 8px; height: 8px; border-radius: 50%; background: var(--sc); display: inline-block; margin-right: 6px; }
+.switch { width: 32px; height: 18px; border-radius: 9px; border: 0; padding: 0; background: var(--line-strong); position: relative; flex: none; cursor: pointer; }
+.switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .15s; }
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { left: 16px; }
+.switch:disabled { opacity: .4; cursor: default; }
+.remind-edit .chip { font-size: 12.5px; }
+.pop-remind { margin: 0 0 12px; }
+.pop-remind summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
 .subcard { background: var(--rail); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 12px 14px; margin: 8px 0; }
 
 /* ---------- editor ---------- */

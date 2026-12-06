@@ -56,6 +56,8 @@ export interface CalEvent extends Meta {
   exdates?: string[]; // YYYY-MM-DD
   /** Only meets on dates inside these ranges (a class's terms). Missing: no limit. */
   within?: { from: string; to: string }[];
+  /** Its own reminder: 'none', or minutes before each meeting ("15"). Missing: the device's choices. */
+  remind?: string;
 }
 
 export interface Task extends Meta {
@@ -66,6 +68,8 @@ export interface Task extends Meta {
   /** Last day of a multi-day task (inclusive); missing for a one-day task. */
   doEnd?: string;
   dueAt?: string; // YYYY-MM-DD or YYYY-MM-DDTHH:MM
+  /** Its own reminder: 'none', minutes before each block ("15"), or a time ("2027-01-15T18:30"). Missing: the device's choices. */
+  remind?: string;
   status: 'open' | 'done';
   completedAt?: string;
   doc?: unknown;

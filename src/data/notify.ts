@@ -1,7 +1,8 @@
 // Notifications: reminders while the app is open (checked here), and push subscriptions so the
 // Supabase "notify" function can send the same reminders when it's closed.
-import { DEFAULT_NOTIFY, dueReminders, type NotifyPrefs, type Reminder, type ReminderData } from '../lib/reminders';
-import { ymd } from '../lib/dates';
+import { dueReminders, withDefaults, type DevicePrefs, type Meeting, type Reminder, type ReminderData } from '../lib/reminders';
+import { addDays, ymd } from '../lib/dates';
+import { expandEvents } from '../lib/recur';
 import { getFocus, getSettings, getTimer, now, store } from './app';
 import { currentUserId } from './auth';
 import { supabase } from './supabase';
@@ -9,8 +10,28 @@ import { supabase } from './supabase';
 export const VAPID_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
 const PUSH_FLAG = 'planner:push';
 const SENT_KEY = 'planner:notified';
+const PREFS_KEY = 'planner:notify-device';
 
-export const notifyPrefs = (s = getSettings()): NotifyPrefs => ({ ...DEFAULT_NOTIFY, ...s.notify });
+// ---------- this device's choices (kept here, not synced) ----------
+
+let prefsCache: DevicePrefs | undefined;
+const prefsSubs = new Set<() => void>();
+/** This device's notification choices. A device that never chose starts from the old synced ones. */
+export function devicePrefs(): DevicePrefs {
+  if (prefsCache) return prefsCache;
+  let saved: Partial<DevicePrefs> | null = null;
+  try { saved = JSON.parse(readFlag(PREFS_KEY) ?? 'null'); } catch { /* a bad copy: start again */ }
+  prefsCache = withDefaults(saved, getSettings().notify);
+  return prefsCache;
+}
+export function saveDevicePrefs(patch: Partial<DevicePrefs>) {
+  prefsCache = withDefaults({ ...devicePrefs(), ...patch });
+  writeFlag(PREFS_KEY, JSON.stringify(prefsCache));
+  for (const f of prefsSubs) f();
+  // The server sends this device's push reminders by these choices.
+  if (pushOnHere()) void refreshPush();
+}
+export const onDevicePrefs = (f: () => void) => { prefsSubs.add(f); return () => { prefsSubs.delete(f); }; };
 export const notificationsSupported = () => typeof Notification !== 'undefined';
 export const permission = (): NotificationPermission | 'unsupported' => (notificationsSupported() ? Notification.permission : 'unsupported');
 export const pushSupported = () => !!VAPID_KEY && !!supabase && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -20,16 +41,25 @@ function writeFlag(key: string, v: string | null) { try { if (v === null) localS
 /** This device gets push notifications, so the server sends the reminders instead of the app. */
 export const pushOnHere = () => readFlag(PUSH_FLAG) === '1';
 
-export function reminderData(): ReminderData {
+/** Every meeting of every event today and tomorrow (for reminders a day ahead too). */
+export function meetingsAround(date: string): Meeting[] {
+  return expandEvents(store.all('events'), date, addDays(date, 1)).map((o) => ({
+    id: o.event.id, title: o.event.title, start: o.start, end: o.end, location: o.event.location,
+    kind: o.event.kind, spaceId: o.event.spaceId, remind: o.event.remind,
+  }));
+}
+
+export function reminderData(date = ymd(now())): ReminderData {
   const s = getSettings();
   return {
     tasks: store.all('tasks'),
     blocks: store.all('blocks'),
+    meetings: meetingsAround(date),
     focus: getFocus(),
     overrides: store.all('overrides'),
     timer: getTimer(),
     pomodoro: s.pomodoro,
-    notify: notifyPrefs(s),
+    prefs: devicePrefs(),
   };
 }
 
@@ -64,7 +94,7 @@ export function checkReminders() {
   const from = last && last.date === date && last.minutes <= minutes && minutes - last.minutes <= 10 ? last.minutes : minutes;
   last = { date, minutes: minutes + 1 };
   if (permission() !== 'granted' || pushOnHere()) return;
-  const data = reminderData();
+  const data = reminderData(date);
   data.timer = undefined; // the timer announces its own phase changes while the app is open
   const due = dueReminders(data, date, from, at.getTime(), minutes + 1 - from);
   if (!due.length) return;
@@ -90,7 +120,7 @@ async function saveSubscription(sub: PushSubscription) {
   const j = sub.toJSON();
   const { error } = await supabase!.from('push_subscriptions').upsert({
     endpoint: sub.endpoint, p256dh: j.keys?.p256dh, auth: j.keys?.auth,
-    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, user_agent: navigator.userAgent.slice(0, 200),
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone, user_agent: navigator.userAgent.slice(0, 200), prefs: devicePrefs(),
   }, { onConflict: 'endpoint' });
   if (error) throw new Error(error.message);
 }

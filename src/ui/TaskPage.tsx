@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RemindEditor, remindSummary } from './Remind';
 import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
@@ -138,7 +139,7 @@ function DueEditor({ task, today }: { task: Task; today: string }) {
   );
 }
 
-type PropKey = 'space' | 'class' | 'schedule' | 'length' | 'due';
+type PropKey = 'space' | 'class' | 'schedule' | 'length' | 'due' | 'remind';
 
 function Prop({ k, label, open, setOpen, value, empty, children }: { k: PropKey; label: string; open: PropKey | null; setOpen: (k: PropKey | null) => void; value: ReactNode; empty?: boolean; children: ReactNode }) {
   const isOpen = open === k;
@@ -349,6 +350,10 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
         <Prop k="due" label="Due" open={open} setOpen={setOpen} empty={!task.dueAt}
           value={task.dueAt ? <span className="due">{dueText}</span> : dueText}>
           <DueEditor task={task} today={today} />
+        </Prop>
+
+        <Prop k="remind" label="Remind me" open={open} setOpen={setOpen} empty={!task.remind} value={remindSummary(task.remind, 'task')}>
+          <RemindEditor value={task.remind} what="task" onChange={(v) => updateTask(id, { remind: v })} />
         </Prop>
 
         <span>Tracked</span>

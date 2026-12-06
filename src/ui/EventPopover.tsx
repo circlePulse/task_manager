@@ -3,7 +3,8 @@ import { courseById, spaceById, store, useStore } from '../data/app';
 import { WEEKDAY_SHORT, dayName, fmtLongDate, fmtMonthDay, fmtRange } from '../lib/dates';
 import { ruleUntil, ruleWeekdays } from '../lib/recur';
 import { sc, useDialogFocus } from './common';
-import { Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from './icons';
+import { Bell, Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from './icons';
+import { RemindEditor, remindSummary } from './Remind';
 import { setUI, toast, useUI } from './state';
 import { askConfirm } from './dialog';
 
@@ -49,7 +50,12 @@ function EventPopoverBody() {
           <li><Repeat {...ic} />{repeat}{ev.rrule && until ? ` until ${fmtMonthDay(until)}` : ''}{ev.exdates?.length ? ` · ${ev.exdates.length} skipped` : ''}</li>
           {ev.location && <li><MapPin {...ic} /><span dir="auto">{ev.location}</span></li>}
           <li className="muted"><span className="dot" />{space?.name ?? 'No space'}{course ? ` › ${course.name}` : ''}</li>
+          <li><Bell {...ic} /><span>Remind me: {remindSummary(ev.remind, 'event')}</span></li>
         </ul>
+        <details className="pop-remind">
+          <summary>Change reminder</summary>
+          <RemindEditor value={ev.remind} what="event" onChange={(v) => store.write('events', ev.id, { remind: v })} />
+        </details>
         <div className="row">
           {ev.rrule && date && !skipped && (
             <button className="btn" onClick={() => {

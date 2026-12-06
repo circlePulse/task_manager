@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
-import { disablePush, enablePush, notifyPrefs, permission, pushOnHere, pushSupported, show } from '../data/notify';
-import type { NotifyPrefs } from '../lib/reminders';
+import { devicePrefs, disablePush, enablePush, onDevicePrefs, permission, pushOnHere, pushSupported, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
@@ -236,16 +235,32 @@ export function TimerSection() {
   );
 }
 
+function Switch({ on, label, onChange, disabled }: { on: boolean; label: string; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className="switch" disabled={disabled} onClick={() => onChange(!on)} />;
+}
+function Leads({ value, options, onChange, label }: { value: number; options: number[]; onChange: (v: number) => void; label: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((m) => <button key={m} type="button" aria-pressed={value === m} onClick={() => onChange(m)}>{m === 0 ? 'At start' : m >= 60 ? `${m / 60} h` : `${m} min`}</button>)}
+    </div>
+  );
+}
+function NRow({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) {
+  return <div className="nrow"><div className="t">{title}{sub && <small>{sub}</small>}</div>{children}</div>;
+}
+
 export function NotificationsSection() {
-  const s = useSettings();
-  const n = notifyPrefs(s);
-  const set = (patch: Partial<NotifyPrefs>) => saveSettings({ notify: { ...n, ...patch } });
+  const p = useSyncExternalStore(onDevicePrefs, devicePrefs);
+  const spaces = useStore((st) => st.all('spaces')).filter((x) => !x.archived);
+  const set = saveDevicePrefs;
   const [perm, setPerm] = useState(permission());
   const [push, setPush] = useState(pushOnHere());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const standalone = typeof matchMedia !== 'undefined' && matchMedia('(display-mode: standalone)').matches;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const mac = !!(window as Window & { plannerApp?: unknown }).plannerApp;
+  const device = mac ? 'this Mac' : 'this browser';
   const togglePush = async () => {
     setBusy(true); setErr('');
     try {
@@ -254,37 +269,103 @@ export function NotificationsSection() {
     setPerm(permission());
     setBusy(false);
   };
+  const off = !p.on || perm !== 'granted';
   return (
     <>
       <h2>Notifications</h2>
-      <p className="lead">Reminders for focus hours, time blocks, what's due tomorrow, and the timer.</p>
-      <div className="subcard">
-        {perm === 'unsupported' && <p className="muted">{ios && !standalone ? 'On iPhone and iPad, notifications work once Planner is on your Home Screen: Share → Add to Home Screen, then open it from there.' : "This browser can't show notifications."}</p>}
-        {perm === 'denied' && <p className="muted">Notifications are blocked for this site. Allow them in your browser's site settings (or System Settings → Notifications), then come back.</p>}
-        {perm === 'default' && <><p className="muted" style={{ marginTop: 0 }}>Planner can remind you while it's open in a tab or window.</p><button className="btn primary" onClick={() => void Notification.requestPermission().then(setPerm)}>Turn on notifications</button></>}
-        {perm === 'granted' && <p className="muted" style={{ marginTop: 0 }}>{push ? 'On, including when Planner is closed. This device gets them from the server.' : 'On while Planner is open on this device.'}</p>}
-        {perm !== 'unsupported' && perm !== 'denied' && (pushSupported() ? (
-          <div className="row" style={{ marginTop: 10 }}>
-            <button className="btn" disabled={busy} onClick={() => void togglePush()}>{push ? 'Stop reminders when closed' : 'Also remind me when Planner is closed'}</button>
-            {perm === 'granted' && <button className="btn" onClick={() => void show({ key: `test:${Date.now()}`, title: 'Planner', body: 'Notifications work on this device.' })}>Send a test</button>}
-          </div>
-        ) : (
-          <p className="hint">{import.meta.env.VITE_VAPID_PUBLIC_KEY ? 'Sign in to get reminders when Planner is closed.' : "Reminders when Planner is closed need the push setup on the server (docs/NOTIFICATIONS.md). Until then, they come while it's open."}</p>
-        ))}
-        {err && <p className="error">{err}</p>}
+      <p className="lead">These are {device}'s own choices. Your iPhone and other browsers keep theirs. A task or event can also have its own reminder (Remind me, on its page).</p>
+
+      <h3>{mac ? 'This Mac' : 'This browser'}</h3>
+      <div className="nbox">
+        {perm === 'unsupported' && <p className="muted nnote">{ios && !standalone ? 'On iPhone and iPad, notifications work once Planner is on your Home Screen: Share → Add to Home Screen, then open it from there.' : "This browser can't show notifications."}</p>}
+        {perm === 'denied' && <p className="muted nnote">Notifications are blocked here. Allow them in {mac ? 'System Settings → Notifications → Planner' : "your browser's site settings (or System Settings → Notifications)"}, then come back.</p>}
+        {perm === 'default' && <NRow title="Notifications" sub={`Planner needs your permission to remind you on ${device}`}><button className="btn primary" onClick={() => void Notification.requestPermission().then(setPerm)}>Turn on notifications</button></NRow>}
+        {perm === 'granted' && (
+          <NRow title="Notifications" sub={p.on ? (push ? 'On, including when Planner is closed' : 'On while Planner is open') : 'Off on ' + device}>
+            <button className="btn" onClick={() => void show({ kind: 'custom', key: `test:${Date.now()}`, title: 'Planner', body: `Notifications work on ${device}.` })}>Send a test</button>
+            <Switch on={p.on} label="Notifications on this device" onChange={(v) => set({ on: v })} />
+          </NRow>
+        )}
+        {perm !== 'unsupported' && perm !== 'denied' && (
+          mac ? <NRow title="When Planner is closed" sub="Comes when the Mac app can keep running in the menu bar" />
+          : pushSupported() ? (
+            <NRow title="When Planner is closed" sub="Sent by the server to this browser">
+              <Switch on={push} label="Remind me when Planner is closed" disabled={busy} onChange={() => void togglePush()} />
+            </NRow>
+          ) : <NRow title="When Planner is closed" sub={import.meta.env.VITE_VAPID_PUBLIC_KEY ? 'Sign in to get reminders when Planner is closed' : 'Needs the push setup on the server (docs/NOTIFICATIONS.md)'} />
+        )}
+        {err && <p className="error nnote">{err}</p>}
       </div>
-      <h3>Remind me about</h3>
-      <label className="row"><input type="checkbox" checked={n.focus} onChange={(e) => set({ focus: e.target.checked })} /> Focus hours starting</label>
-      <label className="row"><input type="checkbox" checked={n.blocks} onChange={(e) => set({ blocks: e.target.checked })} /> Time blocks starting</label>
-      <label className="row"><input type="checkbox" checked={n.due} onChange={(e) => set({ due: e.target.checked })} /> What's due tomorrow, each evening at
-        <TimeField value={n.dueAt} disabled={!n.due} step={30} ariaLabel="Evening reminder time" onChange={(t) => set({ dueAt: t })} />
-      </label>
-      <label className="field" style={{ maxWidth: 260, marginTop: 12 }}><span>How early</span>
-        <select className="input" value={n.lead} onChange={(e) => set({ lead: +e.target.value })}>
-          {[0, 5, 10, 15, 30].map((m) => <option key={m} value={m}>{m ? `${m} minutes before` : 'When they start'}</option>)}
-        </select>
-      </label>
-      <p className="hint">Pomodoro phases ending are announced too, when the app is in the background or closed. These choices sync to all your devices; whether a device shows notifications is set on each one.</p>
+
+      <div className={off ? 'ndim' : undefined}>
+        <h3>Remind me about</h3>
+        <div className="nbox">
+          <NRow title="Time blocks">
+            <Leads label="How early for time blocks" value={p.blocks.lead} options={[0, 5, 10, 15, 30]} onChange={(v) => set({ blocks: { ...p.blocks, lead: v } })} />
+            <Switch on={p.blocks.on} label="Time blocks" onChange={(v) => set({ blocks: { ...p.blocks, on: v } })} />
+          </NRow>
+          <div className="nsub"><label><input type="checkbox" checked={p.blocks.ends} disabled={!p.blocks.on} onChange={(e) => set({ blocks: { ...p.blocks, ends: e.target.checked } })} /> Also when a block ends</label></div>
+          <NRow title="Events & classes">
+            <Leads label="How early for events" value={p.events.lead} options={[0, 5, 10, 15, 30, 60]} onChange={(v) => set({ events: { ...p.events, lead: v } })} />
+            <Switch on={p.events.on} label="Events and classes" onChange={(v) => set({ events: { ...p.events, on: v } })} />
+          </NRow>
+          <div className="nsub">
+            {([['classes', 'Classes'], ['routines', 'Routines'], ['oneoff', 'One-off events']] as const).map(([k, l]) => (
+              <button key={k} type="button" className="chip" aria-pressed={p.events[k]} disabled={!p.events.on} onClick={() => set({ events: { ...p.events, [k]: !p.events[k] } })}>{l}</button>
+            ))}
+          </div>
+          <NRow title="Focus hours starting">
+            <Leads label="How early for focus hours" value={p.focus.lead} options={[0, 5, 10]} onChange={(v) => set({ focus: { ...p.focus, lead: v } })} />
+            <Switch on={p.focus.on} label="Focus hours" onChange={(v) => set({ focus: { ...p.focus, on: v } })} />
+          </NRow>
+          <NRow title="Due dates" sub="For tasks due at a set time">
+            {([['atTime', 'At the due time'], ['hourBefore', '1 hour before'], ['dayBefore', '1 day before']] as const).map(([k, l]) => (
+              <button key={k} type="button" className="chip" aria-pressed={p.due[k]} disabled={!p.due.on} onClick={() => set({ due: { ...p.due, [k]: !p.due[k] } })}>{l}</button>
+            ))}
+            <Switch on={p.due.on} label="Due dates" onChange={(v) => set({ due: { ...p.due, on: v } })} />
+          </NRow>
+          <NRow title="Morning summary" sub="How many are planned today, and the first block">
+            <TimeField value={p.morning.at} disabled={!p.morning.on} step={15} ariaLabel="Morning summary time" onChange={(t) => set({ morning: { ...p.morning, at: t } })} />
+            <Switch on={p.morning.on} label="Morning summary" onChange={(v) => set({ morning: { ...p.morning, on: v } })} />
+          </NRow>
+          <NRow title="Evening summary" sub="What's due tomorrow">
+            <TimeField value={p.evening.at} disabled={!p.evening.on} step={15} ariaLabel="Evening summary time" onChange={(t) => set({ evening: { ...p.evening, at: t } })} />
+            <Switch on={p.evening.on} label="Evening summary" onChange={(v) => set({ evening: { ...p.evening, on: v } })} />
+          </NRow>
+          <NRow title="Timer" sub="When a pomodoro or break ends">
+            <Switch on={p.timer} label="Timer" onChange={(v) => set({ timer: v })} />
+          </NRow>
+        </div>
+
+        <h3>Only for</h3>
+        <div className="nbox">
+          <div className="nsub" style={{ paddingTop: 12 }}>
+            {spaces.map((sp) => {
+              const on = !p.mutedSpaces.includes(sp.id);
+              return (
+                <button key={sp.id} type="button" className="chip" aria-pressed={on}
+                  onClick={() => set({ mutedSpaces: on ? [...p.mutedSpaces, sp.id] : p.mutedSpaces.filter((x) => x !== sp.id) })}>
+                  <span className="ndot" style={sc(sp.color)} />{sp.name}
+                </button>
+              );
+            })}
+            <span className="muted">Tasks and events in the spaces you tick</span>
+          </div>
+        </div>
+
+        <h3>Quiet hours</h3>
+        <div className="nbox">
+          <NRow title="No reminders from" sub="The timer still comes through">
+            <TimeField value={p.quiet.from} disabled={!p.quiet.on} step={30} ariaLabel="Quiet hours start" onChange={(t) => set({ quiet: { ...p.quiet, from: t } })} />
+            <span className="muted">to</span>
+            <TimeField value={p.quiet.to} disabled={!p.quiet.on} step={30} ariaLabel="Quiet hours end" onChange={(t) => set({ quiet: { ...p.quiet, to: t } })} />
+            <Switch on={p.quiet.on} label="Quiet hours" onChange={(v) => set({ quiet: { ...p.quiet, on: v } })} />
+          </NRow>
+          <NRow title="All day on weekends">
+            <Switch on={p.quiet.weekends} label="Quiet all day on weekends" disabled={!p.quiet.on} onChange={(v) => set({ quiet: { ...p.quiet, weekends: v } })} />
+          </NRow>
+        </div>
+      </div>
     </>
   );
 }

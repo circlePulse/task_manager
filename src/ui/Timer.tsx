@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getTimer, now, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
-import { checkReminders, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
+import { checkReminders, devicePrefs, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
@@ -36,10 +36,10 @@ export function TimerTicker() {
       if (ended) {
         chime();
         // Same tag as the push from the server, so a device that gets both shows one.
-        if (document.hidden) {
+        if (document.hidden && devicePrefs().on && devicePrefs().timer) {
           void show(ended === 'work'
-            ? { key: `timer:${before.phaseStartedAt}`, title: 'Pomodoro done. Take a break.', body: targetOf(before).label || 'Nice work.' }
-            : { key: `timer:${before.phaseStartedAt}`, title: 'Break over', body: 'Ready for the next round?' });
+            ? { kind: 'timer', key: `timer:${before.phaseStartedAt}`, title: 'Pomodoro done. Take a break.', body: targetOf(before).label || 'Nice work.' }
+            : { kind: 'timer', key: `timer:${before.phaseStartedAt}`, title: 'Break over', body: 'Ready for the next round?' });
         }
       }
     };

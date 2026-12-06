@@ -1,53 +1,41 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NOTIFY, dueReminders, type ReminderData } from '../lib/reminders';
+import { DEFAULT_PREFS, dueReminders, isQuiet, withDefaults, type DevicePrefs, type ReminderData } from '../lib/reminders';
 
-const base = (p: Partial<ReminderData> = {}): ReminderData => ({
-  tasks: [], blocks: [], overrides: [], pomodoro: { work: 25, short: 5, long: 15 }, notify: DEFAULT_NOTIFY,
-  focus: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [{ start: '09:00', end: '11:00' }, { start: '11:00', end: '12:00' }], 6: [] },
-  ...p,
-});
-const m = (hm: string) => +hm.slice(0, 2) * 60 + +hm.slice(3);
-// 2027-01-15 is a Friday.
-const FRI = '2027-01-15';
+const fx = JSON.parse(readFileSync('spec/fixtures/reminders.json', 'utf8'));
 
-describe('dueReminders', () => {
-  it('warns before focus hours, merging back-to-back ranges', () => {
-    const r = dueReminders(base(), FRI, m('08:55'), 0, 1);
-    expect(r.map((x) => x.key)).toEqual([`focus:${FRI}:09:00`]);
-    expect(r[0].body).toContain('9:00 AM–12:00 PM');
-    expect(dueReminders(base(), FRI, m('10:55'), 0, 1)).toEqual([]);
-  });
-  it('uses a date override instead of the week', () => {
-    const data = base({ overrides: [{ from: FRI, to: FRI, ranges: { 5: [{ start: '13:00', end: '14:00' }] } as never }] });
-    expect(dueReminders(data, FRI, m('08:55'), 0, 1)).toEqual([]);
-    expect(dueReminders(data, FRI, m('12:55'), 0, 1)).toHaveLength(1);
-  });
-  it('warns before blocks of open tasks only', () => {
-    const data = base({
-      notify: { ...DEFAULT_NOTIFY, focus: false, lead: 10 },
-      tasks: [{ id: 'a', title: 'Essay', status: 'open' }, { id: 'b', title: 'Done thing', status: 'done' }],
-      blocks: [{ id: 'x', taskId: 'a', start: `${FRI}T15:00`, end: `${FRI}T16:00` }, { id: 'y', taskId: 'b', start: `${FRI}T15:00`, end: `${FRI}T16:00` }],
+describe('reminders (shared cases, spec/fixtures/reminders.json)', () => {
+  for (const c of fx.cases) {
+    it(c.name, () => {
+      const data: ReminderData = { ...fx.data, prefs: withDefaults(c.prefs) };
+      const got = dueReminders(data, c.date, c.minutes, 0, c.window).map((r) => [r.key, r.title]);
+      expect(got).toEqual(c.expect);
     });
-    const r = dueReminders(data, FRI, m('14:45'), 0, 15);
-    expect(r).toEqual([{ key: `block:x:${FRI}T15:00`, title: 'In 10 minutes: Essay', body: '3:00 PM–4:00 PM', url: '/?task=a' }]);
+  }
+});
+
+describe('reminders', () => {
+  it('keeps a device’s other choices when one group is saved', () => {
+    const p = withDefaults({ blocks: { lead: 15 } as DevicePrefs['blocks'] });
+    expect(p.blocks).toEqual({ ...DEFAULT_PREFS.blocks, lead: 15 });
+    expect(p.events).toEqual(DEFAULT_PREFS.events);
   });
-  it('sums up what is due tomorrow at the chosen time', () => {
-    const data = base({ tasks: [
-      { id: 'a', title: 'PS 3', status: 'open', dueAt: '2027-01-16T23:59' },
-      { id: 'b', title: 'Reading', status: 'open', dueAt: '2027-01-16' },
-      { id: 'c', title: 'Old', status: 'done', dueAt: '2027-01-16' },
-    ] });
-    const r = dueReminders(data, FRI, m('20:00'), 0, 1);
-    expect(r).toEqual([{ key: `due:${FRI}`, title: 'Due tomorrow: 2 tasks', body: 'PS 3 · Reading' }]);
-    expect(dueReminders({ ...data, notify: { ...DEFAULT_NOTIFY, due: false } }, FRI, m('20:00'), 0, 1)).toEqual([]);
+  it('starts from the old synced choices', () => {
+    const p = withDefaults(null, { focus: false, blocks: true, due: true, dueAt: '21:00', lead: 10 });
+    expect([p.focus.on, p.blocks.lead, p.evening.at]).toEqual([false, 10, '21:00']);
   });
-  it('announces the end of a running pomodoro phase, not a paused one', () => {
+  it('quiet hours across midnight, and all weekend', () => {
+    const p = withDefaults({ quiet: { on: true, from: '23:00', to: '07:00', weekends: false } });
+    expect([isQuiet(p, '2027-01-15', 23 * 60 + 30), isQuiet(p, '2027-01-15', 6 * 60), isQuiet(p, '2027-01-15', 12 * 60)]).toEqual([true, true, false]);
+    expect(isQuiet({ ...p, quiet: { ...p.quiet, weekends: true } }, '2027-01-16', 12 * 60)).toBe(true);
+  });
+  it('announces the end of a running pomodoro phase, not a paused one, even in quiet hours', () => {
     const start = '2027-01-15T15:00:00.000Z';
     const end = Date.parse(start) + 25 * 60000;
     const timer = { mode: 'pomodoro', phase: 'work', phaseStartedAt: start, elapsedBeforeMs: 0 };
-    expect(dueReminders(base({ timer, notify: { ...DEFAULT_NOTIFY, focus: false } }), FRI, 0, end - 30000, 1).map((r) => r.key)).toEqual([`timer:${start}`]);
-    expect(dueReminders(base({ timer: { ...timer, pausedAt: start }, notify: { ...DEFAULT_NOTIFY, focus: false } }), FRI, 0, end - 30000, 1)).toEqual([]);
+    const base: ReminderData = { tasks: [], blocks: [], overrides: [], pomodoro: { work: 25, short: 5, long: 15 }, prefs: withDefaults({ focus: { on: false, lead: 0 }, quiet: { on: true, from: '00:00', to: '23:59', weekends: false } }) };
+    expect(dueReminders({ ...base, timer }, '2027-01-15', 0, end - 30000, 1).map((r) => r.key)).toEqual([`timer:${start}`]);
+    expect(dueReminders({ ...base, timer: { ...timer, pausedAt: start } }, '2027-01-15', 0, end - 30000, 1)).toEqual([]);
   });
   it('the push function uses the same code', () => {
     expect(readFileSync('supabase/functions/_shared/reminders.ts', 'utf8')).toBe(readFileSync('src/lib/reminders.ts', 'utf8'));
