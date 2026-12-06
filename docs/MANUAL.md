@@ -57,7 +57,7 @@ On a narrower window, open panels float over the edge of the calendar instead of
 
 - **Click** an icon to open its panel beside the calendar (the calendar makes room); click it again to hide it. Several can be open on one side; they stack. **Drag the inner edge** of an open column to make it wider or narrower (double-click the edge for the usual width). Each device remembers which are open and how wide.
 - **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
-- **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Click the ring to open the Timer panel.
+- **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Hover it to see the Timer panel beside it, as hovering the Timer icon does; click the ring to keep it open.
 
 The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (**Day**, **Week**) and **Routine**, which opens your weekly routine in a window.
 
