@@ -218,7 +218,7 @@ Clicking a task opens its page in a window over everything else, including the R
 
 You can also paste a link on an empty line to make a link card, or drop a file onto the notes to attach it. Click the space below the notes to start a new line at the end.
 
-**Moving and changing blocks** (on a laptop): hover anywhere across the page's width beside a block (a paragraph, a heading, one item of a list, a card) and a ⋮⋮ handle appears in the margin to its left. Drag it to move the block. Click it to turn the block into Text, Heading, Subheading, Checklist, Bulleted list, Numbered list or Quote (the current kind is ticked), or to **Duplicate** or **Delete** it. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
+**Moving and changing blocks** (on a laptop): hover anywhere across the page's width beside a block (a paragraph, a heading, one item of a list, a card) and a ⋮⋮ handle appears in the margin to its left. Drag it to move the block. Click it to turn the block into Text, Heading, Subheading, Checklist, Bulleted list, Numbered list or Quote (the current kind is ticked), or to **Duplicate** or **Delete** it. Type in its search box to narrow the list, then **↑ ↓** and **Enter** (or click). This menu and the `/` menu scroll inside themselves when the list is long. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
 
 **Notes on the iPhone** use the same editor as the laptop, so everything the laptop writes (headings, bold and italic, links, task links, link and file cards, tables, numbered lists) shows and stays as it is. iOS's own spellcheck, autocorrect and text selection work as in any app. While you write, a bar floats above the keyboard:
 

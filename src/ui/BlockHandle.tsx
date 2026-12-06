@@ -3,7 +3,7 @@
 // menu to turn the block into another kind, duplicate it or delete it.
 // On a touch screen (the phone's notes) there's no hover: the handle sits by the block you're
 // typing in, drags with a finger, and its menu can also move the block up or down.
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Fragment as Fragment2, forwardRef, useEffect, useRef, useState, type RefObject } from 'react';
 import type { Editor } from '@tiptap/react';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
@@ -332,27 +332,57 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
           </div>
         </div>
       )}
-      {menu && node && !touch && (
-        <div ref={menuEl} className="slash-menu block-menu" role="menu" style={{ left: 0, top: menu.top + (touch ? 30 : 24) }}>
-          {TEXT_KINDS.has(kind) && <>
-            <div className="menu-h">Turn into</div>
-            {TURN_INTO.map((t) => (
-              <button key={t.id} role="menuitem" {...act(() => onBlock(menu.pos, t.run))}>
-                <span className="opt-label">{t.label}</span>{t.id === kind && <Check {...ic} size={13} />}
-              </button>
-            ))}
-            <div className="menu-sep" />
-          </>}
-          <button role="menuitem" {...act(() => {
-            editor.chain().focus().insertContentAt(menu.pos + node.nodeSize, node.toJSON()).run();
-            setMenu(null);
-          })}><span className="opt-label"><Copy {...ic} size={13} /> Duplicate</span></button>
-          <button role="menuitem" className="danger" {...act(() => {
-            editor.chain().focus().deleteRange({ from: menu.pos, to: menu.pos + node.nodeSize }).run();
-            setMenu(null); setAt(null);
-          })}><span className="opt-label"><Trash2 {...ic} size={13} /> Delete</span></button>
-        </div>
-      )}
+      {menu && node && !touch && <DeskMenu ref={menuEl} top={menu.top + 24} items={[
+        ...(TEXT_KINDS.has(kind) ? TURN_INTO.map((t) => ({ id: t.id, label: t.label, group: 'Turn into', on: t.id === kind, run: () => onBlock(menu.pos, t.run) })) : []),
+        { id: 'duplicate', label: 'Duplicate', group: 'Actions', icon: <Copy {...ic} size={13} />, run: () => {
+          editor.chain().focus().insertContentAt(menu.pos + node.nodeSize, node.toJSON()).run();
+          setMenu(null);
+        } },
+        { id: 'delete', label: 'Delete', group: 'Actions', danger: true, icon: <Trash2 {...ic} size={13} />, run: () => {
+          editor.chain().focus().deleteRange({ from: menu.pos, to: menu.pos + node.nodeSize }).run();
+          setMenu(null); setAt(null);
+        } },
+      ]} onClose={() => { setMenu(null); editor.commands.focus(); }} />}
     </>
   );
 }
+
+interface DeskItem { id: string; label: string; group: string; on?: boolean; danger?: boolean; icon?: React.ReactNode; run: () => void }
+
+/** The laptop's block menu: type to search, ↑ ↓ and Enter to choose; the list scrolls inside a fixed height. */
+const DeskMenu = forwardRef<HTMLDivElement, { top: number; items: DeskItem[]; onClose: () => void }>(function DeskMenu({ top, items, onClose }, ref) {
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const shown = items.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase()));
+  useEffect(() => { setSel(0); }, [q]);
+  useEffect(() => { list.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [sel, q]);
+  let group = '';
+  return (
+    <div ref={ref} className="slash-menu block-menu desk" role="menu" style={{ left: 0, top }}>
+      <input className="menu-search" autoFocus placeholder="Search" value={q} aria-label="Search the block menu"
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setSel((s) => (s + 1) % Math.max(1, shown.length)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => (s - 1 + shown.length) % Math.max(1, shown.length)); }
+          else if (e.key === 'Enter') { e.preventDefault(); shown[sel]?.run(); }
+          else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+        }} />
+      <div className="menu-scroll" ref={list}>
+        {!shown.length && <div className="empty">Nothing matches</div>}
+        {shown.map((i, n) => {
+          const head = i.group !== group ? (group = i.group) : null;
+          return (
+            <Fragment2 key={i.id}>
+              {head && <div className="menu-h">{head}</div>}
+              <button role="menuitem" aria-selected={n === sel} className={i.danger ? 'danger' : ''}
+                onMouseEnter={() => setSel(n)} onMouseDown={(ev) => { ev.preventDefault(); i.run(); }}>
+                <span className="opt-label">{i.icon}{i.label}</span>{i.on && <Check {...ic} size={13} />}
+              </button>
+            </Fragment2>
+          );
+        })}
+      </div>
+    </div>
+  );
+});

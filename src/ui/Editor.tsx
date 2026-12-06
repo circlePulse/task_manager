@@ -273,6 +273,8 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
   const commands = useMemo(() => slashCommands(() => fileInput.current?.click()), []);
   const filtered = !menu ? [] : menu.kind === 'ref' ? refCandidates(menu.query, taskId)
     : commands.filter((c) => c.label.toLowerCase().includes(menu.query) || c.id.startsWith(menu.query));
+  // Keep the chosen item in view as ↑ ↓ move through a long list.
+  useEffect(() => { wrap.current?.querySelector<HTMLElement>('.slash-menu [aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [sel, menu]);
   const menuRef = useRef({ menu, filtered, sel });
   menuRef.current = { menu, filtered, sel };
 

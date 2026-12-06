@@ -751,6 +751,13 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .taskref.gone { color: var(--faint); cursor: default; font-style: italic; }
 .ProseMirror-selectednode > .taskref { outline: 2px solid var(--ring); }
 .ref-menu { width: 300px; }
+/* Long menus scroll inside a fixed height (the phone's block menu is short and doesn't). */
+.slash-menu:not(.touch):not(.desk) { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
+.block-menu.desk { display: flex; flex-direction: column; max-height: 300px; padding: 4px; }
+.block-menu.desk .menu-search { border: 1px solid var(--line); background: var(--surface); border-radius: 5px; padding: 5px 8px; font-size: 13px; outline: none; margin-bottom: 4px; flex: none; }
+.block-menu.desk .menu-search:focus { border-color: var(--line-strong); }
+.block-menu.desk .menu-scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.block-menu.desk .empty { padding: 6px 10px; font-size: 13px; }
 .slash-menu .menu-h { padding: 6px 10px 4px; color: var(--faint); font: 500 10.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 .slash-menu .opt-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .backlinks { margin: 18px 0 4px; }
