@@ -1317,6 +1317,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
    the window (double-click zooms); its controls stay clickable. */
 .mac-app .topbar { padding-left: 84px; -webkit-app-region: drag; }
 .mac-app .topbar :is(button, a, input, select, [role="button"], .menu, .crumb-pop, .date-pop) { -webkit-app-region: no-drag; }
+/* A dialog over the top bar: Electron would let the drag area take its clicks. */
+.mac-app:has(.scrim) .topbar, .mac-app .scrim { -webkit-app-region: no-drag; }
 
 /* Every day: a folded list under Inbox. */
 

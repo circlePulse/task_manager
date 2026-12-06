@@ -1,7 +1,7 @@
 // Planner for the Mac: the web app's own build (../dist), shown in a window. It is served from
 // planner://app/ so the page keeps one stable origin (its saved data and sign-in live there),
 // works offline, and syncs through Supabase exactly as in the browser.
-const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, Notification, ipcMain, protocol, net, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -107,6 +107,17 @@ function createWindow() {
 }
 
 // The Dock icon's number: how many tasks are left today, sent by the page (preload.cjs).
+// A reminder from the page, shown by macOS. Clicking it brings the window up on that task.
+const shown = new Set();
+ipcMain.on('notify', (e, title, body, taskId) => {
+  if (e.sender !== win?.webContents || !Notification.isSupported()) return;
+  const n = new Notification({ title, body, silent: false });
+  shown.add(n); // keep a reference until it's dismissed, or the click is lost
+  n.on('click', () => { if (win) { win.show(); win.focus(); if (taskId) win.webContents.send('open-task', taskId); } shown.delete(n); });
+  n.on('close', () => shown.delete(n));
+  n.show();
+});
+
 ipcMain.on('badge', (e, n) => {
   if (e.sender !== win?.webContents) return;
   app.setBadgeCount(Number.isInteger(n) && n > 0 ? Math.min(n, 999) : 0);

@@ -64,6 +64,9 @@ export function reminderData(date = ymd(now())): ReminderData {
 }
 
 export async function show(r: Reminder) {
+  // The Mac app: macOS shows it (a service worker can't there).
+  const mac = (window as Window & { plannerApp?: { notify?: (t: string, b: string, id?: string) => void } }).plannerApp;
+  if (mac?.notify) { mac.notify(r.title, r.body, r.taskId); return; }
   if (permission() !== 'granted') return;
   const opts: NotificationOptions = { body: r.body, tag: r.key, icon: '/icon-192.png', data: { url: r.url ?? '/' } };
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
@@ -78,7 +81,10 @@ export function openUrl(url: string, open: (taskId: string) => void = openHandle
   if (id && store.get('tasks', id)) open(id);
 }
 let openHandler: (taskId: string) => void = () => {};
-export const onOpenTask = (f: (taskId: string) => void) => { openHandler = f; };
+export const onOpenTask = (f: (taskId: string) => void) => {
+  openHandler = f;
+  (window as Window & { plannerApp?: { onOpenTask?: (fn: (id: string) => void) => void } }).plannerApp?.onOpenTask?.(f);
+};
 
 function sentKeys(): Record<string, number> {
   try { return JSON.parse(readFlag(SENT_KEY) ?? '{}'); } catch { return {}; }
