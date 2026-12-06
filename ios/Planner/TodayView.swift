@@ -30,7 +30,8 @@ struct TodayView: View {
         .sensoryFeedback(.selection, trigger: store.day)
     }
 
-    private var onToday: Bool { store.weekView ? sameDay(weekOf(store.day), weekOf(Date())) : sameDay(store.day, Date()) }
+    // Green while today is the day shown (in week view, the day in focus).
+    private var onToday: Bool { sameDay(store.day, Date()) }
 
     /// The laptop's top bar, drawn by hand rather than with Liquid Glass: the title and date, then
     /// ‹ TODAY › in one outlined group and the Day | Week switch, on the page colour with a line under

@@ -309,6 +309,38 @@
    "routines": [],
    "left": 3,
    "doneCount": 0
+  },
+  {
+   "name": "yesterday, seen from today: what was on it, done that day, missed (nothing rolls)",
+   "day": "2027-01-12",
+   "calendar": [],
+   "todo": [
+    "quran",
+    "anki",
+    "stretch"
+   ],
+   "done": [
+    "paper",
+    "old"
+   ],
+   "comingUp": [
+    "paper@01-13",
+    "old@01-13",
+    "review@01-14",
+    "workout@01-15",
+    "kahf@01-15",
+    "outline@01-15",
+    "gym@01-15",
+    "mondays@01-18",
+    "exam@01-20"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [],
+   "left": 3,
+   "doneCount": 2
   }
  ]
 }

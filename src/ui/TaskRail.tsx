@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
-import { finishedOn, firstBlockOn, groupTasks, isPart, scheduledParts, splitScheduled, type RailItem } from '../lib/group';
+import { finishedOn, isPart, type RailItem } from '../lib/group';
+import { dayLists, type DayItem } from '../lib/occur';
 import { addDays, dayListTitle, dayName, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
@@ -208,24 +209,26 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   const today = useListDay();
   const isToday = today === realToday, past = today < realToday;
   const blocks = byTask('blocks');
-  const g = groupTasks(tasks, today, filter, blocks, realToday);
-  // Tasks with a time block that day move from its list to Scheduled (still draggable for more time).
-  const split = splitScheduled(g.today, blocks, today);
-  // So do parts blocked that day (their parent stays in the list, the part keeps its row under it).
-  const parentsToday = new Set(g.today.map((i) => i.task.id));
-  const scheduled = [
-    ...split.scheduled.map((item) => ({ item, at: firstBlockOn(item.task.id, today, blocks)! })),
-    ...scheduledParts(tasks, parentsToday, blocks, today),
-  ].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item);
-  const doneToday = split.today.filter((i) => i.doneToday || finishedOn(i.task, today));
-  const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
+  // Straight from the day model (lib/occur.ts): On the calendar holds what's open with a block
+  // still to do that day (parts too; their parent stays in the list), the day's list what's open
+  // without one, Done what was finished that day: per day, for any day.
+  const L = dayLists(tasks, blocks, today, realToday, { spaceFilter: filter });
+  const item = (i: DayItem): RailItem => ({ task: i.task, rolledFrom: i.rolledFrom, on: i.on });
+  const scheduled = L.calendar.map(item);
+  const todo = L.todo.map(item);
+  const doneToday = L.done.map((i) => ({ ...item(i), doneToday: true }));
+  const g = {
+    later: L.comingUp.map(item), everyDay: L.routines.map(item),
+    needsDay: L.inbox.filter((i) => i.task.dueAt).map(item), inbox: L.inbox.filter((i) => !i.task.dueAt).map(item),
+  };
+  const nothing = !scheduled.length && !todo.length && !doneToday.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
   if (nothing && isToday) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
   }
   return (
     <>
       <Group id="scheduled" title="On the calendar" note="by time" items={scheduled} today={today} />
-      <TodayGroup items={split.today} today={today} title={dayListTitle(today, realToday)} isToday={isToday} />
+      <TodayGroup items={todo} today={today} title={dayListTitle(today, realToday)} isToday={isToday} />
       {/* What's been finished that day (and multi-day tasks done for it), most recent first. On
           another day, Done shows only once something's in it. */}
       {(isToday || doneToday.length > 0) && <Group id="doneToday" title="Done" note={doneToday.length ? (isToday ? 'today' : 'that day') : undefined} items={doneToday} today={today} empty="Nothing done yet today." />}

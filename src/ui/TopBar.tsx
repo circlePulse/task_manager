@@ -101,7 +101,8 @@ export function TopBar() {
   const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
-  const isCurrent = view === 'week' ? startOfWeek(today, settings.weekStart) === ws : date === today;
+  // Green while today is the day shown (in Week view, the day in focus).
+  const isCurrent = (date || today) === today;
   // Week view without the Tasks panel: the title's space is the only space filter on screen, so it stays on narrow windows.
   const boardOnly = view === 'week' && !dock.left.includes('tasks');
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
@@ -125,7 +126,7 @@ export function TopBar() {
       {/* The title keeps a minimum width, so these stay put while you click through days. */}
       <div className="nav">
         <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, -1, today, settings.weekStart) : addDays(date, -1) })}><ChevronLeft {...ic} /></button>
-        <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
+        <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>Today</button>
         <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, 1, today, settings.weekStart) : addDays(date, 1) })}><ChevronRight {...ic} /></button>
       </div>
       <span className="spacer" />
