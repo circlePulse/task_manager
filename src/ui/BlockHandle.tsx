@@ -100,6 +100,8 @@ function moveTo(editor: Editor, from: number, to: number): boolean {
 export interface HandleBridge {
   /** A finger is on the handle: the page around must not scroll it away. */
   holding?: (on: boolean) => void;
+  /** The phone edits a link card (address, title) or renames a file card in its own dialog. */
+  editCard?: (pos: number, kind: 'link' | 'file', attrs: Record<string, string>) => void;
   /** Keep this part of the page in view (the open menu), in the page's coordinates. */
   reveal?: (top: number, bottom: number) => void;
 }
@@ -337,6 +339,13 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
             </div>
             <div className="menu-sep" />
           </>}
+          {bridge?.editCard && (node.type.name === 'linkCard' || node.type.name === 'fileCard') && (
+            <button role="menuitem" className="card-edit" {...act(() => {
+              const isLink = node.type.name === 'linkCard';
+              bridge.editCard!(menu.pos, isLink ? 'link' : 'file', isLink ? { href: node.attrs.href, title: node.attrs.title } : { name: node.attrs.name });
+              setMenu(null);
+            })}><Pencil {...ic} size={15} /> {node.type.name === 'linkCard' ? 'Edit link' : 'Rename'}</button>
+          )}
           <div className="act-row">
             <button role="menuitem" aria-label="Move up" disabled={prevSize === undefined}
               {...act(() => { if (prevSize !== undefined) { moveTo(editor, menu.pos, menu.pos - prevSize); setMenu(null); } })}><ArrowUp {...ic} size={17} /></button>

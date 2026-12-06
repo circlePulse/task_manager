@@ -394,6 +394,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .block-menu.touch .turn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 2px 2px; }
 .block-menu.touch .turn-grid button { justify-content: center; min-height: 36px; padding: 0 4px; border-radius: 10px; background: var(--surface); font-size: 14px; }
 .block-menu.touch .turn-grid button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); }
+.block-menu.touch .card-edit { justify-content: flex-start; gap: 8px; min-height: 40px; border-radius: 10px; padding: 0 10px; font-size: 14px; }
 .block-menu.touch .act-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px; }
 .block-menu.touch .act-row button { justify-content: center; min-height: 40px; border-radius: 10px; }
 .block-menu.touch .act-row button:disabled { opacity: .3; }

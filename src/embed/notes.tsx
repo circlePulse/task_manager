@@ -2,13 +2,15 @@
 // shown in a web view on the phone's task page, so notes keep everything the laptop wrote.
 // The app talks to it through `window.planner` and hears back on webkit.messageHandlers.planner:
 //   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
-//               run(command, arg?), insertRef(id, title), focus(), blur(), flush() → json
+//               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), focus(), blur(), flush() → json
 //   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
-//               ref {query} (typed "[["), holding {on}, openTask {id}, openUrl {href}, openFile {id}
+//               ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
+//               openTask {id}, openUrl {href}, openFile {id}
 // The bar above the keyboard is native (ios/Planner/NotesEditor.swift) and sends commands here.
 import { StrictMode, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import '../styles/app.css';
 import './notes.css';
 import { store } from '../data/app';
@@ -35,6 +37,9 @@ const post = (m: Msg) => {
 editorHooks.openTask = (id) => post({ type: 'openTask', id });
 editorHooks.openFile = (id) => post({ type: 'openFile', id });
 
+/** Words chosen (not a whole card): a link goes on them. */
+const wordsChosen = (e: Editor) => e.state.selection instanceof TextSelection && !e.state.selection.empty;
+
 /** What the bar shows as on: the kind of block the cursor is in, and the marks there. */
 function stateOf(e: Editor): Msg {
   return {
@@ -42,11 +47,11 @@ function stateOf(e: Editor): Msg {
     block: e.isActive('heading', { level: 2 }) ? 'title' : e.isActive('heading', { level: 3 }) ? 'heading' : 'text',
     bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), link: e.isActive('link'),
     checklist: e.isActive('taskList'), bullets: e.isActive('bulletList'), numbered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
-    selection: !e.state.selection.empty,
+    selection: wordsChosen(e),
   };
 }
 
-function run(e: Editor, cmd: string, arg?: string) {
+function run(e: Editor, cmd: string, arg?: string, title?: string) {
   const c = e.chain().focus();
   switch (cmd) {
     case 'title': (e.isActive('heading', { level: 2 }) ? c.setParagraph() : c.clearNodes().setNode('heading', { level: 2 })).run(); break;
@@ -64,8 +69,13 @@ function run(e: Editor, cmd: string, arg?: string) {
       if (!arg) return;
       const href = /^[a-z][\w+.-]*:/i.test(arg) ? arg : `https://${arg}`;
       // Words chosen: they become the link. Nothing chosen: a link card, as "/" Link makes on the laptop.
-      if (!e.state.selection.empty) c.extendMarkRange('link').setLink({ href }).run();
-      else c.insertContent({ type: 'linkCard', attrs: { href, title: titleOf(href), source: sourceOf(href) } }).run();
+      if (wordsChosen(e)) c.extendMarkRange('link').setLink({ href }).run();
+      else {
+        const card = { type: 'linkCard', attrs: { href, title: title?.trim() || titleOf(href), source: sourceOf(href) } };
+        // A card is selected: the new one goes after it, not in its place.
+        if (e.state.selection instanceof NodeSelection) c.insertContentAt(e.state.selection.to, card).run();
+        else c.insertContent(card).run();
+      }
       break;
     }
   }
@@ -120,6 +130,7 @@ function Notes({ initial }: { initial: unknown }) {
   const bridge = useMemo<HandleBridge>(() => ({
     holding: (on) => post({ type: 'holding', on }),
     reveal: (top, bottom) => post({ type: 'caret', top, bottom }),
+    editCard: (pos, kind, attrs) => post({ type: 'editCard', pos, kind, ...attrs }),
   }), []);
 
   // The app's handle on the editor.
@@ -133,7 +144,19 @@ function Notes({ initial }: { initial: unknown }) {
       },
       setTasks: (rows: Partial<Task>[]) => store.loadMemory('tasks', rows),
       setTheme: (t: 'dark' | 'light') => { document.documentElement.dataset.theme = t; },
-      run: (cmd: string, arg?: string) => run(editor, cmd, arg),
+      run: (cmd: string, arg?: string, title?: string) => run(editor, cmd, arg, title),
+      /** The app's Edit link / Rename dialog answered: change the card at `pos`. */
+      setCard: (pos: number, attrs: { href?: string; title?: string; name?: string }) => {
+        const node = editor.state.doc.nodeAt(pos);
+        if (!node || (node.type.name !== 'linkCard' && node.type.name !== 'fileCard')) return;
+        const next = { ...node.attrs };
+        if (node.type.name === 'linkCard' && attrs.href) {
+          const href = /^[a-z][\w+.-]*:/i.test(attrs.href) ? attrs.href : `https://${attrs.href}`;
+          Object.assign(next, { href, title: attrs.title?.trim() || titleOf(href), source: sourceOf(href) });
+        }
+        if (node.type.name === 'fileCard' && attrs.name?.trim()) next.name = attrs.name.trim();
+        editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, next));
+      },
       insertRef: (id: string, title: string) => {
         const q = refQuery(editor);
         const c = editor.chain().focus();

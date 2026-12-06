@@ -25,11 +25,23 @@ struct NotesState: Equatable {
     var linking: String?
     /// The Add a link prompt is open (from Aa).
     var askingLink = false
+    /// A card's Edit link or Rename, from its block menu (where it is, and what it says now).
+    var editingCard: CardEdit?
     @ObservationIgnored weak var web: WKWebView?
     /// The notes the page has now (sent to it, or received from it), so only other devices' edits are sent in.
     @ObservationIgnored var shown: JSON?
 
-    func run(_ cmd: String, _ arg: String? = nil) { call("planner.run(\(jsString(cmd)), \(arg.map(jsString) ?? "undefined"))") }
+    func run(_ cmd: String, _ arg: String? = nil, _ title: String? = nil) {
+        call("planner.run(\(jsString(cmd)), \(arg.map(jsString) ?? "undefined"), \(title.map(jsString) ?? "undefined"))")
+    }
+    /// The Edit link / Rename answer: change that card.
+    func setCard(_ pos: Int, href: String? = nil, title: String? = nil, name: String? = nil) {
+        var o: [String: JSON] = [:]
+        if let href { o["href"] = .string(href) }
+        if let title { o["title"] = .string(title) }
+        if let name { o["name"] = .string(name) }
+        call("planner.setCard(\(pos), \(jsonText(.object(o))))")
+    }
     func insertRef(_ t: PTask) { call("planner.insertRef(\(jsString(t.id)), \(jsString(t.title)))") }
     func blur() { call("planner.blur()"); hideKeyboard() }
     func focus() { call("planner.focus()") }
@@ -195,6 +207,10 @@ private struct NotesWebView: UIViewRepresentable {
                 if let id = m["id"] as? String { bridge.blur(); store?.openTask = id }
             case "openUrl":
                 if let s = m["href"] as? String, let url = URL(string: s), url.scheme != "file" { UIApplication.shared.open(url) }
+            case "editCard":
+                guard let pos = m["pos"] as? Int else { return }
+                bridge.editingCard = CardEdit(pos: pos, isLink: m["kind"] as? String == "link",
+                                              href: m["href"] as? String ?? "", title: m["title"] as? String ?? "", name: m["name"] as? String ?? "")
             case "openFile":
                 store?.say("Attached files open on the laptop for now.")
             case "error":
@@ -432,17 +448,50 @@ struct NotesBar: View {
 }
 
 /// The Add a link prompt, kept on the page (the bar goes while the prompt has the keyboard).
+/// A card being edited from its block menu.
+struct CardEdit: Equatable { var pos: Int; var isLink: Bool; var href: String; var title: String; var name: String }
+
+/// Add a link (with an optional title), Edit link and Rename, kept on the page (the bar goes
+/// while a prompt has the keyboard).
 struct NotesLinkPrompt: ViewModifier {
     @Bindable var bridge: NotesBridge
     @State private var href = ""
+    @State private var title = ""
+    @State private var name = ""
+    @State private var pos = 0
     func body(content: Content) -> some View {
-        content.alert("Add a link", isPresented: $bridge.askingLink) {
-            TextField("https://…", text: $href).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
-            Button("Cancel", role: .cancel) { href = "" }
-            Button("Add") { let h = href.trimmingCharacters(in: .whitespaces); href = ""; if !h.isEmpty { bridge.run("link", h) } }
-        } message: {
-            Text(bridge.state.selection ? "The chosen words become the link." : "It's added as a link card.")
-        }
+        content
+            .alert("Add a link", isPresented: $bridge.askingLink) {
+                TextField("https://…", text: $href).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                if !bridge.state.selection { TextField("Title (optional)", text: $title) }
+                Button("Cancel", role: .cancel) { href = ""; title = "" }
+                Button("Add") {
+                    let h = href.trimmingCharacters(in: .whitespaces), t = title.trimmingCharacters(in: .whitespaces)
+                    href = ""; title = ""
+                    if !h.isEmpty { bridge.run("link", h, t.isEmpty ? nil : t) }
+                }
+            } message: {
+                Text(bridge.state.selection ? "The chosen words become the link." : "It's added as a link card. Left blank, the title comes from the link.")
+            }
+            .alert("Edit link", isPresented: Binding(get: { bridge.editingCard?.isLink == true }, set: { if !$0 { bridge.editingCard = nil } })) {
+                TextField("https://…", text: $href).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                TextField("Title (optional)", text: $title)
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    let h = href.trimmingCharacters(in: .whitespaces)
+                    if !h.isEmpty { bridge.setCard(pos, href: h, title: title.trimmingCharacters(in: .whitespaces)) }
+                }
+            }
+            .alert("Rename file", isPresented: Binding(get: { bridge.editingCard.map { !$0.isLink } ?? false }, set: { if !$0 { bridge.editingCard = nil } })) {
+                TextField("Name", text: $name)
+                Button("Cancel", role: .cancel) {}
+                Button("Rename") {
+                    let n = name.trimmingCharacters(in: .whitespaces)
+                    if !n.isEmpty { bridge.setCard(pos, name: n) }
+                }
+            }
+            // Fill the fields with what the card says now.
+            .onChange(of: bridge.editingCard) { _, c in if let c { pos = c.pos; href = c.href; title = c.title; name = c.name } }
     }
 }
 

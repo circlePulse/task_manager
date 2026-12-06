@@ -222,12 +222,12 @@ You can also paste a link on an empty line to make a link card, or drop a file o
 
 **Notes on the iPhone** use the same editor as the laptop, so everything the laptop writes (headings, bold and italic, links, task links, link and file cards, tables, numbered lists) shows and stays as it is. iOS's own spellcheck, autocorrect and text selection work as in any app. While you write, a bar floats above the keyboard:
 
-- **Aa** sets the line to **Title**, **Heading** or **Text** (the current one is ticked) and has **Bold**, **Italic**, **Strikethrough** and **Link** (with words chosen, they become the link; with none, it adds a link card). In a link, Link becomes **Remove link**.
+- **Aa** sets the line to **Title**, **Heading** or **Text** (the current one is ticked) and has **Bold**, **Italic**, **Strikethrough** and **Link** (with words chosen, they become the link; with none, it adds a link card, with a title if you give one, otherwise named from the address). In a link, Link becomes **Remove link**.
 - **Checklist**, **Bulleted list**, **Numbered list** and **Quote** turn the line into one and back. What's on is green.
 - **[[ ]]** opens **Link a task**: search by title, class, space or parent; matches show their parent, class or space and day, with recent tasks below. Typing `[[` opens it too.
 - The keyboard button puts the keyboard away.
 
-The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green line shows where it lands), or tap it to turn the block into another kind, **Move up**, **Move down**, **Duplicate** or **Delete** it. Tap a link to open it in Safari, or a task link to open that task. Files attach from the laptop for now; tapping one on the phone says so.
+The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green line shows where it lands), or tap it to turn the block into another kind, **Move up**, **Move down**, **Duplicate** or **Delete** it. A link card's menu has **Edit link** (its address and title), and a file card's has **Rename**. Tap a link to open it in Safari, or a task link to open that task. Files attach from the laptop for now; tapping one on the phone says so.
 
 **Time log** lists every session for the task. **Log time** adds one by hand (date, start time, minutes).
 
