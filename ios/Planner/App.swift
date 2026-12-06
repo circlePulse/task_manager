@@ -194,11 +194,17 @@ struct CheckButton: View {
     @Environment(Store.self) private var store
     let task: PTask
     var day = Date()
+    /// Listed ahead in Later: never shown ticked there.
+    var ahead = false
     var body: some View {
-        Button { withAnimation(.snappy) { store.toggle(task.id, on: day) } } label: { CheckBox(checked: task.doneOn(day)) }
+        // A repeating task ticked today shows ticked in Done, and tapping it again does nothing
+        // (it has already moved to its next day; ticking it again would skip ahead a cycle).
+        let ticked = !ahead && task.tickedOn(day)
+        let checked = !ahead && (task.doneOn(day) || ticked)
+        Button { if !ticked { withAnimation(.snappy) { store.toggle(task.id, on: day) } } } label: { CheckBox(checked: checked) }
             .buttonStyle(.plain)
-            .sensoryFeedback(.success, trigger: task.doneOn(day))
-            .accessibilityLabel(task.doneOn(day) ? "Not done: \(task.title)" : "Done: \(task.title)")
+            .sensoryFeedback(.success, trigger: checked)
+            .accessibilityLabel(checked ? "Done: \(task.title)" : "Mark done: \(task.title)")
     }
 }
 
@@ -216,7 +222,7 @@ struct TaskRow: View {
         let partsLeft = parts.filter { !$0.done }
         let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, Date()) && !$0.done } }.count
         HStack(alignment: .top, spacing: 12) {
-            CheckButton(task: task).padding(.top, 1)
+            CheckButton(task: task, ahead: ahead).padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
                 // A part shown in Scheduled names its parent.
                 if let p = parent {
