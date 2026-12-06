@@ -7,4 +7,5 @@
 - Checks (also run by `.github/workflows/ci.yml` on every push): `npx tsc -b`, `npm test`, `npm run build` (fails without the Supabase build variables unless `ALLOW_LOCAL_ONLY=1`).
 - Browser acceptance run: start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite`, then `node scripts/acceptance.cjs`.
 - Live sync check against Supabase: `LIVE_EMAIL=... LIVE_PASSWORD=... npx vitest run src/test/live.sync.test.ts` with a throwaway user.
+- The iPhone app's notes editor is the web editor (`src/embed/notes.tsx`, `notes-embed.html`), built into `ios/Planner/NotesEditor/notes-embed.html` (committed) by `npm run build:ios-notes`. Rebuild it after changing `src/ui/Editor.tsx`, `BlockHandle.tsx` or the editor's styles.
 - Sync protocol for all clients (web now, Apple apps later): `spec/SYNC_PROTOCOL.md`. Keep it in step with `src/data/`. Shared test cases live in `spec/fixtures/`; add cases there when a parsing or scheduling rule changes.

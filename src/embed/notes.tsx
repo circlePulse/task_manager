@@ -1,0 +1,203 @@
+// The iPhone app's notes editor: the laptop's editor (same blocks, marks, task links and cards),
+// shown in a web view on the phone's task page, so notes keep everything the laptop wrote.
+// The app talks to it through `window.planner` and hears back on webkit.messageHandlers.planner:
+//   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
+//               run(command, arg?), insertRef(id, title), focus(), blur(), flush() → json
+//   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
+//               ref {query} (typed "[["), holding {on}, openTask {id}, openUrl {href}, openFile {id}
+// The bar above the keyboard is native (ios/Planner/NotesEditor.swift) and sends commands here.
+import { StrictMode, useEffect, useMemo, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import '../styles/app.css';
+import './notes.css';
+import { store } from '../data/app';
+import type { Task } from '../data/types';
+import { editorHooks, noteExtensions, refQuery, sourceOf, titleOf } from '../ui/Editor';
+import { BlockHandle, type HandleBridge } from '../ui/BlockHandle';
+import { canonical as canon } from '../lib/doc';
+
+/** The notes compared by content, without the empty line the editor keeps after a last list or card. */
+function canonical(doc: unknown): string {
+  const d = doc as { content?: { type?: string; content?: unknown[] }[] } | null;
+  const last = d?.content?.[d.content.length - 1];
+  if (d?.content && d.content.length > 1 && last?.type === 'paragraph' && !last.content?.length) return canon({ ...d, content: d.content.slice(0, -1) });
+  return canon(doc ?? null);
+}
+
+type Msg = Record<string, unknown> & { type: string };
+const post = (m: Msg) => {
+  const h = (window as unknown as { webkit?: { messageHandlers?: { planner?: { postMessage: (m: unknown) => void } } } }).webkit?.messageHandlers?.planner;
+  if (h) h.postMessage(m);
+  else (window as unknown as { plannerLog?: Msg[] }).plannerLog?.push(m);
+};
+
+editorHooks.openTask = (id) => post({ type: 'openTask', id });
+editorHooks.openFile = (id) => post({ type: 'openFile', id });
+
+/** What the bar shows as on: the kind of block the cursor is in, and the marks there. */
+function stateOf(e: Editor): Msg {
+  return {
+    type: 'state',
+    block: e.isActive('heading', { level: 2 }) ? 'title' : e.isActive('heading', { level: 3 }) ? 'heading' : 'text',
+    bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), link: e.isActive('link'),
+    checklist: e.isActive('taskList'), bullets: e.isActive('bulletList'), numbered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
+    selection: !e.state.selection.empty,
+  };
+}
+
+function run(e: Editor, cmd: string, arg?: string) {
+  const c = e.chain().focus();
+  switch (cmd) {
+    case 'title': (e.isActive('heading', { level: 2 }) ? c.setParagraph() : c.clearNodes().setNode('heading', { level: 2 })).run(); break;
+    case 'heading': (e.isActive('heading', { level: 3 }) ? c.setParagraph() : c.clearNodes().setNode('heading', { level: 3 })).run(); break;
+    case 'text': c.setParagraph().run(); break;
+    case 'bold': c.toggleBold().run(); break;
+    case 'italic': c.toggleItalic().run(); break;
+    case 'strike': c.toggleStrike().run(); break;
+    case 'checklist': c.toggleTaskList().run(); break;
+    case 'bullets': c.toggleBulletList().run(); break;
+    case 'numbered': c.toggleOrderedList().run(); break;
+    case 'quote': c.toggleBlockquote().run(); break;
+    case 'unlink': c.extendMarkRange('link').unsetLink().run(); break;
+    case 'link': {
+      if (!arg) return;
+      const href = /^[a-z][\w+.-]*:/i.test(arg) ? arg : `https://${arg}`;
+      // Words chosen: they become the link. Nothing chosen: a link card, as "/" Link makes on the laptop.
+      if (!e.state.selection.empty) c.extendMarkRange('link').setLink({ href }).run();
+      else c.insertContent({ type: 'linkCard', attrs: { href, title: titleOf(href), source: sourceOf(href) } }).run();
+      break;
+    }
+  }
+}
+
+function Notes({ initial }: { initial: unknown }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const inRef = useRef(false);
+
+  /** What the app has (canonical form): opening the notes, or a change that makes no difference, saves nothing. */
+  const saved = useRef(canonical(initial ?? null));
+  const save = (e: Editor) => {
+    clearTimeout(saveTimer.current);
+    saveTimer.current = undefined;
+    const json = e.getJSON();
+    const c = canonical(json);
+    if (c === saved.current) return;
+    saved.current = c;
+    post({ type: 'change', doc: json });
+  };
+  const caret = (e: Editor) => {
+    if (!e.isFocused) return;
+    try {
+      const c = e.view.coordsAtPos(e.state.selection.head);
+      post({ type: 'caret', top: c.top + window.scrollY, bottom: c.bottom + window.scrollY });
+    } catch { /* not laid out yet */ }
+  };
+
+  const editor = useEditor({
+    textDirection: 'auto',
+    extensions: noteExtensions('Write notes, a checklist, links…', false),
+    content: (initial as object) ?? '',
+    editorProps: { attributes: { spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' } },
+    // The editor fills in defaults (a list's start number…): that's not an edit.
+    onCreate: ({ editor: e }) => { saved.current = canonical(e.getJSON()); },
+    onUpdate: ({ editor: e }) => {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = setTimeout(() => save(e), 300);
+      // "[[" typed: the app opens its Link a task sheet.
+      const q = refQuery(e);
+      if (q && !inRef.current) post({ type: 'ref', query: q.query });
+      inRef.current = !!q;
+    },
+    onSelectionUpdate: ({ editor: e }) => { post(stateOf(e)); caret(e); },
+    onTransaction: ({ editor: e }) => post(stateOf(e)),
+    onFocus: ({ editor: e }) => { post({ type: 'focus', on: true }); post(stateOf(e)); setTimeout(() => caret(e), 50); },
+    onBlur: ({ editor: e }) => { post({ type: 'focus', on: false }); if (saveTimer.current) save(e); },
+  });
+
+  const bridge = useMemo<HandleBridge>(() => ({
+    holding: (on) => post({ type: 'holding', on }),
+    reveal: (top, bottom) => post({ type: 'caret', top, bottom }),
+  }), []);
+
+  // The app's handle on the editor.
+  useEffect(() => {
+    if (!editor) return;
+    const api = {
+      setDoc: (doc: unknown) => {
+        if (editor.isFocused) return; // never pull the text out from under the cursor
+        saved.current = canonical(doc ?? null);
+        editor.commands.setContent((doc as object) ?? '', { emitUpdate: false });
+      },
+      setTasks: (rows: Partial<Task>[]) => store.loadMemory('tasks', rows),
+      setTheme: (t: 'dark' | 'light') => { document.documentElement.dataset.theme = t; },
+      run: (cmd: string, arg?: string) => run(editor, cmd, arg),
+      insertRef: (id: string, title: string) => {
+        const q = refQuery(editor);
+        const c = editor.chain().focus();
+        if (q) c.deleteRange({ from: q.from, to: q.to });
+        c.insertContent([{ type: 'taskRef', attrs: { id, title } }, { type: 'text', text: ' ' }]).run();
+      },
+      focus: () => editor.commands.focus('end'),
+      blur: () => { editor.commands.blur(); (document.activeElement as HTMLElement | null)?.blur(); },
+      /** Save now (the page is closing) and hand back the notes. */
+      flush: () => { if (saveTimer.current) save(editor); return editor.getJSON(); },
+      getJSON: () => editor.getJSON(),
+    };
+    (window as unknown as { planner: typeof api }).planner = api;
+    post({ type: 'ready' });
+  }, [editor]);
+
+  // Tell the app how tall the notes are (it sizes the web view to fit, inside its own scrolling page).
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let last = 0, frame = 0;
+    const measure = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        let h = el.getBoundingClientRect().bottom;
+        for (const m of el.querySelectorAll('.block-menu')) h = Math.max(h, m.getBoundingClientRect().bottom + 12);
+        h = Math.ceil(h + window.scrollY);
+        if (h !== last) { last = h; post({ type: 'height', h }); }
+      });
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    const mo = new MutationObserver(measure);
+    mo.observe(el, { childList: true, subtree: true });
+    measure();
+    return () => { ro.disconnect(); mo.disconnect(); };
+  }, []);
+
+  // Links open in the app (Safari for web links), not inside this view.
+  useEffect(() => {
+    const onClick = (ev: MouseEvent) => {
+      const a = (ev.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      post({ type: 'openUrl', href: a.getAttribute('href') });
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
+  return (
+    <div className="embed" ref={root}>
+      <div className="editor" ref={wrap} style={{ position: 'relative' }}>
+        <EditorContent editor={editor} />
+        <BlockHandle editor={editor} wrap={wrap} touch bridge={bridge} />
+      </div>
+    </div>
+  );
+}
+
+// The app can put the first notes in before the page loads (window.plannerInitial), to show at once.
+const w = window as unknown as { plannerInitial?: { doc?: unknown; tasks?: Partial<Task>[]; theme?: string } };
+const init = w.plannerInitial ?? {};
+if (init.theme) document.documentElement.dataset.theme = init.theme;
+if (init.tasks) store.loadMemory('tasks', init.tasks);
+createRoot(document.getElementById('root')!).render(<StrictMode><Notes initial={init.doc ?? null} /></StrictMode>);

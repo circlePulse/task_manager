@@ -12,7 +12,7 @@ struct TaskPage: View {
     let id: String
     @State private var open: Prop?
     @State private var newSub = ""
-    @FocusState private var notesFocused: Bool
+    @State private var notes = NotesBridge()
     /// The big title has scrolled up under the bar, so the bar shows it small.
     @State private var titleUnderBar = false
 
@@ -27,7 +27,7 @@ struct TaskPage: View {
                             status(t)
                             if t.parentId == nil { subtasks(t) }
                             SmallLabel("Notes")
-                            NotesField(id: id, focused: $notesFocused).id("notes")
+                            NotesEditor(id: id, bridge: notes).id("notes")
                             Color.clear.frame(height: 200)
                         }
                         .padding(.horizontal, 20).padding(.top, 4)
@@ -37,10 +37,17 @@ struct TaskPage: View {
                         withAnimation(.easeOut(duration: 0.15)) { titleUnderBar = under }
                     }
                     .background(Theme.bg)
-                    .onChange(of: notesFocused) { _, f in if f { withAnimation { proxy.scrollTo("notes", anchor: .top) } } }
+                    // The bar above the keyboard while you write notes.
+                    .safeAreaInset(edge: .bottom) { if notes.focused { NotesBar(bridge: notes).transition(.opacity) } }
+                    .modifier(NotesLinkPrompt(bridge: notes))
+                    .sheet(item: Binding(get: { notes.linking.map(LinkQuery.init) }, set: { notes.linking = $0?.query })) { q in
+                        NotesLinkSheet(selfId: id, query: q.query) { notes.insertRef($0) }
+                    }
                     #if DEBUG
                     // Screenshots: -shotSchedule YES opens the Schedule row and scrolls to it.
                     .task { if UserDefaults.standard.bool(forKey: "shotSchedule") { open = .schedule; try? await Task.sleep(for: .milliseconds(400)); proxy.scrollTo("table", anchor: .top) } }
+                    // -shotNotesFocus YES scrolls to the notes (and NotesEditor puts the cursor in them).
+                    .task { if UserDefaults.standard.bool(forKey: "shotNotesFocus") { try? await Task.sleep(for: .milliseconds(600)); proxy.scrollTo("notes", anchor: .top) } }
                     #endif
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -49,7 +56,7 @@ struct TaskPage: View {
                 // own bar with one).
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
-                        if !notesFocused { Spacer(); HideKeyboardButton() }
+                        if !notes.focused { Spacer(); HideKeyboardButton() }
                     }
                 }
             }
@@ -291,114 +298,5 @@ struct MonthGrid: View {
 
 // MARK: - Notes
 
-/// The notes, written right on the page. A bar above the keyboard formats the line or selection;
-/// typing "/" offers the block menu, as on the laptop. Spellcheck stays on here.
-struct NotesField: View {
-    @Environment(Store.self) private var store
-    let id: String
-    var focused: FocusState<Bool>.Binding
-    @State private var text = ""
-    @State private var selection: TextSelection?
-    @State private var linking = false
-
-    var body: some View {
-        TextEditor(text: $text, selection: $selection)
-            .focused(focused)
-            .autocorrectionDisabled(false).textInputAutocapitalization(.sentences)
-            .scrollDisabled(true)
-            // Written on the page itself, as on the laptop, not in a box.
-            .scrollContentBackground(.hidden)
-            .padding(.horizontal, -5)
-            .frame(minHeight: 160)
-            .fixedSize(horizontal: false, vertical: true)
-            .overlay(alignment: .topLeading) { if text.isEmpty { Text("Write notes, a checklist, links…").foregroundStyle(.tertiary).padding(.top, 8).padding(.leading, 5).allowsHitTesting(false) } }
-            .onAppear { text = store.task(id)?.notes ?? "" }
-            .onChange(of: text) { _, v in store.update(id) { $0.notes = v } }
-            .toolbar {
-                if focused.wrappedValue {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        if slashTyped {
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack {
-                                    slash("Heading") { prefixLine("## ") }
-                                    slash("Checklist") { prefixLine("☐ ") }
-                                    slash("List") { prefixLine("• ") }
-                                    slash("Quote") { prefixLine("> ") }
-                                    slash("Link a task") { linking = true }
-                                }
-                            }
-                            HideKeyboardButton()
-                        } else {
-                            Menu {
-                                Button("Title") { prefixLine("# ") }
-                                Button("Heading") { prefixLine("## ") }
-                                Button("Body") { prefixLine("") }
-                                Divider()
-                                Button("Bold") { wrap("**") }
-                                Button("Italic") { wrap("_") }
-                                Button("Code") { wrap("`") }
-                            } label: { Text("Aa").font(.headline) }
-                            Button { prefixLine("☐ ") } label: { Image(systemName: "checklist") }
-                            Button { prefixLine("• ") } label: { Image(systemName: "list.bullet") }
-                            Button { linking = true } label: { Text("[[ ]]").font(.subheadline.monospaced()) }
-                            Button { store.say("Attach a file or photo (not in the prototype yet)") } label: { Image(systemName: "paperclip") }
-                            Button { prefixLine("> ") } label: { Image(systemName: "text.quote") }
-                            Spacer()
-                            Button { focused.wrappedValue = false } label: { Image(systemName: "keyboard.chevron.compact.down") }
-                        }
-                    }
-                }
-            }
-            .sheet(isPresented: $linking) {
-                NavigationStack {
-                    List(store.tasks.filter { $0.id != id }) { t in
-                        Button(t.title) { removeSlash(); insert("[[\(t.title)]] "); linking = false }
-                    }
-                    .navigationTitle("Link a task").navigationBarTitleDisplayMode(.inline)
-                }
-                .presentationDetents([.medium])
-            }
-    }
-
-    private var caret: String.Index {
-        if case .selection(let r) = selection?.indices, r.lowerBound <= text.endIndex { return r.lowerBound }
-        return text.endIndex
-    }
-
-    /// "/" just typed at the start of a line or after a space.
-    private var slashTyped: Bool {
-        let i = caret
-        guard i > text.startIndex, text[text.index(before: i)] == "/" else { return false }
-        let j = text.index(before: i)
-        return j == text.startIndex || text[text.index(before: j)] == "\n" || text[text.index(before: j)] == " "
-    }
-
-    private func slash(_ name: String, _ run: @escaping () -> Void) -> some View {
-        Button(name) { removeSlash(); run() }.buttonStyle(.bordered).controlSize(.small)
-    }
-
-    private func removeSlash() {
-        let i = caret
-        if i > text.startIndex, text[text.index(before: i)] == "/" { text.remove(at: text.index(before: i)) }
-        selection = nil
-    }
-
-    private func insert(_ s: String) { text.insert(contentsOf: s, at: caret); selection = nil }
-
-    private func prefixLine(_ marker: String) {
-        let i = caret
-        let lineStart = text[..<i].lastIndex(of: "\n").map { text.index(after: $0) } ?? text.startIndex
-        let end = text[lineStart...].firstIndex(of: "\n") ?? text.endIndex
-        var line = text[lineStart..<end]
-        for m in ["# ", "## ", "☐ ", "☑ ", "• ", "> "] where line.hasPrefix(m) { line = line.dropFirst(m.count); break }
-        text.replaceSubrange(lineStart..<end, with: marker + line)
-        selection = nil
-    }
-
-    private func wrap(_ mark: String) {
-        if case .selection(let r) = selection?.indices, !r.isEmpty, r.upperBound <= text.endIndex {
-            text.replaceSubrange(r, with: mark + String(text[r]) + mark)
-        } else { insert(mark + mark) }
-        selection = nil
-    }
-}
+/// The Link a task sheet's start: what was typed after "[[".
+struct LinkQuery: Identifiable { let query: String; var id: String { "q" } }

@@ -61,7 +61,11 @@ struct PTask: Identifiable, Hashable {
     var completions: [String] = []
     var estimate: Int?
     var parentId: String?
+    /// The notes as plain text, for search and previews (Sync/Codec.swift makes it from `doc`).
     var notes = ""
+    /// The notes as the laptop's editor keeps them (TipTap JSON): edited as is by the phone's notes
+    /// editor (NotesEditor.swift), so nothing the laptop wrote is lost. nil: none yet, or only `notes`.
+    var doc: JSON?
     var order = 0
     var completedAt: Date?
     var createdAt = ""
@@ -512,6 +516,13 @@ enum TimerPhase { case idle, running, paused }
             PTask(id: "t8", title: "Fiqh: review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: today, order: 7),
             PTask(id: "t9", title: "Workout", spaceId: "me", doDate: addDays(today, 1), recurrence: "FREQ=WEEKLY;BYDAY=SU,MO,FR,SA", estimate: 90, order: 8),
         ]
+        // Final Paper's notes as the laptop writes them (headings, marks, a checklist, a task link, a card).
+        let sampleDoc = #"""
+        {"type": "doc", "content": [{"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Notes on the thesis"}]}, {"type": "paragraph", "content": [{"type": "text", "text": "Confucianism changed with the needs of each age, from "}, {"type": "text", "marks": [{"type": "bold"}], "text": "Kongzi"}, {"type": "text", "text": " through "}, {"type": "text", "marks": [{"type": "italic"}], "text": "Mencius and Xunzi"}, {"type": "text", "text": " to modern devotional practice."}]}, {"type": "heading", "attrs": {"level": 3}, "content": [{"type": "text", "text": "Skeleton outline"}]}, {"type": "taskList", "content": [{"type": "taskItem", "attrs": {"checked": true}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Intro paragraph"}]}]}, {"type": "taskItem", "attrs": {"checked": false}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Background: religions change with what people want"}]}]}, {"type": "taskItem", "attrs": {"checked": false}, "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Thesis"}]}]}]}, {"type": "paragraph", "content": [{"type": "text", "text": "See also "}, {"type": "taskRef", "attrs": {"id": "t1c", "title": "Compile sources"}}, {"type": "text", "text": " "}]}, {"type": "blockquote", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "“Li is the outward form of ren.”"}]}]}, {"type": "linkCard", "attrs": {"href": "https://plato.stanford.edu/entries/confucius/", "title": "Confucius", "source": "plato.stanford.edu"}}, {"type": "orderedList", "attrs": {"start": 1}, "content": [{"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Founding and basics: Kongzi, Li, Ren, Xiao"}]}]}, {"type": "listItem", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "First major shift: Mencius and Xunzi"}]}]}]}]}
+        """#
+        if let d = try? JSONDecoder().decode(JSON.self, from: Data(sampleDoc.utf8)), let i = tasks.firstIndex(where: { $0.id == "t1" }) {
+            tasks[i].doc = d; tasks[i].notes = docToText(d)
+        }
         blocks = [
             Block(id: "b1", taskId: "t1", start: at(today, 900), end: at(today, 1020)),
             Block(id: "b2", taskId: "t4", start: at(today, 840), end: at(today, 900)),

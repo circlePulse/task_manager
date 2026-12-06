@@ -384,8 +384,19 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .block-menu .menu-sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .block-menu button.danger { color: var(--due); }
 .block-menu .opt-label { display: flex; align-items: center; gap: 8px; }
-/* No handle on touch screens: there's no hover there. */
-@media (hover: none) { .block-handle { display: none; } }
+/* No hover handle on touch screens; the phone's notes use the touch one (by the cursor's block). */
+@media (hover: none) { .block-handle:not(.touch) { display: none; } }
+.block-handle.touch { left: -20px; width: 18px; height: 28px; margin-top: -2px; cursor: default; touch-action: none; -webkit-user-select: none; user-select: none; }
+.block-handle.touch::before { content: ''; position: absolute; inset: -8px -6px; }
+.block-handle.touch.dragging { background: var(--raised); color: var(--ink); opacity: 1; }
+.block-drop-line { position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--accent); pointer-events: none; z-index: 4; }
+.block-menu.touch { width: 264px; padding: 4px; border-radius: 16px; -webkit-user-select: none; user-select: none; }
+.block-menu.touch .turn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 0 2px 2px; }
+.block-menu.touch .turn-grid button { justify-content: center; min-height: 36px; padding: 0 4px; border-radius: 10px; background: var(--surface); font-size: 14px; }
+.block-menu.touch .turn-grid button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-ink); }
+.block-menu.touch .act-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px; }
+.block-menu.touch .act-row button { justify-content: center; min-height: 40px; border-radius: 10px; }
+.block-menu.touch .act-row button:disabled { opacity: .3; }
 .editor .ProseMirror p { margin: 0 0 8px; unicode-bidi: plaintext; }
 .editor .ProseMirror h2 { font-size: 15px; font-weight: 600; margin: 20px 0 6px; }
 .editor .ProseMirror h3 { font-size: 14px; font-weight: 600; margin: 14px 0 4px; }

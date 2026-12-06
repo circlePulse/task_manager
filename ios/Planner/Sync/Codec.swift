@@ -205,7 +205,7 @@ extension Store {
     }
 }
 
-// MARK: - Notes: the web's editor JSON (TipTap) ↔ the phone's text
+// MARK: - Notes: the web's editor JSON (TipTap) ↔ plain text (for search, and notes made as text)
 
 /// Lines of text: "# " a heading, "## " a smaller one, "• " a bullet, "☐ "/"☑ " a checklist item,
 /// "> " a quote. Links to other tasks show as [[title]].
@@ -340,6 +340,7 @@ extension Store {
         t.completions = d["completions"]?.array?.compactMap(\.string) ?? []
         t.estimate = d["estimate"]?.int
         t.parentId = d["parentId"]?.string
+        if let doc = d["doc"], doc != .null { t.doc = doc }
         t.notes = docToText(d["doc"])
         t.order = d["order"]?.int ?? 0
         t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
@@ -375,7 +376,7 @@ extension Store {
             "doDate": .of(t.doDate.map(ymd)), "doEnd": .of(t.doEnd.map(ymd)),
             "dueAt": .of(t.due.map { minutesOf($0) == 1439 ? ymd($0) : localDT($0) }),
             "status": .string(t.done ? "done" : "open"), "completedAt": .of(t.completedAt.map(localDT)),
-            "doc": t.notes.isEmpty ? .null : textToDoc(t.notes),
+            "doc": t.doc ?? (t.notes.isEmpty ? .null : textToDoc(t.notes)),
             "estimate": .of(t.estimate), "recurrence": .of(t.recurrence), "repeatAfter": .of(t.repeatAfter),
             "completions": t.completions.isEmpty ? .null : .of(t.completions),
             "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),

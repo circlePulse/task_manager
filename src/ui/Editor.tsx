@@ -19,6 +19,14 @@ import { setUI, toast } from './state';
 import { ArrowUpRight, FileText, Link2, ic } from './icons';
 import { askText } from './dialog';
 
+// ---------- what taps on links, files and task references do ----------
+
+/** The laptop opens these in place; the phone's embedded editor (src/embed) hands them to the app. */
+export const editorHooks = {
+  openTask: (id: string) => setUI({ openTask: id }),
+  openFile: (attachmentId: string) => { openAttachment(attachmentId).catch((e) => toast(String(e.message ?? e))); },
+};
+
 // ---------- link cards ----------
 
 const SOURCES: [RegExp, string][] = [
@@ -34,7 +42,7 @@ export function sourceOf(href: string): string {
     return '';
   }
 }
-function titleOf(href: string): string {
+export function titleOf(href: string): string {
   try {
     const u = new URL(href);
     const last = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? '');
@@ -82,7 +90,7 @@ function FileCardView({ node }: NodeViewProps) {
   return (
     <NodeViewWrapper>
       <div className="filecard" contentEditable={false} role="button" tabIndex={0}
-        onClick={() => attachmentId ? openAttachment(attachmentId).catch((e) => toast(String(e.message ?? e))) : toast('Sample file: nothing to open.')}>
+        onClick={() => attachmentId ? editorHooks.openFile(attachmentId) : toast('Sample file: nothing to open.')}>
         <span className="tile" aria-hidden><FileText {...ic} size={15} /></span>
         <span className="t">{name}</span>
         <span className="s">{size}</span>
@@ -111,7 +119,7 @@ function TaskRefView({ node }: NodeViewProps) {
     <NodeViewWrapper as="span" className="taskref-wrap">
       <span className={`taskref${t?.status === 'done' ? ' done' : ''}${t ? '' : ' gone'}`} contentEditable={false} dir="auto"
         role="link" tabIndex={-1} title={t ? 'Open this task' : 'This task was deleted'}
-        onClick={() => { if (t) setUI({ openTask: id }); }}>
+        onClick={() => { if (t) editorHooks.openTask(id); }}>
         <Link2 {...ic} size={12} />{t?.title ?? title}
       </span>
     </NodeViewWrapper>
@@ -132,7 +140,7 @@ const TaskRef = Node.create({
 });
 
 /** "[[query" typed just before the cursor: pick a task to refer to. */
-function refQuery(e: TEditor): { query: string; from: number; to: number } | null {
+export function refQuery(e: TEditor): { query: string; from: number; to: number } | null {
   const { $from, empty } = e.state.selection;
   if (!empty) return null;
   const text = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
@@ -231,6 +239,19 @@ function slashQuery(e: TEditor): { query: string; from: number; to: number } | n
 
 // ---------- editor ----------
 
+/** The notes' blocks and marks: the same on the laptop and in the phone's embedded editor. */
+export function noteExtensions(placeholder: string, openOnClick = true) {
+  return [
+    StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick, autolink: true } }),
+    TaskList,
+    TaskItem.configure({ nested: true }),
+    Placeholder.configure({ placeholder }),
+    Table.configure({ resizable: false }),
+    TableRow, TableHeader, TableCell,
+    LinkCard, FileCard, ChecklistCount, TaskRef,
+  ];
+}
+
 export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unknown; onChange: (json: unknown) => void }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -264,15 +285,7 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
 
   const editor = useEditor({
     textDirection: 'auto',
-    extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] }, link: { openOnClick: true, autolink: true } }),
-      TaskList,
-      TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: 'Type / to add a heading, link, checklist, file, table or quote' }),
-      Table.configure({ resizable: false }),
-      TableRow, TableHeader, TableCell,
-      LinkCard, FileCard, ChecklistCount, TaskRef,
-    ],
+    extensions: noteExtensions('Type / to add a heading, link, checklist, file, table or quote'),
     content: (doc as object) ?? '',
     editorProps: {
       handleKeyDown: (_view, ev) => {

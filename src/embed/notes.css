@@ -1,0 +1,20 @@
+/* The phone's notes editor: the laptop's editor styles, sized for iOS and drawn on the app's page. */
+:root { --font: -apple-system, system-ui, 'Noto Naskh Arabic', sans-serif; }
+html, body, #root { height: auto; }
+html, body { background: transparent; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; overflow: hidden; font-size: 17px; line-height: 1.45; }
+/* Room on the left for the block handle; the text lines up with the rest of the task page. */
+.embed { padding: 0 20px; }
+.embed .editor { min-height: 0; line-height: 1.45; }
+.embed .editor .ProseMirror { min-height: 140px; padding: 6px 0 12px; -webkit-user-select: text; user-select: text; }
+.embed .editor .ProseMirror p { margin: 0 0 8px; }
+.embed .editor .ProseMirror h2 { font-size: 21px; font-weight: 700; margin: 18px 0 6px; line-height: 1.25; }
+.embed .editor .ProseMirror h3 { font-size: 18px; font-weight: 600; margin: 14px 0 4px; line-height: 1.3; }
+.embed .editor .ProseMirror > :first-child { margin-top: 0; }
+.embed .editor .ProseMirror ul:not([data-type="taskList"]), .embed .editor .ProseMirror ol { padding-left: 22px; margin: 4px 0 10px; }
+.embed .editor .ProseMirror ul[data-type="taskList"] li > label { margin-top: 4px; }
+.embed .editor .ProseMirror ul[data-type="taskList"] input[type="checkbox"] { width: 18px; height: 18px; }
+.embed .editor .ProseMirror blockquote { font-style: italic; }
+.embed .linkcard, .embed .filecard { font-size: 15px; padding: 10px 12px; border-radius: 10px; }
+.embed .taskref { font-size: 16px; }
+.embed .checkcount { font-size: 10.5px; }

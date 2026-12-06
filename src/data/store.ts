@@ -100,6 +100,22 @@ export class Store {
     this.emit();
   }
 
+  /**
+   * Replace every record of a kind in memory only, with no database or sync: the phone's notes
+   * editor borrows the phone's tasks this way, so links to tasks show their titles.
+   */
+  loadMemory<K extends Kind>(kind: K, rows: Partial<Tables[K]>[]) {
+    for (const k of [...this.recs.keys()]) if (this.recs.get(k)!.kind === kind) this.recs.delete(k);
+    for (const row of rows) {
+      const id = String(row.id);
+      const data: Data = {};
+      const clock: Record<string, string> = {};
+      for (const [f, v] of Object.entries(row)) { if (f !== 'id') { data[f] = v as Json; clock[f] = ''; } }
+      this.recs.set(key(kind, id), { kind, id, data, clock });
+    }
+    this.emit();
+  }
+
   // ---------- reading ----------
 
   subscribe = (fn: Listener) => {
