@@ -1,5 +1,5 @@
 import type { Task } from '../data/types';
-import { byTask, courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, trackedMs, useStore, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
+import { byTask, courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, tickOn, trackedMs, useStore, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { askConfirm } from './dialog';
 import { settleBlocks } from '../data/blocks';
 import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
@@ -12,6 +12,7 @@ import { useLongPress } from './BlockTools';
 import { hoverTask, TaskToolbar } from './TaskTools';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
 import { firstBlockOn, isPart, partsOn } from '../lib/group';
+import { isCyclic, isDoneOn, kindOf, occursOn } from '../lib/occur';
 import { WEEKDAY_SHORT } from '../lib/dates';
 import { useState } from 'react';
 
@@ -33,59 +34,64 @@ function settleWithKids(id: string, scope: { day: string } | 'task'): () => void
   return () => undos.forEach((u) => u());
 }
 
+/** "today", "tomorrow" or "Fri Jan 15", for toasts. */
+function dayWord(d: string): string {
+  const today = ymd(now());
+  return d === today ? 'today' : d === addDays(today, 1) ? 'tomorrow' : `${dayName(d)} ${fmtMonthDay(d)}`;
+}
+
 /**
- * The checkbox. On a multi-day task it means done for that day (`day`, today by default): the
- * task stays open for its other days. On its last day, or with `finish`, it finishes the task.
+ * The checkbox, on a day (today unless given). On anything that happens on more than one day (a
+ * repeating or multi-day task, or a part of one) it ticks that day: the day model (lib/occur.ts)
+ * keeps the days, and the series stays put. On a one-off task, or with `finish`, it finishes the
+ * task. Ticking a day ticks its parts on that day and that day's blocks; Undo puts all back.
  */
 export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false }: { day?: string; finish?: boolean; asked?: boolean } = {}) {
-  if (!finish && t.status === 'open' && isMultiDay(t) && onDoDay(t, day) && day !== t.doEnd) {
-    const mark = !t.daysDone?.includes(day);
-    setDayDone(t.id, day, mark);
-    if (!mark) return;
-    // Done for the day: blocks under way are ticked, the rest of the day's blocks go.
+  const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
+  if (!finish && t.status === 'open' && isCyclic(t, parent)) {
+    if (isDoneOn(t, day, parent)) { setDayDone(t.id, day, false); return; }
     const undoBlocks = settleWithKids(t.id, { day });
-    const next = addDays(day, 1);
-    const back = next === addDays(ymd(now()), 1) ? 'tomorrow' : dayName(next);
-    toast(`Done for ${day === ymd(now()) ? 'today' : dayName(day)}: ${t.title}. Back ${back}.`, () => { setDayDone(t.id, day, false); undoBlocks(); });
+    const r = tickOn(t.id, day);
+    if (!r) return;
+    const undo = () => { r.undo(); undoBlocks(); };
+    const what = isPart(t) ? 'Done' : kindOf(t) === 'span' && !r.finished ? `Done for ${dayWord(day)}` : 'Done';
+    toast(`${what}: ${t.title}${r.next ? `. Next: ${dayWord(r.next)}` : ''}`, undo);
+    if (isPart(t)) await askParentDone(t, day);
     return;
   }
   const done = t.status !== 'done';
   if (done && !asked && !(await okToFinish(t))) return;
   if (done && isPart(t)) {
-    // A part: tick it (it goes back under its parent); the last of today's parts asks about the parent.
+    // A part of a one-off task: tick it; the last of the parts asks about the parent.
     const undoBlocks = settleBlocks(t.id, 'task');
     setDone(t.id, true);
     toast(`Done: ${t.title}`, () => { setDone(t.id, false); undoBlocks(); });
-    await askParentDone(t);
+    await askParentDone(t, day);
     return;
   }
-  // Finished early: blocks under way are ticked, blocks still to come go (a repeating task: today's).
-  const undoBlocks = done ? settleWithKids(t.id, isRepeating(t) ? { day: ymd(now()) } : 'task') : () => {};
-  const next = setDone(t.id, done);
-  const undo = () => { setDone(t.id, false); undoBlocks(); };
-  // A repeating task stays open and moves to its next date.
-  if (done && next) toast(`Done: ${t.title}. Next: ${doLabel(next, ymd(now())) === 'Today' ? 'today' : `${dayName(next)} ${fmtMonthDay(next)}`}`, undo);
-  else if (done) toast(`Done: ${t.title}`, undo);
+  // Finished (a one-off task, or a series ended early): blocks under way are ticked, blocks still to come go.
+  const undoBlocks = done ? settleWithKids(t.id, 'task') : () => {};
+  setDone(t.id, done);
+  if (done) toast(`Done: ${t.title}`, () => { setDone(t.id, false); undoBlocks(); });
 }
 
 /**
- * After a part is ticked: if it was the last of its parent's parts today, ask whether the parent
- * is done for today (a repeating or multi-day parent) or finished.
+ * After a part is ticked: if it was the last of its parent's parts on the day, ask whether the
+ * parent is done for that day (a repeating or multi-day parent) or finished.
  */
-async function askParentDone(part: Task) {
-  const today = ymd(now());
+async function askParentDone(part: Task, day: string) {
   const parent = part.parentId ? store.get('tasks', part.parentId) : undefined;
-  if (!parent || parent.deletedAt || parent.status !== 'open' || doneOnDay(parent, today)) return;
-  if (!parent.doDate || parent.doDate > today) return;
-  const parts = partsOn(parent, subtasksOf(parent.id), today);
-  if (!parts.length || parts.some((k) => k.status === 'open')) return;
-  const forDay = isRepeating(parent) || (isMultiDay(parent) && onDoDay(parent, today) && today !== parent.doEnd);
+  if (!parent || parent.deletedAt || parent.status !== 'open' || isDoneOn(parent, day)) return;
+  if (!parent.doDate || !occursOn(parent, day, ymd(now()))) return;
+  const parts = partsOn(parent, subtasksOf(parent.id), day);
+  if (!parts.length || parts.some((k) => !isDoneOn(k, day, parent))) return;
+  const forDay = isCyclic(parent) && !(kindOf(parent) === 'span' && day >= parent.doEnd!);
   const ok = await askConfirm({
-    title: forDay ? `${parent.title} done for today?` : `Finish ${parent.title}?`,
-    body: `All ${parts.length === 1 ? 'of its parts' : `${parts.length} of today's parts`} are ticked.`,
-    ok: forDay ? 'Done for today' : 'Finish task', cancel: 'Not yet',
+    title: forDay ? `${parent.title} done for ${dayWord(day)}?` : `Finish ${parent.title}?`,
+    body: `All ${parts.length === 1 ? 'of its parts' : `${parts.length} of the day's parts`} are ticked.`,
+    ok: forDay ? 'Done' : 'Finish task', cancel: 'Not yet',
   });
-  if (ok) completeWithUndo(store.get('tasks', parent.id)!, { day: today, asked: true });
+  if (ok) completeWithUndo(store.get('tasks', parent.id)!, { day, asked: true });
 }
 
 // ---------- a parent's parts, folded under its card ----------
@@ -115,7 +121,8 @@ function partNote(k: Task, parent: Task, at: string | undefined): { text: string
 
 function PartRow({ k, parent, today }: { k: Task; parent: Task; today: string }) {
   const at = useStore((s) => firstBlockOn(k.id, today, byTask('blocks', s)));
-  const done = k.status === 'done';
+  // Done on the day: a repeating or multi-day parent's parts are per day.
+  const done = isDoneOn(k, today, parent);
   const note = partNote(k, parent, at);
   return (
     <div className={`part-row${done ? ' done' : ''}`} draggable={!done}
@@ -123,7 +130,7 @@ function PartRow({ k, parent, today }: { k: Task; parent: Task; today: string })
       onDragEnd={endDrag}
       onContextMenu={(e) => { e.preventDefault(); setUI({ taskMenu: { id: k.id, x: e.clientX, y: e.clientY } }); }}>
       <span className="part-grip" aria-hidden>{done ? '' : '⋮⋮'}</span>
-      <Check checked={done} onChange={() => (done ? setDone(k.id, false) : completeWithUndo(k, { day: today }))} label={done ? `Reopen ${k.title}` : `Complete ${k.title}`} />
+      <Check checked={done} onChange={() => completeWithUndo(k, { day: today })} label={done ? `Reopen ${k.title}` : `Complete ${k.title}`} />
       <button type="button" className="part-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
       {note.at
         ? <button type="button" className="part-at num" title="Its time block today (show it)" onClick={() => document.querySelector(`[data-block-id="${(byTask('blocks').get(k.id) ?? []).find((b) => b.start === at)?.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>◷ {note.text}</button>
@@ -175,7 +182,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
   const dayDone = !on && (doneOnDay(task, today) || !!doneToday);
   const done = task.status === 'done' || dayDone;
   const prog = span ? spanProgress(task, today) : undefined;
-  const isToday = task.doDate && task.doDate <= today;
+  // On today (its own day, or a day of its series or range); a card listed ahead (on) isn't.
+  const isToday = !on && occursOn(task, today, today, parent);
   // Phones: hold a card to open its actions (a right-click on a laptop).
   const longPress = useLongPress((id, x, y) => setUI({ taskMenu: { id, x, y } }));
 
@@ -199,14 +207,14 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
       onMouseLeave={() => hoverTask(null)}
     >
       {/* A repeating task ticked today (in Done): already moved on, so ticking again would skip a cycle. */}
-      <Check checked={done} onChange={() => { if (!(doneToday && !on)) completeWithUndo(task, { day: today }); }}
+      <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
         label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
       <div className="body">
         {part && <div className="part-of" dir="auto"><CornerDownRight {...ic} size={11} /> {parent.title}</div>}
         <div className="title" dir="auto">{task.title}</div>
         <div className="meta">
           {showDoDay && on && <span style={sc((space ?? spaceById(parent?.spaceId))?.color)}><i className="dot" />{doLabel(on, today)}</span>}
-          {showDoDay && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
+          {showDoDay && !on && task.doDate && <span style={sc(space?.color)}><i className="dot" />{isMultiDay(task) ? `${dayName(task.doDate)} ${+task.doDate.slice(8)}–${dayName(task.doEnd!)} ${+task.doEnd!.slice(8)}` : doLabel(task.doDate, today)}</span>}
           {span && !done && (
             <span className="num" title={`Day ${span.n} of ${span.of} you planned for this`}>
               {span.n === span.of ? 'Last day' : `Day ${span.n} of ${span.of}`}{prog?.done ? ` · ${prog.done} done` : ''}{prog?.missed ? ` · ${prog.missed} missed` : ''}

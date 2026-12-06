@@ -4,11 +4,12 @@
 // pomodoro. While hovering a card, S starts its timer, P a pomodoro, D ticks it off and Backspace
 // deletes it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { courseById, deleteTask, now, skipOccurrence, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
+import { courseById, deleteTask, moveOccurrence, now, skipOccurrence, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
 import { isRunning } from '../data/timer';
 import type { Task } from '../data/types';
 import { addDays, doLabel, dueLabel, fmtDuration, fmtLongDate, ymd } from '../lib/dates';
 import { describeRepeat, isRepeating } from '../lib/repeat';
+import { nextOpenDay } from '../lib/occur';
 import { isPart } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
@@ -28,9 +29,23 @@ export function useTaskTimerLabel(taskId: string): { label: string; Icon: typeof
 
 // ---------- actions ----------
 
-/** Tomorrow: a one-day task moves there; a multi-day one runs through tomorrow. */
+/**
+ * A repeating task's next day still to do moves to `day` (that one day; the series stays put).
+ * Returns false when it doesn't repeat.
+ */
+function moveRepeatDay(t: Task, day: string): boolean {
+  if (!isRepeating(t)) return false;
+  const today = ymd(now());
+  const from = nextOpenDay(t, today, today);
+  const undo = from ? moveOccurrence(t.id, from, day) : undefined;
+  if (undo) toast(`${t.title}: ${fmtLongDate(from!)} moved to ${fmtLongDate(day)}`, undo);
+  return true;
+}
+
+/** Tomorrow: a one-day task moves there; a multi-day one runs through tomorrow; a repeating one moves its next day. */
 export function taskToTomorrow(t: Task) {
   const tomorrow = addDays(ymd(now()), 1);
+  if (moveRepeatDay(t, tomorrow)) return;
   const before = { doDate: t.doDate, doEnd: t.doEnd };
   if (isMultiDay(t)) updateTask(t.id, { doEnd: tomorrow > (t.doEnd ?? '') ? tomorrow : t.doEnd });
   else updateTask(t.id, { doDate: tomorrow, doEnd: undefined });
@@ -38,6 +53,7 @@ export function taskToTomorrow(t: Task) {
 }
 
 export function taskToDay(t: Task, day: string) {
+  if (moveRepeatDay(t, day)) return;
   const before = { doDate: t.doDate, doEnd: t.doEnd };
   updateTask(t.id, { doDate: day, doEnd: undefined });
   toast(`Moved to ${fmtLongDate(day)}: ${t.title}`, () => updateTask(t.id, before));
@@ -127,8 +143,8 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
             <CalendarRange {...ic} size={13} /> Pick a day…
           </DateField>
         )}
-        {open && isRepeating(t) && <button type="button" onClick={act(() => { const prev = t.doDate; const n = skipOccurrence(t.id); if (n) toast(`Skipped to ${fmtLongDate(n)}`, () => updateTask(t.id, { doDate: prev }, { keepBlocks: true })); })}><SkipForward {...ic} size={13} /> Skip this one<small>not done</small></button>}
-        {open && t.doDate && !isRepeating(t) && <button type="button" onClick={act(() => { const before = { doDate: t.doDate, doEnd: t.doEnd }; updateTask(t.id, { doDate: undefined, doEnd: undefined }); toast(`Back to ${t.dueAt ? 'Needs a day' : 'Inbox'}: ${t.title}`, () => updateTask(t.id, before)); })}><Inbox {...ic} size={13} /> Remove its day<small>{t.dueAt ? 'to Needs a day' : 'to Inbox'}</small></button>}
+        {open && isRepeating(t) && <button type="button" onClick={act(() => { const r = skipOccurrence(t.id); if (r) toast(`Skipped ${fmtLongDate(r.skipped)}${r.next ? `; next ${fmtLongDate(r.next)}` : ''}`, r.undo); })}><SkipForward {...ic} size={13} /> Skip this one<small>not done</small></button>}
+        {open && t.doDate && !isRepeating(t) && <button type="button" onClick={act(() => { const before = { doDate: t.doDate, doEnd: t.doEnd }; updateTask(t.id, { doDate: undefined, doEnd: undefined }); toast(`Back to Inbox: ${t.title}`, () => updateTask(t.id, before)); })}><Inbox {...ic} size={13} /> Remove its day<small>to Inbox</small></button>}
         <button type="button" onClick={act(() => setUI({ openTask: t.id }))}><ArrowUpRight {...ic} size={13} /> Open task</button>
         <button type="button" className="danger" onClick={act(() => deleteWithUndo(t))}><Trash2 {...ic} size={13} /> Delete task<kbd>⌫</kbd></button>
       </div>

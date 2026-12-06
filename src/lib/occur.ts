@@ -190,8 +190,10 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
       continue;
     }
 
-    // On the day?
-    const rolled = kind === 'oneoff' && t.status === 'open' && day === today && t.doDate! < today;
+    // On the day? A one-off or multi-day task still open after its (last) day rolls into today;
+    // a repeating task's missed day doesn't (it moves on to its next day).
+    const last = kind === 'span' ? t.doEnd! : t.doDate!;
+    const rolled = (kind === 'oneoff' || kind === 'span') && t.status === 'open' && day === today && last < today;
     const on = occursOn(t, day, today) || rolled;
     if (on) {
       onDayIds.add(t.id);
@@ -201,8 +203,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
         if (doneDaysOf(t).has(day) || !doneDay || doneDay === day) L.done.push({ task: t });
       } else {
         const at = firstOpenBlockOn(t.id, day, blocks);
-        if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? t.doDate : undefined });
-        else L.todo.push({ task: t, rolledFrom: rolled ? t.doDate : undefined });
+        if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? last : undefined });
+        else L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
       }
     } else if (t.status === 'done' && doneDay === day) {
       L.done.push({ task: t });

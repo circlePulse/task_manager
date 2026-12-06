@@ -1,5 +1,7 @@
 // Multi-day tasks: a do day can be a range (doDate through doEnd).
 import { addDays, daysBetween } from './dates';
+import { doneDaysOf, isCyclic } from './occur';
+import type { Task } from '../data/types';
 
 interface Spanned { doDate?: string; doEnd?: string; daysDone?: string[] }
 
@@ -29,13 +31,14 @@ export function spanDays(t: Spanned): string[] {
 }
 
 /** A multi-day task marked done for this day (it stays open for its other days). */
-export const doneOnDay = (t: Spanned, day: string) => isMultiDay(t) && onDoDay(t, day) && !!t.daysDone?.includes(day);
+/** Done for that day: a repeating or multi-day task (lib/occur.ts keeps the days). */
+export const doneOnDay = (t: Spanned, day: string) => isCyclic(t as Task) && doneDaysOf(t as Task).has(day);
 
 /** Days of the range before today that weren't marked done. */
-export const missedDays = (t: Spanned, today: string) => (isMultiDay(t) ? spanDays(t).filter((d) => d < today && !t.daysDone?.includes(d)) : []);
+export const missedDays = (t: Spanned, today: string) => (isMultiDay(t) ? spanDays(t).filter((d) => d < today && !doneDaysOf(t as Task).has(d)) : []);
 
 /** How a multi-day task is going: days marked done and days missed so far, of how many. */
 export function spanProgress(t: Spanned, today: string): { done: number; missed: number; of: number } {
   const days = spanDays(t);
-  return { done: days.filter((d) => t.daysDone?.includes(d)).length, missed: missedDays(t, today).length, of: days.length };
+  return { done: days.filter((d) => doneDaysOf(t as Task).has(d)).length, missed: missedDays(t, today).length, of: days.length };
 }

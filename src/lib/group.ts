@@ -1,8 +1,9 @@
 // The task rail groups (spec §3.3). Lists are organised by do day.
 import type { Task } from '../data/types';
-import { addDays, daysBetween, weekday } from './dates';
-import { doneOnDay, isMultiDay, lastDoDay } from './span';
+import { addDays, weekday } from './dates';
+import { doneOnDay, isMultiDay } from './span';
 import { nextDate } from './recur';
+import { dayLists, isDoneOn, kindOf, leftOn, occursOn, type DayItem } from './occur';
 
 export interface RailItem {
   task: Task;
@@ -33,64 +34,25 @@ export function visibleToday(t: Task, todayStr: string): boolean {
 /** Finished as far as `day` goes: done, or a multi-day task marked done for that day. */
 export const finishedOn = (t: Task, day: string) => t.status === 'done' || doneOnDay(t, day);
 
-const byOrder = (a: RailItem, b: RailItem) =>
-  a.task.order - b.task.order || a.task.createdAt.localeCompare(b.task.createdAt);
-
-export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string): RailGroups {
-  const g: RailGroups = { today: [], needsDay: [], later: [], inbox: [], everyDay: [] };
-  for (const t of tasks) {
-    if (!visibleToday(t, todayStr)) continue;
-    if (spaceFilter && t.spaceId !== spaceFilter) continue;
-    // A subtask with no dates lives on its parent's page, not in the Inbox.
-    if (t.parentId && !t.doDate && !t.dueAt) continue;
-    if (t.doDate) {
-      const d = daysBetween(todayStr, t.doDate);
-      if (d <= 0) {
-        // A done task from an earlier do day only shows if it was completed today. A multi-day
-        // task only rolls over once its last day has passed.
-        const last = lastDoDay(t)!;
-        g.today.push({ task: t, rolledFrom: last < todayStr && t.status === 'open' ? last : undefined });
-      } else {
-        (t.onlyOnDay ? g.everyDay : g.later).push({ task: t });
-        // Ticked today and moved on to its next day: also in today's Done.
-        if (t.completions?.includes(todayStr)) g.today.push({ task: t, doneToday: true });
-      }
-      // A multi-day task done for today, with days still to come: also in Later on its next day.
-      if (d <= 0 && t.status === 'open' && doneOnDay(t, todayStr) && lastDoDay(t)! > todayStr) g.later.push({ task: t, on: addDays(todayStr, 1) });
-    } else if (t.dueAt) g.needsDay.push({ task: t });
-    else g.inbox.push({ task: t });
-  }
-  // Open tasks in their order; finished ones sink to the bottom, most recent first.
-  // A multi-day task done for today sinks with them.
-  g.today.sort((a, b) => {
-    const da = !!a.doneToday || finishedOn(a.task, todayStr), db = !!b.doneToday || finishedOn(b.task, todayStr);
-    if (da !== db) return da ? 1 : -1;
-    return da ? (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') : byOrder(a, b);
-  });
-  g.needsDay.sort((a, b) => a.task.dueAt!.localeCompare(b.task.dueAt!) || byOrder(a, b));
-  // Parts with days of their own (Kahf on Fridays under a daily Quran, day 3 of a paper) are listed
-  // in Later on their next day, so they can be planned; on the day they're under their parent.
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  for (const t of tasks) {
-    if (t.deletedAt || t.status !== 'open' || !isPart(t)) continue;
-    const parent = byId.get(t.parentId!);
-    if (!parent || parent.deletedAt || parent.status !== 'open') continue;
-    if (spaceFilter && (t.spaceId ?? parent.spaceId) !== spaceFilter) continue;
-    // Already on today's list, under its parent: not listed ahead too.
-    // Unless the parent is done for today: then its parts are listed ahead too.
-    const parentDone = doneOnDay(parent, todayStr) || !!parent.completions?.includes(todayStr);
-    if (!parentDone && parent.doDate && parent.doDate <= todayStr && partOnDay(t, parent, todayStr)) continue;
-    const on = partNextDay(t, parent, todayStr);
-    if (on) g.later.push({ task: t, on });
-  }
-  const dayOf = (i: RailItem) => i.on ?? i.task.doDate!;
-  g.later.sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || byOrder(a, b));
-  g.inbox.sort(byOrder);
-  g.everyDay.sort((a, b) => a.task.doDate!.localeCompare(b.task.doDate!) || byOrder(a, b));
-  return g;
+/**
+ * The rail's groups for today, from the day model (lib/occur.ts dayLists): Today holds what's on
+ * today (to do, on the calendar and done; the rail splits them), Needs a day and Inbox are the
+ * undated tasks with and without a due date, Later is Coming up, Every day is Routines.
+ * `blocks` is optional only for callers that don't split by time.
+ */
+export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string, blocks: Blocks = new Map()): RailGroups {
+  const L = dayLists(tasks, blocks, todayStr, todayStr, { spaceFilter });
+  const top = (xs: DayItem[]) => xs.filter((i) => !isPart(i.task));
+  return {
+    today: [...top(L.calendar), ...L.todo, ...L.done].map((i) => ({ task: i.task, rolledFrom: i.rolledFrom, doneToday: L.done.includes(i) || undefined })),
+    needsDay: L.inbox.filter((i) => i.task.dueAt).map((i) => ({ task: i.task })),
+    inbox: L.inbox.filter((i) => !i.task.dueAt).map((i) => ({ task: i.task })),
+    later: L.comingUp.map((i) => ({ task: i.task, on: i.on })),
+    everyDay: L.routines.map((i) => ({ task: i.task, on: i.on })),
+  };
 }
 
-type Blocks = Map<string, { start: string }[]>;
+type Blocks = Map<string, { start: string; doneAt?: string }[]>;
 /** Earliest start of a task's time blocks on a day, if it has any (YYYY-MM-DDTHH:MM). */
 export function firstBlockOn(taskId: string, day: string, blocks: Blocks): string | undefined {
   let first: string | undefined;
@@ -123,22 +85,17 @@ export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today:
     if (spaceFilter && t.spaceId !== spaceFilter) return false;
     // "Only on its day": not shown ahead on a later day.
     if (t.onlyOnDay && day > today) return false;
-    const on = t.doDate === day || (day === today && t.doDate < today);
+    // A repeating task on each of its days (still to do); a one-day task on its day, or rolled into today.
+    const on = kindOf(t) === 'repeat' ? occursOn(t, day, today) && !isDoneOn(t, day) : t.doDate === day || (day === today && t.doDate < today);
     return on && !firstBlockOn(t.id, day, blocks);
   }).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 }
 
 // ---------- parts: subtasks that follow their parent's days ----------
 
-/** A subtask with no dates of its own: it's planned with its parent (and lives under it). */
-export const isPart = (t: Task) => !!t.parentId && !t.doDate && !t.dueAt;
-
-/** Is this part on `day`, given its parent is? It narrows the parent's days, never adds to them. */
-export function partOnDay(part: Task, parent: Task, day: string): boolean {
-  if (part.partWeekdays?.length && !part.partWeekdays.includes(weekday(day))) return false;
-  if (part.partDay !== undefined && isMultiDay(parent) && parent.doDate) return addDays(parent.doDate, part.partDay) === day;
-  return true;
-}
+// Parts (subtasks with no dates of their own) and their days: one definition, in the day model.
+export { isPart, partOnDay } from './occur';
+import { isPart, partOnDay } from './occur';
 
 /** A parent's parts on `day` (open and done), in order. */
 export function partsOn(parent: Task, kids: Task[], day: string): Task[] {
@@ -170,21 +127,7 @@ export function scheduledParts(tasks: Task[], parentsToday: Set<string>, blocks:
  * counted alike (finished tasks, and parts ticked today), for the ring that fills as you go.
  */
 export function leftToday(tasks: Task[], today: string, blocks: Blocks): { left: number; done: number } {
-  const g = groupTasks(tasks, today);
-  const kids = new Map<string, Task[]>();
-  for (const t of tasks) if (t.parentId) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
-  let left = 0, done = 0;
-  for (const { task: t, doneToday } of g.today) {
-    if (doneToday || finishedOn(t, today)) { done++; continue; }
-    const parts = partsOn(t, kids.get(t.id) ?? [], today);
-    const open = parts.filter((p) => p.status === 'open');
-    const blocked = open.filter((p) => firstBlockOn(p.id, today, blocks)).length;
-    done += parts.filter((p) => p.status === 'done' && p.completedAt?.slice(0, 10) === today).length;
-    // Its scheduled parts, one each; the task itself only if it's in Scheduled or none of its
-    // open parts is scheduled (no parts left, or parts not planned yet, like Anki's decks).
-    left += blocked + (firstBlockOn(t.id, today, blocks) || !blocked ? 1 : 0);
-  }
-  return { left, done };
+  return leftOn(tasks, blocks, today, today);
 }
 
 /**

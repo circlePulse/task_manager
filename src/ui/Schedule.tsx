@@ -7,6 +7,7 @@ import { WEEKDAY_SHORT, addDays, dayName, fmtLongDate, fmtMinutes, fmtRange, fmt
 import { isMultiDay, missedDays, spanDay, spanDays, spanProgress } from '../lib/span';
 import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
 import { isPart, partOnDay } from '../lib/group';
+import { doneDaysOf, nextOpenDay } from '../lib/occur';
 import { nextDate } from '../lib/recur';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
 import { toast } from './state';
@@ -29,7 +30,8 @@ export function scheduleSummary(t: Task, blocks: TimeBlock[], today: string, par
     return [own, n, est].filter(Boolean).join(' · ');
   }
   const n = blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : '';
-  if (isRepeating(t)) return [describeRepeat(t), t.doDate ? `next ${t.doDate === today ? 'today' : short(t.doDate)}` : '', est].filter(Boolean).join(' · ');
+  const nx = isRepeating(t) ? nextOpenDay(t, today, today) : undefined;
+  if (isRepeating(t)) return [describeRepeat(t), nx ? `next ${nx === today ? 'today' : short(nx)}` : '', est].filter(Boolean).join(' · ');
   if (isMultiDay(t)) {
     const sd = spanDay(t, today);
     const p = spanProgress(t, today);
@@ -124,11 +126,10 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
     if (k === 'weekly') set(buildRule({ freq: 'WEEKLY', interval: 1, days: [weekday(base)] }));
     if (k === 'monthly') set(buildRule({ freq: 'MONTHLY', interval: 1, days: [], monthDay: +base.slice(8) }));
   };
-  const done = task.completions ?? [];
+  const done = [...doneDaysOf(task)].sort();
   const skip = () => {
-    const prev = task.doDate;
-    const next = skipOccurrence(task.id);
-    if (next) toast(`Skipped to ${fmtLongDate(next)}`, () => updateTask(task.id, { doDate: prev }, { keepBlocks: true }));
+    const r = skipOccurrence(task.id);
+    if (r) toast(`Skipped ${fmtLongDate(r.skipped)}${r.next ? `; next ${fmtLongDate(r.next)}` : ''}`, r.undo);
   };
   // One card: how it repeats, when it's next (and Skip), and whether it shows before its day.
   return (
@@ -359,7 +360,7 @@ function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
     return {
       pick: d === task.doDate && (mode === 'repeat' || !isMultiDay(task)),
       inRange: inSpan, first: inSpan && d === task.doDate, last: inSpan && d === task.doEnd,
-      done: inSpan ? !!task.daysDone?.includes(d) : mode === 'repeat' && !!task.completions?.includes(d),
+      done: (inSpan || mode === 'repeat') && doneDaysOf(task).has(d),
       missed: missed.has(d), block: blockDays.has(d), due: d === due,
       next: mode === 'repeat' && d !== task.doDate && upcoming.has(d),
     };
@@ -408,7 +409,7 @@ function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
               {isMultiDay(task) && (
                 <div className="sch-days" role="group" aria-label="Days done">
                   {spanDays(task).map((d) => {
-                    const ok = !!task.daysDone?.includes(d);
+                    const ok = doneDaysOf(task).has(d);
                     return (
                       <button key={d} type="button" className={`sch-day${ok ? ' ok' : ''}${missed.has(d) ? ' missed' : ''}${d === today ? ' now' : ''}`} disabled={d > today || task.status === 'done'}
                         aria-pressed={ok} title={ok ? 'Done: click to undo' : missed.has(d) ? 'Missed: click if you did it' : d > today ? 'Still to come' : 'Mark done'}

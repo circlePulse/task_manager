@@ -6,10 +6,11 @@ import {
   type Course, type FocusTemplate, type Settings, type Space, type Tables, type Task, type TimeBlock, type TimeEntry, type TimerState,
 } from './types';
 import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
-import { nextDate } from '../lib/recur';
+
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
-import { isRepeating, nextOccurrence } from '../lib/repeat';
+import { isRepeating } from '../lib/repeat';
+import { doneDaysOf, isCyclic, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
 import { backlinkIndex } from '../lib/refs';
 import { isPart, partsOn } from '../lib/group';
 import { activeCourses } from './terms';
@@ -183,7 +184,8 @@ export function moveBlock(blockId: string, start: string, end: string) {
   const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
   // A multi-day task keeps its range while the block stays inside it. A part has no days of its
   // own (it follows its parent), so its blocks just move.
-  if (t && !isPart(t) && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
+  // A one-off task's only block moves its do day; a repeating task's days and a part's never move.
+  if (t && !isPart(t) && kindOf(t) !== 'repeat' && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
 }
 
 /** Place a task between two neighbours in a list (either may be missing). */
@@ -219,50 +221,55 @@ export function backlinksOf(id: string, s: Store = store): Task[] {
 export const useBacklinks = (id: string) => useStore((s) => backlinksOf(id, s));
 
 /**
- * Complete or reopen. Completing a repeating task schedules its next occurrence; completing a
- * parent also completes its open subtasks (and reopening it brings those back).
+ * Tick or untick one day of a task that happens on more than one day (repeating, multi-day, or a
+ * part of either): the day joins or leaves its doneDays (the day model, lib/occur.ts). Unticking
+ * also takes the day out of the older completions and daysDone, which are still read.
  */
-/** What completing a repeating task changed, so Undo can put it back (this session only). */
-const repeatUndo = new Map<string, { doDate?: string; doEnd?: string; completions?: string[]; kids: { id: string; status: Task['status']; completedAt?: string }[] }>();
-
-/**
- * Do a repeating task: log today, move it to its next date, and reopen its subtasks. Its notes
- * stay (it's the same task). Returns the next date, or undefined if the schedule has ended.
- */
-function doRepeat(t: Task): string | undefined {
-  const today = ymd(now());
-  const next = nextOccurrence(t, today);
-  if (!next) return undefined;
-  const kids = subtasksOf(t.id);
-  repeatUndo.set(t.id, { doDate: t.doDate, doEnd: t.doEnd, completions: t.completions, kids: kids.map((k) => ({ id: k.id, status: k.status, completedAt: k.completedAt })) });
-  for (const k of kids) if (k.status === 'done') store.write('tasks', k.id, { status: 'open', completedAt: undefined });
-  updateTask(t.id, { ...moveSpan(t, next), completions: [...(t.completions ?? []).filter((d) => d !== today), today].slice(-500) }, { keepBlocks: true });
-  return next;
-}
-
-/** Mark one day of a multi-day task done (or not). The task itself stays open. */
 export function setDayDone(id: string, day: string, done: boolean) {
   const t = store.get('tasks', id);
   if (!t) return;
-  const days = new Set(t.daysDone ?? []);
+  const days = new Set(t.doneDays ?? []);
   if (done) days.add(day); else days.delete(day);
-  store.write('tasks', id, { daysDone: days.size ? [...days].sort() : undefined });
+  const patch: Partial<Task> = { doneDays: days.size ? [...days].sort().slice(-1000) : undefined };
+  if (!done && t.completions?.includes(day)) patch.completions = t.completions.filter((d) => d !== day);
+  if (!done && t.daysDone?.includes(day)) patch.daysDone = t.daysDone.filter((d) => d !== day);
+  store.write('tasks', id, patch);
 }
 
+/**
+ * Tick one day of a task that happens on more than one day (repeating, multi-day, or a part of
+ * either): that day is done, and so are its parts on that day. A multi-day task's last day also
+ * finishes it. Returns its next day still to do and an undo; undefined for a one-off task (use
+ * setDone).
+ */
+export function tickOn(id: string, day: string): { next?: string; finished: boolean; undo: () => void } | undefined {
+  const t = store.get('tasks', id);
+  if (!t) return undefined;
+  const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
+  if (!isCyclic(t, parent)) return undefined;
+  const parts = isPart(t) ? [] : subtasksOf(t.id).filter((k) => isPart(k) && k.status === 'open' && partOnDay(k, t, day) && !doneDaysOf(k).has(day));
+  setDayDone(t.id, day, true);
+  for (const k of parts) setDayDone(k.id, day, true);
+  const next = nextOpenDay(store.get('tasks', id)!, addDays(day, 1), ymd(now()), parent);
+  const finished = kindOf(t) === 'span' && !next && day >= t.doEnd!;
+  if (finished) setDone(id, true);
+  return {
+    next, finished,
+    undo: () => {
+      if (finished) setDone(id, false);
+      setDayDone(id, day, false);
+      for (const k of parts) setDayDone(k.id, day, false);
+    },
+  };
+}
+
+/**
+ * Finish or reopen a task as a whole: a one-off task (or a part of one), or a repeating or
+ * multi-day task ended early. Finishing also finishes its open subtasks (reopening brings them back).
+ */
 export function setDone(id: string, done: boolean): string | undefined {
   const t = store.get('tasks', id);
   if (!t) return;
-  if (done && t.status === 'open' && isRepeating(t)) {
-    const next = doRepeat(t);
-    if (next) return next;
-  }
-  if (!done && repeatUndo.has(id)) {
-    const u = repeatUndo.get(id)!;
-    repeatUndo.delete(id);
-    store.write('tasks', id, { doDate: u.doDate, doEnd: u.doEnd, completions: u.completions });
-    for (const k of u.kids) store.write('tasks', k.id, { status: k.status, completedAt: k.completedAt });
-    return;
-  }
   if (done) {
     const kids = subtasksOf(id).filter((k) => k.status === 'open').map((k) => k.id);
     for (const k of kids) store.write('tasks', k, { status: 'done', completedAt: localDT(now()) });
@@ -280,15 +287,31 @@ export function setDone(id: string, done: boolean): string | undefined {
 }
 
 /** Soft delete. Blocks and time entries stay, so undo brings everything back; views skip them. */
-/** Skip this occurrence of a repeating task: move it to the rule's next date. Returns that date. */
-/** Skip this time of a repeating task: move it to its next date without logging it as done. */
-export function skipOccurrence(id: string): string | undefined {
+/**
+ * Skip a repeating task's day (its next day still to do, from `from`): not due, not missed.
+ * Returns the skipped day and its next day after that, and an undo.
+ */
+export function skipOccurrence(id: string, from = ymd(now())): { skipped: string; next?: string; undo: () => void } | undefined {
   const t = store.get('tasks', id);
   if (!t || !isRepeating(t)) return undefined;
-  const base = t.doDate && t.doDate > ymd(now()) ? t.doDate : ymd(now());
-  const next = t.repeatAfter ? addDays(base, t.repeatAfter) : nextDate(t.recurrence!, t.doDate ?? base, base);
-  if (next) updateTask(id, { doDate: next }, { keepBlocks: true });
-  return next;
+  const day = nextOpenDay(t, from, ymd(now()));
+  if (!day) return undefined;
+  const before = t.skipDays;
+  store.write('tasks', id, { skipDays: [...new Set([...(t.skipDays ?? []), day])].sort().slice(-500) });
+  return { skipped: day, next: nextOpenDay(store.get('tasks', id)!, addDays(day, 1), ymd(now())), undo: () => store.write('tasks', id, { skipDays: before }) };
+}
+
+/** Move one day of a repeating task to another day (the series itself stays put). Returns an undo. */
+export function moveOccurrence(id: string, from: string, to: string): (() => void) | undefined {
+  const t = store.get('tasks', id);
+  if (!t || !isRepeating(t) || from === to) return undefined;
+  const before = t.movedDays;
+  const moved = { ...(t.movedDays ?? {}) };
+  // Moving a day that was itself moved: from its original day.
+  const original = Object.keys(moved).find((k) => moved[k] === from) ?? from;
+  if (original === to) delete moved[original]; else moved[original] = to;
+  store.write('tasks', id, { movedDays: Object.keys(moved).length ? moved : undefined });
+  return () => store.write('tasks', id, { movedDays: before });
 }
 
 /** Deletes a task and its subtasks. Returns every id deleted, for undo. */
@@ -331,14 +354,16 @@ export const useTaskBlocks = (taskId: string) => useStore((s) => byTask('blocks'
 export const useTaskEntries = (taskId: string) => useStore((s) => byTask('entries', s).get(taskId) ?? (EMPTY as TimeEntry[]));
 
 /**
- * A new day: subtasks of a repeating task ticked on an earlier day open again, even if the task
- * itself wasn't ticked that day (ticking it is what normally reopens them).
+ * Older data, written before the day model (or by an older app): a part of a repeating or
+ * multi-day task ticked as done for good means done on the day it was ticked. Converted in place,
+ * so a new day finds it open again.
  */
-export function reopenStaleParts() {
-  const today = ymd(now());
+export function normalizeDays() {
   for (const k of store.all('tasks')) {
-    if (!k.parentId || k.status !== 'done' || !k.completedAt || k.completedAt.slice(0, 10) >= today) continue;
+    if (!k.parentId || k.status !== 'done' || !isPart(k)) continue;
     const p = store.get('tasks', k.parentId);
-    if (p && p.status === 'open' && isRepeating(p)) store.write('tasks', k.id, { status: 'open', completedAt: undefined });
+    if (!p || p.status !== 'open' || !isCyclic(p)) continue;
+    const day = k.completedAt?.slice(0, 10);
+    store.write('tasks', k.id, { status: 'open', completedAt: undefined, doneDays: day ? [...new Set([...(k.doneDays ?? []), day])].sort() : k.doneDays });
   }
 }

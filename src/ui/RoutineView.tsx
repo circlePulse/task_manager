@@ -12,6 +12,7 @@ import { noteDismiss, setUI, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
+import { nextOpenDay } from '../lib/occur';
 import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
 import { useCallback, useRef, useState } from 'react';
@@ -77,7 +78,7 @@ const fmtSpan = (o: FocusOverride) => (o.from === o.to ? fmtMonthDay(o.from) : `
 
 /** Repeating tasks: what comes back, on what schedule, and when next. Add one here too. */
 function RepeatingTasks() {
-  const tasks = useStore((s) => s.all('tasks')).filter((t) => t.status === 'open' && isRepeating(t)).sort((a, b) => (a.doDate ?? '').localeCompare(b.doDate ?? '') || a.title.localeCompare(b.title));
+  const tasks = useStore((s) => s.all('tasks')).filter((t) => t.status === 'open' && isRepeating(t)).sort((a, b) => (nextOpenDay(a, ymd(now()), ymd(now())) ?? '9').localeCompare(nextOpenDay(b, ymd(now()), ymd(now())) ?? '9') || a.title.localeCompare(b.title));
   const [text, setText] = useState('');
   const p = useParse(text);
   const today = ymd(now());
@@ -98,7 +99,7 @@ function RepeatingTasks() {
             <i className="dot" />
             <span className="rep-t" dir="auto">{t.title}</span>
             <span className="rep-m">{describeRepeat(t)}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>
-            <span className="rep-next">{t.doDate ? (t.doDate <= today ? 'today' : doLabel(t.doDate, today)) : ''}</span>
+            <span className="rep-next">{((n) => (n ? (n === today ? 'today' : doLabel(n, today)) : ''))(nextOpenDay(t, today, today))}</span>
           </button>
         );
       })}

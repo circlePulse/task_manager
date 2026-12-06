@@ -3,11 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { skipOccurrence, store } from '../data/app';
 
 describe('repeating tasks', () => {
-  it('skip moves a weekly task to its next date without completing it', async () => {
+  it('skip marks its next day skipped (not done, not missed); the series stays put; undo', async () => {
     await store.init();
     store.write('tasks', 'wr', { title: 'Weekly review', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-17', recurrence: 'FREQ=WEEKLY;BYDAY=SU' });
-    expect(skipOccurrence('wr')).toBe('2027-01-24');
-    expect(store.get('tasks', 'wr')).toMatchObject({ doDate: '2027-01-24', status: 'open' });
+    const r = skipOccurrence('wr', '2027-01-17')!;
+    expect([r.skipped, r.next]).toEqual(['2027-01-17', '2027-01-24']);
+    expect(store.get('tasks', 'wr')).toMatchObject({ doDate: '2027-01-17', status: 'open', skipDays: ['2027-01-17'] });
+    r.undo();
+    expect(store.get('tasks', 'wr')?.skipDays).toBeUndefined();
   });
   it('does nothing for a task that does not repeat', () => {
     store.write('tasks', 'once', { title: 'Once', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-17' });
@@ -93,21 +96,54 @@ describe('terms', () => {
 });
 
 describe('repeating tasks come back', () => {
-  it('done: logs today, moves to the next date, reopens subtasks, keeps notes; undo restores', async () => {
-    const { setDone, addTask, subtasksOf } = await import('../data/app');
+  it('ticking a day: that day is done with its parts, the series stays put; the next day follows; undo', async () => {
+    const { tickOn, addTask } = await import('../data/app');
     const { ymd, addDays } = await import('../lib/dates');
     const today = ymd(new Date());
     store.write('tasks', 'wo', { title: 'Workout', status: 'open', createdAt: 'x', order: 0, doDate: today, repeatAfter: 3, doc: { type: 'doc', content: [] } });
     const a = addTask({ title: 'Pushups' }, 'wo');
-    addTask({ title: 'Pullups' }, 'wo');
-    setDone(a, true);
-    const next = setDone('wo', true);
-    expect(next).toBe(addDays(today, 3));
-    expect(store.get('tasks', 'wo')).toMatchObject({ status: 'open', doDate: addDays(today, 3), completions: [today], doc: { type: 'doc', content: [] } });
-    expect(subtasksOf('wo').map((k) => k.status)).toEqual(['open', 'open']);
-    setDone('wo', false);
-    expect(store.get('tasks', 'wo')?.doDate).toBe(today);
-    expect(store.get('tasks', 'wo')?.completions).toBeUndefined();
-    expect(subtasksOf('wo').map((k) => k.status)).toEqual(['done', 'open']);
+    const b = addTask({ title: 'Pullups' }, 'wo');
+    tickOn(a, today);
+    const r = tickOn('wo', today)!;
+    expect(r.next).toBe(addDays(today, 3));
+    expect(store.get('tasks', 'wo')).toMatchObject({ status: 'open', doDate: today, doneDays: [today], doc: { type: 'doc', content: [] } });
+    expect([store.get('tasks', a)?.doneDays, store.get('tasks', b)?.doneDays]).toEqual([[today], [today]]);
+    r.undo();
+    expect(store.get('tasks', 'wo')?.doneDays).toBeUndefined();
+    // Only what the tick did is undone: Pushups was ticked on its own.
+    expect([store.get('tasks', a)?.doneDays, store.get('tasks', b)?.doneDays]).toEqual([[today], undefined]);
+  });
+
+});
+
+describe('the day model in the store', () => {
+  it('moving one day of a series: only that day moves; moving it again keeps its original day; undo', async () => {
+    const { moveOccurrence } = await import('../data/app');
+    store.write('tasks', 'mv', { title: 'Review', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-06', recurrence: 'FREQ=WEEKLY;BYDAY=WE' });
+    const undo = moveOccurrence('mv', '2027-01-13', '2027-01-14')!;
+    moveOccurrence('mv', '2027-01-14', '2027-01-15');
+    expect(store.get('tasks', 'mv')).toMatchObject({ doDate: '2027-01-06', movedDays: { '2027-01-13': '2027-01-15' } });
+    moveOccurrence('mv', '2027-01-15', '2027-01-13');
+    expect(store.get('tasks', 'mv')?.movedDays).toBeUndefined();
+    undo();
+  });
+  it('older data: a part of a repeating task ticked for good becomes ticked on its day', async () => {
+    const { normalizeDays } = await import('../data/app');
+    store.write('tasks', 'qr', { title: 'Quran', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-01', recurrence: 'FREQ=DAILY' });
+    store.write('tasks', 'jz', { title: 'Juz', status: 'done', completedAt: '2027-01-12T08:00', createdAt: 'x', order: 0, parentId: 'qr' });
+    normalizeDays();
+    expect(store.get('tasks', 'jz')).toMatchObject({ status: 'open', doneDays: ['2027-01-12'] });
+    expect(store.get('tasks', 'jz')?.completedAt).toBeUndefined();
+  });
+  it("a block never moves a repeating task's day; a one-off task's only block does", async () => {
+    const { moveBlock } = await import('../data/app');
+    store.write('tasks', 'rp', { title: 'Gym', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-04', recurrence: 'FREQ=DAILY' });
+    store.write('blocks', 'brp', { taskId: 'rp', start: '2027-01-13T09:00', end: '2027-01-13T10:00' });
+    moveBlock('brp', '2027-01-20T09:00', '2027-01-20T10:00');
+    expect(store.get('tasks', 'rp')?.doDate).toBe('2027-01-04');
+    store.write('tasks', 'on', { title: 'Once', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-13' });
+    store.write('blocks', 'bon', { taskId: 'on', start: '2027-01-13T09:00', end: '2027-01-13T10:00' });
+    moveBlock('bon', '2027-01-20T09:00', '2027-01-20T10:00');
+    expect(store.get('tasks', 'on')?.doDate).toBe('2027-01-20');
   });
 });

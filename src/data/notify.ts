@@ -3,6 +3,8 @@
 import { dueReminders, withDefaults, type DevicePrefs, type Meeting, type Reminder, type ReminderData } from '../lib/reminders';
 import { addDays, ymd } from '../lib/dates';
 import { expandEvents } from '../lib/recur';
+import { isRepeating } from '../lib/repeat';
+import { nextOpenDay } from '../lib/occur';
 import { getFocus, getSettings, getTimer, now, store } from './app';
 import { currentUserId } from './auth';
 import { supabase } from './supabase';
@@ -52,7 +54,8 @@ export function meetingsAround(date: string): Meeting[] {
 export function reminderData(date = ymd(now())): ReminderData {
   const s = getSettings();
   return {
-    tasks: store.all('tasks'),
+    // A repeating task's doDate is its series' start: the reminder rules see its next day instead.
+    tasks: store.all('tasks').map((t) => (isRepeating(t) ? { ...t, doDate: nextOpenDay(t, date, date) } : t)),
     blocks: store.all('blocks'),
     meetings: meetingsAround(date),
     focus: getFocus(),

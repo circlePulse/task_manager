@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RemindEditor, remindSummary } from './Remind';
-import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, setDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
+import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, fmtMinutes, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
+import { isDoneOn } from '../lib/occur';
 import { Check, isTopDialog, sc } from './common';
 import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
@@ -68,7 +69,9 @@ function Subtasks({ parent, today }: { parent: Task; today: string }) {
   const kids = useSubtasks(parent.id);
   const [text, setText] = useState('');
   const p = useParse(text, false);
-  const done = kids.filter((k) => k.status === 'done').length;
+  // Done on the day (a repeating or multi-day parent's parts are per day), or done at all.
+  const isDone = (k: Task) => isDoneOn(k, today, parent);
+  const done = kids.filter(isDone).length;
   const add = () => {
     if (!p?.title) return;
     addTask(p, parent.id);
@@ -81,8 +84,8 @@ function Subtasks({ parent, today }: { parent: Task; today: string }) {
         {kids.length > 0 && <span className="num muted">{done} of {kids.length}</span>}
       </div>
       {kids.map((k) => (
-        <div key={k.id} className={`sub-row${k.status === 'done' ? ' done' : ''}`}>
-          <Check checked={k.status === 'done'} onChange={(v) => (v ? completeWithUndo(k, { day: today }) : setDone(k.id, false))} label={k.status === 'done' ? `Reopen ${k.title}` : `Complete ${k.title}`} />
+        <div key={k.id} className={`sub-row${isDone(k) ? ' done' : ''}`}>
+          <Check checked={isDone(k)} onChange={() => completeWithUndo(k, { day: today })} label={isDone(k) ? `Reopen ${k.title}` : `Complete ${k.title}`} />
           <button className="sub-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
           <span className="sub-meta num">
             {isPart(k) && k.partWeekdays?.length ? k.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ') : ''}
