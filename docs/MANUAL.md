@@ -216,7 +216,9 @@ Clicking a task opens its page in a window over everything else, including the R
 
 **Linking tasks.** Type `[[` anywhere in the notes and a list of tasks appears; keep typing to search (same matching as task search), then **Enter** or click. The link shows as a green chip with the task's current title, even after it's renamed; a finished task is struck through. Click the chip to open that task. A task that others link to lists them under **Referenced by**, below its notes. Delete a link like any word (Backspace).
 
-You can also paste a link on an empty line to make a link card, or drop a file onto the notes to attach it. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
+You can also paste a link on an empty line to make a link card, or drop a file onto the notes to attach it.
+
+**Moving and changing blocks** (on a laptop): hover any block (a paragraph, a heading, one item of a list, a card) and a ⋮⋮ handle appears in the margin to its left. Drag it to move the block. Click it to turn the block into Text, Heading, Subheading, Checklist, Bulleted list, Numbered list or Quote (the current kind is ticked), or to **Duplicate** or **Delete** it. Arabic paragraphs automatically lay out right to left without scrambling nearby English.
 
 **Time log** lists every session for the task. **Log time** adds one by hand (date, start time, minutes).
 
