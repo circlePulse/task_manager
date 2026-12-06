@@ -329,3 +329,16 @@ export function byTask<K extends 'blocks' | 'entries'>(kind: K, s: Store = store
 }
 export const useTaskBlocks = (taskId: string) => useStore((s) => byTask('blocks', s).get(taskId) ?? (EMPTY as TimeBlock[]));
 export const useTaskEntries = (taskId: string) => useStore((s) => byTask('entries', s).get(taskId) ?? (EMPTY as TimeEntry[]));
+
+/**
+ * A new day: subtasks of a repeating task ticked on an earlier day open again, even if the task
+ * itself wasn't ticked that day (ticking it is what normally reopens them).
+ */
+export function reopenStaleParts() {
+  const today = ymd(now());
+  for (const k of store.all('tasks')) {
+    if (!k.parentId || k.status !== 'done' || !k.completedAt || k.completedAt.slice(0, 10) >= today) continue;
+    const p = store.get('tasks', k.parentId);
+    if (p && p.status === 'open' && isRepeating(p)) store.write('tasks', k.id, { status: 'open', completedAt: undefined });
+  }
+}

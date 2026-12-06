@@ -190,6 +190,15 @@ enum TimerPhase { case idle, running, paused }
     }
 
     func space(_ id: String?) -> Space? { spaces.first { $0.id == id } }
+    /// A new day: subtasks of a repeating task ticked on an earlier day open again, even if the
+    /// task itself wasn't ticked (ticking it is what normally reopens them). As the web does.
+    func reopenStaleParts() {
+        let today = startOfDay(Date())
+        for k in tasks where k.parentId != nil && k.done {
+            guard let at = k.completedAt, at < today, let p = task(k.parentId), !p.done, p.repeats != nil else { continue }
+            update(k.id) { $0.done = false; $0.completedAt = nil }
+        }
+    }
     /// An event's own reminder (every meeting): written straight to its record, which the phone otherwise only reads.
     func setEventRemind(_ id: String, _ v: String?) {
         records.write("events", id, ["remind": .of(v)])

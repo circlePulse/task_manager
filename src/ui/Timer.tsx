@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getTimer, now, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
+import { getTimer, now, reopenStaleParts, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { checkReminders, devicePrefs, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
 import type { TimerState } from '../data/types';
@@ -59,8 +59,9 @@ export function ReminderTicker() {
     const onMessage = (e: MessageEvent) => { if (e.data?.type === 'open') openUrl(e.data.url); };
     navigator.serviceWorker?.addEventListener('message', onMessage);
     void refreshPush();
-    checkReminders();
-    const id = setInterval(checkReminders, 20000);
+    const tick = () => { checkReminders(); reopenStaleParts(); };
+    tick();
+    const id = setInterval(tick, 20000);
     return () => { clearInterval(id); navigator.serviceWorker?.removeEventListener('message', onMessage); };
   }, []);
   return null;

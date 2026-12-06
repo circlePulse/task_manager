@@ -56,7 +56,7 @@ struct RootView: View {
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
             .onChange(of: phase) { _, p in
-                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); Notifier.reschedule(store); PushDevice.shared.update() } }
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.reopenStaleParts(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
