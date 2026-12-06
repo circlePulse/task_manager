@@ -1,7 +1,7 @@
 // Planner for the Mac: the web app's own build (../dist), shown in a window. It is served from
 // planner://app/ so the page keeps one stable origin (its saved data and sign-in live there),
 // works offline, and syncs through Supabase exactly as in the browser.
-const { app, BrowserWindow, ipcMain, protocol, net, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, protocol, net, shell, screen } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
@@ -72,6 +72,35 @@ function createWindow() {
   });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(ORIGIN)) { e.preventDefault(); shell.openExternal(url); }
+  });
+  // Right-click in text you can edit (task notes, titles, search): the spelling suggestions for the
+  // word under the pointer, Learn Spelling and Look Up, then Cut, Copy, Paste and Select All.
+  // Elsewhere (task cards, blocks) the page shows its own menus.
+  win.webContents.on('context-menu', (_e, params) => {
+    if (!params.isEditable) return;
+    const wc = win.webContents;
+    const word = params.misspelledWord;
+    const items = [];
+    if (word) {
+      for (const s of params.dictionarySuggestions.slice(0, 6)) items.push({ label: s, click: () => wc.replaceMisspelling(s) });
+      if (!params.dictionarySuggestions.length) items.push({ label: 'No Guesses Found', enabled: false });
+      items.push({ label: 'Learn Spelling', click: () => wc.session.addWordToSpellCheckerDictionary(word) });
+      items.push({ type: 'separator' });
+    }
+    const pick = params.selectionText.trim() || word;
+    if (pick && process.platform === 'darwin') {
+      items.push({ label: `Look Up \u201c${pick.length > 24 ? `${pick.slice(0, 24)}\u2026` : pick}\u201d`, click: () => wc.showDefinitionForSelection() });
+      items.push({ type: 'separator' });
+    }
+    const f = params.editFlags;
+    items.push(
+      { label: 'Cut', role: 'cut', enabled: f.canCut },
+      { label: 'Copy', role: 'copy', enabled: f.canCopy },
+      { label: 'Paste', role: 'paste', enabled: f.canPaste },
+      { type: 'separator' },
+      { label: 'Select All', role: 'selectAll', enabled: f.canSelectAll },
+    );
+    Menu.buildFromTemplate(items).popup({ window: win });
   });
   win.on('closed', () => { win = undefined; });
   win.loadURL(`${ORIGIN}/`);
