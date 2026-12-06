@@ -177,3 +177,25 @@ extension View {
     func glassPill() -> some View { glassEffect(.regular, in: Capsule()) }
     func glassCircle() -> some View { glassEffect(.regular.interactive(), in: Circle()) }
 }
+
+/// The laptop's dotted calendar canvas: a 1pt dot every 18pt (More → Look → Dotted calendar).
+struct DotGrid: View {
+    var body: some View {
+        Canvas { ctx, size in
+            var y: CGFloat = 9
+            while y < size.height {
+                var x: CGFloat = 9
+                while x < size.width { ctx.fill(Path(ellipseIn: CGRect(x: x - 1, y: y - 1, width: 2, height: 2)), with: .color(Theme.dot)); x += 18 }
+                y += 18
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+extension Theme {
+    /// The dots' colour, as the laptop's --dot.
+    static let dot = Color(light: 0xDCDCDC, dark: 0x2A2A2A)
+    /// The laptop's task panel (--rail), for More → Look → Darker task card.
+    static let darkCard = Color(light: 0xF8F8F8, dark: 0x171717)
+}

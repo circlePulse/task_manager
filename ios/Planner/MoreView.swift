@@ -35,6 +35,7 @@ struct MoreView: View {
                     NavigationLink("Timer") { Form { TimerSettingsRows() }.navigationTitle("Timer") }
                     NavigationLink("Notifications") { NotificationsView() }
                     NavigationLink("Calendar") { CalendarSettings() }
+                    NavigationLink("Look") { LookSettings() }
                     NavigationLink("Account & sync") { AccountView() }
                 }
                 Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }

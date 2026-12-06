@@ -37,6 +37,7 @@ struct RootView: View {
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
+                    .modifier(DarkCard())
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
             .onAppear { sync.start(store.records) }
@@ -393,5 +394,28 @@ struct TaskPreview: View {
         }
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
         // The menu is up: drop the card to show the calendar; it comes back when the menu closes.
+    }
+}
+
+/// More → Look → Darker task card: the card solid in the laptop's task-panel colour instead of glass.
+struct DarkCard: ViewModifier {
+    @AppStorage("lookDarkCard") private var on = false
+    func body(content: Content) -> some View {
+        if on { content.presentationBackground(Theme.darkCard) } else { content }
+    }
+}
+
+/// More → Look: two ways to bring the phone nearer the laptop's look, each on its own, to try out.
+struct LookSettings: View {
+    @AppStorage("lookDots") private var dots = false
+    @AppStorage("lookDarkCard") private var darkCard = false
+    var body: some View {
+        Form {
+            Section(footer: Text("Each changes the look only, and only on this phone.")) {
+                Toggle("Dotted calendar", isOn: $dots)
+                Toggle("Darker task card", isOn: $darkCard)
+            }
+        }
+        .navigationTitle("Look")
     }
 }

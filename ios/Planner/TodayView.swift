@@ -11,6 +11,9 @@ struct TodayView: View {
     /// Pages are counted from today.
     private let base = startOfDay(Date())
 
+    /// More → Look: the laptop's dotted calendar (to try out).
+    @AppStorage("lookDots") private var dotted = false
+
     var body: some View {
         Group {
             if store.weekView {
@@ -25,7 +28,7 @@ struct TodayView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .padding(.bottom, 140)
-        .background(Theme.bg)
+        .background { ZStack { Theme.bg; if dotted { DotGrid() } }.ignoresSafeArea() }
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .sensoryFeedback(.selection, trigger: store.day)
     }

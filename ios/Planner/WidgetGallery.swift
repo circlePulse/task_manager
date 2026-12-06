@@ -14,7 +14,7 @@ struct WidgetGallery: View {
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
-            if UserDefaults.standard.bool(forKey: "shotTimerMock") { MediumTimerMock() } else if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
+            if UserDefaults.standard.bool(forKey: "shotLookMock") { LookMock() } else if UserDefaults.standard.bool(forKey: "shotTimerMock") { MediumTimerMock() } else if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
                 TimerLockView(a: a, s: s)
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -544,6 +544,97 @@ struct MediumTimerMock: View {
         Label(t, systemImage: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1).fixedSize()
             .padding(.horizontal, 11).padding(.vertical, 6)
             .background(filled ? W.btn : Color.white.opacity(0.16), in: Capsule())
+    }
+}
+#endif
+
+#if DEBUG
+/// Mock-up: the phone's Today screen nearer the laptop's look: (a) the dotted calendar, (b) the
+/// laptop's darker solid card instead of the light glass one (launch with -shotWidgets YES -shotLookMock YES).
+struct LookMock: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 10) { phone("Now", dots: false, dark: false); phone("a · Dots", dots: true, dark: false) }
+            HStack(spacing: 10) { phone("b · Darker", dots: false, dark: true); phone("a + b", dots: true, dark: true) }
+        }
+        .padding(.horizontal, 8).padding(.top, 54)
+    }
+
+    private func phone(_ name: String, dots: Bool, dark: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.8))
+            ZStack(alignment: .bottom) {
+                calendar(dots: dots)
+                card(dark: dark)
+            }
+            .frame(height: 370).clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.12)))
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func calendar(dots: Bool) -> some View {
+        ZStack(alignment: .topLeading) {
+            Color(hex: 0x121212)
+            if dots {
+                // The laptop's dotted canvas: a 1pt dot every 18pt (#2a2a2a on #121212).
+                Canvas { ctx, size in
+                    var y: CGFloat = 9
+                    while y < size.height { var x: CGFloat = 9; while x < size.width { ctx.fill(Path(ellipseIn: CGRect(x: x - 1, y: y - 1, width: 2, height: 2)), with: .color(Color(hex: 0x2A2A2A))); x += 18 }; y += 18 }
+                }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(["9 AM", "10 AM", "11 AM", "12 PM", "1 PM"], id: \.self) { h in
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(h).font(.mono(8.5)).foregroundStyle(Color(hex: 0x8F8F8F)).frame(width: 34, alignment: .trailing)
+                        Rectangle().fill(Color(hex: 0x242424)).frame(height: 0.5).padding(.top, 5)
+                    }
+                    .frame(height: 44, alignment: .top)
+                }
+            }
+            .padding(.top, 8)
+            block("ICS 33 lecture", "10:00–10:50", top: 52, h: 38, event: true)
+            block("Read ch. 3", "11:15–12:15", top: 110, h: 44, event: false)
+        }
+    }
+    private func block(_ t: String, _ time: String, top: CGFloat, h: CGFloat, event: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(t).font(.system(size: 9.5, weight: .semibold))
+            Text(time).font(.mono(8)).opacity(0.7)
+        }
+        .foregroundStyle(event ? Color(hex: 0x7FB0FF) : Color(hex: 0xEDEDED))
+        .padding(4).frame(maxWidth: .infinity, minHeight: h, alignment: .topLeading)
+        .background(event ? Color(hex: 0x7FB0FF).opacity(0.14) : Color(hex: 0x1C1C1C), in: RoundedRectangle(cornerRadius: 4))
+        .overlay(alignment: .leading) { if !event { Rectangle().fill(Theme.accent).frame(width: 2) } }
+        .padding(.leading, 46).padding(.trailing, 8).offset(y: top)
+    }
+
+    /// The task card: now, the light glass sheet; darker, the laptop's task panel (#171717) with
+    /// its fields and chips (#1f1f1f) and a hairline edge.
+    private func card(dark: Bool) -> some View {
+        let field = dark ? Color(hex: 0x1F1F1F) : Color.white.opacity(0.12)
+        return VStack(alignment: .leading, spacing: 7) {
+            Capsule().fill(Color.white.opacity(0.3)).frame(width: 30, height: 4).frame(maxWidth: .infinity)
+            HStack(spacing: 4) { Image(systemName: "plus"); Text("Add a task, or find one"); Spacer() }
+                .font(.system(size: 10)).foregroundStyle(Color(hex: 0x8F8F8F))
+                .padding(7).background(field, in: Capsule())
+                .overlay(dark ? Capsule().stroke(Color(hex: 0x2E2E2E)) : nil)
+            HStack(spacing: 4) {
+                ForEach(["All", "UCI", "IOK"], id: \.self) { c in
+                    Text(c).font(.system(size: 9)).foregroundStyle(Color(hex: 0xEDEDED)).padding(.horizontal, 7).padding(.vertical, 3)
+                        .background(field, in: Capsule()).overlay(dark ? Capsule().stroke(Color(hex: 0x2E2E2E)) : nil)
+                }
+            }
+            Text("ON THE CALENDAR").font(.mono(8, .medium)).foregroundStyle(Color(hex: 0x8F8F8F))
+            HStack(spacing: 6) { CheckBox(checked: false).scaleEffect(0.7); Text("Read ch. 3").font(.system(size: 11)).foregroundStyle(Color(hex: 0xEDEDED)) }
+            HStack(spacing: 6) { CheckBox(checked: false).scaleEffect(0.7); Text("Quran").font(.system(size: 11)).foregroundStyle(Color(hex: 0xEDEDED)) }
+        }
+        .padding(10).frame(height: 168, alignment: .top)
+        .background {
+            if dark { Color(hex: 0x171717) } else { Rectangle().fill(.ultraThinMaterial).overlay(Color(hex: 0x2A2A2A).opacity(0.55)) }
+        }
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
+        .overlay(alignment: .top) { if dark { UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16).stroke(Color(hex: 0x2E2E2E)) } }
     }
 }
 #endif
