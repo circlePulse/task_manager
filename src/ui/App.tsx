@@ -41,6 +41,8 @@ function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
+      // ⌘, (Ctrl+, elsewhere): Settings, from anywhere.
+      if ((e.metaKey || e.ctrlKey) && e.key === ',') { e.preventDefault(); setUI({ settings: 'spaces' }); return; }
       if (e.metaKey || e.ctrlKey || e.altKey || el.closest('input, textarea, select, [contenteditable="true"], .ProseMirror')) return;
       if (e.key === 'n') {
         e.preventDefault();

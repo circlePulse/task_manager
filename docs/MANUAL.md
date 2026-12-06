@@ -476,7 +476,7 @@ On a laptop, when you're not typing in a box:
 | `s` / `p` / `d` / `Backspace` | While hovering a task in a list: start a plain timer, start a pomodoro, tick it off, delete it |
 | `Esc` | Close the open task, popup or panel |
 
-In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
+**⌘,** (Ctrl+, on Windows) opens Settings from anywhere. In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
 
 ---
 
