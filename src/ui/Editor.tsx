@@ -414,10 +414,15 @@ export function DocEditor({ taskId, doc, onChange }: { taskId: string; doc: unkn
           ))}
         </div>
       )}
-      {!isEmpty && <button className="slash" style={{ width: '100%', textAlign: 'left', background: 'none' }}
-        onClick={() => { editor?.chain().focus('end').run(); if (editor && editor.state.selection.$from.parent.textContent) editor.chain().focus('end').createParagraphNear().run(); editor?.chain().insertContent('/').run(); }}>
-        Type / to add a heading, link, checklist, file, table or quote
-      </button>}
+      {/* The space under the notes: a click there starts a new line at the end. */}
+      {!isEmpty && <div className="editor-tail" aria-hidden onMouseDown={(ev) => {
+        if (!editor) return;
+        ev.preventDefault();
+        const last = editor.state.doc.lastChild;
+        const blankEnd = last?.type.name === 'paragraph' && !last.content.size;
+        editor.chain().focus('end').run();
+        if (!blankEnd) editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).focus('end').run();
+      }} />}
     </div>
   );
 }

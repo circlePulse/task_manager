@@ -157,11 +157,22 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
   useEffect(() => {
     const el = wrap.current;
     if (touch || !el || !editor) return;
+    // A block's hover row runs the full width of the page it's on (margins included), so the
+    // mouse can travel left to the handle without losing it.
+    let page: HTMLElement = el.parentElement ?? el;
+    for (let p: HTMLElement | null = el.parentElement; p; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if (o === 'auto' || o === 'scroll') { page = p; break; }
+    }
     const onMove = (e: MouseEvent) => {
       if (menuOpen.current || !editor.isEditable) return;
       const view = editor.view;
       const r = (view.dom as HTMLElement).getBoundingClientRect();
-      if (e.clientY < r.top || e.clientY > r.bottom) return;
+      const pr = page.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < pr.left || e.clientX > pr.right) {
+        if (!(e.target instanceof Node && handleEl.current?.contains(e.target))) setAt(null);
+        return;
+      }
       // Measure at the text's left edge, so hovering the margin by a block still finds it.
       const hit = view.posAtCoords({ left: Math.min(Math.max(e.clientX, r.left + 8), r.right - 8), top: e.clientY });
       if (!hit) return;
@@ -173,9 +184,9 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
       setAt((a) => (a && a.pos === pos && a.top === top ? a : { pos, top }));
     };
     const onLeave = () => { if (!menuOpen.current) setAt(null); };
-    el.addEventListener('mousemove', onMove);
-    el.addEventListener('mouseleave', onLeave);
-    return () => { el.removeEventListener('mousemove', onMove); el.removeEventListener('mouseleave', onLeave); };
+    document.addEventListener('mousemove', onMove);
+    page.addEventListener('mouseleave', onLeave);
+    return () => { document.removeEventListener('mousemove', onMove); page.removeEventListener('mouseleave', onLeave); };
   }, [editor, wrap, touch]);
 
   // The menu closes on a click elsewhere or Escape.
