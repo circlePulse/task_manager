@@ -454,14 +454,20 @@ struct TimerLockView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle().fill(Color(hex: a.hex)).frame(width: 7, height: 7)
-                Text("\(a.label) · \(s.paused ? "Paused" : s.countsUp ? "Timer" : "Pomodoro")".uppercased()).font(W.mono(10.5, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                Image(systemName: s.countsUp ? "stopwatch" : "timer").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                Text([a.label, s.mode].filter { !$0.isEmpty }.joined(separator: " · ").uppercased()).font(W.mono(10.5, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
             }
             HStack(alignment: .lastTextBaseline) {
-                Text(a.title).font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    // A subtask: its parent above it.
+                    if let p = a.parent { Text("↳ \(p)").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: a.hex)).lineLimit(1) }
+                    Text(a.title).font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                }
                 Spacer(minLength: 8)
                 Countdown(s: s).font(W.mono(32, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing)
             }
-            TimerBar(s: s)
+            // A pomodoro shows how far it is; an open-ended timer has no end to show.
+            if !s.countsUp { TimerBar(s: s) }
             HStack {
                 TimerButtons(s: s)
                 Spacer(minLength: 6)
@@ -491,8 +497,10 @@ struct TimerBar: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         Group {
-            // A plain timer has no end: the ring fills over its first hour.
-            if s.countsUp && s.paused {
+            // A plain timer has no end: a stopwatch, not a ring that looks like it fills toward one.
+            if s.countsUp {
+                Image(systemName: s.paused ? "pause.circle" : "stopwatch").resizable().scaledToFit().foregroundStyle(Color(hex: 0x3ECF8E))
+            } else if s.countsUp && s.paused {
                 ProgressView(value: min(1, s.left / 3600))
             } else if s.countsUp {
                 ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
@@ -511,8 +519,10 @@ struct TimerRing: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         Group {
-            // A plain timer has no end: the ring fills over its first hour.
-            if s.countsUp && s.paused {
+            // A plain timer has no end: a stopwatch, not a ring that looks like it fills toward one.
+            if s.countsUp {
+                Image(systemName: s.paused ? "pause.circle" : "stopwatch").resizable().scaledToFit().foregroundStyle(Color(hex: 0x3ECF8E))
+            } else if s.countsUp && s.paused {
                 ProgressView(value: min(1, s.left / 3600))
             } else if s.countsUp {
                 ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }

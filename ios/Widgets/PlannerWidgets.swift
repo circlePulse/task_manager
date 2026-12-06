@@ -68,8 +68,8 @@ struct TimerLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(s.paused ? "PAUSED" : "POMODORO").font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
-                        Text(a.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                        Text(s.mode.uppercased()).font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                        Text(a.parent.map { "\($0) › \(a.title)" } ?? a.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

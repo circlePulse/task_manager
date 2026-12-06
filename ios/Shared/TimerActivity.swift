@@ -17,10 +17,20 @@ struct TimerAttributes: ActivityAttributes {
         /// A plain timer: it counts up from `started` (and `left` holds the time so far while paused).
         var countsUp = false
         var started = Date.distantPast
+        /// A pomodoro's phase: "work", "short" or "long" (a break).
+        var phase = "work"
+
+        /// What kind of time it is, in words: "Pomodoro · 25 min", "Break", "Timer", or "Paused" with that.
+        var mode: String {
+            let kind = countsUp ? "Timer" : phase == "work" ? "Pomodoro · \(Int(length / 60)) min" : phase == "long" ? "Long break" : "Break"
+            return paused ? "Paused · \(kind)" : kind
+        }
     }
     var taskId: String
     var title: String
     /// The class, or the space.
     var label: String
     var hex: UInt32
+    /// A subtask's parent, shown above its title.
+    var parent: String? = nil
 }

@@ -85,7 +85,7 @@ import UserNotifications
         let state = TimerAttributes.ContentState(
             ends: s.timerEnds, paused: s.timerPhase == .paused, left: up ? s.elapsed() : s.timerLeft, length: s.phaseLength,
             next: nextBlock.flatMap { b in s.task(b.taskId).map { "\(b.start.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())) \($0.title)" } },
-            countsUp: up, started: s.timerStarted)
+            countsUp: up, started: s.timerStarted, phase: s.timerPhaseName)
         let content = ActivityContent(state: state, staleDate: state.paused || up ? nil : state.ends)
         if let a = current.first(where: { $0.attributes.taskId == id }) {
             Task { await a.update(content) }
@@ -94,7 +94,9 @@ import UserNotifications
         for a in current { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         let attrs: TimerAttributes
         if let t {
-            attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId)?.name ?? s.space(t.spaceId)?.name ?? "", hex: s.space(t.spaceId)?.hex ?? 0xA3ACA8)
+            // A subtask: its class or space from its parent if it has none, and the parent named.
+            let p = s.task(t.parentId), sp = s.space(t.spaceId ?? p?.spaceId)
+            attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId ?? p?.courseId)?.name ?? sp?.name ?? "", hex: sp?.hex ?? 0xA3ACA8, parent: p?.title)
         } else {
             let c = s.course(s.timerCourse), sp = s.space(c?.spaceId ?? s.timerSpace)
             attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? 0xA3ACA8)

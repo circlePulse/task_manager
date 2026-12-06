@@ -14,7 +14,7 @@ struct WidgetGallery: View {
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
-            if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
+            if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
                 TimerLockView(a: a, s: s)
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -283,6 +283,56 @@ private struct MediumMocks: View {
                 }
             }
         }
+    }
+}
+#endif
+
+#if DEBUG
+/// The Live Activity in each kind of timer, with the real views (launch with -shotWidgets YES -shotLive YES).
+struct LiveGallery: View {
+    typealias S = TimerAttributes.ContentState
+    private static var states: (pomo: S, brk: S, open: S, paused: S) {
+        let pomo = S(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
+        var brk = pomo; brk.phase = "short"; brk.length = 5 * 60; brk.ends = .now.addingTimeInterval(3 * 60 + 10)
+        let open = S(ends: .now, paused: false, left: 0, length: 0, next: "3:00 Final Paper", countsUp: true, started: .now.addingTimeInterval(-(42 * 60 + 5)))
+        var paused = open; paused.paused = true; paused.left = 42 * 60 + 5
+        return (pomo, brk, open, paused)
+    }
+    var body: some View {
+        let (pomo, brk, open, paused) = Self.states
+        let task = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
+        let part = TimerAttributes(taskId: "k1", title: "Juz 12", label: "Institute", hex: 0xE5C07B, parent: "Quran")
+        let rows: [(String, TimerAttributes, S)] = [("Pomodoro, a task", task, pomo), ("Pomodoro, a subtask", part, pomo), ("Break", part, brk),
+                                                  ("Open-ended timer, a subtask", part, open), ("Open-ended, paused", task, paused)]
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(rows.indices, id: \.self) { i in
+                    Text(rows[i].0).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.7))
+                    TimerLockView(a: rows[i].1, s: rows[i].2)
+                        .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
+                }
+                Text("Dynamic Island, open: a subtask, pomodoro then timer").font(.caption.monospaced()).foregroundStyle(.white.opacity(0.7))
+                ForEach([pomo, open], id: \.self) { s in island(part, s) }
+            }
+            .padding(.top, 60).padding(.horizontal, 12)
+        }
+        .background(LinearGradient(colors: [Color(hex: 0x123A2A), Color(hex: 0x030605)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+    /// The expanded island's regions as PlannerWidgets lays them out.
+    private func island(_ a: TimerAttributes, _ s: S) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                TimerRing(s: s).frame(width: 34, height: 34)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(s.mode.uppercased()).font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                    Text(a.parent.map { "\($0) › \(a.title)" } ?? a.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                }
+                Spacer()
+                Countdown(s: s).font(W.mono(24, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(width: 84, alignment: .trailing)
+            }
+            HStack { TimerButtons(s: s); Spacer() }
+        }
+        .padding(14).background(.black, in: RoundedRectangle(cornerRadius: 40))
     }
 }
 #endif
