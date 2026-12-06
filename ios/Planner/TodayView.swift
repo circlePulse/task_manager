@@ -541,7 +541,16 @@ struct ItemView: View {
     @Environment(Store.self) private var store
     let item: DayCalendar.Item
 
-    var body: some View {
+    /// A space chosen in the chips: other spaces' events and blocks fade, as on the laptop.
+    var body: some View { content.opacity(faded ? 0.3 : 1) }
+    private var faded: Bool {
+        guard let f = store.filter else { return false }
+        if let e = item.event { return e.spaceId != f }
+        if let b = item.block, let t = store.task(b.taskId) { return (t.spaceId ?? store.task(t.parentId)?.spaceId) != f }
+        return false
+    }
+
+    @ViewBuilder private var content: some View {
         if let e = item.event {
             let color = store.space(e.spaceId)?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
