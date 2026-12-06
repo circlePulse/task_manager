@@ -98,6 +98,7 @@ struct RootView: View {
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
+    if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
     if let c = d.string(forKey: "shotTimerClass") { store.start(courseId: c) }
@@ -218,8 +219,10 @@ struct TaskRow: View {
     let task: PTask
     /// Listed in Coming up or Routines: the day it's next on. The row is that day's.
     var on: Date? = nil
+    /// The day of the list it's in (the calendar's day); today when not given.
+    var listDay: Date? = nil
     var body: some View {
-        let day = on ?? Date()
+        let day = on ?? listDay ?? Date()
         let done = store.isDone(task, on: day)
         let parent = task.isPart ? store.task(task.parentId) : nil
         let parts = task.isPart ? [] : store.parts(of: task, on: day)
@@ -233,7 +236,7 @@ struct TaskRow: View {
                     Text("↳ \(p.title)").font(.system(size: 12)).foregroundStyle(store.color(of: p)).lineLimit(1)
                 }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
-                let meta = [store.meta(task, on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
+                let meta = [store.meta(task, today: listDay ?? Date(), on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !meta.isEmpty {
                     HStack(spacing: 6) {
                         Dot(color: store.color(of: task), size: 7)

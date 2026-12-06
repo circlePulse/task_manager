@@ -14,7 +14,7 @@ struct WidgetGallery: View {
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
-            if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
+            if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
                 TimerLockView(a: a, s: s)
                     .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -55,7 +55,7 @@ private struct TitleFitMocks: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.fixed(170), spacing: 20), GridItem(.fixed(170))], spacing: 14) {
-            ForEach(Style.allCases, id: \.self) { s in
+            ForEach(UserDefaults.standard.bool(forKey: "shotOnlyC") ? [.c] : Style.allCases, id: \.self) { s in
                 VStack(alignment: .leading, spacing: 6) {
                     widget(s)
                     Text(s.rawValue).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
@@ -306,7 +306,7 @@ struct LiveGallery: View {
                                                   ("Open-ended timer, a subtask", part, open), ("Open-ended, paused", task, paused)]
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(rows.indices, id: \.self) { i in
+                ForEach(UserDefaults.standard.bool(forKey: "shotIsland") ? [] : Array(rows.indices), id: \.self) { i in
                     Text(rows[i].0).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.7))
                     TimerLockView(a: rows[i].1, s: rows[i].2)
                         .background(Color(hex: 0x141414).opacity(0.85), in: RoundedRectangle(cornerRadius: 24))
@@ -333,6 +333,144 @@ struct LiveGallery: View {
             HStack { TimerButtons(s: s); Spacer() }
         }
         .padding(14).background(.black, in: RoundedRectangle(cornerRadius: 40))
+    }
+}
+#endif
+
+#if DEBUG
+/// Mock-up: the task list following the calendar's day (launch with -shotWidgets YES -shotDayMock YES).
+struct DayListMock: View {
+    struct R { var title: String; var meta: String; var hex: UInt32; var done = false; var tag: String? = nil; var parent: String? = nil }
+    var body: some View {
+        VStack(spacing: 14) {
+            panel(day: "Thu, Jan 14", word: "Tomorrow", ring: "4 planned", ringOn: true, sections: [
+                ("On the calendar", "by time", [R(title: "Read ch. 3", meta: "WR 39C · 2:00 PM · ~1h", hex: 0x7FB0FF)]),
+                ("Tomorrow", "", [R(title: "Quran", meta: "Institute · every day", hex: 0xE5C07B), R(title: "Anki", meta: "Institute · every day", hex: 0xE5C07B),
+                                  R(title: "Final Paper", meta: "World Religions II · day 3 of 4", hex: 0x7FB0FF)]),
+                ("Coming up", "after Thu", [R(title: "Workout", meta: "Personal · repeats", hex: 0x5ED6C4, tag: "Fri"), R(title: "Kahf", meta: "↳ Quran", hex: 0xE5C07B, tag: "Fri")]),
+            ])
+            panel(day: "Mon, Jan 11", word: "Monday", ring: "3 of 4 done", ringOn: false, sections: [
+                ("Not done", "tick to mark that day", [R(title: "Quran", meta: "Institute · every day · missed", hex: 0xE5C07B)]),
+                ("Done", "that day", [R(title: "Workout", meta: "Personal · every Mon, Wed, Fri", hex: 0x5ED6C4, done: true),
+                                      R(title: "Anki", meta: "Institute · every day", hex: 0xE5C07B, done: true), R(title: "Call the dentist", meta: "Personal", hex: 0x5ED6C4, done: true)]),
+            ])
+        }
+        .padding(.horizontal, 10).padding(.top, 56)
+    }
+
+    private func panel(day: String, word: String, ring: String, ringOn: Bool, sections: [(String, String, [R])]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Calendar showing \(day)  (sample)").font(.caption.monospaced()).foregroundStyle(.white.opacity(0.6)).padding(.leading, 6)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Image(systemName: "plus").foregroundStyle(Theme.faint)
+                    Text("Add a task, or find one").foregroundStyle(Theme.faint); Spacer()
+                }
+                .font(.system(size: 15)).padding(10).background(Theme.raised, in: Capsule())
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) { Circle().stroke(ringOn ? Theme.accent : Theme.muted, lineWidth: 2).frame(width: 11, height: 11); Text(ring) }
+                        .font(.system(size: 13, weight: .medium)).foregroundStyle(ringOn ? Theme.accentInk : Theme.muted)
+                        .padding(.horizontal, 8).padding(.vertical, 3).background((ringOn ? Theme.accent : Theme.muted).opacity(0.12), in: Capsule())
+                    Spacer()
+                }
+                .padding(.top, 4)
+                ForEach(sections.indices, id: \.self) { i in
+                    let s = sections[i]
+                    HStack { SmallLabel(s.0); Spacer(); SmallLabel(s.1) }.padding(.top, 8)
+                    ForEach(s.2.indices, id: \.self) { j in row(s.2[j]) }
+                }
+            }
+            .padding(14).background(Theme.bg, in: RoundedRectangle(cornerRadius: 22))
+        }
+    }
+
+    private func row(_ r: R) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            CheckBox(checked: r.done)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).font(.system(size: 16)).strikethrough(r.done).foregroundStyle(r.done ? Theme.faint : Theme.ink)
+                HStack(spacing: 6) { Dot(color: Color(hex: r.hex), size: 7); Text(r.meta).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+            }
+            Spacer()
+            if let t = r.tag { Text(t).font(.mono(12, .medium)).foregroundStyle(Theme.muted) }
+        }
+        .padding(.vertical, 3)
+    }
+}
+#endif
+
+#if DEBUG
+/// Mock-up: the week view with one day in focus (launch with -shotWidgets YES -shotWeekFocus YES).
+struct WeekFocusMock: View {
+    enum Style: String, CaseIterable { case a = "A · Filled date", b = "B · Tinted column", c = "C · Underline tab" }
+    let names = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+    let today = 2, focus = 3
+    /// Blocks per day: (start hour, length in hours, title, is an event).
+    let blocks: [[(Double, Double, String, Bool)]] = [[(7, 0.5, "Juz", false)], [(10, 0.8, "ICS 33", true)], [(7, 0.5, "Juz", false), (10, 0.8, "ICS 33", true)],
+                                                     [(10, 0.8, "ICS 33", true), (11.2, 1, "Read ch. 3", false)], [(8, 1, "Workout", false)], [], [(10, 2, "Sunday school", true)]]
+    var body: some View {
+        VStack(spacing: 18) {
+            ForEach(UserDefaults.standard.bool(forKey: "shotOnlyC") ? [.c] : Style.allCases, id: \.self) { s in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(s.rawValue).font(.caption.monospaced()).foregroundStyle(.white.opacity(0.7)).padding(.leading, 6)
+                    VStack(spacing: 0) { header(s); columns(s); card }
+                        .background(Theme.bg, in: RoundedRectangle(cornerRadius: 16)).clipShape(RoundedRectangle(cornerRadius: 16))
+                }
+            }
+        }
+        .padding(.horizontal, 10).padding(.top, 54)
+    }
+
+    private func header(_ s: Style) -> some View {
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { i in
+                let isT = i == today, isF = i == focus
+                VStack(spacing: 2) {
+                    Text(names[i]).font(.mono(10, .medium)).foregroundStyle(isT ? Theme.accentInk : Theme.faint)
+                    Text("\(11 + i)").font(.system(size: 19, weight: isF && s != .a ? .bold : .semibold))
+                        .foregroundStyle(s == .a && isF ? (isT ? Color(hex: 0x06251A) : .black) : isT ? Theme.accentInk : Theme.ink)
+                        .frame(width: 32, height: 32)
+                        .background(s == .a && isF ? (isT ? Theme.accent : Theme.ink) : .clear, in: Circle())
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 6)
+                .background(s == .b && isF ? Theme.accent.opacity(0.09) : .clear)
+                .overlay(alignment: .bottom) { if s == .c && isF { Capsule().fill(Theme.accent).frame(width: 26, height: 3) } }
+            }
+        }
+    }
+
+    private func columns(_ s: Style) -> some View {
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { i in
+                ZStack(alignment: .top) {
+                    Rectangle().fill(s == .b && i == focus ? Theme.accent.opacity(0.06) : .clear)
+                    ForEach(blocks[i].indices, id: \.self) { j in
+                        let b = blocks[i][j]
+                        Text(b.2).font(.system(size: 10.5, weight: .medium)).lineLimit(2).foregroundStyle(b.3 ? Theme.blue : Theme.ink)
+                            .padding(3).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: b.1 * 34 - 2, alignment: .top)
+                            .background(b.3 ? Theme.blue.opacity(0.14) : Theme.card, in: RoundedRectangle(cornerRadius: 4))
+                            .overlay(alignment: .leading) { if !b.3 { Rectangle().fill(Theme.accent).frame(width: 2.5) } }
+                            .padding(.horizontal, 2).offset(y: (b.0 - 7) * 34)
+                    }
+                }
+                .frame(maxWidth: .infinity).frame(height: 160, alignment: .top).clipped()
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.line).frame(width: 0.5) }
+            }
+        }
+    }
+
+    /// The top of the task card, following the focused day (Thursday).
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) { Circle().stroke(Theme.accent, lineWidth: 2).frame(width: 11, height: 11); Text("4 planned") }
+                .font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accentInk)
+                .padding(.horizontal, 8).padding(.vertical, 3).background(Theme.accent.opacity(0.12), in: Capsule())
+            SmallLabel("Tomorrow")
+            HStack(spacing: 10) { CheckBox(checked: false); Text("Quran").foregroundStyle(Theme.ink); Spacer() }
+            HStack(spacing: 10) { CheckBox(checked: false); Text("Final Paper").foregroundStyle(Theme.ink); Spacer() }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16))
     }
 }
 #endif

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
 import { finishedOn, firstBlockOn, groupTasks, isPart, scheduledParts, splitScheduled, type RailItem } from '../lib/group';
-import { addDays, daysBetween, fmtLongDate, ymd } from '../lib/dates';
+import { addDays, dayListTitle, dayName, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
 import { drag } from './drag';
@@ -50,7 +50,7 @@ function Group({ id, title, note, items, today, showDoDay, empty }: { id: string
 }
 
 /** Today, with drag to reorder. Dropping a task from another list here plans it for today. */
-function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
+function TodayGroup({ items, today, title = 'Today', isToday = true }: { items: RailItem[]; today: string; title?: string; isToday?: boolean }) {
   const [drop, setDrop] = useState<number | null>(null);
   const refs = useRef<(HTMLDivElement | null)[]>([]);
   // Only what's left: finished tasks are in the Done group.
@@ -98,7 +98,10 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
     if (from >= 0 && from < i) i--;
     const rest = open.filter((x) => x.task.id !== id).map((x) => x.task);
     const t = store.get('tasks', id);
-    const patch = t && (!t.doDate || t.doDate > today) ? { doDate: today } : {};
+    // Plans it for the list's day: today (unless it's already on an earlier day, rolled in), or the day
+    // shown. A repeating task keeps its own days.
+    const repeating = !!t && !!t.doDate && !!(t.recurrence || t.repeatAfter);
+    const patch = t && !repeating && (isToday ? !t.doDate || t.doDate > today : t.doDate !== today) ? { doDate: today, doEnd: undefined } : {};
     placeTask(id, rest[i - 1], rest[i], patch);
   };
 
@@ -113,7 +116,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
     placeTask(id, rest[to - 1], rest[to]);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.rail [data-task-id="${id}"]`)?.focus());
   };
-  const stale = open.filter((i) => i.rolledFrom && daysBetween(i.rolledFrom, today) >= 3).length;
+  const stale = isToday ? open.filter((i) => i.rolledFrom && daysBetween(i.rolledFrom, today) >= 3).length : 0;
 
   // An empty Today hides, as on the iPhone, except while a task is being dragged: then it's
   // there to drop on.
@@ -122,9 +125,9 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
   if (!open.length && !dragging) return null;
 
   return (
-    <section aria-label="Today" onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
+    <section aria-label={title} onDragOver={onOver} onDrop={onDrop} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrop(null); }}>
       {/* No count here: the ring beside the Tasks title counts what is left today. */}
-      <GroupHead title="Today" note={isFolded && open.length ? `${open.length}` : undefined} isFolded={isFolded} toggle={toggle} />
+      <GroupHead title={title} note={isFolded && open.length ? `${open.length}` : undefined} isFolded={isFolded} toggle={toggle} />
       {!isFolded && <>
       {stale > 0 && (
         <button className="stale-note" onClick={() => setUI({ review: true })}>
@@ -138,7 +141,7 @@ function TodayGroup({ items, today }: { items: RailItem[]; today: string }) {
         </div>
       ))}
       {drop === open.length && <div className="drop-line" aria-hidden />}
-      {!open.length && <div className="empty">Drop here to plan it for today.</div>}
+      {!open.length && <div className="empty">Drop here to plan it for {isToday ? 'today' : 'this day'}.</div>}
       </>}
     </section>
   );
@@ -190,16 +193,25 @@ export function DoneList() {
   return count ? <DoneDays days={days} today={today} /> : <p className="empty" style={{ padding: '8px 6px' }}>Nothing finished in the past two weeks{filter ? ' in this space' : ''}. Today's finished tasks stay in Today.</p>;
 }
 
+/** The day the task lists show: the calendar's day (in week view, the day in focus). */
+export function useListDay(): string {
+  const { date } = useUI();
+  return date || ymd(now());
+}
+
 export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   useNow(60000);
   const tasks = useTasks();
   const { filter } = useUI();
-  const today = ymd(now());
-  const g = groupTasks(tasks, today, filter);
-  // Tasks with a time block today move from Today to Scheduled (still draggable for more time).
+  const realToday = ymd(now());
+  // The lists are the calendar's day's; `today` below is that day, as each card sees it.
+  const today = useListDay();
+  const isToday = today === realToday, past = today < realToday;
   const blocks = byTask('blocks');
+  const g = groupTasks(tasks, today, filter, blocks, realToday);
+  // Tasks with a time block that day move from its list to Scheduled (still draggable for more time).
   const split = splitScheduled(g.today, blocks, today);
-  // So do parts blocked today (their parent stays in Today, the part keeps its row under it).
+  // So do parts blocked that day (their parent stays in the list, the part keeps its row under it).
   const parentsToday = new Set(g.today.map((i) => i.task.id));
   const scheduled = [
     ...split.scheduled.map((item) => ({ item, at: firstBlockOn(item.task.id, today, blocks)! })),
@@ -207,16 +219,18 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   ].sort((a, b) => a.at.localeCompare(b.at)).map((x) => x.item);
   const doneToday = split.today.filter((i) => i.doneToday || finishedOn(i.task, today));
   const nothing = !g.today.length && !g.needsDay.length && !g.later.length && !g.inbox.length && !g.everyDay.length;
-  if (nothing) {
+  if (nothing && isToday) {
     return <p className="empty" style={{ padding: '16px 4px' }}>No tasks yet. Type one above and press Enter. Only the title is needed; add <b>due fri</b> or <b>do sun</b> to give it dates.</p>;
   }
   return (
     <>
       <Group id="scheduled" title="On the calendar" note="by time" items={scheduled} today={today} />
-      <TodayGroup items={split.today} today={today} />
-      {/* What's been finished today (and multi-day tasks done for today), most recent first. */}
-      <Group id="doneToday" title="Done" note={doneToday.length ? 'today' : undefined} items={doneToday} today={today} empty="Nothing done yet today." />
-      <Group id="later" title="Coming up" note="by day" items={g.later} today={today} showDoDay />
+      <TodayGroup items={split.today} today={today} title={dayListTitle(today, realToday)} isToday={isToday} />
+      {/* What's been finished that day (and multi-day tasks done for it), most recent first. On
+          another day, Done shows only once something's in it. */}
+      {(isToday || doneToday.length > 0) && <Group id="doneToday" title="Done" note={doneToday.length ? (isToday ? 'today' : 'that day') : undefined} items={doneToday} today={today} empty="Nothing done yet today." />}
+      {/* After the day; nothing for a day gone by. */}
+      {!past && <Group id="later" title="Coming up" note={isToday ? 'by day' : `after ${dayName(today)}`} items={g.later} today={today} showDoDay />}
       {/* Not planned on a day yet: tasks with a due date first (soonest due), then the rest. */}
       <Group id="inbox" title="Inbox" note="no day yet" items={[...g.needsDay, ...g.inbox]} today={today} />
       {/* Folded at first: routines you don't need reminding of, kept here to plan ahead (drag one

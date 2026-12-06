@@ -253,6 +253,24 @@ enum TimerPhase { case idle, running, paused }
         return g
     }
 
+    /// The day in focus when the week starting `start` is shown: today in its own week, else the
+    /// same weekday as the day in focus now (as the laptop's stepWeek).
+    func stepWeek(to start: Date) -> Date {
+        let start = startOfDay(start), today = startOfDay(Date())
+        if sameDay(weekOf(today), start) { return today }
+        return addDays(start, daysBetween(weekOf(day), startOfDay(day)))
+    }
+
+    /// The heading of a day's list still to do: Today, Tomorrow, a weekday in the week ahead, else
+    /// the date; a past day's is "Not done" (src/lib/dates.ts dayListTitle).
+    func listTitle(_ d: Date) -> String {
+        let n = daysBetween(Date(), d)
+        if n == 0 { return "Today" }
+        if n < 0 { return "Not done" }
+        if n == 1 { return "Tomorrow" }
+        return n < 7 ? d.formatted(.dateTime.weekday(.wide)) : fmtDay(d)
+    }
+
     /// Done on `day` (a task on several days, per day; anything else, done at all).
     func isDone(_ t: PTask, on day: Date = Date()) -> Bool { Occur.isDoneOn(t, startOfDay(day), parent: task(t.parentId)) }
 

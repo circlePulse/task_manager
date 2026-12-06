@@ -4,6 +4,8 @@
 import { useEffect } from 'react';
 import { byTask, now, useNow, useTasks } from '../data/app';
 import { leftToday } from '../lib/group';
+import { leftOn } from '../lib/occur';
+import { useUI } from './state';
 import { ymd } from '../lib/dates';
 
 export function useLeftToday() {
@@ -12,20 +14,27 @@ export function useLeftToday() {
   return leftToday(tasks, ymd(now()), byTask('blocks'));
 }
 
-/** A ring that fills as today's tasks are ticked, and how many are left. */
+/** A ring that fills as the day's tasks are ticked: today, how many are left; a day ahead, how many
+ *  are planned; a day gone by, how many of them were done. The day is the calendar's. */
 export function LeftPill() {
-  const { left, done } = useLeftToday();
+  useNow(60000);
+  const tasks = useTasks();
+  const today = ymd(now());
+  const day = useUI().date || today;
+  const { left, done } = leftOn(tasks, byTask('blocks'), day, today);
   if (!left && !done) return null;
   const total = left + done, r = 6, c = 2 * Math.PI * r;
+  const text = day < today ? `${done} of ${total} done` : day > today ? `${total} planned` : left ? `${left} left` : 'All done';
+  const label = day < today ? `${done} of ${total} done that day` : day > today ? `${total} planned` : left ? `${left} left today` : 'All done today';
   return (
-    <span className="left-pill" title={`${left} left today, ${done} done`} aria-label={left ? `${left} left today` : 'All done today'}>
+    <span className={`left-pill${day < today ? ' past' : ''}`} title={label} aria-label={label}>
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        {/* The track: faint green, so an empty ring still reads as part of the pill. */}
-        <circle cx="8" cy="8" r={r} fill="none" stroke="var(--accent)" strokeOpacity="0.3" strokeWidth="2.5" />
-        <circle cx="8" cy="8" r={r} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round"
+        {/* The track: faint, so an empty ring still reads as part of the pill. */}
+        <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2.5" />
+        <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
           strokeDasharray={`${(done / total) * c} ${c}`} transform="rotate(-90 8 8)" />
       </svg>
-      {left ? `${left} left` : 'All done'}
+      {text}
     </span>
   );
 }

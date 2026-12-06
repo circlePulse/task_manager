@@ -14,7 +14,7 @@ struct TodayView: View {
     var body: some View {
         Group {
             if store.weekView {
-                TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = addDays(weekOf(base), $0 * 7) })) {
+                TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = store.stepWeek(to: addDays(weekOf(base), $0 * 7)) })) {
                     ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
                 }
             } else {
@@ -40,15 +40,18 @@ struct TodayView: View {
             title.layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
-                arrow("chevron.left", store.weekView ? "Last week" : "Previous day") { store.day = addDays(store.day, store.weekView ? -7 : -1) }
+                // In week view the arrows change week (keeping the day in focus's weekday) and
+                // TODAY puts today in focus.
+                arrow("chevron.left", store.weekView ? "Last week" : "Previous day") { store.day = store.weekView ? store.stepWeek(to: addDays(weekOf(store.day), -7)) : addDays(store.day, -1) }
                 Theme.line.frame(width: 1)
                 Button { store.day = startOfDay(Date()) } label: {
-                    Text("TODAY").font(.mono(11, .medium)).kerning(0.3).foregroundStyle(onToday ? Theme.accentInk : Theme.muted)
+                    // One line, however tight the header is.
+                    Text("TODAY").font(.mono(11, .medium)).kerning(0.3).lineLimit(1).fixedSize().foregroundStyle(onToday ? Theme.accentInk : Theme.muted)
                         .padding(.horizontal, 10).frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel(store.weekView ? "This week" : "Today")
+                .buttonStyle(.plain).accessibilityLabel("Today")
                 Theme.line.frame(width: 1)
-                arrow("chevron.right", store.weekView ? "Next week" : "Next day") { store.day = addDays(store.day, store.weekView ? 7 : 1) }
+                arrow("chevron.right", store.weekView ? "Next week" : "Next day") { store.day = store.weekView ? store.stepWeek(to: addDays(weekOf(store.day), 7)) : addDays(store.day, 1) }
             }
             .frame(height: 32)
             .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -152,6 +155,8 @@ struct TodayPanel: View {
     /// The block on now, else the next one today, else the first open task; or a word when done.
     private var summary: String {
         let now = Date()
+        // Only for today: on another day the ring says it all.
+        if !sameDay(store.day, now) { return "" }
         let c = store.todayCount
         if c.left == 0 { return c.done > 0 ? "All done for today. Nice work." : "Nothing planned today" }
         let blocks = store.blocks(on: now).filter { !$0.done }.sorted { $0.start < $1.start }
@@ -162,26 +167,31 @@ struct TodayPanel: View {
     }
 }
 
-/// "N left today" as on the laptop: a ring that fills as today's tasks are ticked, and the count.
+/// The ring and count, for the calendar's day: today, "N left" (as on the laptop); a day ahead,
+/// "N planned"; a day gone by, "N of M done". Fills as the day's tasks are ticked.
 struct LeftPill: View {
     @Environment(Store.self) private var store
     var body: some View {
-        let c = store.todayCount
-        if c.left + c.done > 0 {
+        let today = startOfDay(Date()), day = startOfDay(store.day)
+        let c = sameDay(day, today) ? store.todayCount : Occur.left(store.tasks, Occur.blockMap(store.blocks), day: day, today: today)
+        let total = c.left + c.done, past = day < today
+        let tint = past ? Theme.muted : Theme.accent
+        let text = past ? "\(c.done) of \(total) done" : day > today ? "\(total) planned" : c.left > 0 ? "\(c.left) left" : "All done"
+        if total > 0 {
             HStack(spacing: 6) {
                 ZStack {
-                    // The track: faint green, so an empty ring still reads as part of the pill.
-                    Circle().stroke(Theme.accent.opacity(0.3), lineWidth: 2.5)
-                    Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(c.left + c.done))
-                        .stroke(Theme.accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    // The track: faint, so an empty ring still reads as part of the pill.
+                    Circle().stroke(tint.opacity(0.3), lineWidth: 2.5)
+                    Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(total))
+                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
                 }
                 .frame(width: 14, height: 14)
-                Text(c.left > 0 ? "\(c.left) left" : "All done").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accentInk)
+                Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(past ? Theme.muted : Theme.accentInk)
             }
             .padding(.leading, 5).padding(.trailing, 9).padding(.vertical, 3)
-            .background(Theme.accent.opacity(0.14), in: Capsule())
+            .background(tint.opacity(0.14), in: Capsule())
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(c.left > 0 ? "\(c.left) left today, \(c.done) done" : "All done today")
+            .accessibilityLabel(sameDay(day, today) ? (c.left > 0 ? "\(c.left) left today, \(c.done) done" : "All done today") : text)
         }
     }
 }
@@ -218,9 +228,12 @@ struct TaskLists: View {
     var showAll: Bool
     var summary = ""
     var chips: CGFloat = 1
+    /// The day the lists show: the calendar's (the card has no day of its own).
+    private var listDay: Date { startOfDay(store.day) }
+    private var isToday: Bool { sameDay(store.day, Date()) }
 
     var body: some View {
-        let g = store.groups()
+        let g = store.groups(listDay)
         List {
             HStack(spacing: 8) {
                 LeftPill()
@@ -241,12 +254,15 @@ struct TaskLists: View {
             .listRowInsets(EdgeInsets(top: 4 * chips, leading: 16, bottom: 4 * chips, trailing: 16))
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
+            // The lists are the calendar's day's (in week view, the day in focus).
             section("scheduled", "On the calendar", "by time", g.scheduled)
-            section("today", "Today", "", g.today)
-            section("doneToday", "Done", g.done.isEmpty ? "" : "today", g.done, empty: "Nothing done yet today.")
+            section("today", store.listTitle(listDay), "", g.today)
+            // On another day, Done shows only once something's in it.
+            section("doneToday", "Done", g.done.isEmpty ? "" : isToday ? "today" : "that day", g.done, empty: isToday ? "Nothing done yet today." : nil)
             if showAll {
-                // A repeating or multi-day task done today shows here too, on its next day.
-                section("later", "Coming up", "", g.later, on: g.laterOn)
+                // A repeating or multi-day task done that day shows here too, on its next day.
+                // Nothing comes up after a day gone by.
+                if listDay >= startOfDay(Date()) { section("later", "Coming up", isToday ? "" : "after \(fmtWeekday(listDay))", g.later, on: g.laterOn) }
                 section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox)
                 // Folded at first: routines that only show on their day, here to plan ahead.
                 section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay, on: g.laterOn)
@@ -269,10 +285,10 @@ struct TaskLists: View {
                 }
                 if !folded { ForEach(items) { t in
                     let day = on?[t.id]
-                    TaskRow(task: t, on: day).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    TaskRow(task: t, on: day, listDay: listDay).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts on that day, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) && !t.isPart {
-                        let d = day ?? Date()
+                        let d = day ?? listDay
                         let ps = store.parts(of: t, on: d)
                         ForEach(ps.filter { !store.isDone($0, on: d) } + ps.filter { store.isDone($0, on: d) }) { k in
                             PartRow(part: k, parent: t, day: d).listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -639,14 +655,22 @@ struct WeekCalendar: View {
                 ForEach(0..<7, id: \.self) { i in
                     let d = addDays(start, i)
                     let today = sameDay(d, Date())
+                    let isFocus = sameDay(d, store.day)
                     VStack(spacing: 4) {
-                        Button { store.day = d; store.weekView = false } label: {
+                        // The date puts the day in focus: the task card follows it. Filled when in
+                        // focus (green when it's today); double-tap opens the day.
+                        Button { store.day = startOfDay(d) } label: {
                             VStack(spacing: 1) {
                                 Text(fmtWeekday(d).uppercased()).font(.mono(9, .semibold)).kerning(0.6).foregroundStyle(today ? Theme.accentInk : Theme.faint)
-                                Text("\(cal.component(.day, from: d))").font(.system(size: 19, weight: .bold)).foregroundStyle(today ? Theme.accentInk : Theme.ink)
+                                Text("\(cal.component(.day, from: d))").font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(isFocus ? (today ? Color(hex: 0x06251A) : Theme.bg) : today ? Theme.accentInk : Theme.ink)
+                                    .frame(width: 30, height: 30)
+                                    .background(isFocus ? (today ? Theme.accent : Theme.ink) : .clear, in: Circle())
                             }
                         }
                         .buttonStyle(.plain).padding(.bottom, 2)
+                        .simultaneousGesture(TapGesture(count: 2).onEnded { store.day = startOfDay(d); store.weekView = false })
+                        .accessibilityLabel("\(fmtDay(d))\(isFocus ? ", showing its tasks" : "")")
                         ForEach(store.events(on: d).sorted { $0.start < $1.start }) { e in
                             mini(e.title, e.start, e.isClass ? (store.space(e.spaceId)?.color ?? Theme.gray).opacity(0.14) : Theme.surface, edge: nil)
                         }

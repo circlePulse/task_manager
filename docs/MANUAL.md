@@ -142,6 +142,8 @@ Commands that end in **…** ask their questions one at a time in the same box, 
 
 ## Task lists
 
+**The lists follow the calendar.** The task list shows the day the calendar shows: in Day view, that day; in Week view, the day in focus. On today it's as described below. On a day ahead, the list of what's still to do takes the day's name (**Tomorrow**, **Friday**), Done shows only once something is ticked that day, Coming up starts after it, and the ring counts what's planned. On a day gone by, **Not done** holds what was on that day and wasn't ticked (tick it to mark that day), Done holds everything you finished that day, Coming up is left out, and the ring reads "3 of 4 done". Only today gets tasks rolled over from earlier days. Inbox and Routines are the same on every day. The app's badge, the widgets and reminders always count today.
+
 The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 | Group | What's in it | Order |
@@ -277,7 +279,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - Seven days side by side. Under each day's name: multi-day tasks as a bar across their days, then the day's tasks that don't have a time yet (today also shows tasks rolled over from earlier days; past five, **+N more** opens the day), then due dates as red chips. Drag a task from the top of a day onto a time to block it, and it leaves the top. Focus and tracked totals are at the bottom of each day.
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it.
 - To add a task, use the Tasks panel's box, or press **n** (or **⌘K** then **+**) when the panel is closed. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
-- Click a day's number to open it in Day view.
+- **The day in focus.** One day of the week is in focus: its date sits in a filled circle (green when it's today), and the task lists show that day. Click a day's number to put it in focus; double-click it to open it in Day view. The arrows change week, keeping the same weekday in focus (the week with today in it focuses today), and **This week** brings back today. The iPhone app works the same way: tap a date to focus it, double-tap to open it.
 
 ---
 

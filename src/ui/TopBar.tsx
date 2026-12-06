@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { now, useSettings, useSpaces, useStore } from '../data/app';
 import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
-import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
+import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, stepWeek, ymd } from '../lib/dates';
 import { Logo, sc, shortSpace } from './common';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Repeat, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
@@ -93,7 +93,6 @@ export function TopBar() {
   const { date, view, filter, dock } = useUI();
   const settings = useSettings();
   const today = ymd(now());
-  const step = view === 'week' ? 7 : 1;
   const ws = startOfWeek(date, settings.weekStart);
   const we = addDays(ws, 6);
   const weekTitle = ws.slice(5, 7) === we.slice(5, 7) ? `${fmtMonthDay(ws)} – ${+we.slice(8)}` : `${fmtMonthDay(ws)} – ${fmtMonthDay(we)}`;
@@ -125,9 +124,9 @@ export function TopBar() {
       </div>
       {/* The title keeps a minimum width, so these stay put while you click through days. */}
       <div className="nav">
-        <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: addDays(date, -step) })}><ChevronLeft {...ic} /></button>
+        <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, -1, today, settings.weekStart) : addDays(date, -1) })}><ChevronLeft {...ic} /></button>
         <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>{view === 'week' ? 'This week' : 'Today'}</button>
-        <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: addDays(date, step) })}><ChevronRight {...ic} /></button>
+        <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, 1, today, settings.weekStart) : addDays(date, 1) })}><ChevronRight {...ic} /></button>
       </div>
       <span className="spacer" />
       <SyncBadge />

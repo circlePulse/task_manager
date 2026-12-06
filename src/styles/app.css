@@ -288,6 +288,11 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .week-head .wd { display: block; margin-bottom: 3px; }
 .week-head .dn { font-size: 18px; font-weight: 500; }
 .week-head.today .dn { color: var(--accent-ink); }
+/* The day in focus (the task lists follow it): its date in a filled circle; green when it's today. */
+.week-head .dn { color: inherit; background: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; border-radius: 50%; cursor: pointer; }
+.week-head .dn:hover { background: var(--raised); }
+.week-head .dn.focus { background: var(--ink); color: var(--bg); }
+.week-head.today .dn.focus { background: var(--accent); color: #06251a; }
 .week-head.today .wd { color: var(--accent-ink); }
 .week-head .due-chip { display: block; margin-top: 4px; color: var(--due-ink); font: 500 10.5px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .week-corner { border-left: none; display: flex; align-items: flex-start; justify-content: center; padding: 8px 2px; }
@@ -877,6 +882,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 5px; border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); font-size: var(--text-sm); font-weight: 600; white-space: nowrap;
 }
+.left-pill.past { background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
 
 /* docked columns and the panels in them */
 .dock { overflow-y: auto; min-height: 0; padding: 0 0 40px; }

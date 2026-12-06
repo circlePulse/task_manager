@@ -40,8 +40,8 @@ export const finishedOn = (t: Task, day: string) => t.status === 'done' || doneO
  * undated tasks with and without a due date, Later is Coming up, Every day is Routines.
  * `blocks` is optional only for callers that don't split by time.
  */
-export function groupTasks(tasks: Task[], todayStr: string, spaceFilter?: string, blocks: Blocks = new Map()): RailGroups {
-  const L = dayLists(tasks, blocks, todayStr, todayStr, { spaceFilter });
+export function groupTasks(tasks: Task[], dayStr: string, spaceFilter?: string, blocks: Blocks = new Map(), todayStr = dayStr): RailGroups {
+  const L = dayLists(tasks, blocks, dayStr, todayStr, { spaceFilter });
   const top = (xs: DayItem[]) => xs.filter((i) => !isPart(i.task));
   return {
     today: [...top(L.calendar), ...L.todo, ...L.done].map((i) => ({ task: i.task, rolledFrom: i.rolledFrom, doneToday: L.done.includes(i) || undefined })),

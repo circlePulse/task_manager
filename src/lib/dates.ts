@@ -160,3 +160,19 @@ export function fmtMinutes(m: number): string {
   const h = Math.floor(m / 60), r = m % 60;
   return h ? `${h}h${r ? ` ${r}m` : ''}` : `${r}m`;
 }
+
+/** A week earlier or later (n = -1 or 1): the same weekday, or today when that week has it. */
+export function stepWeek(date: string, n: number, today: string, weekStart: 0 | 1): string {
+  const d = addDays(date, 7 * n);
+  return startOfWeek(d, weekStart) === startOfWeek(today, weekStart) ? today : d;
+}
+
+/** The heading of a day's list of tasks still to do: Today, Tomorrow, a weekday in the week ahead,
+ *  else the date. A past day's is "Not done". */
+export function dayListTitle(day: string, today: string): string {
+  if (day === today) return 'Today';
+  if (day < today) return 'Not done';
+  if (day === addDays(today, 1)) return 'Tomorrow';
+  const n = daysBetween(today, day);
+  return n < 7 ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][parseLocal(day).getDay()] : fmtLongDate(day);
+}

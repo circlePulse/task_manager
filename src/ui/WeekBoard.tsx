@@ -32,6 +32,7 @@ export function WeekBoard() {
   const blocksByTask = useStore((s) => byTask('blocks', s));
   const spaces = useStore((s) => s.all('spaces'));
   const today = ymd(now());
+  const focusDay = date || today;
   const needs = groupTasks(tasks, today, filter);
   const tray = [...needs.needsDay, ...needs.inbox];
   const spaceColor = (id?: string) => spaces.find((s) => s.id === id)?.color;
@@ -63,8 +64,10 @@ export function WeekBoard() {
                 onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id')) e.preventDefault(); }}
                 onDrop={(e) => dropOnDay(e, d)}>
                 <div className="wd">{dayName(d)}</div>
-                <button className="dn" style={{ border: 'none', background: 'none', padding: 0, font: 'inherit', fontWeight: 800, fontSize: 20, color: 'inherit' }}
-                  onClick={() => setUI({ date: d, view: 'day' })} aria-label={`Open ${d}`}>{parseLocal(d).getDate()}</button>
+                {/* The date puts the day in focus (the task lists follow it); double-click opens it. */}
+                <button className={`dn${d === focusDay ? ' focus' : ''}`} style={{ border: 'none', padding: 0, font: 'inherit', fontWeight: 800, fontSize: 20 }} aria-pressed={d === focusDay}
+                  onDoubleClick={() => setUI({ date: d, view: 'day' })}
+                  onClick={() => setUI({ date: d })} aria-label={`Show ${d}'s tasks`}>{parseLocal(d).getDate()}</button>
                 {spans.map((t) => {
                   const s = spanDay(t, d)!;
                   // Each day ticks off separately; a past day that wasn't is marked missed.
