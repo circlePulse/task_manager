@@ -163,11 +163,13 @@ struct TodayPanel: View {
         if !sameDay(store.day, now) { return "" }
         let c = store.todayCount
         if c.left == 0 { return c.done > 0 ? "All done for today. Nice work." : "Nothing planned today" }
-        let blocks = store.blocks(on: now).filter { !$0.done }.sorted { $0.start < $1.start }
-        if let b = blocks.first(where: { $0.start <= now && $0.end > now }), let t = store.task(b.taskId) { return "Now: \(t.title) until \(fmtTime(b.end))" }
-        if let b = blocks.first(where: { $0.start > now }), let t = store.task(b.taskId) { return "Next: \(t.title) at \(fmtTime(b.start))" }
-        if let t = store.groups().today.first { return "Next: \(t.title)" }
-        return ""
+        // As the Up next widget: the earliest task still unticked on the calendar (even if its time
+        // has passed), else the first of Today.
+        let g = store.groups()
+        guard let t = g.scheduled.first ?? g.today.first else { return "" }
+        guard let b = store.blocks(of: t.id).first(where: { sameDay($0.start, now) && !$0.done }) else { return "Next: \(t.title)" }
+        if b.start <= now && b.end > now { return "Now: \(t.title) until \(fmtTime(b.end))" }
+        return "Next: \(t.title) at \(fmtTime(b.start))"
     }
 }
 
