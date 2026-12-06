@@ -91,7 +91,7 @@ struct ListWidgetView: View {
                 }
                 .padding(.top, 4)
                 if let tm = entry.glance.tomorrow, let first = tm.first {
-                    Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, 14)
+                    Text("TOMORROW").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, smallDoneGap)
                     HStack(spacing: 4) {
                         if let s = first.start { Text(W.time(s)).font(W.mono(12, .medium)).fixedSize() }
                         Text(first.title).font(.system(size: 14)).lineLimit(1)
@@ -182,6 +182,9 @@ struct ListWidgetView: View {
     }
 }
 
+/// The space between "All done today" and "TOMORROW" on the small widget.
+nonisolated(unsafe) var smallDoneGap: CGFloat = 22
+
 // MARK: - The medium widget
 
 /// The Start button. In full colour it's a filled green capsule; when iOS tints or clears the Home
@@ -211,6 +214,16 @@ struct MediumWidgetView: View {
     private var today: [GlanceTask] { g.items(.today) }
 
     var body: some View {
+        // Nothing left today (on Up next or Today): every layout shows the same all-done view.
+        let list = entry.config.list.kind
+        if (list == .upNext || list == .today) && g.items(list, room: 4).isEmpty && (g.left ?? 0) == 0 {
+            allDone
+        } else {
+            layout
+        }
+    }
+
+    @ViewBuilder private var layout: some View {
         switch entry.config.layout {
         case .count: count
         case .twoLists: twoLists

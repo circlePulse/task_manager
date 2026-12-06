@@ -275,3 +275,35 @@ struct NotifyMock: View {
     }
 }
 #endif
+
+#if DEBUG
+/// The widgets with nothing left today (launch with -renderEmptyWidgets YES): Documents/empty-widgets.jpg.
+@MainActor func renderEmptyWidgets() {
+    let day = addDays(startOfDay(Date()), 1)
+    let tm = [GlanceTask(id: "a", title: "Read ch. 3", hex: 0x7FB0FF, start: at(day, 540), due: nil, multiDay: false, parent: nil, end: at(day, 600), repeats: false, label: nil),
+              GlanceTask(id: "b", title: "Final Paper", hex: 0x7FB0FF, start: at(day, 840), due: nil, multiDay: false, parent: nil, end: at(day, 960), repeats: false, label: nil),
+              GlanceTask(id: "c", title: "Anki", hex: 0xE6BF5C, start: nil, due: nil, multiDay: false, parent: nil, end: nil, repeats: true, label: nil)]
+    var g = Glance(); g.made = startOfDay(Date()); g.left = 0; g.done = 5; g.tomorrow = tm
+    g.lists = ["today": [], "upNext": [], "upNextFill": [], "dueSoon": [], "inbox": []]
+    let cfg: ListConfig = { let c = ListConfig(); c.list = .upNext; return c }()
+    let e = ListEntry(date: .now, glance: g, config: cfg)
+    // The small widget with the gap after "All done today" as now, +4 and +8: one picture each, side by side.
+    var shots: [UIImage] = []
+    for gap: CGFloat in [14, 18, 22] {
+        smallDoneGap = gap
+        let one = VStack(alignment: .leading, spacing: 6) {
+            Text(gap == 14 ? "Now" : "+\(Int(gap - 14)) pt").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
+            ListWidgetView(entry: e, family: .systemSmall).padding(16).frame(width: 170, height: 170).background(W.bg, in: RoundedRectangle(cornerRadius: 24))
+        }
+        let rr = ImageRenderer(content: one.environment(\.colorScheme, .dark)); rr.scale = 2
+        if let im = rr.uiImage { shots.append(im) }
+    }
+    smallDoneGap = 22
+    let view = HStack(alignment: .top, spacing: 24) { ForEach(0..<shots.count, id: \.self) { Image(uiImage: shots[$0]).resizable().scaledToFit().frame(width: 170) } }
+    .padding(28).background(Color(white: 0.06)).environment(\.colorScheme, .dark)
+    let r = ImageRenderer(content: view); r.scale = 2
+    if let img = r.uiImage, let d = img.jpegData(compressionQuality: 0.7), let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        try? d.write(to: dir.appendingPathComponent("empty-widgets.jpg"))
+    }
+}
+#endif

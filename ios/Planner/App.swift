@@ -109,6 +109,7 @@ struct RootView: View {
     }
     if let t = d.string(forKey: "shotTask") { store.openTask = t }
     if d.bool(forKey: "renderNotifyMock") { renderNotifyMock() }
+    if d.bool(forKey: "renderEmptyWidgets") { renderEmptyWidgets() }
     // The Timer's heights: -shotTimerButton YES presses the timer button (or -shotStartLater <task>
     // starts a pomodoro on a task), -shotTimerClose YES then presses its close button, and
     // -shotTimerResize large resizes it in between.
