@@ -8,7 +8,9 @@
 // and for iPhones APNS_KEY_ID, APNS_TEAM_ID, APNS_KEY (the .p8 file's text).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import webpush from 'npm:web-push@3.6.7';
-import { RRule } from 'npm:rrule@2.8.1';
+import rrule from 'npm:rrule@2.8.1';
+// rrule is CommonJS: under Deno its classes come on the default export.
+const { RRule } = rrule as unknown as typeof import('npm:rrule@2.8.1');
 import { dueReminders, withDefaults, type Meeting, type ReminderData } from '../_shared/reminders.ts';
 
 const env = (k: string) => Deno.env.get(k) ?? '';
