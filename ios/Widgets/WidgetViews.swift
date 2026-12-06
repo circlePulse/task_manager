@@ -203,17 +203,23 @@ struct StartLabel: View {
     }
 }
 
-/// The pomodoro button beside Start: a round timer icon, outlined when iOS tints the Home Screen.
-struct PomodoroLabel: View {
+/// A round icon button (the pomodoro beside Start; Pause beside Done), outlined when iOS tints
+/// the Home Screen.
+struct RoundIcon: View {
     @Environment(\.widgetRenderingMode) private var mode
+    let icon: String, label: String
     var body: some View {
-        let icon = Image(systemName: "timer").font(.system(size: 13, weight: .semibold)).frame(width: 29, height: 29)
+        let img = Image(systemName: icon).font(.system(size: 13, weight: .semibold)).frame(width: 29, height: 29)
         Group {
-            if mode == .fullColor { icon.foregroundStyle(.white).background(Color.white.opacity(0.16), in: Circle()) }
-            else { icon.foregroundStyle(.primary).overlay(Circle().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
+            if mode == .fullColor { img.foregroundStyle(.white).background(Color.white.opacity(0.16), in: Circle()) }
+            else { img.foregroundStyle(.primary).overlay(Circle().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
         }
-        .accessibilityLabel("Start a pomodoro")
+        .accessibilityLabel(label)
     }
+}
+/// The pomodoro button beside Start.
+struct PomodoroLabel: View {
+    var body: some View { RoundIcon(icon: "timer", label: "Start a pomodoro") }
 }
 
 /// Pause/Resume and Done under a running timer: smaller than Start, so both fit.
@@ -393,9 +399,9 @@ struct MediumWidgetView: View {
 
     // C · The next block large, with Start; the following four on the right.
     private var nextBig: some View {
-        // A task with a timer running (or paused) is the big one; else the next.
-        let timed = g.timer.flatMap { tm in g.tasks.first { $0.id == tm.taskId } }
-        let big = timed ?? next.first
+        // The big one is always the next; with a timer running (or paused) on it, it shows the timer.
+        let big = next.first
+        let timed = g.timer.flatMap { tm in big?.id == tm.taskId ? big : nil }
         let rest = Array(next.filter { $0.id != big?.id }.prefix(4))
         return HStack(spacing: 14) {
             if let t = big {
@@ -420,8 +426,10 @@ struct MediumWidgetView: View {
                     }
                     Spacer(minLength: 4)
                     if let tm = g.timer, timed != nil {
-                        HStack(spacing: 5) {
-                            Button(intent: PauseTimerIntent()) { SmallPill(text: tm.paused ? "Resume" : "Pause", icon: tm.paused ? "play.fill" : "pause.fill", filled: false) }.buttonStyle(.plain)
+                        // Pause (or Resume) as a round button on the left, then Done, spaced as
+                        // Start and the pomodoro button are.
+                        HStack(spacing: 6) {
+                            Button(intent: PauseTimerIntent()) { RoundIcon(icon: tm.paused ? "play.fill" : "pause.fill", label: tm.paused ? "Resume" : "Pause") }.buttonStyle(.plain)
                             Button(intent: FinishTimerIntent()) { SmallPill(text: "Done", icon: "checkmark", filled: true) }.buttonStyle(.plain)
                         }
                     } else {
