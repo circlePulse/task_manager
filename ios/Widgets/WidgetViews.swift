@@ -249,7 +249,7 @@ struct TimerTime: View {
                 Text(timerInterval: Date.now...max(Date.now, t.ends), countsDown: true)
             }
         }
-        .font(W.mono(15, .semibold)).foregroundStyle(t.paused ? W.muted : W.accentInk).lineLimit(1)
+        .font(W.mono(13, .semibold)).lineLimit(1)
     }
 }
 
@@ -421,17 +421,21 @@ struct MediumWidgetView: View {
                         Text(t.title).font(.system(size: 19, weight: .bold)).foregroundStyle(W.ink).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
                     }
                     .buttonStyle(.plain)
-                    if let tm = g.timer, timed != nil { TimerTime(t: tm) } else {
-                        Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1)
-                    }
+                    if timed == nil { Text(when(t)).font(.system(size: 11.5)).foregroundStyle(W.muted).lineLimit(1) }
                     Spacer(minLength: 4)
                     if let tm = g.timer, timed != nil {
-                        // Pause (or Resume) as a round button on the left, then Done, spaced as
-                        // Start and the pomodoro button are.
-                        HStack(spacing: 6) {
-                            Button(intent: PauseTimerIntent()) { RoundIcon(icon: tm.paused ? "play.fill" : "pause.fill", label: tm.paused ? "Resume" : "Pause") }.buttonStyle(.plain)
-                            Button(intent: FinishTimerIntent()) { SmallPill(text: "Done", icon: "checkmark", filled: true) }.buttonStyle(.plain)
+                        // As on the laptop: Start becomes the timer itself, its time with pause
+                        // (or play, when paused); tapping it pauses or resumes.
+                        Button(intent: PauseTimerIntent()) {
+                            HStack(spacing: 5) {
+                                Image(systemName: tm.paused ? "play.fill" : "pause.fill")
+                                TimerTime(t: tm).foregroundStyle(.white).monospacedDigit()
+                            }
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .background(tm.paused ? Color.white.opacity(0.16) : W.btn, in: Capsule())
                         }
+                        .buttonStyle(.plain)
                     } else {
                         // Start: an open-ended timer; the round button beside it, a pomodoro. Either
                         // switches over from a timer running on another task.
