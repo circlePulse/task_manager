@@ -132,6 +132,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
   /** Clicking an empty slot opens a small box to add a task or event there. */
   const [create, setCreate] = useState<number | null>(null);
+  /** Drag to make a block: the dragged range (minutes), while dragging and then for the add box. */
+  const [span, setSpan] = useState<{ a: number; b: number } | null>(null);
+  const press = useRef<{ y: number; m: number } | null>(null);
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
@@ -291,12 +294,34 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setGhost(null); }}
       onDrop={onDrop}
+      onPointerDown={(e) => {
+        const t = e.target as HTMLElement;
+        if (e.button !== 0 || (t !== e.currentTarget && !t.classList.contains('gridline')) || create !== null) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        press.current = { y: e.clientY, m: frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60 };
+      }}
+      onPointerMove={(e) => {
+        const p0 = press.current;
+        if (!p0 || (!span && Math.abs(e.clientY - p0.y) < 6)) return;
+        if (!span) e.currentTarget.setPointerCapture(e.pointerId);
+        const r = e.currentTarget.getBoundingClientRect();
+        const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
+        const snap = (x: number) => Math.max(frame.startMin, Math.min(frame.endMin, Math.round(x / SNAP) * SNAP));
+        const a = snap(Math.min(p0.m, m)), b = snap(Math.max(p0.m, m));
+        setSpan({ a, b: Math.max(b, a + SNAP) });
+      }}
+      onPointerUp={() => {
+        press.current = null;
+        if (!span) return;
+        lastDrag.current = Date.now();
+        setCreate(span.a);
+      }}
       onClick={(e) => {
         const t = e.target as HTMLElement;
         if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
         if (Date.now() - lastDrag.current < 400 || justDismissed()) return;
         // With the add box open, a click elsewhere just closes it.
-        if (create !== null) { setCreate(null); return; }
+        if (create !== null) { setCreate(null); setSpan(null); return; }
         // The 15-minute slot under the pointer.
         const r = e.currentTarget.getBoundingClientRect();
         const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
@@ -392,8 +417,13 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
       })()}
       {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
+      {span && create === null && (
+        <div className="item block ghost" style={{ top: y(frame, span.a), height: Math.max(20, y(frame, span.b) - y(frame, span.a) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+          <b>{fmtRange(fromMinutes(span.a), fromMinutes(span.b))}</b> · {fmtMinutes(span.b - span.a)}
+        </div>
+      )}
       {create !== null && (
-        <QuickCreate date={date} start={create} frame={frame} compact={compact} onClose={() => setCreate(null)} />
+        <QuickCreate date={date} start={create} until={span?.b} frame={frame} compact={compact} onClose={() => { setCreate(null); setSpan(null); }} />
       )}
       {ghost && (
         <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
@@ -486,14 +516,14 @@ function DueMarks({ date, frame, compact, placed, nowMin }: {
 }
 
 /** Add a task (with a block) or a one-off event at a clicked time. */
-function QuickCreate({ date, start, frame, compact, onClose }: { date: string; start: number; frame: Frame; compact?: boolean; onClose: () => void }) {
+function QuickCreate({ date, start, until: dragged, frame, compact, onClose }: { date: string; start: number; until?: number; frame: Frame; compact?: boolean; onClose: () => void }) {
   const [text, setText] = useState('');
   // A click anywhere outside closes it (and that click does nothing else).
   const box = useRef<HTMLFormElement>(null);
   useDismiss(box, onClose);
   const { filter } = useUI();
   const len = getSettings().defaultBlockMinutes;
-  const end = Math.min(start + len, 24 * 60 - 1);
+  const end = dragged ?? Math.min(start + len, 24 * 60 - 1);
   const at = `${date}T${fromMinutes(start)}`;
   const until = `${date}T${fromMinutes(end)}`;
   const addTaskHere = () => {
@@ -504,7 +534,7 @@ function QuickCreate({ date, start, frame, compact, onClose }: { date: string; s
     if (!p.title) return;
     if (!p.spaceId && filter) p.spaceId = filter;
     // The clicked slot is the block unless the text gave its own time ("for 2h" sets its length).
-    if (!p.block) { p.doDate = date; p.block = { start: at, end: p.estimate ? `${date}T${fromMinutes(Math.min(start + p.estimate, 24 * 60 - 1))}` : until }; }
+    if (!p.block) { p.doDate = date; p.block = { start: at, end: p.estimate && dragged === undefined ? `${date}T${fromMinutes(Math.min(start + p.estimate, 24 * 60 - 1))}` : until }; }
     addTask(p);
     toast(`Added "${p.title}" at ${fmtTime(p.block.start.slice(11))}`);
     onClose();
