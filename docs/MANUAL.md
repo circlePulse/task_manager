@@ -117,7 +117,7 @@ Type one line in the **Add a task…** box at the top of the task list and press
 
 **Examples**
 
-- `draft intro wr39b due mon` → "Draft intro", Writing 39B, due Monday, goes to **Needs a day**.
+- `draft intro wr39b due mon` → "Draft intro", Writing 39B, due Monday, goes to **Inbox** (with the other due-dated tasks, at the top).
 - `read ch 3 wr39b due wed do sun` → the same, planned for Sunday.
 - `call home fri 7pm for 30m` → planned for Friday with a 7:00–7:30 PM block.
 - `study for midterm do mon-thu` → planned for Monday through Thursday.
@@ -149,9 +149,8 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Today** | Tasks planned for today, and open tasks from past do days, that don't have a time yet | Your own order; drag to rearrange |
 | **Scheduled** | Today's tasks that have a time block today. Drag one onto the calendar again to block more time. | By time |
 | **Done** | What you finished today, and multi-day tasks done for today. Says "Nothing done yet today" until you tick something. | Most recent first |
-| **Needs a day** | Tasks with a due date but no do day | Soonest due first |
 | **Later** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. A repeating task you ticked today, or a multi-day task done for today, shows here too on its next day (and stays in Done for today), with its parts on their next days; routines set to **Only show it on the day** wait in Every day instead. | By do day |
-| **Inbox** | Tasks with no dates at all | Newest first |
+| **Inbox** | Tasks not planned on a day yet: those with a due date first (soonest due), then those with no dates | Soonest due, then newest |
 
 **Left today.** Beside the Tasks panel's title, a ring and **4 left** say how much of today is still to do; the ring fills as you tick things off, and says **All done** at the end. The same number sits on the Tasks icon in the left bar, on Planner's Dock icon in the Mac app, and on the iPhone app's icon (allow it when asked), and the iPhone app shows the ring under its search bar. Everything in **Scheduled** counts once: a task with a time block today, and each part with one. A task in **Today** counts once too, unless any of its open parts is scheduled today: then only those scheduled parts count (a Final Paper with three parts at times today and others not yet planned counts 3; a Quran whose part Front 2 is at 1:15 counts as just Front 2). A task with parts but none scheduled counts once, however many there are (Anki with eight decks is 1), and so does a task whose parts are all ticked but isn't finished yet.
 
@@ -163,7 +162,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Earlier** (the **Done** panel in the left bar on a laptop; folded at the bottom of the list on a phone) shows what you finished in the past two weeks before today, by day. Untick one to reopen it.
 - **An empty Today** is hidden, as on the iPhone. It comes back while you drag a task, so you can drop it there to plan it for today.
 - **Reorder Today** by dragging a task up or down, or with **Alt+↑** / **Alt+↓** on a focused task. Dragging a task from another group into Today plans it for today.
-- **Hover a task** and a small toolbar appears on it: **▶** starts a plain timer (it counts up; **Pause** / **Resume** while it's this task's), the **stopwatch** starts a pomodoro, then **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox or Needs a day), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **P** a pomodoro, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
+- **Hover a task** and a small toolbar appears on it: **▶** starts a plain timer (it counts up; **Pause** / **Resume** while it's this task's), the **stopwatch** starts a pomodoro, then **→ Tomorrow** and **⋯**. **⋯**, or a right-click on the task, opens a card with its class, day, time tracked, subtasks and due date, plus **Done** (or **Done for today**), **Finish task** on a multi-day task, **Do today**, **Move to tomorrow**, **Pick a day…**, **Skip this one** on a repeating task, **Remove its day** (back to Inbox), **Open task** and **Delete task**. While hovering a task (and not typing in a box), **S** starts its timer, **P** a pomodoro, **D** ticks it off and **Backspace** deletes it. Everything has **Undo**. On a phone, hold a task to open its card; in the iPhone app, holding a task shows the same actions as a menu.
 - **Open a task** by clicking it.
 - **Parts.** A task's subtasks without dates of their own are its parts, and they follow its days. Its card shows how many of today's parts are done (**1/3**); click that to open them under the card. Each part has its own checkbox; drag one onto the calendar to block time for just that part.
 - **A blocked part** shows in **Scheduled** at its time, marked **↳** with its parent's name and a stripe in the space's colour, and its block says "Parent ›" above its title. Under the parent it keeps its row, with its time in place of its length (click the time to see the block). The parent stays in Today until it's done, even when every part is blocked.
