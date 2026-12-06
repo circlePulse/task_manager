@@ -262,7 +262,6 @@ struct TaskRow: View {
         }
         // Hold a task for its actions, like a time block on the calendar. While held, the card
         // drops to show the calendar; drag the task out and drop it on a time to block it.
-        .onDrag { store.beginDrag(task.id); return NSItemProvider(object: task.id as NSString) } preview: { DragChip(store: store, task: task) }
         .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
     }
 }
@@ -294,7 +293,6 @@ struct PartRow: View {
         .overlay(alignment: .leading) { Rectangle().fill(store.color(of: parent).opacity(0.45)).frame(width: 2).padding(.leading, 9) }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = part.id }
-        .onDrag { store.beginDrag(part.id); return NSItemProvider(object: part.id as NSString) } preview: { DragChip(store: store, task: part) }
         .contextMenu { TaskMenuItems(store: store, task: part) } preview: { TaskPreview(store: store, task: part) }
     }
 }
@@ -376,7 +374,5 @@ struct TaskPreview: View {
         }
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
         // The menu is up: drop the card to show the calendar; it comes back when the menu closes.
-        .onAppear { store.peekCalendar() }
-        .onDisappear { store.endPeek() }
     }
 }
