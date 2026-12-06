@@ -149,9 +149,16 @@ struct TodayPanel: View {
     }
 
     /// What comes next, after the ring and count (LeftPill).
+    /// The block on now, else the next one today, else the first open task; or a word when done.
     private var summary: String {
-        let next = store.blocks(on: Date()).filter { $0.start > Date() && !$0.done }.sorted { $0.start < $1.start }.first
-        return next.map { "next: \(store.task($0.taskId)?.title ?? "") at \(fmtTime($0.start))" } ?? ""
+        let now = Date()
+        let c = store.todayCount
+        if c.left == 0 { return c.done > 0 ? "All done for today. Nice work." : "Nothing planned today" }
+        let blocks = store.blocks(on: now).filter { !$0.done }.sorted { $0.start < $1.start }
+        if let b = blocks.first(where: { $0.start <= now && $0.end > now }), let t = store.task(b.taskId) { return "Now: \(t.title) until \(fmtTime(b.end))" }
+        if let b = blocks.first(where: { $0.start > now }), let t = store.task(b.taskId) { return "Next: \(t.title) at \(fmtTime(b.start))" }
+        if let t = store.groups().today.first(where: { !$0.doneOn(now) }) { return "Next: \(t.title)" }
+        return ""
     }
 }
 
