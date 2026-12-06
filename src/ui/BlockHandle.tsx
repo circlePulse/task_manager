@@ -173,8 +173,10 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
         if (!(e.target instanceof Node && handleEl.current?.contains(e.target))) setAt(null);
         return;
       }
-      // Measure at the text's left edge, so hovering the margin by a block still finds it.
-      const hit = view.posAtCoords({ left: Math.min(Math.max(e.clientX, r.left + 8), r.right - 8), top: e.clientY });
+      // Only the height matters: each line's row spans the whole page, so moving left across a
+      // nested list's indents to reach the handle keeps the same item (measured at the right edge,
+      // which is always inside the innermost item on that line).
+      const hit = view.posAtCoords({ left: r.right - 4, top: e.clientY });
       if (!hit) return;
       const pos = blockAt(view.state.doc, hit.inside >= 0 ? hit.inside : hit.pos);
       if (pos === null) return;
