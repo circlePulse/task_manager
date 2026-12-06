@@ -80,18 +80,38 @@ struct TaskPage: View {
         }
         .sharedBackgroundVisibility(.hidden)
         // The pomodoro as an icon, then Start: a plain timer that counts up.
-        ToolbarItem(placement: .topBarTrailing) {
-            Button { store.start(taskId: id, mode: "pomodoro"); dismiss() } label: { Image(systemName: "timer").foregroundStyle(Theme.accentInk) }
-                .accessibilityLabel("Start a pomodoro")
+        // While this task's timer runs, as on the laptop: no pomodoro icon, and Start becomes the
+        // timer (pause symbol and its time, down for a pomodoro, up for a plain timer); tap to pause.
+        let running = store.timerTask == id && store.timerPhase != .idle
+        if !running {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { store.start(taskId: id, mode: "pomodoro"); dismiss() } label: { Image(systemName: "timer").foregroundStyle(Theme.accentInk) }
+                    .accessibilityLabel("Start a pomodoro")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
             // An HStack, not a Label: the bar would shrink a Label to its icon.
-            Button { store.start(taskId: id, mode: "stopwatch"); dismiss() } label: {
-                HStack(spacing: 6) { Image(systemName: "play.fill"); Text("Start") }.font(.system(size: 15, weight: .semibold))
+            if running {
+                Button { if store.timerPhase == .running { store.pause() } else { store.resume() } } label: {
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        let s = Int(store.timerMode == "stopwatch" ? store.elapsed(at: ctx.date) : store.timerPhase == .paused ? store.timerLeft : max(0, store.timerEnds.timeIntervalSince(ctx.date)))
+                        HStack(spacing: 6) {
+                            Image(systemName: store.timerPhase == .running ? "pause.fill" : "play.fill")
+                            Text(s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)).monospacedDigit()
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                    }
+                }
+                .buttonStyle(.glassProminent).tint(Theme.btn)
+                .accessibilityLabel(store.timerPhase == .running ? "Pause timer" : "Resume timer")
+            } else {
+                Button { store.start(taskId: id, mode: "stopwatch"); dismiss() } label: {
+                    HStack(spacing: 6) { Image(systemName: "play.fill"); Text("Start") }.font(.system(size: 15, weight: .semibold))
+                }
+                .buttonStyle(.glassProminent).tint(Theme.btn)
+                .accessibilityHint("A timer that counts up until you stop it")
             }
-            .buttonStyle(.glassProminent).tint(Theme.btn)
-            .accessibilityHint("A timer that counts up until you stop it")
         }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) {
