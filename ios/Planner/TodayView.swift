@@ -235,9 +235,8 @@ struct TaskLists: View {
                 }
             }
             // Grows in with the card: height, fade and a slight drop, all from `chips`.
-            .frame(height: 40 * chips, alignment: .top).clipped()
-            .opacity(Double(chips)).offset(y: (chips - 1) * 6)
-            .allowsHitTesting(chips > 0.5)
+            // Room for the chips' borders top and bottom.
+            .contentMargins(.vertical, 2, for: .scrollContent)
             .listRowSeparator(.hidden).listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4 * chips, leading: 16, bottom: 4 * chips, trailing: 16))
             // No count here: the ring above (LeftPill) counts what is left today.
