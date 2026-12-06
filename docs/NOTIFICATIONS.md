@@ -59,7 +59,8 @@ select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/notif
 select vault.create_secret('<cron secret>', 'notify_secret');
 ```
 
-Then paste and run `supabase/migrations/0004_push.sql`.
+Then paste and run `supabase/migrations/0004_push.sql`, then `supabase/migrations/0005_devices.sql`
+(each browser's own choices, and the iPhone registrations).
 
 ## 4. Give the app the public key
 
@@ -67,13 +68,44 @@ In Cloudflare: **Workers & Pages → planner → Settings → Build → Build va
 `VITE_VAPID_PUBLIC_KEY` = the public key (not secret; it's public by design), then redeploy (push a
 commit, or **Deployments → Retry**).
 
+## 5. iPhone: the Apple push key
+
+The iPhone app schedules its own reminders. The server only nudges it (a silent push) when you
+change something on another device, so it syncs and schedules again while it's closed. That needs
+an APNs key from your Apple Developer account, once:
+
+1. [developer.apple.com/account](https://developer.apple.com/account) → **Certificates, IDs &
+   Profiles → Keys → +**.
+2. Name it (say, "Planner push"), tick **Apple Push Notifications service (APNs)**, then
+   **Configure**: Environment **Sandbox & Production**, Key Restriction **Team Scoped (All
+   Topics)**. Save, **Continue**, **Register**.
+3. **Download** the `.p8` file (Apple lets you download it only once; keep it somewhere safe,
+   not in the repository). Note the **Key ID** shown on that page, and your **Team ID** (top
+   right of the account page).
+4. Give the function the key (from the folder with the `.p8` file):
+
+```bash
+npx supabase secrets set APNS_KEY_ID=<key id> APNS_TEAM_ID=<team id> APNS_KEY="$(cat AuthKey_<key id>.p8)"
+```
+
+```bash
+npx supabase functions deploy notify --no-verify-jwt
+```
+
+No app change is needed: the phone registers itself on launch once you're signed in
+(`select platform, env, tz, nudged_at from push_devices;` shows it). Builds installed from Xcode use
+Apple's sandbox (`env = development`); App Store and TestFlight builds use production.
+
 ## Check it
 
 On each device: **Settings → Notifications → Turn on notifications**, then **Also remind me when
 Planner is closed**. Set the pomodoro work time to 1 minute, start it, and close the app: a
 notification should arrive a minute later. On iPhone, do this in the Home Screen app.
 
-If nothing arrives: **Edge Functions → notify → Logs** shows each run (`{"users":1,"sent":0}`), and
+iPhone: change a task's time on the laptop with the phone app closed; within a couple of minutes
+`push_devices.nudged_at` updates, and the phone's reminders follow the change.
+
+If nothing arrives: **Edge Functions → notify → Logs** shows each run (`{"browsers":1,"sent":0,"phones":1,"nudged":0}`), and
 `select * from cron.job_run_details order by start_time desc limit 5;` shows whether the schedule
 ran. A 403 in the logs means the cron secret in Vault and the function's `CRON_SECRET` differ.
 
