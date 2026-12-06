@@ -198,7 +198,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
       onMouseEnter={() => hoverTask(task.id)}
       onMouseLeave={() => hoverTask(null)}
     >
-      <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
+      {/* A repeating task ticked today (in Done): already moved on, so ticking again would skip a cycle. */}
+      <Check checked={done} onChange={() => { if (!(doneToday && !on)) completeWithUndo(task, { day: today }); }}
         label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
       <div className="body">
         {part && <div className="part-of" dir="auto"><CornerDownRight {...ic} size={11} /> {parent.title}</div>}
