@@ -194,12 +194,12 @@ struct ScheduleEditor: View {
             Divider()
             HStack(alignment: .firstTextBaseline) {
                 Text("Next: ").font(.system(size: 15, weight: .semibold))
-                + Text(t.doDate.map { doLabel($0).lowercased() } ?? "—").font(.system(size: 15, weight: .semibold))
-                + Text(t.completions.isEmpty ? "" : "  · done \(t.completions.count) time\(t.completions.count == 1 ? "" : "s")").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                + Text(Occur.nextOpenDay(t, from: startOfDay(Date()), today: startOfDay(Date())).map { doLabel($0).lowercased() } ?? "—").font(.system(size: 15, weight: .semibold))
+                + Text(t.doneDays.isEmpty ? "" : "  · done \(t.doneDays.count) time\(t.doneDays.count == 1 ? "" : "s")").font(.system(size: 13)).foregroundStyle(Theme.muted)
                 Spacer()
                 if !t.done {
                     Button("Skip this one") {
-                        if let n = store.skipOccurrence(id) { store.say("Skipped to \(fmtDay(n))") }
+                        if let r = store.skipOccurrence(id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
                     }
                     .font(.system(size: 15)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
                 }

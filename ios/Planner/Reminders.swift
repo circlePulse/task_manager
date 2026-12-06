@@ -210,9 +210,12 @@ func dueReminders(_ d: ReminderInput, date: String, minutes: Int, window: Int) -
 extension Store {
     /// The phone's lists in the rules' terms.
     func reminderInput(_ prefs: NotifyPrefs, days: Int) -> ReminderInput {
+        let today0 = startOfDay(Date())
         let tasks = self.tasks.map { t in
-            RTask(id: t.id, title: t.title, open: !t.done, dueAt: t.due.map { minutesOf($0) == 1439 ? ymd($0) : localDT($0) },
-                  doDate: t.doDate.map(ymd), spaceId: t.spaceId, parentId: t.parentId, remind: t.remind)
+            // A repeating task: its next day still to do (its doDate is the series' first day).
+            let doDate = t.isRepeating ? Occur.nextOpenDay(t, from: today0, today: today0) : t.doDate
+            return RTask(id: t.id, title: t.title, open: !t.done, dueAt: t.due.map { minutesOf($0) == 1439 ? ymd($0) : localDT($0) },
+                         doDate: doDate.map(ymd), spaceId: t.spaceId, parentId: t.parentId, remind: t.remind)
         }
         let blocks = self.blocks.map { RBlock(id: $0.id, taskId: $0.taskId, start: localDT($0.start), end: localDT($0.end), done: $0.done) }
         var meetings: [RMeeting] = []

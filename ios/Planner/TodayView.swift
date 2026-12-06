@@ -157,7 +157,7 @@ struct TodayPanel: View {
         let blocks = store.blocks(on: now).filter { !$0.done }.sorted { $0.start < $1.start }
         if let b = blocks.first(where: { $0.start <= now && $0.end > now }), let t = store.task(b.taskId) { return "Now: \(t.title) until \(fmtTime(b.end))" }
         if let b = blocks.first(where: { $0.start > now }), let t = store.task(b.taskId) { return "Next: \(t.title) at \(fmtTime(b.start))" }
-        if let t = store.groups().today.first(where: { !$0.doneOn(now) && !$0.tickedOn(now) }) { return "Next: \(t.title)" }
+        if let t = store.groups().today.first { return "Next: \(t.title)" }
         return ""
     }
 }
@@ -241,16 +241,15 @@ struct TaskLists: View {
             .listRowInsets(EdgeInsets(top: 4 * chips, leading: 16, bottom: 4 * chips, trailing: 16))
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
-            let now = Date()
             section("scheduled", "On the calendar", "by time", g.scheduled)
-            section("today", "Today", "", g.today.filter { !$0.doneOn(now) && !$0.tickedOn(now) })
-            let doneToday = g.today.filter { $0.doneOn(now) || $0.tickedOn(now) }
-            section("doneToday", "Done", doneToday.isEmpty ? "" : "today", doneToday, empty: "Nothing done yet today.")
+            section("today", "Today", "", g.today)
+            section("doneToday", "Done", g.done.isEmpty ? "" : "today", g.done, empty: "Nothing done yet today.")
             if showAll {
-                section("later", "Coming up", "", g.later)
+                // A repeating or multi-day task done today shows here too, on its next day.
+                section("later", "Coming up", "", g.later, on: g.laterOn)
                 section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox)
                 // Folded at first: routines that only show on their day, here to plan ahead.
-                section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay)
+                section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay, on: g.laterOn)
             }
         }
         .listStyle(.plain)
@@ -260,7 +259,8 @@ struct TaskLists: View {
 
     /// A group: its heading folds and unfolds it (a chevron before the name, turned down when open).
     /// `empty`: show the group even with nothing in it, with this line (Done: "Nothing done yet today.").
-    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil) -> some View {
+    /// `on`: the day each is next on (Coming up, Routines): its row is that day's.
+    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil, on: [String: Date]? = nil) -> some View {
         if !items.isEmpty || empty != nil {
             let folded = store.foldedGroups.contains(id)
             Section {
@@ -268,12 +268,14 @@ struct TaskLists: View {
                     Text(empty).font(.system(size: 14)).foregroundStyle(Theme.faint).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if !folded { ForEach(items) { t in
-                    TaskRow(task: t, ahead: id == "later").listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
-                    // Its parts, when opened: open ones first, then ticked ones.
-                    if store.openParts.contains(t.id) {
-                        let ps = store.parts(of: t)
-                        ForEach(ps.filter { !$0.done } + ps.filter(\.done)) { k in
-                            PartRow(part: k, parent: t).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    let day = on?[t.id]
+                    TaskRow(task: t, on: day).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    // Its parts on that day, when opened: open ones first, then ticked ones.
+                    if store.openParts.contains(t.id) && !t.isPart {
+                        let d = day ?? Date()
+                        let ps = store.parts(of: t, on: d)
+                        ForEach(ps.filter { !store.isDone($0, on: d) } + ps.filter { store.isDone($0, on: d) }) { k in
+                            PartRow(part: k, parent: t, day: d).listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }
                     }
                 } }
@@ -603,8 +605,13 @@ struct ItemView: View {
                 Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
                 Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
                 Button { store.tickBlock(b.id) } label: { Label(b.done ? "Not done" : "Done", systemImage: b.done ? "arrow.uturn.backward" : "checkmark") }
-                if t.isMultiDay && !t.done { Button { store.toggle(t.id, on: b.start) } label: { Label("Done for today", systemImage: "checkmark.circle") } }
-                Button { store.toggle(t.id) } label: { Label("Finish task", systemImage: "checkmark.seal") }
+                if !t.done && t.isCyclic(parent: store.task(t.parentId)) {
+                    let dayDone = store.isDone(t, on: b.start)
+                    Button { store.toggle(t.id, on: b.start) } label: { Label(dayDone ? "Not done that day" : "Done for the day", systemImage: "checkmark.circle") }
+                    if !t.isPart { Button { store.finish(t.id) } label: { Label("Finish task", systemImage: "checkmark.seal") } }
+                } else {
+                    Button { store.toggle(t.id) } label: { Label(t.done ? "Reopen" : "Finish task", systemImage: "checkmark.seal") }
+                }
                 Divider()
                 Button { store.blockTomorrow(b.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
                 Button { store.duplicateBlock(b.id) } label: { Label("Duplicate block", systemImage: "plus.square.on.square") }

@@ -344,7 +344,7 @@ struct PomodoroPicker: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            List(store.groups().today.filter { !$0.doneOn(Date()) } + store.groups().scheduled) { t in
+            List(store.groups().today + store.groups().scheduled) { t in
                 Button { store.start(t.id); dismiss() } label: { Label(t.title, systemImage: "play.fill") }
             }
             .navigationTitle("Start pomodoro on")

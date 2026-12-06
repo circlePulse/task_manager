@@ -119,16 +119,6 @@ func firstOccurrence(_ rule: String?, _ repeatAfter: Int?, from: Date) -> Date {
 }
 
 extension Store {
-    /// Moves a repeating task to its next day without marking it done (src/data/app.ts skipOccurrence).
-    @discardableResult func skipOccurrence(_ id: String) -> Date? {
-        guard let t = task(id), t.repeats != nil else { return nil }
-        let today = startOfDay(Date())
-        let base = t.doDate.map { $0 > today ? $0 : today } ?? today
-        let next = t.repeatAfter.map { addDays(base, $0) } ?? Rule(t.recurrence)?.next(after: base, anchor: t.doDate ?? base)
-        if let next { update(id) { $0.doDate = next } }
-        return next
-    }
-
     /// Days a block can go on: the do day and, for a repeat on a fixed schedule, its next six times;
     /// every day of a several-day task; the next week for an unplanned one.
     func blockDays(_ t: PTask) -> [Date] {
@@ -137,12 +127,13 @@ extension Store {
         if t.isPart, let p = task(t.parentId) { let ds = blockDays(p).filter { t.partOn($0, parent: p) }; return ds.isEmpty ? [today] : ds }
         if t.isMultiDay, let a = t.doDate, let b = t.doEnd { return (0...max(0, daysBetween(a, b))).map { addDays(startOfDay(a), $0) } }
         guard let first = t.doDate.map(startOfDay) else { return (0..<7).map { addDays(today, $0) } }
-        var out = [first]
-        if let r = Rule(t.recurrence), t.repeatAfter == nil {
-            var d = first
-            while out.count < 7, let n = r.next(after: d, anchor: first) { out.append(n); d = n }
+        // A repeating task: its next seven days still to do (skips and moves included).
+        if t.isRepeating {
+            var out: [Date] = [], d = today
+            while out.count < 7, let n = Occur.nextOpenDay(t, from: d, today: today) { out.append(n); d = addDays(n, 1); if t.repeatAfter != nil { break } }
+            return out.isEmpty ? [today] : out
         }
-        return out
+        return [first]
     }
 }
 
@@ -179,14 +170,6 @@ func parseRepeat(_ s: String?) -> (String?, Int?) {
     return ("FREQ=DAILY", nil)
 }
 
-/// The next do day after doing a repeating task on `doneOn` (src/lib/repeat.ts nextOccurrence).
-func nextOccurrence(_ t: PTask, doneOn: Date) -> Date? {
-    if let n = t.repeatAfter, n > 0 { return addDays(startOfDay(doneOn), n) }
-    guard let r = Rule(t.recurrence) else { return nil }
-    let anchor = t.doDate ?? doneOn
-    let after = t.doDate.map { $0 > doneOn ? $0 : doneOn } ?? doneOn
-    return r.next(after: after, anchor: anchor)
-}
 
 extension Store {
     /// An event's occurrence on `day`, with start and end on that day, or nil.
@@ -339,10 +322,14 @@ extension Store {
                       doDate: parseYMD(d["doDate"]?.string), doEnd: parseYMD(d["doEnd"]?.string), due: nil,
                       done: d["status"]?.string == "done")
         if let due = d["dueAt"]?.string { t.due = due.count == 10 ? parseYMD(due).map { at($0, 1439) } : parseLocal(due) }
-        t.daysDone = Set((d["daysDone"]?.array ?? []).compactMap { parseYMD($0.string) })
+        // Days done: doneDays, and the older completions (repeating) and daysDone (multi-day), which
+        // are folded in and written back as doneDays.
+        let days = { (k: String) in Set((d[k]?.array ?? []).compactMap { parseYMD($0.string) }) }
+        t.doneDays = days("doneDays").union(days("completions")).union(days("daysDone"))
+        t.skipDays = days("skipDays")
+        if case .object(let m)? = d["movedDays"] { for (k, v) in m { if let a = parseYMD(k), let b = parseYMD(v.string) { t.movedDays[a] = b } } }
         t.recurrence = d["recurrence"]?.string
         t.repeatAfter = d["repeatAfter"]?.int
-        t.completions = d["completions"]?.array?.compactMap(\.string) ?? []
         t.estimate = d["estimate"]?.int
         t.parentId = d["parentId"]?.string
         if let doc = d["doc"], doc != .null { t.doc = doc }
@@ -384,8 +371,10 @@ extension Store {
             "status": .string(t.done ? "done" : "open"), "completedAt": .of(t.completedAt.map(localDT)),
             "doc": t.doc ?? (t.notes.isEmpty ? .null : textToDoc(t.notes)),
             "estimate": .of(t.estimate), "recurrence": .of(t.recurrence), "repeatAfter": .of(t.repeatAfter),
-            "completions": t.completions.isEmpty ? .null : .of(t.completions),
-            "daysDone": t.daysDone.isEmpty ? .null : .of(t.daysDone.map(ymd).sorted()),
+            "doneDays": t.doneDays.isEmpty ? .null : .of(t.doneDays.map(ymd).sorted().suffix(1000).map { $0 }),
+            "skipDays": t.skipDays.isEmpty ? .null : .of(t.skipDays.map(ymd).sorted().suffix(500).map { $0 }),
+            "movedDays": t.movedDays.isEmpty ? .null : .object(Dictionary(uniqueKeysWithValues: t.movedDays.map { (ymd($0.key), JSON.string(ymd($0.value))) })),
+            "completions": .null, "daysDone": .null,
             "onlyOnDay": t.onlyOnDay ? .bool(true) : .null,
             "partWeekdays": t.partWeekdays.isEmpty ? .null : .array(t.partWeekdays.map { .number(Double($0)) }),
             "partDay": .of(t.partDay), "remind": .of(t.remind),

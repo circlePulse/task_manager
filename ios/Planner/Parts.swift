@@ -29,14 +29,6 @@ extension Store {
         tasks.filter { $0.parentId == parent.id && $0.isPart && $0.partOn(day, parent: parent) }.sorted { $0.order < $1.order }
     }
 
-    /// Parts with a block still to do today whose parent is in today's lists.
-    func scheduledParts(parents: Set<String>, on day: Date) -> [PTask] {
-        tasks.filter { k in
-            guard k.isPart, !k.done, let pid = k.parentId, parents.contains(pid), let p = task(pid), k.partOn(day, parent: p) else { return false }
-            return blocks(of: k.id).contains { sameDay($0.start, day) && !$0.done }
-        }
-    }
-
     /// How much of a task is still to place on `day`, in minutes: its own length; for a parent with
     /// parts and no length, its open parts not yet blocked that day, added up (0 when all are
     /// placed); nil with neither.
@@ -44,53 +36,19 @@ extension Store {
         if let e = t.estimate { return e }
         let ps = parts(of: t, on: day)
         if ps.isEmpty { return nil }
-        let left = ps.filter { k in !k.done && !blocks(of: k.id).contains { sameDay($0.start, day) } }
+        let left = ps.filter { k in !isDone(k, on: day) && !blocks(of: k.id).contains { sameDay($0.start, day) } }
         if left.isEmpty { return 0 }
         let sum = left.reduce(0) { $0 + ($1.estimate ?? 0) }
         return sum > 0 ? sum : nil
     }
 
-    /// After a part is ticked: if it was the last of its parent's parts today, ask about the parent.
-    func askAboutParent(of part: PTask) {
-        guard let p = task(part.parentId), !p.doneOn(Date()), let d = p.doDate, startOfDay(d) <= startOfDay(Date()) else { return }
-        let ps = parts(of: p)
-        if !ps.isEmpty && ps.allSatisfy(\.done) { pendingParent = p.id }
-    }
-}
-
-extension PTask {
-    /// A part with days of its own: its next day after today, if any (src/lib/group.ts partNextDay).
-    /// Under a repeating parent, the parent's next time on one of the part's weekdays; under a
-    /// multi-day parent, its day of the span. A part that follows all its parent's days has none.
-    func nextDay(parent p: PTask, after today: Date) -> Date? {
-        let today = startOfDay(today)
-        if let n = partDay, p.isMultiDay, let s = p.doDate {
-            let d = addDays(startOfDay(s), n)
-            return d > today ? d : nil
-        }
-        guard !partWeekdays.isEmpty, p.repeatAfter == nil, let r = Rule(p.recurrence), let anchor = p.doDate.map(startOfDay) else { return nil }
-        // The parent's own next time may be today or later; look from the day before so it counts.
-        var after = anchor > today ? addDays(anchor, -1) : today
-        for _ in 0..<60 {
-            guard let d = r.next(after: after, anchor: anchor) else { return nil }
-            if partWeekdays.contains(cal.component(.weekday, from: d) - 1) { return d }
-            after = d
-        }
-        return nil
-    }
-}
-
-extension Store {
-    /// Parts listed in Later: those with days of their own, on their next day, unless they're
-    /// already on today's list under their parent.
-    func partsAhead(_ today: Date, allSpaces: Bool) -> [(part: PTask, on: Date)] {
-        tasks.compactMap { k in
-            guard k.isPart, !k.done, let p = task(k.parentId), !p.done else { return nil }
-            guard allSpaces || filter == nil || (k.spaceId ?? p.spaceId) == filter else { return nil }
-            // On today's list under its parent, unless the parent is done for today: then listed ahead.
-            let parentDone = p.doneOn(today) || p.tickedOn(today)
-            if !parentDone, let d = p.doDate, startOfDay(d) <= startOfDay(today), k.partOn(today, parent: p) { return nil }
-            return k.nextDay(parent: p, after: today).map { (k, $0) }
-        }
+    /// After a part is ticked on `day`: if it was the last of its parent's parts that day, ask
+    /// about the parent (done that day, or finished).
+    func askAboutParent(of part: PTask, day: Date) {
+        let day = startOfDay(day)
+        guard let p = task(part.parentId), !isDone(p, on: day) else { return }
+        if p.isCyclic(parent: nil) && !Occur.occursOn(p, day, today: startOfDay(Date())) { return }
+        let ps = parts(of: p, on: day)
+        if !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) { pendingParent = p.id; pendingParentDay = day }
     }
 }

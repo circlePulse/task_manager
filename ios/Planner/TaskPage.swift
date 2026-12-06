@@ -190,15 +190,15 @@ struct TaskPage: View {
             if t.done {
                 Button("Reopen") { store.toggle(id) }.buttonStyle(.bordered)
                 Text("Done").foregroundStyle(.secondary)
-            } else if t.isMultiDay, let sd = t.spanDay(Date()) {
-                if sd.n < sd.of {
-                    Button { store.toggle(id) } label: { Label(t.doneOn(Date()) ? "Not done today" : "Done for today", systemImage: "checkmark") }
-                        .buttonStyle(.borderedProminent).tint(t.doneOn(Date()) ? Theme.faint : Theme.btn)
-                }
-                Button("Finish task") { store.update(id) { $0.done = true }; store.say("Done: \(t.title)") }.buttonStyle(.bordered)
-                Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.mono(12)).foregroundStyle(Theme.muted)
+            } else if t.isCyclic(parent: store.task(t.parentId)) {
+                // Done per day: today's tick, and finishing it altogether.
+                let dayDone = store.isDone(t)
+                Button { store.toggle(id) } label: { Label(dayDone ? "Not done today" : "Done for today", systemImage: "checkmark") }
+                    .buttonStyle(.borderedProminent).tint(dayDone ? Theme.faint : Theme.btn)
+                if !t.isPart { Button("Finish task") { store.finish(id) }.buttonStyle(.bordered) }
+                if let sd = t.spanDay(Date()) { Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.mono(12)).foregroundStyle(Theme.muted) }
             } else {
-                Button { store.toggle(id) } label: { Label(t.repeats != nil ? "Done for today" : "Mark done", systemImage: "checkmark") }.buttonStyle(.borderedProminent).tint(Theme.btn)
+                Button { store.toggle(id) } label: { Label("Mark done", systemImage: "checkmark") }.buttonStyle(.borderedProminent).tint(Theme.btn)
             }
         }
         // Small, like the laptop's buttons; the page's one big action is Start.
@@ -209,14 +209,16 @@ struct TaskPage: View {
     @ViewBuilder private func subtasks(_ t: PTask) -> some View {
         let kids = store.subtasks(id)
         VStack(alignment: .leading, spacing: 8) {
-            SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(kids.filter(\.done).count) of \(kids.count)")
+            // Done today, for a part of a task on several days.
+            let kidDone = { (k: PTask) in store.isDone(k) }
+            SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(kids.filter(kidDone).count) of \(kids.count)")
             ForEach(kids) { k in
                 HStack {
-                    CheckButton(task: k); Text(k.title).strikethrough(k.done).foregroundStyle(k.done ? .secondary : .primary).onTapGesture { store.openTask = k.id }
+                    CheckButton(task: k); Text(k.title).strikethrough(kidDone(k)).foregroundStyle(kidDone(k) ? .secondary : .primary).onTapGesture { store.openTask = k.id }
                     Spacer()
                     // A part's time today, or its own days.
-                    if !k.done, let b = store.blocks(of: k.id).first(where: { sameDay($0.start, Date()) && !$0.done }) { Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk) }
-                    else if !k.done, k.isPart, let d = k.partDaysLabel(parent: store.task(id)) { Text(d).font(.mono(11, .medium)).foregroundStyle(Theme.faint) }
+                    if !kidDone(k), let b = store.blocks(of: k.id).first(where: { sameDay($0.start, Date()) && !$0.done }) { Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk) }
+                    else if !kidDone(k), k.isPart, let d = k.partDaysLabel(parent: store.task(id)) { Text(d).font(.mono(11, .medium)).foregroundStyle(Theme.faint) }
                 }
             }
             HStack {
@@ -276,7 +278,7 @@ struct MonthGrid: View {
     @ViewBuilder private func cell(_ d: Date, _ n: Int) -> some View {
         let inRange = task.isMultiDay && task.onDay(d)
         let picked = !task.isMultiDay && task.doDate.map { sameDay($0, d) } ?? false
-        let done = task.isMultiDay && task.daysDone.contains(startOfDay(d))
+        let done = task.isMultiDay && task.doneDays.contains(startOfDay(d))
         let missed = inRange && !done && startOfDay(d) < startOfDay(Date())
         let hasBlock = store.blocks(of: task.id).contains { sameDay($0.start, d) }
         let isDue = task.due.map { sameDay($0, d) } ?? false
@@ -294,7 +296,7 @@ struct MonthGrid: View {
         .buttonStyle(.plain)
         .contextMenu {
             if inRange && startOfDay(d) <= startOfDay(Date()) {
-                Button(done ? "Not done that day" : "Done that day") { store.update(task.id) { if done { $0.daysDone.remove(startOfDay(d)) } else { $0.daysDone.insert(startOfDay(d)) } } }
+                Button(done ? "Not done that day" : "Done that day") { store.setDayDone(task.id, startOfDay(d), !done) }
             }
         }
     }

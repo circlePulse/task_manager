@@ -114,7 +114,7 @@ extension Store {
         let day = addDays(startOfDay(now), 1)
         let g = groups(day, allSpaces: true)
         let block = { (id: String) in self.blocks(of: id).filter { sameDay($0.start, day) && !$0.done }.min { $0.start < $1.start } }
-        return (g.scheduled + g.today).filter { !$0.doneOn(day) }.map { t in
+        return (g.scheduled + g.today).map { t in
             let b = block(t.id)
             let sp = space(t.spaceId ?? task(t.parentId)?.spaceId)
             return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? 0xA3ACA8, start: b?.start, due: t.due, multiDay: t.isMultiDay,
@@ -125,20 +125,7 @@ extension Store {
 
     var todayCount: (left: Int, done: Int) {
         let now = Date()
-        let g = groups(now, allSpaces: true)
-        let hasBlock = { (id: String) in self.blocks(of: id).contains { sameDay($0.start, now) && !$0.done } }
-        var left = 0, done = 0
-        for t in g.today + g.scheduled where !t.isPart {
-            if t.doneOn(now) || t.tickedOn(now) { done += 1; continue }
-            let ps = parts(of: t, on: now)
-            let open = ps.filter { !$0.done }
-            let blocked = open.filter { hasBlock($0.id) }.count
-            done += ps.filter { $0.done && ($0.completedAt.map { sameDay($0, now) } ?? false) }.count
-            // Its scheduled parts, one each; the task itself only if it's in Scheduled or none of
-            // its open parts is scheduled (no parts left, or parts not planned yet).
-            left += blocked + (hasBlock(t.id) || blocked == 0 ? 1 : 0)
-        }
-        return (left, done)
+        return Occur.left(tasks, Occur.blockMap(blocks), day: now, today: now)
     }
     var leftToday: Int { todayCount.left }
 
@@ -156,13 +143,9 @@ extension Store {
                               multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil,
                               end: b?.end, repeats: t.repeats != nil, label: course(t.courseId ?? task(t.parentId)?.courseId)?.name ?? sp?.name)
         }
-        let today = g.today.filter { !$0.doneOn(now) && !$0.tickedOn(now) }
-        // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
-        let parents = Set((g.today + g.scheduled).map(\.id))
-        let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }
-        // Scheduled already holds today's scheduled parts: keep each task once.
-        var seenIds = Set<String>()
-        let upNext = (g.scheduled.filter { !$0.doneOn(now) } + parts).filter { seenIds.insert($0.id).inserted }.sorted { (next($0) ?? .distantFuture) < (next($1) ?? .distantFuture) }
+        // Today: still to do, no time. Up next: on the calendar today (parts with a block too), by time.
+        let today = g.today
+        let upNext = g.scheduled
         // What fills Up next's empty rows, after the timed ones: Today's tasks, shown without a
         // time. Each widget uses as many as it has room for (Glance.upNext(room:)). As "N left
         // today" counts them (todayCount): a task with any part scheduled today is left out, since
@@ -170,7 +153,7 @@ extension Store {
         var upNextFill: [PTask] = []
         let shown = Set(upNext.map(\.id))
         for t in today where !shown.contains(t.id) {
-            let open = self.parts(of: t, on: now).filter { !$0.done }
+            let open = self.parts(of: t, on: now).filter { !isDone($0, on: now) }
             if !open.contains(where: { next($0) != nil }) { upNextFill.append(t) }
         }
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }

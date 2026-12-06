@@ -1,0 +1,329 @@
+// The day model: what a task is on any day, and what each list holds for a day. The same rules as
+// the laptop's (src/lib/occur.ts; spec/fixtures/days.json holds cases both check, run here with
+// -checkDays <path>).
+//
+// Every task can have an *occurrence* on a day:
+//  - one-off (a do day, no repeat): on its do day; still open after it, it rolls into today.
+//  - multi-day (doDate to doEnd): on each day of the range; still open after it, it rolls too.
+//  - repeating (a rule, or n days after it's done; doDate is the series' anchor and doesn't move):
+//    on each day its rule gives, minus skipped days, with moved days on their new day. A day that
+//    passes unticked is missed: it doesn't roll over.
+//  - part (a subtask with no dates): on its parent's days, narrowed by its own weekdays or day.
+// "Done" is per day (doneDays) for anything on more than one day, done/open for a one-off task.
+// Pure: no store, no clock. Days are start-of-day Dates.
+import Foundation
+
+enum TaskKind { case oneoff, span, repeating, undated }
+
+extension PTask {
+    var isRepeating: Bool { doDate != nil && (recurrence != nil || (repeatAfter ?? 0) > 0) }
+    var kind: TaskKind { doDate == nil ? .undated : isRepeating ? .repeating : isMultiDay ? .span : .oneoff }
+    /// On more than one day, so "done" is per day. A part follows its parent.
+    func isCyclic(parent: PTask?) -> Bool { isPart ? (parent.map { !$0.isPart && $0.isCyclic(parent: nil) } ?? false) : isRepeating || isMultiDay }
+}
+
+nonisolated(unsafe) private var ruleCache: [String: Rule] = [:]
+private func rule(_ s: String?) -> Rule? {
+    guard let s else { return nil }
+    if let r = ruleCache[s] { return r }
+    let r = Rule(s); if let r { ruleCache[s] = r }
+    return r
+}
+
+enum Occur {
+    // MARK: Repeating
+
+    /// Does the rule itself (before skips and moves) fall on `day`?
+    private static func ruleDay(_ t: PTask, _ day: Date, _ today: Date) -> Bool {
+        guard let a = t.doDate.map(startOfDay), day >= a else { return false }
+        if let n = t.repeatAfter, n > 0 { return day == afterDoneDue(t, from: min(day, today), before: day) }
+        guard let r = rule(t.recurrence) else { return false }
+        return day == a || r.occurs(on: day, anchor: a)
+    }
+
+    /// "N days after it's done": the day it's due, seen from `from`: the anchor, or n days after the
+    /// last day done before `before`; once that's past it's due now (`from`).
+    private static func afterDoneDue(_ t: PTask, from: Date, before: Date) -> Date {
+        let a = startOfDay(t.doDate!)
+        let last = t.doneDays.filter { $0 < before }.max()
+        let due = last.map { addDays($0, t.repeatAfter ?? 0) } ?? a
+        let base = max(due, a)
+        return base < from ? from : base
+    }
+
+    // MARK: Days
+
+    /// Is `day` one of the task's days? A one-off task: its do day only (rolling is the lists' job).
+    static func occursOn(_ t: PTask, _ day: Date, today: Date, parent: PTask? = nil) -> Bool {
+        if t.isPart { guard let p = parent else { return false }; return occursOn(p, day, today: today) && t.partOn(day, parent: p) }
+        switch t.kind {
+        case .oneoff: return startOfDay(t.doDate!) == day
+        case .span: return startOfDay(t.doDate!) <= day && day <= startOfDay(t.doEnd!)
+        case .repeating:
+            // Done on a day counts as having happened then, whatever the rule says now.
+            if t.doneDays.contains(day) { return true }
+            if t.skipDays.contains(day) { return false }
+            if t.movedDays.values.contains(day) { return true }
+            if t.movedDays[day] != nil { return false }
+            return ruleDay(t, day, today)
+        case .undated: return false
+        }
+    }
+
+    /// Done on `day`: that day finished (a task on several days, or its part), or done at all.
+    static func isDoneOn(_ t: PTask, _ day: Date, parent: PTask? = nil) -> Bool {
+        if t.done { return true }
+        return t.isCyclic(parent: parent) && t.doneDays.contains(day)
+    }
+
+    /// The first of its days on or after `from` that's still to do.
+    static func nextOpenDay(_ t: PTask, from: Date, today: Date, parent: PTask? = nil) -> Date? {
+        if t.done { return nil }
+        if t.isPart {
+            guard let p = parent else { return nil }
+            var d = from
+            for _ in 0..<400 { if occursOn(t, d, today: today, parent: p) && !isDoneOn(t, d, parent: p) { return d }; d = addDays(d, 1) }
+            return nil
+        }
+        switch t.kind {
+        case .oneoff: let d = startOfDay(t.doDate!); return d >= from ? d : nil
+        case .span:
+            var d = max(from, startOfDay(t.doDate!))
+            let e = startOfDay(t.doEnd!)
+            while d <= e { if !t.doneDays.contains(d) { return d }; d = addDays(d, 1) }
+            return nil
+        case .repeating:
+            if (t.repeatAfter ?? 0) > 0 {
+                // Due n days after it was last done (or today, once that's past): its only day ahead.
+                let due = afterDoneDue(t, from: today, before: .distantFuture)
+                return due >= from ? due : nil
+            }
+            var d = from
+            for _ in 0..<800 { if occursOn(t, d, today: today) && !t.doneDays.contains(d) { return d }; d = addDays(d, 1) }
+            return nil
+        case .undated: return nil
+        }
+    }
+
+    // MARK: The lists for a day
+
+    struct Item { var task: PTask; var on: Date? = nil; var rolledFrom: Date? = nil; var at: Date? = nil }
+
+    struct Lists {
+        /// Open, with a time block on the day, by time (parts with their own block too).
+        var calendar: [Item] = []
+        /// Open, on the day, no block, in their order.
+        var todo: [Item] = []
+        /// Finished on the day.
+        var done: [Item] = []
+        /// After the day: future one-off tasks, the next day of a repeating or multi-day task not still
+        /// to do on the day, and parts with days of their own.
+        var comingUp: [Item] = []
+        /// No do day yet: with a due date first (soonest), then the rest.
+        var inbox: [Item] = []
+        /// "Only show it on the day" repeating tasks before their day.
+        var routines: [Item] = []
+    }
+
+    typealias Blocks = [String: [Block]]
+    static func blockMap(_ blocks: [Block]) -> Blocks { Dictionary(grouping: blocks, by: \.taskId) }
+
+    /// The earliest start of a task's open blocks on a day.
+    static func firstOpenBlock(_ id: String, _ day: Date, _ blocks: Blocks) -> Date? {
+        (blocks[id] ?? []).filter { !$0.done && startOfDay($0.start) == day }.map(\.start).min()
+    }
+
+    private static func byOrder(_ a: Item, _ b: Item) -> Bool {
+        a.task.order != b.task.order ? a.task.order < b.task.order : a.task.createdAt < b.task.createdAt
+    }
+
+    /// What each list holds on `day`. `today` is the real date: one-off tasks roll into it, and done
+    /// one-off tasks show on the day they were completed. `space`: only tasks in that space.
+    static func lists(_ tasks: [PTask], _ blocks: Blocks, day: Date, today: Date, space: String? = nil) -> Lists {
+        let day = startOfDay(day), today = startOfDay(today)
+        var L = Lists()
+        let byId = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let inSpace = { (t: PTask) in space == nil || (t.spaceId ?? t.parentId.flatMap { byId[$0]?.spaceId }) == space }
+        var onDayIds = Set<String>()
+
+        for t in tasks where !t.isPart && inSpace(t) {
+            let doneDay = t.completedAt.map(startOfDay)
+            let kind = t.kind
+            if kind == .undated {
+                if t.done { if doneDay == day { L.done.append(Item(task: t)) } } else { L.inbox.append(Item(task: t)) }
+                continue
+            }
+            // A one-off or multi-day task still open after its (last) day rolls into today; a
+            // repeating task's missed day doesn't.
+            let last = startOfDay(kind == .span ? t.doEnd! : t.doDate!)
+            let rolled = (kind == .oneoff || kind == .span) && !t.done && day == today && last < today
+            let on = occursOn(t, day, today: today) || rolled
+            if on {
+                onDayIds.insert(t.id)
+                if isDoneOn(t, day) {
+                    // Finished that day; or finished altogether: then only on the day it was finished.
+                    if t.doneDays.contains(day) || doneDay == nil || doneDay == day { L.done.append(Item(task: t)) }
+                } else if let at = firstOpenBlock(t.id, day, blocks) {
+                    L.calendar.append(Item(task: t, rolledFrom: rolled ? last : nil, at: at))
+                } else {
+                    L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil))
+                }
+            } else if t.done && doneDay == day {
+                L.done.append(Item(task: t))
+            }
+            // Coming up after the day (or Routines), unless it's still to do on the day.
+            if !t.done && !(on && !isDoneOn(t, day)) {
+                let next = kind == .oneoff ? (startOfDay(t.doDate!) > day ? startOfDay(t.doDate!) : nil) : nextOpenDay(t, from: addDays(day, 1), today: today)
+                if let next {
+                    let item = Item(task: t, on: next)
+                    if kind == .repeating && t.onlyOnDay { L.routines.append(item) } else { L.comingUp.append(item) }
+                }
+            }
+        }
+
+        // Parts: with their own block on the day, on the calendar (the parent stays where it is);
+        // with days of their own, in Coming up on their next day unless still to do on the day.
+        for k in tasks where k.isPart && !k.done && inSpace(k) {
+            guard let p = k.parentId.flatMap({ byId[$0] }), !p.done else { continue }
+            let onDay = onDayIds.contains(p.id) && occursOn(k, day, today: today, parent: p)
+            if onDay && !isDoneOn(k, day, parent: p) {
+                if let at = firstOpenBlock(k.id, day, blocks) { L.calendar.append(Item(task: k, at: at)) }
+            } else if !k.partWeekdays.isEmpty || k.partDay != nil {
+                if let next = nextOpenDay(k, from: addDays(day, 1), today: today, parent: p) { L.comingUp.append(Item(task: k, on: next)) }
+            }
+        }
+
+        L.calendar.sort { $0.at! < $1.at! }
+        L.todo.sort(by: byOrder)
+        L.done.sort { a, b in
+            let x = a.task.completedAt ?? .distantPast, y = b.task.completedAt ?? .distantPast
+            return x != y ? x > y : byOrder(a, b)
+        }
+        let byOn = { (a: Item, b: Item) in a.on! != b.on! ? a.on! < b.on! : byOrder(a, b) }
+        L.comingUp.sort(by: byOn)
+        L.routines.sort(by: byOn)
+        L.inbox.sort { a, b in
+            let x = a.task.due ?? .distantFuture, y = b.task.due ?? .distantFuture
+            return x != y ? x < y : byOrder(a, b)
+        }
+        return L
+    }
+
+    /// "N left" for a day: everything on the calendar counts once (a task with a block, and each
+    /// part with one); a task to do counts once unless any of its open parts on the day has a block
+    /// (then only those count). `done` counts finished tasks and parts ticked that day, for the ring.
+    static func left(_ tasks: [PTask], _ blocks: Blocks, day: Date, today: Date) -> (left: Int, done: Int) {
+        let day = startOfDay(day)
+        let L = lists(tasks, blocks, day: day, today: today)
+        let kids = Dictionary(grouping: tasks.filter { $0.isPart }, by: { $0.parentId ?? "" })
+        let partsOnDay = { (p: PTask) in (kids[p.id] ?? []).filter { occursOn($0, day, today: startOfDay(today), parent: p) } }
+        var left = L.calendar.count, done = 0
+        for i in L.done {
+            done += 1 + partsOnDay(i.task).filter { isDoneOn($0, day, parent: i.task) }.count
+        }
+        let todoIds = Set(L.todo.map(\.task.id))
+        for t in (L.todo + L.calendar.filter { !$0.task.isPart }).map(\.task) {
+            let ps = partsOnDay(t)
+            done += ps.filter { isDoneOn($0, day, parent: t) }.count
+            let blocked = ps.contains { !isDoneOn($0, day, parent: t) && firstOpenBlock($0.id, day, blocks) != nil }
+            if todoIds.contains(t.id) && !blocked { left += 1 }
+        }
+        return (left, done)
+    }
+}
+
+#if DEBUG
+/// Checks spec/fixtures/days.json (launch with -checkDays <path>); prints and exits.
+@MainActor func checkDayFixtures(_ path: String) {
+    guard let data = FileManager.default.contents(atPath: path),
+          let fx = try? JSONDecoder().decode(JSON.self, from: data), let today = parseYMD(fx["today"]?.string), let cases = fx["cases"]?.array else {
+        print("DAY FIXTURES: can't read \(path)"); exit(1)
+    }
+    func task(_ j: JSON, _ i: Int, _ patch: JSON?) -> PTask {
+        var j = j
+        if case .object(var o) = j, case .object(let p)? = patch { for (k, v) in p { o[k] = v }; j = .object(o) }
+        let days = { (k: String) in Set((j[k]?.array ?? []).compactMap { parseYMD($0.string) }) }
+        var t = PTask(id: j["id"]?.string ?? "", title: j["title"]?.string ?? "", doDate: parseYMD(j["doDate"]?.string), doEnd: parseYMD(j["doEnd"]?.string),
+                      due: parseYMD(j["dueAt"]?.string).map { at($0, 1439) }, done: j["status"]?.string == "done")
+        t.recurrence = j["recurrence"]?.string; t.repeatAfter = j["repeatAfter"]?.int
+        t.doneDays = days("doneDays").union(days("completions")).union(days("daysDone"))
+        t.skipDays = days("skipDays")
+        if case .object(let m)? = j["movedDays"] { for (k, v) in m { if let a = parseYMD(k), let b = parseYMD(v.string) { t.movedDays[a] = b } } }
+        t.parentId = j["parentId"]?.string; t.order = i; t.createdAt = "2027-01-01T00:00"
+        t.completedAt = parseLocal(j["completedAt"]?.string); t.onlyOnDay = j["onlyOnDay"]?.bool ?? false
+        t.partWeekdays = (j["partWeekdays"]?.array ?? []).compactMap(\.int); t.partDay = j["partDay"]?.int
+        return t
+    }
+    let blocks = Occur.blockMap((fx["blocks"]?.array ?? []).compactMap { b in
+        guard let s = parseLocal(b["start"]?.string), let e = parseLocal(b["end"]?.string) else { return nil }
+        return Block(id: b["id"]?.string ?? "", taskId: b["taskId"]?.string ?? "", start: s, end: e, done: b["doneAt"]?.string != nil)
+    })
+    func show(_ xs: [Occur.Item]) -> [String] {
+        xs.map { i in i.task.id + (i.on.map { "@" + ymd($0).dropFirst(5) } ?? "") + (i.rolledFrom.map { "<" + ymd($0).dropFirst(5) } ?? "") + (i.at.map { "@" + localDT($0).suffix(5) } ?? "") }
+    }
+    var failed = 0
+    for c in cases {
+        let tasks = (fx["tasks"]?.array ?? []).enumerated().map { task($1, $0, c["patch"]?[$1["id"]?.string ?? ""]) }
+        guard let day = parseYMD(c["day"]?.string) else { continue }
+        let L = Occur.lists(tasks, blocks, day: day, today: today)
+        let n = Occur.left(tasks, blocks, day: day, today: today)
+        let want = { (k: String) in (c[k]?.array ?? []).compactMap(\.string) }
+        let got: [(String, [String])] = [("calendar", show(L.calendar)), ("todo", show(L.todo)), ("done", show(L.done)), ("comingUp", show(L.comingUp)),
+                                        ("inbox", show(L.inbox)), ("routines", show(L.routines)), ("left", ["\(n.left)"]), ("doneCount", ["\(n.done)"])]
+        for (k, g) in got {
+            let w = k == "left" || k == "doneCount" ? ["\(c[k]?.int ?? -1)"] : want(k)
+            if g != w { failed += 1; print("DAY FIXTURE FAILED: \(c["name"]?.string ?? "") \(k)\n  got  \(g)\n  want \(w)") }
+        }
+    }
+    print(failed == 0 ? "DAY FIXTURES: all \(cases.count) passed" : "DAY FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+}
+
+/// Checks the store's day actions on sample tasks (launch with -shotSample YES -checkDayActions YES).
+@MainActor func checkDayActions(_ s: Store) {
+    var failed = 0
+    func expect(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("DAY ACTION FAILED: \(what)") } }
+    let today = startOfDay(Date()), tmr = addDays(today, 1)
+    var q = PTask(id: "q", title: "Quran", doDate: addDays(today, -10)); q.recurrence = "FREQ=DAILY"
+    var juz = PTask(id: "juz", title: "Juz"); juz.parentId = "q"
+    var kahf = PTask(id: "kahf", title: "Kahf"); kahf.parentId = "q"; kahf.partWeekdays = [cal.component(.weekday, from: tmr) - 1]
+    var old = PTask(id: "o", title: "Old part", done: true); old.parentId = "q"; old.completedAt = addDays(today, -1)
+    let paper = PTask(id: "p", title: "Paper", doDate: addDays(today, -1), doEnd: today)
+    let essay = PTask(id: "e", title: "Essay", doDate: addDays(today, -2))
+    s.filter = nil
+    s.tasks = [q, juz, kahf, old, paper, essay]
+    s.blocks = [Block(id: "b2", taskId: "q", start: at(tmr, 600), end: at(tmr, 660))]
+
+    s.normalizeDays()
+    expect(s.task("o")!.done == false && s.task("o")!.doneDays == [addDays(today, -1)], "an old part done for good becomes done that day")
+    s.toggle("juz")
+    expect(s.task("juz")!.doneDays == [today] && s.pendingParent == nil, "a part ticks for today; others left, so no question")
+    s.toggle("o")
+    expect(s.pendingParent == "q" && s.pendingParentDay == today, "the last part asks about the parent")
+    s.pendingParent = nil
+    s.toggle("q")
+    expect(s.task("q")!.doneDays == [today], "ticking a repeating task marks today")
+    expect(s.task("q")!.doDate == q.doDate, "the series' first day doesn't move")
+    var g = s.groups()
+    expect(g.done.map(\.id).contains("q") && g.laterOn["q"] == tmr, "done today, and in Coming up tomorrow")
+    expect(g.later.contains { $0.id == "kahf" } && g.laterOn["kahf"] == tmr, "a part with its own day is in Coming up")
+    s.toggle("q"); expect(s.task("q")!.doneDays.isEmpty, "unticking today")
+    s.toggle("q")
+    let r = s.skipOccurrence("q")
+    expect(r?.skipped == tmr && r?.next == addDays(today, 2), "skip: tomorrow skipped, next the day after")
+    s.moveTo("q", addDays(today, 5))
+    let t = s.task("q")!
+    expect(t.movedDays[addDays(today, 2)] == addDays(today, 5), "move one day of the series")
+    expect(Occur.occursOn(t, addDays(today, 5), today: today) && !Occur.occursOn(t, addDays(today, 2), today: today), "moved day is on its new day only")
+    g = s.groups()
+    expect(g.today.map(\.id).contains("e") && g.today.map(\.id).contains("p"), "an open one-off and a multi-day task roll into today")
+    s.toggle("p"); expect(s.task("p")!.done, "the last day of a multi-day task finishes it")
+    s.toggle("e"); expect(s.task("e")!.done, "a one-off task finishes")
+    s.tickBlock("b2")
+    expect(s.pendingFinish == "q" && s.pendingFinishDay == tmr, "the day's last block asks first (that day)")
+    s.pendingFinish = nil
+    expect(!s.isDone(s.task("q")!, on: tmr), "ticking the block alone doesn't tick the day")
+    s.toggle("q", on: tmr); s.tickBlock("b2")
+    expect(!s.isDone(s.task("q")!, on: tmr), "unticking the block unticks that day")
+    print(failed == 0 ? "DAY ACTIONS: all passed" : "DAY ACTIONS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+}
+#endif

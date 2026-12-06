@@ -56,7 +56,7 @@ struct RootView: View {
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
             .onChange(of: phase) { _, p in
-                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.reopenStaleParts(); Notifier.reschedule(store); PushDevice.shared.update() } }
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
@@ -92,6 +92,8 @@ struct RootView: View {
     let d = UserDefaults.standard
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
     if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f) }
+    if let f = d.string(forKey: "checkDays") { checkDayFixtures(f) }
+    if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
@@ -152,12 +154,12 @@ struct SheetRoot: View {
             TaskPage(id: ref.id).environment(store).tint(Theme.accent).presentationDragIndicator(.visible)
         }
         .alert(finishTitle, isPresented: Binding(get: { store.pendingFinish != nil }, set: { if !$0 { store.pendingFinish = nil } })) {
-            Button("Finish task") { if let id = store.pendingFinish { store.update(id) { $0.done = true }; store.say("Done: \(store.task(id)?.title ?? "")") }; store.pendingFinish = nil }
+            Button(finishForDay ? "Done for the day" : "Finish task") { if let id = store.pendingFinish { store.toggle(id, on: store.pendingFinishDay) }; store.pendingFinish = nil }
             Button("Keep open", role: .cancel) { store.pendingFinish = nil }
-        } message: { Text("That was its last block. Finish it, or keep it open to block more time.") }
+        } message: { Text(finishForDay ? "That was its last block that day." : "That was its last block. Finish it, or keep it open to block more time.") }
         // The last of today's parts was ticked: is the parent done (for today)?
         .alert(parentTitle, isPresented: Binding(get: { store.pendingParent != nil }, set: { if !$0 { store.pendingParent = nil } })) {
-            Button(parentForDay ? "Done for today" : "Finish task") { if let id = store.pendingParent { store.toggle(id) }; store.pendingParent = nil }
+            Button(parentForDay ? "Done for today" : "Finish task") { if let id = store.pendingParent { store.toggle(id, on: store.pendingParentDay) }; store.pendingParent = nil }
             Button("Not yet", role: .cancel) { store.pendingParent = nil }
         } message: { Text("All of today's parts are ticked.") }
         .alert("New task at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
@@ -183,9 +185,13 @@ struct SheetRoot: View {
         .animation(.snappy, value: store.toast)
     }
 
-    private var parentForDay: Bool { store.task(store.pendingParent).map { $0.repeats != nil || ($0.isMultiDay && !sameDay(Date(), $0.doEnd!)) } ?? false }
-    private var parentTitle: String { let t = store.task(store.pendingParent)?.title ?? "it"; return parentForDay ? "\(t) done for today?" : "Finish \(t)?" }
-    private var finishTitle: String { "Finish \(store.task(store.pendingFinish)?.title ?? "task")?" }
+    /// The parent (or the task whose last block was ticked) is on several days: ask about that day.
+    private func forDay(_ id: String?) -> Bool { store.task(id).map { $0.isCyclic(parent: store.task($0.parentId)) && !($0.isMultiDay && !$0.isRepeating && sameDay(store.pendingParentDay, $0.doEnd!)) } ?? false }
+    private var parentForDay: Bool { forDay(store.pendingParent) }
+    private var finishForDay: Bool { store.task(store.pendingFinish).map { $0.isCyclic(parent: store.task($0.parentId)) } ?? false }
+    private var dayWord: String { sameDay(store.pendingParentDay, Date()) ? "today" : "that day" }
+    private var parentTitle: String { let t = store.task(store.pendingParent)?.title ?? "it"; return parentForDay ? "\(t) done for \(dayWord)?" : "Finish \(t)?" }
+    private var finishTitle: String { let t = store.task(store.pendingFinish)?.title ?? "task"; return finishForDay ? "Done with \(t) for the day?" : "Finish \(t)?" }
 }
 
 
@@ -193,15 +199,12 @@ struct SheetRoot: View {
 struct CheckButton: View {
     @Environment(Store.self) private var store
     let task: PTask
+    /// The day it's ticked for (a task on several days is done per day): today, or the day a
+    /// Coming up row is next on.
     var day = Date()
-    /// Listed ahead in Later: never shown ticked there.
-    var ahead = false
     var body: some View {
-        // A repeating task ticked today shows ticked in Done, and tapping it again does nothing
-        // (it has already moved to its next day; ticking it again would skip ahead a cycle).
-        let ticked = !ahead && task.tickedOn(day)
-        let checked = !ahead && (task.doneOn(day) || ticked)
-        Button { if !ticked { withAnimation(.snappy) { store.toggle(task.id, on: day) } } } label: { CheckBox(checked: checked) }
+        let checked = store.isDone(task, on: day)
+        Button { withAnimation(.snappy) { store.toggle(task.id, on: day) } } label: { CheckBox(checked: checked) }
             .buttonStyle(.plain)
             .sensoryFeedback(.success, trigger: checked)
             .accessibilityLabel(checked ? "Done: \(task.title)" : "Mark done: \(task.title)")
@@ -213,23 +216,24 @@ struct CheckButton: View {
 struct TaskRow: View {
     @Environment(Store.self) private var store
     let task: PTask
-    /// Listed ahead in Later: shown as still to do, even if done for today.
-    var ahead = false
+    /// Listed in Coming up or Routines: the day it's next on. The row is that day's.
+    var on: Date? = nil
     var body: some View {
-        let done = !ahead && (task.doneOn(Date()) || task.tickedOn(Date()))
+        let day = on ?? Date()
+        let done = store.isDone(task, on: day)
         let parent = task.isPart ? store.task(task.parentId) : nil
-        let parts = store.parts(of: task)
-        let partsLeft = parts.filter { !$0.done }
-        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, Date()) && !$0.done } }.count
+        let parts = task.isPart ? [] : store.parts(of: task, on: day)
+        let partsLeft = parts.filter { !store.isDone($0, on: day) }
+        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, day) && !$0.done } }.count
         HStack(alignment: .top, spacing: 12) {
-            CheckButton(task: task, ahead: ahead).padding(.top, 1)
+            CheckButton(task: task, day: day).padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
                 // A part shown in Scheduled names its parent.
                 if let p = parent {
                     Text("↳ \(p.title)").font(.system(size: 12)).foregroundStyle(store.color(of: p)).lineLimit(1)
                 }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
-                let meta = [store.meta(task), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
+                let meta = [store.meta(task, on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
                 if !meta.isEmpty {
                     HStack(spacing: 6) {
                         Dot(color: store.color(of: task), size: 7)
@@ -261,7 +265,7 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = task.id }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button { store.toggle(task.id) } label: { Label(task.isMultiDay ? "Done today" : "Done", systemImage: "checkmark") }.tint(Theme.accent)
+            Button { store.toggle(task.id, on: day) } label: { Label(task.isCyclic(parent: parent) ? "Done for the day" : "Done", systemImage: "checkmark") }.tint(Theme.accent)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
@@ -278,13 +282,14 @@ struct PartRow: View {
     @Environment(Store.self) private var store
     let part: PTask
     let parent: PTask
+    var day = Date()
     var body: some View {
         let next = store.blocks(of: part.id).first { sameDay($0.start, Date()) && !$0.done }
         HStack(spacing: 10) {
-            CheckButton(task: part)
-            Text(part.title).font(.system(size: 15)).strikethrough(part.done).foregroundStyle(part.done ? Theme.faint : Theme.ink).lineLimit(1)
+            CheckButton(task: part, day: day)
+            Text(part.title).font(.system(size: 15)).strikethrough(store.isDone(part, on: day)).foregroundStyle(store.isDone(part, on: day) ? Theme.faint : Theme.ink).lineLimit(1)
             Spacer(minLength: 4)
-            if part.done {
+            if store.isDone(part, on: day) {
                 EmptyView()
             } else if let b = next {
                 Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk)
@@ -314,7 +319,7 @@ struct TaskMenuItems: View {
         let t = task
         let today = startOfDay(Date())
         let mine = store.timerTask == t.id && store.timerPhase != .idle
-        let dayDone = t.doneOn(today)
+        let dayDone = !t.done && t.isCyclic(parent: store.task(t.parentId)) && store.isDone(t, on: today)
         if !t.done {
             if mine && store.timerPhase == .running {
                 Button { store.pause() } label: { Label("Pause timer", systemImage: "pause.fill") }
@@ -326,21 +331,25 @@ struct TaskMenuItems: View {
             }
         }
         Button { store.toggle(t.id) } label: {
-            Label(t.done ? "Reopen" : dayDone ? "Not done today" : (t.isMultiDay || t.repeats != nil) ? "Done for today" : "Done",
+            Label(t.done ? "Reopen" : dayDone ? "Not done today" : t.isCyclic(parent: store.task(t.parentId)) ? "Done for today" : "Done",
                   systemImage: t.done || dayDone ? "arrow.uturn.backward" : "checkmark")
         }
-        if t.isMultiDay && !t.done { Button { store.update(t.id) { $0.done = true }; store.say("Done: \(t.title)") } label: { Label("Finish task", systemImage: "checkmark.seal") } }
+        if !t.done && !t.isPart && t.isCyclic(parent: nil) { Button { store.finish(t.id) } label: { Label("Finish task", systemImage: "checkmark.seal") } }
         // A part follows its parent's days: no day of its own to move.
         if !t.done && !t.isPart {
             Divider()
-            if !t.isMultiDay, t.doDate.map({ !sameDay($0, today) }) ?? true {
-                Button { store.update(t.id) { $0.doDate = today; $0.doEnd = nil }; store.say("Moved to today") } label: { Label("Do today", systemImage: "calendar") }
+            // A repeating task moves its next day (the series stays put); others move their do day.
+            let next = t.isRepeating ? Occur.nextOpenDay(t, from: today, today: today) : t.doDate
+            if !t.isMultiDay, next.map({ !sameDay($0, today) }) ?? true {
+                Button { store.moveTo(t.id, today) } label: { Label("Do today", systemImage: "calendar") }
             }
             Button { store.tomorrow(t.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
-            if t.repeats != nil {
-                Button { if let n = store.skipOccurrence(t.id) { store.say("Skipped to \(fmtDay(n))") } } label: { Label("Skip this one", systemImage: "forward.end") }
+            if t.isRepeating {
+                Button {
+                    if let r = store.skipOccurrence(t.id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
+                } label: { Label("Skip this one", systemImage: "forward.end") }
             } else if t.doDate != nil {
-                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say(t.due == nil ? "Back to Inbox" : "Back to Needs a day") } label: { Label("Remove its day", systemImage: "tray") }
+                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say("Back to Inbox") } label: { Label("Remove its day", systemImage: "tray") }
             }
         }
         Divider()
@@ -375,7 +384,7 @@ struct TaskPreview: View {
             let meta = store.meta(task)
             if !meta.isEmpty { Text(meta).font(.subheadline).foregroundStyle(Theme.muted) }
             Text([tr.minutes > 0 ? "Tracked \(fmtMinutes(tr.minutes))" : "Nothing tracked yet",
-                  kids.isEmpty ? "" : "\(kids.filter(\.done).count)/\(kids.count) subtasks"].filter { !$0.isEmpty }.joined(separator: " · "))
+                  kids.isEmpty ? "" : "\(kids.filter { store.isDone($0) }.count)/\(kids.count) subtasks"].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(Theme.muted)
             if let d = task.due { Text("Due \(fmtDay(d)) · \(fmtTime(d))").font(.mono(12)).foregroundStyle(Theme.due) }
         }
