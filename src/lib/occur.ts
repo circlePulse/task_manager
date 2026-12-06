@@ -156,6 +156,8 @@ export interface DayLists {
   inbox: DayItem[];
   /** "Only show it on the day" repeating tasks before their day. */
   routines: DayItem[];
+  /** Not listed: parents on the day whose parts that day are all placed or ticked (for the counts). */
+  settled: DayItem[];
 }
 
 export interface DayOpts { spaceFilter?: string }
@@ -174,10 +176,12 @@ const byOrder = (a: DayItem, b: DayItem) => a.task.order - b.task.order || a.tas
  * one-off tasks show on the day they were completed.
  */
 export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: string, opts: DayOpts = {}): DayLists {
-  const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [] };
+  const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [], settled: [] };
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const inSpace = (t: Task) => !opts.spaceFilter || (t.spaceId ?? (t.parentId ? byId.get(t.parentId)?.spaceId : undefined)) === opts.spaceFilter;
   const onDayIds = new Set<string>();
+  const kids = new Map<string, Task[]>();
+  for (const k of tasks) if (!k.deletedAt && isPart(k)) kids.set(k.parentId!, [...(kids.get(k.parentId!) ?? []), k]);
 
   for (const t of tasks) {
     if (t.deletedAt || isPart(t) || !inSpace(t)) continue;
@@ -203,8 +207,13 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
         if (doneDaysOf(t).has(day) || !doneDay || doneDay === day) L.done.push({ task: t });
       } else {
         const at = firstOpenBlockOn(t.id, day, blocks);
+        // A parent whose parts that day are all placed or ticked isn't listed: its parts are on
+        // the calendar (and lead to it), or there's nothing left of it that day.
+        const ps = (kids.get(t.id) ?? []).filter((k) => occursOn(k, day, today, t));
+        const settled = ps.length > 0 && ps.every((k) => isDoneOn(k, day, t) || firstOpenBlockOn(k.id, day, blocks));
         if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? last : undefined });
-        else L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
+        else if (!settled) L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
+        else L.settled.push({ task: t });
       }
     } else if (t.status === 'done' && doneDay === day) {
       L.done.push({ task: t });
@@ -258,7 +267,7 @@ export function leftOn(tasks: Task[], blocks: Blocks, day: string, today: string
     done++;
     done += partsOnDay(t).filter((k) => isDoneOn(k, day, t)).length;
   }
-  for (const { task: t } of [...L.todo, ...L.calendar.filter((i) => !isPart(i.task))]) {
+  for (const { task: t } of [...L.todo, ...L.settled, ...L.calendar.filter((i) => !isPart(i.task))]) {
     const ps = partsOnDay(t);
     done += ps.filter((k) => isDoneOn(k, day, t)).length;
     const blocked = ps.some((k) => !isDoneOn(k, day, t) && firstOpenBlockOn(k.id, day, blocks));

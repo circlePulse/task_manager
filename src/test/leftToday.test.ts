@@ -30,9 +30,9 @@ it('a plain task counts once, in Today or in Scheduled', () => {
   expect(leftToday([a, b], today, blocksFor(b.id)).left).toBe(2);
 });
 
-it('a task whose parts are all ticked counts once until it is finished', () => {
+it('a task whose parts are all ticked is left out (nothing left of it that day), its ticked parts counted done', () => {
   const q = task({ title: 'Quran', doDate: today });
-  expect(leftToday([q, task({ parentId: q.id, status: 'done', completedAt: `${today}T09:00` })], today, new Map())).toEqual({ left: 1, done: 1 });
+  expect(leftToday([q, task({ parentId: q.id, status: 'done', completedAt: `${today}T09:00` })], today, new Map())).toEqual({ left: 0, done: 1 });
 });
 
 it('a part kept to another weekday does not count today', () => {

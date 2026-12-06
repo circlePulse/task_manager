@@ -123,6 +123,8 @@ enum Occur {
         var inbox: [Item] = []
         /// "Only show it on the day" repeating tasks before their day.
         var routines: [Item] = []
+        /// Not listed: parents on the day whose parts that day are all placed or ticked (for the counts).
+        var settled: [Item] = []
     }
 
     typealias Blocks = [String: [Block]]
@@ -145,6 +147,7 @@ enum Occur {
         let byId = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let inSpace = { (t: PTask) in space == nil || (t.spaceId ?? t.parentId.flatMap { byId[$0]?.spaceId }) == space }
         var onDayIds = Set<String>()
+        let kids = Dictionary(grouping: tasks.filter(\.isPart), by: { $0.parentId ?? "" })
 
         for t in tasks where !t.isPart && inSpace(t) {
             let doneDay = t.completedAt.map(startOfDay)
@@ -166,7 +169,11 @@ enum Occur {
                 } else if let at = firstOpenBlock(t.id, day, blocks) {
                     L.calendar.append(Item(task: t, rolledFrom: rolled ? last : nil, at: at))
                 } else {
-                    L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil))
+                    // A parent whose parts that day are all placed or ticked isn't listed: its parts
+                    // are on the calendar (and lead to it), or there's nothing left of it that day.
+                    let ps = (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) }
+                    let settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || firstOpenBlock($0.id, day, blocks) != nil }
+                    if settled { L.settled.append(Item(task: t)) } else { L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil)) }
                 }
             } else if t.done && doneDay == day {
                 L.done.append(Item(task: t))
@@ -222,7 +229,7 @@ enum Occur {
             done += 1 + partsOnDay(i.task).filter { isDoneOn($0, day, parent: i.task) }.count
         }
         let todoIds = Set(L.todo.map(\.task.id))
-        for t in (L.todo + L.calendar.filter { !$0.task.isPart }).map(\.task) {
+        for t in (L.todo + L.settled + L.calendar.filter { !$0.task.isPart }).map(\.task) {
             let ps = partsOnDay(t)
             done += ps.filter { isDoneOn($0, day, parent: t) }.count
             let blocked = ps.contains { !isDoneOn($0, day, parent: t) && firstOpenBlock($0.id, day, blocks) != nil }
