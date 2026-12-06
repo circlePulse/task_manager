@@ -4,8 +4,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useDialogFocus } from './common';
 
 interface ConfirmReq { kind: 'confirm'; title: string; body?: string; ok: string; cancel?: string; danger?: boolean; resolve: (v: boolean) => void }
+interface LinkReq { kind: 'link'; title: string; href: string; name: string; ok: string; resolve: (v: { href: string; name: string } | null) => void }
 interface TextReq { kind: 'text'; title: string; label: string; initial?: string; placeholder?: string; ok: string; resolve: (v: string | null) => void }
-type Req = ConfirmReq | TextReq;
+type Req = ConfirmReq | TextReq | LinkReq;
 
 let current: Req | null = null;
 const subs = new Set<() => void>();
@@ -26,6 +27,12 @@ export function askText(o: { title: string; label: string; initial?: string; pla
   return new Promise((resolve) => set({ kind: 'text', ok: 'OK', ...o, resolve }));
 }
 
+/** Ask for a link and an optional title (left blank, the caller names it from the address). */
+export function askLink(o: { title: string; href?: string; name?: string; ok?: string }): Promise<{ href: string; name: string } | null> {
+  current?.kind === 'confirm' ? current.resolve(false) : current?.resolve(null);
+  return new Promise((resolve) => set({ kind: 'link', ok: 'OK', href: '', name: '', ...o, resolve }));
+}
+
 export function Dialogs() {
   const req = useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => current);
   return req ? <AskDialog key={req.title + req.kind} req={req} /> : null;
@@ -34,11 +41,13 @@ export function Dialogs() {
 function AskDialog({ req }: { req: Req }) {
   const ref = useDialogFocus<HTMLFormElement>();
   const input = useRef<HTMLInputElement>(null);
-  const [text, setText] = useState(req.kind === 'text' ? req.initial ?? '' : '');
+  const [text, setText] = useState(req.kind === 'text' ? req.initial ?? '' : req.kind === 'link' ? req.href : '');
+  const [name, setName] = useState(req.kind === 'link' ? req.name : '');
   useEffect(() => { input.current?.select(); }, []);
   const finish = (ok: boolean) => {
     set(null);
     if (req.kind === 'confirm') req.resolve(ok);
+    else if (req.kind === 'link') req.resolve(ok && text.trim() ? { href: text.trim(), name: name.trim() } : null);
     else req.resolve(ok && text.trim() ? text.trim() : null);
   };
   return (
@@ -54,10 +63,18 @@ function AskDialog({ req }: { req: Req }) {
             <input ref={input} className="input" value={text} placeholder={req.placeholder} dir="auto" onChange={(e) => setText(e.target.value)} />
           </label>
         )}
+        {req.kind === 'link' && <>
+          <label className="field"><span>Link</span>
+            <input ref={input} className="input" value={text} placeholder="https://…" onChange={(e) => setText(e.target.value)} />
+          </label>
+          <label className="field"><span>Title <small className="muted">(optional)</small></span>
+            <input className="input" value={name} placeholder="Named from the link" dir="auto" onChange={(e) => setName(e.target.value)} />
+          </label>
+        </>}
         <div className="ask-actions">
           <button type="button" className="btn" onClick={() => finish(false)}>{req.kind === 'confirm' && req.cancel ? req.cancel : 'Cancel'}</button>
           <button type="submit" className={`btn ${req.kind === 'confirm' && req.danger ? 'danger-solid' : 'primary'}`} autoFocus={req.kind === 'confirm' && !req.danger}
-            disabled={req.kind === 'text' && !text.trim()}>{req.ok}</button>
+            disabled={req.kind !== 'confirm' && !text.trim()}>{req.ok}</button>
         </div>
       </form>
     </div>

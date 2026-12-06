@@ -17,7 +17,7 @@ import { canonical } from '../lib/doc';
 import { doLabel, ymd } from '../lib/dates';
 import { setUI, toast } from './state';
 import { ArrowUpRight, FileText, Link2, ic } from './icons';
-import { askText } from './dialog';
+import { askLink } from './dialog';
 
 // ---------- what taps on links, files and task references do ----------
 
@@ -42,6 +42,9 @@ export function sourceOf(href: string): string {
     return '';
   }
 }
+/** A typed address with https:// added when it has no scheme. */
+export const fullHref = (raw: string) => (/^[a-z][\w+.-]*:/i.test(raw) ? raw : `https://${raw}`);
+
 export function titleOf(href: string): string {
   try {
     const u = new URL(href);
@@ -52,21 +55,16 @@ export function titleOf(href: string): string {
   }
 }
 
-function LinkCardView({ node, updateAttributes, selected }: NodeViewProps) {
+function LinkCardView({ node }: NodeViewProps) {
   const { href, title, source } = node.attrs as { href: string; title: string; source: string };
   return (
     <NodeViewWrapper>
       <a className="linkcard" href={href || undefined} target="_blank" rel="noreferrer" contentEditable={false}
         onClick={(e) => { if (!href) e.preventDefault(); }}
-        onDoubleClick={async (e) => {
-          e.preventDefault();
-          const t = await askText({ title: 'Rename link', label: 'Title', initial: title, ok: 'Rename' });
-          if (t !== null) updateAttributes({ title: t });
-        }}>
+        title="Right-click to edit or rename">
         <span className="tile" aria-hidden><ArrowUpRight {...ic} size={15} /></span>
         <span className="t" dir="auto">{title || href}</span>
         <span className="s">{source}</span>
-        {selected && <span className="s">double-click to rename</span>}
       </a>
     </NodeViewWrapper>
   );
@@ -213,10 +211,10 @@ function slashCommands(onFile: () => void): Cmd[] {
     {
       id: 'link', label: 'Link', hint: 'card',
       run: async (e) => {
-        const raw = await askText({ title: 'Add a link', label: 'Link', placeholder: 'https://…', ok: 'Add link' });
-        if (!raw) return;
-        const href = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
-        e.chain().focus().insertContent({ type: 'linkCard', attrs: { href, title: titleOf(href), source: sourceOf(href) } }).run();
+        const got = await askLink({ title: 'Add a link', ok: 'Add link' });
+        if (!got) return;
+        const href = fullHref(got.href);
+        e.chain().focus().insertContent({ type: 'linkCard', attrs: { href, title: got.name || titleOf(href), source: sourceOf(href) } }).run();
       },
     },
     { id: 'file', label: 'File', hint: 'attach', run: () => onFile() },

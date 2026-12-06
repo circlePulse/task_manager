@@ -8,7 +8,9 @@ import type { Editor } from '@tiptap/react';
 import { Fragment, Slice, type Node as PMNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { dropPoint } from '@tiptap/pm/transform';
-import { ArrowDown, ArrowUp, Check, Copy, GripVertical, Trash2, ic } from './icons';
+import { ArrowDown, ArrowUp, Check, Copy, GripVertical, Pencil, Trash2, ic } from './icons';
+import { askLink, askText } from './dialog';
+import { fullHref, sourceOf, titleOf } from './Editor';
 
 const LIST_ITEMS = new Set(['listItem', 'taskItem']);
 
@@ -186,9 +188,26 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
       setAt((a) => (a && a.pos === pos && a.top === top ? a : { pos, top }));
     };
     const onLeave = () => { if (!menuOpen.current) setAt(null); };
+    // Right-click on a link or file card: its block menu (edit, rename, duplicate, delete).
+    const onContext = (e: MouseEvent) => {
+      const card = (e.target as HTMLElement).closest?.('.linkcard, .filecard');
+      if (!card) return;
+      e.preventDefault();
+      const view = editor.view;
+      const cr = card.getBoundingClientRect();
+      const hit = view.posAtCoords({ left: cr.left + cr.width / 2, top: cr.top + cr.height / 2 });
+      if (!hit) return;
+      const pos = blockAt(view.state.doc, hit.inside >= 0 ? hit.inside : hit.pos);
+      const dom = pos === null ? null : view.nodeDOM(pos);
+      if (pos === null || !(dom instanceof HTMLElement)) return;
+      const top = dom.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      setAt({ pos, top });
+      setMenu({ pos, top });
+    };
+    el.addEventListener('contextmenu', onContext);
     document.addEventListener('mousemove', onMove);
     page.addEventListener('mouseleave', onLeave);
-    return () => { document.removeEventListener('mousemove', onMove); page.removeEventListener('mouseleave', onLeave); };
+    return () => { el.removeEventListener('contextmenu', onContext); document.removeEventListener('mousemove', onMove); page.removeEventListener('mouseleave', onLeave); };
   }, [editor, wrap, touch]);
 
   // The menu closes on a click elsewhere or Escape.
@@ -336,6 +355,20 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
       )}
       {menu && node && !touch && <DeskMenu ref={menuEl} top={menu.top + 24} items={[
         ...(TEXT_KINDS.has(kind) ? TURN_INTO.map((t) => ({ id: t.id, label: t.label, group: 'Turn into', on: t.id === kind, run: () => onBlock(menu.pos, t.run) })) : []),
+        ...(node.type.name === 'linkCard' ? [{ id: 'edit', label: 'Edit link…', group: 'Actions', icon: <Pencil {...ic} size={13} />, run: async () => {
+          const at = menu.pos;
+          setMenu(null);
+          const got = await askLink({ title: 'Edit link', href: node.attrs.href, name: node.attrs.title, ok: 'Save' });
+          if (!got) return;
+          const href = fullHref(got.href);
+          editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(at, undefined, { ...node.attrs, href, title: got.name || titleOf(href), source: sourceOf(href) }); return true; }).run();
+        } }] : []),
+        ...(node.type.name === 'fileCard' ? [{ id: 'rename', label: 'Rename…', group: 'Actions', icon: <Pencil {...ic} size={13} />, run: async () => {
+          const at = menu.pos;
+          setMenu(null);
+          const name = await askText({ title: 'Rename file', label: 'Name', initial: node.attrs.name, ok: 'Rename' });
+          if (name) editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(at, undefined, { ...node.attrs, name }); return true; }).run();
+        } }] : []),
         { id: 'duplicate', label: 'Duplicate', group: 'Actions', icon: <Copy {...ic} size={13} />, run: () => {
           editor.chain().focus().insertContentAt(menu.pos + node.nodeSize, node.toJSON()).run();
           setMenu(null);
