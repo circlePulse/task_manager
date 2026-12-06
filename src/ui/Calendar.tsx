@@ -582,7 +582,8 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   const blocksByTask = useStore((s) => byTask('blocks', s));
   const focus = useStore((s) => focusOnDate(date, s));
   const defaultLen = getSettings().defaultBlockMinutes;
-  const todo = unscheduledOn(tasks, blocksByTask, date, today, filter);
+  // A task whose parts are all placed has nothing left to place: it stays in the task list, not here.
+  const todo = unscheduledOn(tasks, blocksByTask, date, today, filter).filter((t) => lengthToPlace(t, date) !== 0);
   const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, date) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, date, blocksByTask));
   const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
   // Tasks without an estimate count at the default block length (what dragging one makes).
