@@ -314,7 +314,9 @@ struct TaskLists: View {
 
 // MARK: - Calendar
 
-private let firstHour = 7, lastHour = 23
+// From Settings (More → Calendar, or the laptop's Settings → Calendar).
+@MainActor private var firstHour: Int { Store.shared.dayStartHour }
+@MainActor private var lastHour: Int { Store.shared.dayEndHour }
 
 struct DayCalendar: View {
     @Environment(Store.self) private var store

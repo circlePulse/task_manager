@@ -34,7 +34,7 @@ struct MoreView: View {
                     }
                     NavigationLink("Timer") { Form { TimerSettingsRows() }.navigationTitle("Timer") }
                     NavigationLink("Notifications") { NotificationsView() }
-                    NavigationLink("Calendar") { Placeholder(text: "Day start and end, week start, default block length.") }
+                    NavigationLink("Calendar") { CalendarSettings() }
                     NavigationLink("Account & sync") { AccountView() }
                 }
                 Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }

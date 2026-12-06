@@ -311,6 +311,10 @@ extension Store {
             for i in 0...min(daysBetween(from, to), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
             return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours)
         }.sorted { $0.from < $1.from }
+        if let s = r.get("settings", "singleton")?.data {
+            if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { dayStartHour = n }
+            if let h = s["dayEnd"]?.string?.prefix(2), let n = Int(h) { dayEndHour = max(dayStartHour + 1, n) }
+        }
         if let p = r.get("settings", "singleton")?.data["pomodoro"] {
             if let w = p["work"]?.number { pomodoroLength = w * 60 }
             if let v = p["short"]?.int { pomodoroShort = v }

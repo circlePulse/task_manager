@@ -142,7 +142,7 @@ extension Store {
                               multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil,
                               end: b?.end, repeats: t.repeats != nil, label: course(t.courseId ?? task(t.parentId)?.courseId)?.name ?? sp?.name)
         }
-        let today = g.today.filter { !$0.doneOn(now) }
+        let today = g.today.filter { !$0.doneOn(now) && !$0.tickedOn(now) }
         // Parts blocked today whose parent is in today's lists (the laptop's Scheduled has them too).
         let parents = Set((g.today + g.scheduled).map(\.id))
         let parts = tasks.filter { $0.parentId != nil && $0.doDate == nil && $0.due == nil && !$0.done && parents.contains($0.parentId!) && next($0) != nil }

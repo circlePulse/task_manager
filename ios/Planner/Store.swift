@@ -168,6 +168,13 @@ enum TimerPhase { case idle, running, paused }
     var timerStarted = Date()
     var timerElapsed: TimeInterval = 0
     // The pomodoro settings (synced; Settings → Timer on the laptop).
+    /// The calendar's hours (the laptop's Settings → Calendar, synced as settings.dayStart/dayEnd).
+    var dayStartHour = 7
+    var dayEndHour = 23
+    func setDayHours(start: Int, end: Int) {
+        dayStartHour = start; dayEndHour = max(start + 1, end)
+        records.write("settings", "singleton", ["dayStart": .string(String(format: "%02d:00", dayStartHour)), "dayEnd": .string(String(format: "%02d:00", dayEndHour))])
+    }
     var pomodoroLength: TimeInterval = 25 * 60
     var pomodoroShort = 5
     var pomodoroLong = 15

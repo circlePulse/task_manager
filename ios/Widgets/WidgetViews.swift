@@ -84,9 +84,13 @@ struct ListWidgetView: View {
             }
             .padding(.bottom, 4)
             if items.isEmpty {
-                Spacer()
-                Text("All done").font(.system(size: 14)).foregroundStyle(W.muted)
-                Spacer()
+                // Where the first task would be, not floating in the middle.
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle").font(.system(size: 14, weight: .semibold)).foregroundStyle(W.accent)
+                    Text("All done today").font(.system(size: 14)).foregroundStyle(W.muted)
+                }
+                .padding(.top, 6)
+                Spacer(minLength: 0)
             } else {
                 ForEach(items.prefix(3)) { t in
                     row(t).frame(maxHeight: .infinity)
