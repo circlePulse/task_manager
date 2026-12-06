@@ -114,7 +114,8 @@ export function useDialogFocus<T extends HTMLElement>() {
     return () => {
       document.removeEventListener('keydown', onKey);
       dialogStack.splice(dialogStack.indexOf(el), 1);
-      if (before && document.contains(before)) before.focus();
+      // preventScroll: giving focus back to a long element (the notes) mustn't scroll to its top.
+      if (before && document.contains(before)) before.focus({ preventScroll: true });
     };
   }, []);
   return ref;
