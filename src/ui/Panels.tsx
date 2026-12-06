@@ -145,15 +145,17 @@ export function Dock({ side, hidden }: { side: Side; hidden?: boolean }) {
 /** Hover state for the floating panel, shared by both bars. */
 function usePeek() {
   const [peek, setPeek] = useState<PanelId | null>(null);
+  // Where it opens from: the bar's icons at the top, or the running timer at the foot of the bar.
+  const [low, setLow] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const later = (f: () => void, ms: number) => { clearTimeout(timer.current); timer.current = setTimeout(f, ms); };
-  const show = (id: PanelId) => later(() => setPeek(id), peek ? 0 : 140);
+  const show = (id: PanelId, fromBottom = false) => later(() => { setPeek(id); setLow(fromBottom); }, peek ? 0 : 140);
   // Stay open while something is being dragged out of it (a task onto the calendar).
   const hide = () => later(function tryHide() { if (drag.taskId || drag.blockId) later(tryHide, 300); else setPeek(null); }, 220);
   const keep = () => clearTimeout(timer.current);
   const close = useCallback(() => { clearTimeout(timer.current); setPeek(null); }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
-  return { peek, show, hide, keep, close };
+  return { peek, low, show, hide, keep, close };
 }
 
 function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<typeof usePeek>; children?: ReactNode }) {
@@ -204,14 +206,19 @@ export function PanelBars({ children }: { children: ReactNode }) {
         {p && (
           // Dragging a task out of it: fade it and let the calendar under it take the drop. The
           // fade waits a tick: Safari cancels a drag whose source changes style during dragstart.
-          <div className={`peek peek-${p.side}${dragging ? ' dragging' : ''}`} onMouseEnter={peekApi.keep} onMouseLeave={peekApi.hide}
+          <div className={`peek peek-${p.side}${peekApi.low ? ' peek-low' : ''}${dragging ? ' dragging' : ''}`} onMouseEnter={peekApi.keep} onMouseLeave={peekApi.hide}
             onDragStart={() => { setTimeout(() => { if (drag.taskId || drag.blockId) setDragging(true); }, 0); }} onDragEnd={() => { setDragging(false); peekApi.close(); }}>
             <PanelFrame p={p} floating><p.Body /></PanelFrame>
           </div>
         )}
       </div>
       <Bar side="right" peekApi={peekApi}>
-        {timer.mode !== 'idle' && !timerShown && <MiniTimer onOpen={() => { peekApi.close(); if (!timerShown) toggleDock('timer'); }} />}
+        {/* Hovering the running timer floats the Timer panel out beside it, as its icon above does. */}
+        {timer.mode !== 'idle' && !timerShown && (
+          <div onMouseEnter={() => peekApi.show('timer', true)} onMouseLeave={peekApi.hide}>
+            <MiniTimer onOpen={() => { peekApi.close(); if (!timerShown) toggleDock('timer'); }} />
+          </div>
+        )}
       </Bar>
     </div>
   );
