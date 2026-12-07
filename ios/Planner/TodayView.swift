@@ -607,6 +607,8 @@ struct ItemView: View {
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
             .opacity(store.draggingTask && store.draggedEvent?.id == e.id && store.draggedEvent?.start == e.start ? 0.3 : 1)
+            // Tap for its sheet: time, place, space, reminder; skip this date, delete.
+            .onTapGesture { store.openEvent = e }
             // Hold and drag to move it (a repeating one asks: just this one, or all of them).
             .onDrag { store.beginEventDrag(e); return NSItemProvider(object: "event:\(e.id)" as NSString) } preview: {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)

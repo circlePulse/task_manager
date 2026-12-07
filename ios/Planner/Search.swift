@@ -292,7 +292,7 @@ struct SearchResults: View {
             ("Start pomodoro on…", "timer", { pickTask = true }),
             ("Routine", "repeat", { store.showRoutine = true; store.showMore = true }),
             ("Add class…", "book", { store.say("Add class asks its questions here (not in the prototype yet)") }),
-            ("Add event…", "calendar.badge.plus", { store.say("Add event asks its questions here (not in the prototype yet)") }),
+            ("Add event…", "calendar.badge.plus", { store.newEventAt = nil; store.showMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { store.showNewEvent = true } }),
             ("Settings", "gearshape", { store.showMore = true }),
         ]
         let q = query.lowercased()

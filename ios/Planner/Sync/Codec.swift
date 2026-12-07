@@ -229,8 +229,8 @@ extension Store {
 
     /// An event dropped on the calendar: a one-off moves; a class meeting, just that one (a class's
     /// schedule changes on the laptop, in Settings → Classes); a repeating one asks first.
-    func dropEvent(_ e: CalEvent, start: Date) {
-        let end = start.addingTimeInterval(e.end.timeIntervalSince(e.start))
+    func dropEvent(_ e: CalEvent, start: Date, end newEnd: Date? = nil) {
+        let end = newEnd ?? start.addingTimeInterval(e.end.timeIntervalSince(e.start))
         let orig = e.orig ?? ymd(e.start)
         guard let series = events.first(where: { $0.id == e.id }) else { return }
         if series.rrule == nil { moveEventSeries(e.id, orig: orig, start: start, end: end) }

@@ -23,22 +23,23 @@ struct MoreView: View {
                     }
                 }
                 Section {
-                    NavigationLink("Routine") { RoutineView() }
-                    NavigationLink("Stats") { Placeholder(text: "Today so far and this week: focus hours, blocks, tracked time, pomodoros.") }
-                    NavigationLink("End-of-day review") { Placeholder(text: "What you planned, what you did, and what to move.") }
+                    NavigationLink { RoutineView() } label: { Label("Routine", systemImage: "calendar.day.timeline.left") }
+                    NavigationLink { Placeholder(text: "Today so far and this week: focus hours, blocks, tracked time, pomodoros.") } label: { Label("Stats", systemImage: "chart.bar") }
+                    NavigationLink { Placeholder(text: "What you planned, what you did, and what to move.") } label: { Label("End-of-day review", systemImage: "checklist") }
+                    Button { store.newEventAt = nil; store.showMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.showNewEvent = true } } label: { Label("Add event", systemImage: "calendar.badge.plus").foregroundStyle(Theme.ink) }
                 }
                 Section(header: SmallLabel("Settings")) {
-                    NavigationLink("Spaces & classes") {
+                    NavigationLink {
                         List { ForEach(store.spaces) { s in Section(s.name) { ForEach(store.courses.filter { $0.spaceId == s.id }) { c in LabeledContent(c.name, value: c.alias) } } } }
                             .navigationTitle("Spaces & classes")
-                    }
-                    NavigationLink("Timer") { Form { TimerSettingsRows() }.navigationTitle("Timer") }
-                    NavigationLink("Notifications") { NotificationsView() }
-                    NavigationLink("Calendar") { CalendarSettings() }
-                    NavigationLink("Look") { LookSettings() }
-                    NavigationLink("Account & sync") { AccountView() }
+                    } label: { Label("Spaces & classes", systemImage: "square.stack") }
+                    NavigationLink { Form { TimerSettingsRows() }.navigationTitle("Timer") } label: { Label("Timer", systemImage: "timer") }
+                    NavigationLink { NotificationsView() } label: { Label("Notifications", systemImage: "bell") }
+                    NavigationLink { CalendarSettings() } label: { Label("Calendar", systemImage: "calendar") }
+                    NavigationLink { LookSettings() } label: { Label("Look", systemImage: "paintbrush") }
+                    NavigationLink { AccountView() } label: { Label("Account & sync", systemImage: "person.crop.circle") }
                 }
-                Section { NavigationLink("Help") { Placeholder(text: "The manual.") } }
+                Section { NavigationLink { Placeholder(text: "The manual.") } label: { Label("Help", systemImage: "questionmark.circle") } }
             }
             .navigationTitle("More")
             .toolbar { ToolbarItem(placement: .topBarLeading) { CloseButton { store.showMore = false } } }

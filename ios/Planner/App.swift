@@ -94,6 +94,8 @@ struct RootView: View {
     if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f) }
     if let f = d.string(forKey: "checkDays") { checkDayFixtures(f) }
     if let f = d.string(forKey: "renderMocks") { renderMocks(to: f) }
+    if d.bool(forKey: "shotEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.openEvent = store.events(on: Date()).first } }
+    if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
@@ -164,12 +166,16 @@ struct SheetRoot: View {
             Button(parentForDay ? "Done for today" : "Finish task") { if let id = store.pendingParent { store.toggle(id, on: store.pendingParentDay) }; store.pendingParent = nil }
             Button("Not yet", role: .cancel) { store.pendingParent = nil }
         } message: { Text(parentForDay ? "All of the day's parts are ticked." : "All of its parts are ticked.") }
-        .alert("New task at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
-            TextField("Title", text: $newTitle).autocorrectionDisabled()
-            Button("Add") {
+        .sheet(item: Binding(get: { store.openEvent }, set: { store.openEvent = $0 })) { e in EventDetail(occ: e).environment(store).presentationDetents([.medium, .large]) }
+        .sheet(isPresented: Binding(get: { store.showNewEvent }, set: { store.showNewEvent = $0 })) { NewEventForm(startAt: store.newEventAt).environment(store) }
+        .alert("New at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
+            TextField("Task title", text: $newTitle).autocorrectionDisabled()
+            Button("Add task") {
                 if let a = store.createAt, !newTitle.isEmpty { let id = store.add(parseQuickAdd(newTitle, store: store)); store.addBlock(id, start: a) }
                 newTitle = ""; store.createAt = nil
             }
+            // An event there instead: the Add event form, starting at that time.
+            Button("New event…") { store.newEventAt = store.createAt; newTitle = ""; store.createAt = nil; store.showNewEvent = true }
             Button("Cancel", role: .cancel) { newTitle = ""; store.createAt = nil }
         }
         #if DEBUG

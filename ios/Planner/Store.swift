@@ -145,6 +145,11 @@ enum TimerPhase { case idle, running, paused }
     var tab = 0
     /// More (Routine, stats, settings, help), in its own sheet over everything, as a task opens.
     var showMore = false
+    /// An event tapped on the calendar (its occurrence), for its sheet (EventSheets.swift).
+    var openEvent: CalEvent?
+    /// The Add event form: open, and the time it starts at (an empty slot), if any.
+    var showNewEvent = false
+    var newEventAt: Date?
     /// How tall an hour is on the day calendar; pinch changes it.
     var hourHeight: CGFloat = { let h = UserDefaults.standard.double(forKey: "hourHeight"); return h > 0 ? h : 60 }()
     func saveZoom() { UserDefaults.standard.set(Double(hourHeight), forKey: "hourHeight") }
