@@ -10,7 +10,7 @@ import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
-import { doneDaysOf, isCyclic, isDoneOn, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
+import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn, isPlaced, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
 import { backlinkIndex } from '../lib/refs';
 import { isPart, partsOn } from '../lib/group';
 import { activeCourses } from './terms';
@@ -151,10 +151,12 @@ export function blockLength(taskId?: string): number {
  */
 export function lengthToPlace(t: Task, day: string, s: Store = store): number | undefined {
   if (t.estimate) return t.estimate;
-  const parts = partsOn(t, subtasksOf(t.id, s), day);
+  const today = ymd(now());
+  const parts = partsOn(t, subtasksOf(t.id, s), day, today);
   if (!parts.length) return undefined;
   const blocks = byTask('blocks', s);
-  const left = parts.filter((k) => !isDoneOn(k, day, t) && !(blocks.get(k.id) ?? []).some((b) => !b.deletedAt && b.start.slice(0, 10) === day));
+  // Parts placed already (a repeating task's that day; anyone else's on any day still to come) don't count.
+  const left = parts.filter((k) => !isDoneOn(k, day, t) && !isPlaced(k, t, day, today, blocks));
   if (!left.length) return 0;
   return left.reduce((n, k) => n + (k.estimate ?? 0), 0) || undefined;
 }
@@ -246,8 +248,10 @@ export function tickOn(id: string, day: string): { next?: string; finished: bool
   const t = store.get('tasks', id);
   if (!t) return undefined;
   const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
-  if (!isCyclic(t, parent)) return undefined;
-  const parts = isPart(t) ? [] : subtasksOf(t.id).filter((k) => isPart(k) && k.status === 'open' && partOnDay(k, t, day) && !doneDaysOf(k).has(day));
+  if (!isCyclic(t, parent) && !hasDayMarks(t)) return undefined;
+  // A repeating task's parts that day are done with it; a multi-day task's parts are done once,
+  // on their own, so marking its day leaves them be.
+  const parts = isPart(t) || !isCyclic(t) ? [] : subtasksOf(t.id).filter((k) => isPart(k) && k.status === 'open' && partOnDay(k, t, day) && !doneDaysOf(k).has(day));
   setDayDone(t.id, day, true);
   for (const k of parts) setDayDone(k.id, day, true);
   const next = nextOpenDay(store.get('tasks', id)!, addDays(day, 1), ymd(now()), parent);
@@ -360,7 +364,16 @@ export const useTaskEntries = (taskId: string) => useStore((s) => byTask('entrie
  */
 export function normalizeDays() {
   for (const k of store.all('tasks')) {
-    if (!k.parentId || k.status !== 'done' || !isPart(k)) continue;
+    if (!k.parentId || !isPart(k)) continue;
+    // A multi-day task's part ticked per day (before parts were done once): done for good, on
+    // the last day it was ticked.
+    const sp = store.get('tasks', k.parentId);
+    if (sp && hasDayMarks(sp) && k.status === 'open' && k.doneDays?.length) {
+      const last = [...k.doneDays].sort().pop()!;
+      store.write('tasks', k.id, { status: 'done', completedAt: `${last}T12:00`, doneDays: undefined });
+      continue;
+    }
+    if (k.status !== 'done') continue;
     const p = store.get('tasks', k.parentId);
     if (!p || p.status !== 'open' || !isCyclic(p)) continue;
     const day = k.completedAt?.slice(0, 10);

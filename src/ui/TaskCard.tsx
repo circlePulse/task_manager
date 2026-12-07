@@ -12,7 +12,7 @@ import { useLongPress } from './BlockTools';
 import { hoverTask, TaskToolbar } from './TaskTools';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
 import { firstBlockOn, isPart, partsOn } from '../lib/group';
-import { isCyclic, isDoneOn, kindOf, occursOn } from '../lib/occur';
+import { hasDayMarks, isCyclic, isDoneOn, kindOf, occursOn } from '../lib/occur';
 import { WEEKDAY_SHORT } from '../lib/dates';
 import { useState } from 'react';
 
@@ -46,9 +46,11 @@ function dayWord(d: string): string {
  * keeps the days, and the series stays put. On a one-off task, or with `finish`, it finishes the
  * task. Ticking a day ticks its parts on that day and that day's blocks; Undo puts all back.
  */
-export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false }: { day?: string; finish?: boolean; asked?: boolean } = {}) {
+export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false, forDay = false }: { day?: string; finish?: boolean; asked?: boolean; forDay?: boolean } = {}) {
   const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
-  if (!finish && t.status === 'open' && isCyclic(t, parent)) {
+  // A repeating task (or its part) ticks that day; a multi-day task does only when asked for the
+  // day ("Done for today"): its checkbox finishes it.
+  if (!finish && t.status === 'open' && (isCyclic(t, parent) || (forDay && hasDayMarks(t)))) {
     if (isDoneOn(t, day, parent)) { setDayDone(t.id, day, false); return; }
     const undoBlocks = settleWithKids(t.id, { day });
     const r = tickOn(t.id, day);
@@ -82,10 +84,13 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
 async function askParentDone(part: Task, day: string) {
   const parent = part.parentId ? store.get('tasks', part.parentId) : undefined;
   if (!parent || parent.deletedAt || parent.status !== 'open' || isDoneOn(parent, day)) return;
-  if (!parent.doDate || !occursOn(parent, day, ymd(now()))) return;
-  const parts = partsOn(parent, subtasksOf(parent.id), day);
+  // A repeating parent: when that day's parts are all ticked, done for that day? Anyone else's
+  // (parts done once): when all its parts are ticked, finish it? (A multi-day task whose day's
+  // parts are done is done for the day on its own.)
+  const forDay = isCyclic(parent);
+  if (forDay && (!parent.doDate || !occursOn(parent, day, ymd(now())))) return;
+  const parts = forDay ? partsOn(parent, subtasksOf(parent.id), day) : subtasksOf(parent.id).filter((k) => isPart(k) && !k.deletedAt);
   if (!parts.length || parts.some((k) => !isDoneOn(k, day, parent))) return;
-  const forDay = isCyclic(parent) && !(kindOf(parent) === 'span' && day >= parent.doEnd!);
   const ok = await askConfirm({
     title: forDay ? `${parent.title} done for ${dayWord(day)}?` : `Finish ${parent.title}?`,
     body: `All ${parts.length === 1 ? 'of its parts' : `${parts.length} of the day's parts`} are ticked.`,

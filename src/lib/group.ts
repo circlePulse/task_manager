@@ -98,8 +98,8 @@ export { isPart, partOnDay } from './occur';
 import { isPart, partOnDay } from './occur';
 
 /** A parent's parts on `day` (open and done), in order. */
-export function partsOn(parent: Task, kids: Task[], day: string): Task[] {
-  return kids.filter((k) => !k.deletedAt && isPart(k) && partOnDay(k, parent, day));
+export function partsOn(parent: Task, kids: Task[], day: string, today?: string): Task[] {
+  return kids.filter((k) => !k.deletedAt && isPart(k) && partOnDay(k, parent, day, today));
 }
 
 /**

@@ -8,19 +8,20 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 1. [Getting started](#getting-started)
 2. [The core ideas](#the-core-ideas)
-3. [Adding tasks](#adding-tasks)
-4. [Task lists](#task-lists)
-5. [The task page](#the-task-page)
-6. [The calendar](#the-calendar)
-7. [Routine view and focus hours](#routine-view-and-focus-hours)
-8. [Timer and time tracking](#timer-and-time-tracking)
-9. [Notifications](#notifications)
-10. [End-of-day review and stats](#end-of-day-review-and-stats)
-11. [On your phone](#on-your-phone)
-12. [Sync, offline and your data](#sync-offline-and-your-data)
-13. [Settings](#settings)
-14. [Keyboard shortcuts](#keyboard-shortcuts)
-15. [Troubleshooting](#troubleshooting)
+3. [Core logic](#core-logic)
+4. [Adding tasks](#adding-tasks)
+5. [Task lists](#task-lists)
+6. [The task page](#the-task-page)
+7. [The calendar](#the-calendar)
+8. [Routine view and focus hours](#routine-view-and-focus-hours)
+9. [Timer and time tracking](#timer-and-time-tracking)
+10. [Notifications](#notifications)
+11. [End-of-day review and stats](#end-of-day-review-and-stats)
+12. [On your phone](#on-your-phone)
+13. [Sync, offline and your data](#sync-offline-and-your-data)
+14. [Settings](#settings)
+15. [Keyboard shortcuts](#keyboard-shortcuts)
+16. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -91,6 +92,45 @@ A task can have either, both or neither. Only the title is required.
 **Time blocks** attach a task to a time slot on the calendar. A task can have several.
 
 ---
+
+## Core logic
+
+Every rule about tasks, subtasks, days, blocks and ticking follows from one question: **is this the same job again each time, or one job spread over time?** The same rules apply on the laptop and the iPhone.
+
+**One idea: done means the occurrence is done.** An *occurrence* is one time the task happens.
+
+| Kind | Occurrences | Subtasks | If it's missed or late |
+| --- | --- | --- | --- |
+| **One-off** (a do day) | One, on its do day | Done once | Rolls into Today until done |
+| **Multi-day** (a range of days) | One, across the whole range | Done once | After the range, rolls into Today until done |
+| **Repeating** (Quran, a workout) | One per scheduled day (minus skipped, plus moved days) | Fresh each day | A missed day stays missed; it moves on to its next day |
+| **No day** (Inbox) | None until it gets a day | Done once | — |
+
+**Ticking**
+
+1. **The checkbox finishes the occurrence.** A one-off task is done; a repeating task is done for that day; a multi-day task is done for good, on any day.
+2. **A multi-day task's "done for today" is progress, not completion.** When the parts set for a day are all ticked, it's done for that day by itself: it leaves that day's list and comes back on its next day with a part to do. Without parts, **Done for today** in its menu marks the day.
+3. **Ticking the last subtask asks about the parent.** A repeating task: when that day's parts are all ticked, "Done for today?". A one-off or multi-day task: when all its parts are ticked, "Finish it?".
+4. **Ticking a block means that session happened.** Only the last open block of a day asks about what it belongs to (that day, for a repeating or multi-day task; the task, for anything else). Unticking a block undoes only what it ticked.
+
+**Placing**
+
+5. **A subtask is placed when it has a block still to do.** A repeating task's subtask must have one that day (it comes back each day). Anyone else's counts on any day from today on. A past block that was never ticked doesn't count, so the subtask comes back to be placed.
+6. **A parent whose subtasks for the day are all placed or ticked leaves that day's list** (and the strip above the calendar, and "to place"). You reach it through its subtasks on the calendar ("↳ Essay"). A repeating one waits in **Routines** for its next day; a multi-day one in **Coming up** on its next day with a part still to place, or nowhere once every part is placed or done.
+7. **To place** counts the open subtasks not yet placed: for a multi-day task, those set for that day plus any carried over.
+8. **A subtask set to one day of a multi-day task** (Day 2) is under the task on that day. Still open after that day, it carries forward into Today. A subtask with a block shows on the calendar on the block's day, whatever day it's set to.
+
+**Moving**
+
+9. **Moving changes the occurrence, never the history.** A repeating task moves or skips one occurrence (the series stays put); a one-off task moves its do day; a multi-day task moves its whole range, keeping its length. Dropping a block on another day moves a one-off task's do day only if it's that task's only block; never a repeating or multi-day task's.
+
+**The lists, for any day the calendar shows**
+
+- **On the calendar**: open, with a block still to do that day.
+- **That day's list** (Today, Tomorrow, Friday; **Not done** for a past day): on that day, not done, not placed.
+- **Done**: finished that day.
+- **Coming up**: next days. **Routines**: repeating tasks waiting for their day. **Inbox**: no day yet.
+- Only today gets tasks rolled over from earlier days, or subtasks carried forward.
 
 ## Adding tasks
 
@@ -189,7 +229,7 @@ Clicking a task opens its page in a window over everything else, including the R
 - **How long**: your estimate (30m to 3h, or **…** for any number of minutes; tap the chosen one again to clear it). Dragging the task onto the calendar makes a block this long; without one, blocks use the default length from Settings → Calendar. Cards show it as ~2h. A task with parts also offers **Auto**, the default: its length is its parts still to place today, added up; picking a length overrides it, and **Auto** goes back.
 - **Due**: one-tap days, an optional time (with a one-tap **11:59 PM**), or **No due date**.
 
-**Multi-day tasks** are done a day at a time. Ticking one (its checkbox, **Done for today** on its page, or **Done** on the timer) marks today done: it drops to the bottom of Today struck through, says "back tomorrow", and its subtasks are left alone. The next day it's back as "Day 3 of 5 · 2 done". A day that passes without a tick counts as **missed** (on its card, its Schedule, and striped in Week view and the Day header). In **Week** view it's one bar across the tops of all its days, including days it also has a time block. On the last day, ticking it finishes the whole task; **Finish task** on its page finishes it on any day. If subtasks are still open when you finish it, you're asked first, since finishing ticks them too.
+**Multi-day tasks** are one job spread over several days (see [Core logic](#core-logic)). Its checkbox finishes the whole task, on any day; if subtasks are still open you're asked first, since finishing ticks them too. Its subtasks are done once and stay done. When the parts set for a day are all ticked, the task is **done for that day** by itself: it moves to Done, then comes back on the next day that has a part to do. Without parts, **Done for today** (on its page or its menu) marks the day by hand. A day that passes without being done counts as **missed** (on its card, its Schedule, and striped in Week view and the Day header). In **Week** view it's one bar across the tops of all its days, including days it also has a time block.
 
 **Repeating tasks** are one task that comes back. Its checkbox (or **Done for today** on its page) ticks that day: the day is done, so are its subtasks for that day, and it shows in Done and in Coming up on its next day. The next day, its subtasks are open again (each day is ticked on its own). Its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo**, or ticking it again, unticks the day. A day you don't tick is missed: it doesn't pile up, the task just moves on to its next day (its Schedule shows the days done and missed). **Skip this one** skips its next day (not done, not missed), and **Move to tomorrow** or **Pick a day** moves just that one day, like moving one meeting of a series. Blocks on a later day never move its schedule. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. The Routine window lists them all. Tick **Only show it on the day** under its schedule for a routine you don't need reminding of (Quran, Anki): it stays out of **Coming up** and off the top of the days ahead on the calendar, and shows up on the day it's due. Until then it waits in **Routines**, a folded list under Inbox: open it to plan ahead, and drag a task from it onto a later day's calendar to block time there, or add a block from its Schedule, where a repeating task's block can go on any of its next few days (as many days ahead as you like; its next day stays put, and on each day it shows in Today, or in Scheduled if it has a block). The iPhone app has the same switch and list.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.

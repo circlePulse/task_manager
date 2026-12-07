@@ -6,7 +6,7 @@ import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { TimeBlock } from '../data/types';
 import { addDays, dayName, fmtMonthDay, fmtRange, fromMinutes, minutesOf, ymd } from '../lib/dates';
 import { dayBlocksDone } from '../lib/blocks';
-import { doneDaysOf, isCyclic, isDoneOn } from '../lib/occur';
+import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn } from '../lib/occur';
 import { askConfirm } from './dialog';
 import { toast } from './state';
 import { completeWithUndo } from './TaskCard';
@@ -38,11 +38,11 @@ export async function tickBlock(b: TimeBlock, { log = true } = {}) {
   const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
   const today = ymd(now());
   const when = day === today ? 'today' : `${dayName(day)} ${fmtMonthDay(day)}`;
-  if (isCyclic(t, parent)) {
+  if (isCyclic(t, parent) || hasDayMarks(t)) {
     // A repeating or multi-day task, or a part of one: that day.
     if (isDoneOn(t, day, parent)) return;
     const ok = await askConfirm({ title: `Done with ${t.title} for ${when}?`, body: `That was its last block ${day === today ? 'today' : 'that day'}.`, ok: 'Done', cancel: 'Not yet' });
-    if (ok) completeWithUndo(store.get('tasks', t.id)!, { day, asked: true });
+    if (ok) completeWithUndo(store.get('tasks', t.id)!, { day, asked: true, forDay: true });
     return;
   }
   const open = subtasksOf(t.id).filter((k) => k.status === 'open').length;
@@ -59,7 +59,7 @@ export function untickBlock(b: TimeBlock) {
   const t = store.get('tasks', b.taskId);
   const day = b.start.slice(0, 10);
   // Unticking a block unticks its day (a repeating or multi-day task, or a part of one).
-  const wasDay = !!t && isCyclic(t, t.parentId ? store.get('tasks', t.parentId) : undefined) && doneDaysOf(t).has(day);
+  const wasDay = !!t && (isCyclic(t, t.parentId ? store.get('tasks', t.parentId) : undefined) || hasDayMarks(t)) && doneDaysOf(t).has(day);
   const undo = setBlockDone(b.id, false);
   if (wasDay && t) setDayDone(t.id, day, false);
   toast(`Not done: ${t?.title ?? 'block'} ${blockTime(b)}`, () => { undo(); if (wasDay && t) setDayDone(t.id, day, true); });

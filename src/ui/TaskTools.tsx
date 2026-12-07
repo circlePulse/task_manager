@@ -132,7 +132,7 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
         {open && label === 'Start' && <button type="button" className="btn small icon-only" title="Start a pomodoro" aria-label="Start a pomodoro" onClick={act(() => startPomodoro(t.id))}><TimerIcon {...ic} size={14} /></button>}
         {t.status === 'done' || dayDone
           ? <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><RotateCcw {...ic} size={13} /> {dayDone && open ? 'Not done today' : 'Reopen'}</button>
-          : <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today }))}><Check {...ic} size={13} /> {multiDay ? 'Done for today' : isRepeating(t) ? 'Done for today' : 'Done'}</button>}
+          : <button type="button" className="btn small" onClick={act(() => completeWithUndo(t, { day: today, forDay: multiDay }))}><Check {...ic} size={13} /> {multiDay ? 'Done for today' : isRepeating(t) ? 'Done for today' : 'Done'}</button>}
       </div>
       <div className="bcard-list">
         {multiDay && <button type="button" onClick={act(() => completeWithUndo(t, { finish: true }))}><Check {...ic} size={13} /> Finish task</button>}

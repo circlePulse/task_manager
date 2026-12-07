@@ -8,9 +8,16 @@ extension PTask {
     var isPart: Bool { parentId != nil && doDate == nil && due == nil }
 
     /// Is this part on `day`, given its parent is? It narrows the parent's days, never adds to them.
-    func partOn(_ day: Date, parent: PTask) -> Bool {
+    /// A multi-day task's part set to a day that's past and still open carries forward into today
+    /// (pass `today`).
+    func partOn(_ day: Date, parent: PTask, today: Date? = nil) -> Bool {
         if !partWeekdays.isEmpty && !partWeekdays.contains(cal.component(.weekday, from: day) - 1) { return false }
-        if let n = partDay, parent.isMultiDay, let s = parent.doDate { return sameDay(addDays(s, n), day) }
+        if let n = partDay, parent.isMultiDay, let s = parent.doDate {
+            let d = addDays(startOfDay(s), n)
+            if sameDay(d, day) { return true }
+            if let today, sameDay(day, today), d < startOfDay(today), !done { return true }
+            return false
+        }
         return true
     }
 
@@ -26,7 +33,8 @@ extension PTask {
 extension Store {
     /// A parent's parts on `day` (open and done), in order.
     func parts(of parent: PTask, on day: Date = Date()) -> [PTask] {
-        tasks.filter { $0.parentId == parent.id && $0.isPart && $0.partOn(day, parent: parent) }.sorted { $0.order < $1.order }
+        let today = startOfDay(Date())
+        return tasks.filter { $0.parentId == parent.id && $0.isPart && $0.partOn(day, parent: parent, today: today) }.sorted { $0.order < $1.order }
     }
 
     /// How much of a task is still to place on `day`, in minutes: its own length; for a parent with
@@ -36,7 +44,9 @@ extension Store {
         if let e = t.estimate { return e }
         let ps = parts(of: t, on: day)
         if ps.isEmpty { return nil }
-        let left = ps.filter { k in !isDone(k, on: day) && !blocks(of: k.id).contains { sameDay($0.start, day) } }
+        // Placed already (a repeating task's part that day; anyone else's on any day still to come): not counted.
+        let bm = Occur.blockMap(blocks), today = startOfDay(Date())
+        let left = ps.filter { k in !isDone(k, on: day) && !Occur.isPlaced(k, parent: t, startOfDay(day), today: today, bm) }
         if left.isEmpty { return 0 }
         let sum = left.reduce(0) { $0 + ($1.estimate ?? 0) }
         return sum > 0 ? sum : nil
@@ -47,8 +57,11 @@ extension Store {
     func askAboutParent(of part: PTask, day: Date) {
         let day = startOfDay(day)
         guard let p = task(part.parentId), !isDone(p, on: day) else { return }
-        if p.isCyclic(parent: nil) && !Occur.occursOn(p, day, today: startOfDay(Date())) { return }
-        let ps = parts(of: p, on: day)
+        // A repeating parent: that day's parts all ticked, done for the day? Anyone else's (parts
+        // done once): all its parts ticked, finish it? (A multi-day task whose day's parts are done
+        // is done for that day on its own.)
+        if p.isRepeating && !Occur.occursOn(p, day, today: startOfDay(Date())) { return }
+        let ps = p.isRepeating ? parts(of: p, on: day) : tasks.filter { $0.parentId == p.id && $0.isPart }
         if !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) { pendingParent = p.id; pendingParentDay = day }
     }
 }

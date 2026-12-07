@@ -227,7 +227,7 @@ function StatusLine({ task, today, tracked }: { task: Task; today: string; track
         {where}{p.done ? ` · ${p.done} done` : ''}{p.missed ? ` · ${p.missed} missed` : ''}
         {sd && sd.n < sd.of && (doneToday
           ? <button className="btn small" onClick={() => setDayDone(task.id, today, false)}>Not done today</button>
-          : <button className="btn small primary" onClick={() => completeWithUndo(task)}><CheckIcon {...ic} size={13} /> Done for today</button>)}
+          : <button className="btn small primary" onClick={() => completeWithUndo(task, { forDay: true })}><CheckIcon {...ic} size={13} /> Done for today</button>)}
         <button className={`btn small${sd && sd.n < sd.of ? '' : ' primary'}`} onClick={() => completeWithUndo(task, { finish: true })}>Finish task</button>
       </>
     );

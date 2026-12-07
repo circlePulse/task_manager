@@ -13,6 +13,22 @@ const build = (patch: Record<string, Partial<Task>> = {}) => {
 };
 const show = (xs: DayItem[]) => xs.map((i) => i.task.id + (i.on ? `@${i.on.slice(5)}` : '') + (i.rolledFrom ? `<${i.rolledFrom.slice(5)}` : '') + (i.at ? `@${i.at.slice(11)}` : ''));
 
+// The multi-day cases (parts done once, carried, placed on any day), in the same format.
+const spans = JSON.parse(readFileSync('spec/fixtures/spans.json', 'utf8'));
+describe('multi-day parts (shared cases)', () => {
+  for (const c of spans.cases) {
+    it(c.name, () => {
+      const tasks: Task[] = spans.tasks.map((t: Partial<Task>, i: number) => ({ status: 'open', order: i, createdAt: '2027-01-01T00:00', updatedAt: '', ...t }));
+      const blocks = new Map<string, { start: string; doneAt?: string }[]>();
+      for (const b of spans.blocks) blocks.set(b.taskId, [...(blocks.get(b.taskId) ?? []), b]);
+      const L = dayLists(tasks, blocks, c.day, spans.today);
+      expect({ calendar: show(L.calendar), todo: show(L.todo), done: show(L.done), comingUp: show(L.comingUp), inbox: show(L.inbox), routines: show(L.routines) })
+        .toEqual({ calendar: c.calendar, todo: c.todo, done: c.done, comingUp: c.comingUp, inbox: c.inbox, routines: c.routines });
+      expect(leftOn(tasks, blocks, c.day, spans.today)).toEqual({ left: c.left, done: c.doneCount });
+    });
+  }
+});
+
 describe('day model (shared cases)', () => {
   for (const c of fx.cases) {
     it(c.name, () => {

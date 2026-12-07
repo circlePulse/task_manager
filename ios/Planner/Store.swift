@@ -193,6 +193,12 @@ enum TimerPhase { case idle, running, paused }
     /// Parts of a repeating or multi-day task finished for good by an older app: done on the day
     /// they were finished instead (the day model ticks parts per day). As the web does.
     func normalizeDays() {
+        // A multi-day task's part ticked per day (before parts were done once): done for good, on
+        // the last day it was ticked. As the web does.
+        for k in tasks where k.isPart && !k.done && !k.doneDays.isEmpty {
+            guard let p = task(k.parentId), p.hasDayMarks, let last = k.doneDays.max() else { continue }
+            update(k.id) { $0.done = true; $0.completedAt = at(last, 720); $0.doneDays = [] }
+        }
         for k in tasks where k.isPart && k.done {
             guard let p = task(k.parentId), !p.done, p.isCyclic(parent: nil) else { continue }
             let d = k.completedAt.map(startOfDay)
@@ -311,10 +317,12 @@ enum TimerPhase { case idle, running, paused }
 
     /// The checkbox on `day`. A task on more than one day (repeating, multi-day, or a part of one)
     /// is ticked or unticked for that day; anything else is finished or reopened as a whole.
-    func toggle(_ id: String, on day: Date = Date()) {
+    func toggle(_ id: String, on day: Date = Date(), forDay: Bool = false) {
         guard let t = task(id) else { return }
         let day = startOfDay(day)
-        if !t.done && t.isCyclic(parent: task(t.parentId)) {
+        // A repeating task (or its part) ticks that day; a multi-day task only when asked for the day
+        // ("Done for today"): its checkbox finishes it.
+        if !t.done && (t.isCyclic(parent: task(t.parentId)) || (forDay && t.hasDayMarks)) {
             if isDone(t, on: day) { setDayDone(id, day, false) } else { tickOn(id, day) }
             return
         }
@@ -344,7 +352,8 @@ enum TimerPhase { case idle, running, paused }
     func tickOn(_ id: String, _ day: Date) {
         guard let t = task(id) else { return }
         let parent = task(t.parentId), today = startOfDay(Date())
-        let parts = t.isPart ? [] : subtasks(id).filter { $0.isPart && !$0.done && Occur.occursOn($0, day, today: today, parent: t) && !$0.doneDays.contains(day) }
+        // A repeating task's parts that day are done with it; a multi-day task's are done once, on their own.
+        let parts = !t.isRepeating ? [] : subtasks(id).filter { $0.isPart && !$0.done && Occur.occursOn($0, day, today: today, parent: t) && !$0.doneDays.contains(day) }
         settleWithKids(id, day: day)
         setDayDone(id, day, true)
         for k in parts { setDayDone(k.id, day, true) }
@@ -425,7 +434,7 @@ enum TimerPhase { case idle, running, paused }
         let b = blocks[i], day = startOfDay(b.start)
         guard let t = task(b.taskId) else { return }
         guard b.done else {
-            if !t.done && isDone(t, on: day) && t.isCyclic(parent: task(t.parentId)) { setDayDone(t.id, day, false) }
+            if !t.done && isDone(t, on: day) && (t.isCyclic(parent: task(t.parentId)) || t.hasDayMarks) { setDayDone(t.id, day, false) }
             return
         }
         say("Done: \(t.title) \(fmtTime(b.start))")

@@ -93,7 +93,7 @@ export function BlockCard({ blockId, x, y, onClose }: { blockId: string; x: numb
       </div>
       <div className="bcard-list">
         {t.status === 'open' && (multiDay
-          ? !doneOnDay(t, day) && <button type="button" onClick={act(() => completeWithUndo(t, { day }))}><Check {...ic} size={13} /> Done for {day === today ? 'today' : 'the day'}<small>ticks this day’s blocks</small></button>
+          ? !doneOnDay(t, day) && <button type="button" onClick={act(() => completeWithUndo(t, { day, forDay: true }))}><Check {...ic} size={13} /> Done for {day === today ? 'today' : 'the day'}<small>ticks this day’s blocks</small></button>
           : <button type="button" onClick={act(() => completeWithUndo(t, { finish: !isRepeating(t) }))}><Check {...ic} size={13} /> {isRepeating(t) ? 'Done for today' : 'Finish task'}</button>)}
         {multiDay && <button type="button" onClick={act(() => completeWithUndo(t, { finish: true }))}><Check {...ic} size={13} /> Finish task</button>}
         <button type="button" onClick={act(() => removeBlock(b))}><X {...ic} size={13} /> Remove this block<kbd>⌫</kbd></button>

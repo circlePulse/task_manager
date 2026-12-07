@@ -630,9 +630,9 @@ struct ItemView: View {
                 Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
                 Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
                 Button { store.tickBlock(b.id) } label: { Label(b.done ? "Not done" : "Done", systemImage: b.done ? "arrow.uturn.backward" : "checkmark") }
-                if !t.done && t.isCyclic(parent: store.task(t.parentId)) {
+                if !t.done && (t.isCyclic(parent: store.task(t.parentId)) || t.hasDayMarks) {
                     let dayDone = store.isDone(t, on: b.start)
-                    Button { store.toggle(t.id, on: b.start) } label: { Label(dayDone ? "Not done that day" : "Done for the day", systemImage: "checkmark.circle") }
+                    Button { store.toggle(t.id, on: b.start, forDay: true) } label: { Label(dayDone ? "Not done that day" : "Done for the day", systemImage: "checkmark.circle") }
                     if !t.isPart { Button { store.finish(t.id) } label: { Label("Finish task", systemImage: "checkmark.seal") } }
                 } else {
                     Button { store.toggle(t.id) } label: { Label(t.done ? "Reopen" : "Finish task", systemImage: "checkmark.seal") }

@@ -18,8 +18,11 @@ enum TaskKind { case oneoff, span, repeating, undated }
 extension PTask {
     var isRepeating: Bool { doDate != nil && (recurrence != nil || (repeatAfter ?? 0) > 0) }
     var kind: TaskKind { doDate == nil ? .undated : isRepeating ? .repeating : isMultiDay ? .span : .oneoff }
-    /// On more than one day, so "done" is per day. A part follows its parent.
-    func isCyclic(parent: PTask?) -> Bool { isPart ? (parent.map { !$0.isPart && $0.isCyclic(parent: nil) } ?? false) : isRepeating || isMultiDay }
+    /// Is "done" per day? Only for a repeating task (each day its own occurrence) and its parts,
+    /// which start fresh each day. One-off and multi-day tasks and their parts are done once.
+    func isCyclic(parent: PTask?) -> Bool { isPart ? (parent.map { !$0.isPart && $0.isRepeating } ?? false) : isRepeating }
+    /// A multi-day task's day marks ("done for today"): progress, not completion.
+    var hasDayMarks: Bool { !isPart && isMultiDay }
 }
 
 nonisolated(unsafe) private var ruleCache: [String: Rule] = [:]
@@ -55,7 +58,12 @@ enum Occur {
 
     /// Is `day` one of the task's days? A one-off task: its do day only (rolling is the lists' job).
     static func occursOn(_ t: PTask, _ day: Date, today: Date, parent: PTask? = nil) -> Bool {
-        if t.isPart { guard let p = parent else { return false }; return occursOn(p, day, today: today) && t.partOn(day, parent: p) }
+        if t.isPart {
+            guard let p = parent else { return false }
+            // A multi-day parent rolled into today (open after its range) brings its parts.
+            let parentOn = occursOn(p, day, today: today) || (p.isMultiDay && !p.done && day == today && startOfDay(p.doEnd!) < today)
+            return parentOn && t.partOn(day, parent: p, today: today)
+        }
         switch t.kind {
         case .oneoff: return startOfDay(t.doDate!) == day
         case .span: return startOfDay(t.doDate!) <= day && day <= startOfDay(t.doEnd!)
@@ -73,7 +81,15 @@ enum Occur {
     /// Done on `day`: that day finished (a task on several days, or its part), or done at all.
     static func isDoneOn(_ t: PTask, _ day: Date, parent: PTask? = nil) -> Bool {
         if t.done { return true }
-        return t.isCyclic(parent: parent) && t.doneDays.contains(day)
+        return (t.isCyclic(parent: parent) || t.hasDayMarks) && t.doneDays.contains(day)
+    }
+
+    /// Is a part placed as of `day`? A repeating task's: by a block still to do that day. Anyone
+    /// else's: by a block still to do on any day from then on (an unticked past block doesn't count).
+    static func isPlaced(_ k: PTask, parent: PTask, _ day: Date, today: Date, _ blocks: Blocks) -> Bool {
+        if parent.isRepeating { return firstOpenBlock(k.id, day, blocks) != nil }
+        let from = min(day, today)
+        return (blocks[k.id] ?? []).contains { !$0.done && startOfDay($0.start) >= from }
     }
 
     /// The first of its days on or after `from` that's still to do.
@@ -163,9 +179,14 @@ enum Occur {
             let on = occursOn(t, day, today: today) || rolled
             // Settled: its parts that day are all placed or ticked; it moves on to its next day.
             var settled = false
+            let ps = on ? (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) } : []
+            // A multi-day task is done for the day once that day's parts are all ticked; its
+            // checkbox itself finishes it.
+            let partsDone = kind == .span && !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) }
+            let dayDone = isDoneOn(t, day) || partsDone
             if on {
                 onDayIds.insert(t.id)
-                if isDoneOn(t, day) {
+                if dayDone {
                     // Finished that day; or finished altogether: then only on the day it was finished.
                     if t.doneDays.contains(day) || doneDay == nil || doneDay == day { L.done.append(Item(task: t)) }
                 } else if let at = firstOpenBlock(t.id, day, blocks) {
@@ -173,16 +194,22 @@ enum Occur {
                 } else {
                     // A parent whose parts that day are all placed or ticked isn't listed: its parts
                     // are on the calendar (and lead to it), or there's nothing left of it that day.
-                    let ps = (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) }
-                    settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || firstOpenBlock($0.id, day, blocks) != nil }
+                    settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || isPlaced($0, parent: t, day, today: today, blocks) }
                     if settled { L.settled.append(Item(task: t)) } else { L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil)) }
                 }
             } else if t.done && doneDay == day {
                 L.done.append(Item(task: t))
             }
             // Coming up after the day (or Routines), unless it's still to do on the day.
-            if !t.done && !(on && !isDoneOn(t, day) && !settled) {
-                let next = kind == .oneoff ? (startOfDay(t.doDate!) > day ? startOfDay(t.doDate!) : nil) : nextOpenDay(t, from: addDays(day, 1), today: today)
+            if !t.done && !(on && !dayDone && !settled) {
+                // A multi-day task with parts comes up on the next day with a part still to place;
+                // with every part done or placed, nowhere.
+                let parts = kids[t.id] ?? []
+                let next: Date? = kind == .oneoff ? (startOfDay(t.doDate!) > day ? startOfDay(t.doDate!) : nil)
+                    : kind == .span && !parts.isEmpty && (settled || partsDone)
+                        ? parts.filter { !$0.done && $0.partDay != nil && !isPlaced($0, parent: t, day, today: today, blocks) }
+                            .map { addDays(startOfDay(t.doDate!), $0.partDay!) }.filter { $0 > day }.min()
+                        : nextOpenDay(t, from: addDays(day, 1), today: today)
                 if let next {
                     let item = Item(task: t, on: next)
                     if kind == .repeating && (t.onlyOnDay || settled) { L.routines.append(item) } else { L.comingUp.append(item) }
@@ -195,9 +222,12 @@ enum Occur {
         for k in tasks where k.isPart && !k.done && inSpace(k) {
             guard let p = k.parentId.flatMap({ byId[$0] }), !p.done else { continue }
             let onDay = onDayIds.contains(p.id) && occursOn(k, day, today: today, parent: p)
-            if onDay && !isDoneOn(k, day, parent: p) {
-                if let at = firstOpenBlock(k.id, day, blocks) { L.calendar.append(Item(task: k, at: at)) }
-            } else if !k.partWeekdays.isEmpty || k.partDay != nil {
+            let openOnDay = onDay && !isDoneOn(k, day, parent: p)
+            // A part (done once) of a one-off or multi-day task is on the calendar on any day it has
+            // a block; a repeating task's part, only on its parent's days.
+            if let at = firstOpenBlock(k.id, day, blocks), openOnDay || !p.isRepeating {
+                L.calendar.append(Item(task: k, at: at))
+            } else if !openOnDay && (!k.partWeekdays.isEmpty || k.partDay != nil) {
                 if let next = nextOpenDay(k, from: addDays(day, 1), today: today, parent: p) { L.comingUp.append(Item(task: k, on: next)) }
             }
         }
@@ -226,14 +256,17 @@ enum Occur {
         let L = lists(tasks, blocks, day: day, today: today)
         let kids = Dictionary(grouping: tasks.filter { $0.isPart }, by: { $0.parentId ?? "" })
         let partsOnDay = { (p: PTask) in (kids[p.id] ?? []).filter { occursOn($0, day, today: startOfDay(today), parent: p) } }
+        // A part counts as done on the day its occurrence was done (a repeating task's), or the
+        // day it was finished (anyone else's: done once).
+        let doneThatDay = { (k: PTask, p: PTask) in k.isCyclic(parent: p) ? isDoneOn(k, day, parent: p) : k.done && k.completedAt.map(startOfDay) == day }
         var left = L.calendar.count, done = 0
         for i in L.done {
-            done += 1 + partsOnDay(i.task).filter { isDoneOn($0, day, parent: i.task) }.count
+            done += 1 + partsOnDay(i.task).filter { doneThatDay($0, i.task) }.count
         }
         let todoIds = Set(L.todo.map(\.task.id))
         for t in (L.todo + L.settled + L.calendar.filter { !$0.task.isPart }).map(\.task) {
             let ps = partsOnDay(t)
-            done += ps.filter { isDoneOn($0, day, parent: t) }.count
+            done += ps.filter { doneThatDay($0, t) }.count
             let blocked = ps.contains { !isDoneOn($0, day, parent: t) && firstOpenBlock($0.id, day, blocks) != nil }
             if todoIds.contains(t.id) && !blocked { left += 1 }
         }

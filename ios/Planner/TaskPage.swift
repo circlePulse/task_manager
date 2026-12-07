@@ -210,10 +210,10 @@ struct TaskPage: View {
             if t.done {
                 Button("Reopen") { store.toggle(id) }.buttonStyle(.bordered)
                 Text("Done").foregroundStyle(.secondary)
-            } else if t.isCyclic(parent: store.task(t.parentId)) {
+            } else if t.isCyclic(parent: store.task(t.parentId)) || t.hasDayMarks {
                 // Done per day: today's tick, and finishing it altogether.
                 let dayDone = store.isDone(t)
-                Button { store.toggle(id) } label: { Label(dayDone ? "Not done today" : "Done for today", systemImage: "checkmark") }
+                Button { store.toggle(id, forDay: true) } label: { Label(dayDone ? "Not done today" : "Done for today", systemImage: "checkmark") }
                     .buttonStyle(.borderedProminent).tint(dayDone ? Theme.faint : Theme.btn)
                 if !t.isPart { Button("Finish task") { store.finish(id) }.buttonStyle(.bordered) }
                 if let sd = t.spanDay(Date()) { Text(sd.n == sd.of ? "last day" : "day \(sd.n)/\(sd.of)").font(.mono(12)).foregroundStyle(Theme.muted) }

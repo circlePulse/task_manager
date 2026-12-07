@@ -1,0 +1,48 @@
+{
+ "about": "Multi-day tasks and their parts (src/lib/occur.ts, ios/Planner/Occur.swift): parts are done once; a part set to a day that's past and still open carries into today; a part is placed by an open block on any day still to come; a parent whose parts that day are all placed or done isn't listed; a multi-day task whose parts that day are all done is done for the day. Today is Wed 2027-01-13. Same format as days.json.",
+ "today": "2027-01-13",
+ "tasks": [
+  { "id": "essay", "title": "Essay", "doDate": "2027-01-12", "doEnd": "2027-01-14" },
+  { "id": "e1", "title": "Outline", "parentId": "essay", "partDay": 0, "status": "done", "completedAt": "2027-01-12T10:00" },
+  { "id": "e2", "title": "Thesis", "parentId": "essay", "partDay": 0 },
+  { "id": "e3", "title": "Draft", "parentId": "essay", "partDay": 1 },
+  { "id": "e4", "title": "Edit", "parentId": "essay", "partDay": 2 },
+  { "id": "report", "title": "Report", "doDate": "2027-01-13", "doEnd": "2027-01-15" },
+  { "id": "r1", "title": "Sources", "parentId": "report", "partDay": 0 },
+  { "id": "r2", "title": "Charts", "parentId": "report" },
+  { "id": "trip", "title": "Trip", "doDate": "2027-01-13", "doEnd": "2027-01-14" },
+  { "id": "t1", "title": "Pack", "parentId": "trip", "partDay": 0, "status": "done", "completedAt": "2027-01-13T08:00" },
+  { "id": "t2", "title": "Drive", "parentId": "trip", "partDay": 1 }
+ ],
+ "blocks": [
+  { "id": "b1", "taskId": "e3", "start": "2027-01-14T09:00", "end": "2027-01-14T10:00" },
+  { "id": "b2", "taskId": "r1", "start": "2027-01-13T15:00", "end": "2027-01-13T16:00" },
+  { "id": "b3", "taskId": "r2", "start": "2027-01-16T10:00", "end": "2027-01-16T11:00" }
+ ],
+ "cases": [
+  {
+   "name": "today: Thesis carries into today; Report's parts are all placed (any day), so Report isn't listed; Trip's part today is done, so Trip is done for today and comes up tomorrow",
+   "day": "2027-01-13",
+   "calendar": ["r1@15:00"],
+   "todo": ["essay"],
+   "done": ["trip"],
+   "comingUp": ["e4@01-14", "trip@01-14", "t2@01-14"],
+   "inbox": [],
+   "routines": [],
+   "left": 2,
+   "doneCount": 2
+  },
+  {
+   "name": "tomorrow: Draft is on the calendar on its block's day; nothing carries into a day ahead",
+   "day": "2027-01-14",
+   "calendar": ["e3@09:00"],
+   "todo": ["essay", "trip"],
+   "done": [],
+   "comingUp": [],
+   "inbox": [],
+   "routines": [],
+   "left": 3,
+   "doneCount": 0
+  }
+ ]
+}
