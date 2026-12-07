@@ -92,7 +92,8 @@ export function TimerControls({ big }: { big?: boolean }) {
       {isRunning(t) && !onBreak && <button className={`${cls} primary`} onClick={pauseTimer}><Pause {...ic} fill="currentColor" /> Pause</button>}
       {t.pausedAt && <button className={`${cls} primary`} onClick={resumeTimer}><Play {...ic} fill="currentColor" /> {(t.elapsedBeforeMs ?? 0) === 0 && t.mode === 'pomodoro' ? 'Start' : 'Resume'}</button>}
       {onBreak && !t.pausedAt && <button className={`${cls} primary`} onClick={skipBreak}><SkipForward {...ic} /> Skip break</button>}
-      {big && task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}><Check {...ic} /> Done</button>}
+      {/* Done: stops the timer and ticks the task (that day, for one on several days), as on the phone. */}
+      {task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}><Check {...ic} /> Done</button>}
       <button className={cls} onClick={stopTimer}><Square {...ic} size={13} fill="currentColor" /> Stop</button>
     </div>
   );
