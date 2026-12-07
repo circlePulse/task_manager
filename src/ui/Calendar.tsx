@@ -98,21 +98,6 @@ export function hoursWindow(date: string, weekStart: 0 | 1): string[] {
   return Array.from({ length: 21 }, (_, i) => addDays(first, i));
 }
 
-/**
- * The tallest the day heads (`selector`, inside `scroller`) have been while this calendar is open,
- * as a CSS min-height: a day with fewer bars or tasks at the top keeps the same head height, so
- * the hours below stay in the same place from day to day and week to week.
- */
-export function useHeadMin(scroller: React.RefObject<HTMLElement | null>, selector: string): number {
-  const [min, setMin] = useState(0);
-  useLayoutEffect(() => {
-    let h = 0;
-    scroller.current?.querySelectorAll<HTMLElement>(selector).forEach((el) => { h = Math.max(h, el.offsetHeight); });
-    if (h > min) setMin(h);
-  });
-  return min;
-}
-
 export function spanOf(data: DayData, dates: string[]): { min: number; max: number } | null {
   let min = Infinity, max = -Infinity;
   for (const o of data.occ) if (dates.includes(o.date)) { min = Math.min(min, minutesOf(o.start)); max = Math.max(max, minutesOf(o.end)); }
@@ -737,8 +722,7 @@ export function DayView() {
   const wideData = useDayData(wide[0], wide[20]);
   const range = useRange(spanOf(wideData, wide));
   // The header grows with its contents: fit the hours below whatever it takes.
-  const headMin = useHeadMin(scroller, '.day-head');
-  const headH = Math.max(useElementHeight(scroller, '.day-head'), headMin);
+  const headH = useElementHeight(scroller, '.day-head');
   const PAD = 14 + 30 + headH; // .cal-inner padding plus the sticky header
   const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, PAD);
   const frame: Frame = { ...range, hourH };
@@ -758,7 +742,7 @@ export function DayView() {
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="cal dotted" ref={scroller} aria-label="Day calendar" style={{ ['--head-min' as string]: `${headMin}px` }}>
+    <section className="cal dotted" ref={scroller} aria-label="Day calendar">
       <DayHeader date={date} data={data} hourH={hourH} summary={summary} />
       {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
       <div className="cal-inner">
