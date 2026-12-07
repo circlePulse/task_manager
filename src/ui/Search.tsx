@@ -297,6 +297,10 @@ function Palette() {
   function addNow(open: boolean) {
     const id = submitBatch(batch);
     if (!id) return;
+    // Added: the kept text is done with (closing doesn't keep it for next time).
+    drafts.add = '';
+    try { localStorage.removeItem(ADD_DRAFT); } catch { /* not kept */ }
+    setQ('');
     if (open) setUI({ openTask: id, routine: false });
     close();
   }
