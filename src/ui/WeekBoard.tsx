@@ -2,7 +2,7 @@ import type { Task } from '../data/types';
 import { byTask, focusOnDate, lengthToPlace, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
-import { DayColumn, HourLabels, hoursWindow, spanOf, useDayData, useRange, type Frame } from './Calendar';
+import { DayColumn, HourLabels, hoursWindow, spanOf, useDayData, useHeadMin, useRange, type Frame } from './Calendar';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 import { startDrag, endDrag } from './drag';
 import { sc } from './common';
@@ -26,7 +26,8 @@ export function WeekBoard() {
   const wideData = useDayData(wide[0], wide[20]);
   const range = useRange(spanOf(wideData, wide));
   // Fit the hours between the sticky day headers and the totals row.
-  const headH = scroller.current?.querySelector<HTMLElement>('.week-head')?.offsetHeight ?? 70;
+  const headMin = useHeadMin(scroller, '.week-head');
+  const headH = Math.max(scroller.current?.querySelector<HTMLElement>('.week-head')?.offsetHeight ?? 70, headMin);
   const footH = scroller.current?.querySelector<HTMLElement>('.week-foot')?.offsetHeight ?? 46;
   const hourH = useHourHeight(useAvailableHeight(scroller), (range.endMin - range.startMin) / 60, headH + footH + 10 + 4, 24);
   const frame: Frame = { ...range, hourH };
@@ -66,7 +67,7 @@ export function WeekBoard() {
 
   return (
     <section className="week-board" aria-label="Week board">
-      <div className="week-scroll dotted" ref={scroller}>
+      <div className="week-scroll dotted" ref={scroller} style={{ ['--head-min' as string]: `${headMin}px` }}>
         <div className="week-grid">
           <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
