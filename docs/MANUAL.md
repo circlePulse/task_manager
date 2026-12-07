@@ -278,6 +278,8 @@ The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green
 
 ---
 
+**Editing a block.** On a task's page, under **Schedule → Time blocks**, each block is one line: its day, its times and its length. Click it to open its editor under it (the block is edged in green while it's open): its **day** (any of the task's days), **start** (it keeps its length), **end**, and length chips (30m to 2h), with **Done**, **Start timer**, **Duplicate** and **Remove**. Every change saves as you make it, with Undo in the message. On the calendar, a block's card (⋯ or right-click) has **Edit time…**, which opens the task with that block's editor open. On the iPhone, tap a block's time in the same list.
+
 ## The calendar
 
 The calendar is private to this app and separate from any other calendar. Switch views with **Day** and **Week** at the top; **Routine** opens the repeating week in a window.

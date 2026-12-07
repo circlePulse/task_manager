@@ -34,6 +34,8 @@ export interface UIState {
   routineSel: string;
   filter?: string; // space id
   openTask?: string;
+  /** A block whose editor opens on its task page ("Edit time…" on the calendar). */
+  editBlock?: string;
   fullPage: boolean;
   settings?: string; // open settings section
   review: boolean;

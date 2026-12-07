@@ -10,9 +10,9 @@ import { isPart, partOnDay } from '../lib/group';
 import { doneDaysOf, nextOpenDay } from '../lib/occur';
 import { nextDate } from '../lib/recur';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
-import { toast } from './state';
+import { setUI, toast, useUI } from './state';
 import { Check as Checkbox } from './common';
-import { tickBlock, untickBlock } from './blockActions';
+import { duplicateBlock, removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { TimeField } from './Pickers';
 
 type Mode = 'one' | 'span' | 'repeat' | 'none';
@@ -213,6 +213,16 @@ function Blocks({ task, today, blocks, len, onDays }: { task: Task; today: strin
   const [time, setTime] = useState('');
   useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (d: string) => `${dayName(d)} ${+d.slice(8)}${d === today ? ' · today' : ''}`;
+  // The block whose editor is open: one at a time; "Edit time…" on the calendar opens one here.
+  const { editBlock } = useUI();
+  const [openId, setOpenId] = useState<string | null>(editBlock && blocks.some((b) => b.id === editBlock) ? editBlock : null);
+  useEffect(() => { if (editBlock) setUI({ editBlock: undefined }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** A block's new day or times, saved now, with Undo in the message. */
+  const change = (b: TimeBlock, start: string, end: string) => {
+    const before = { start: b.start, end: b.end };
+    moveBlock(b.id, start, end);
+    toast(`Block now ${dayName(start.slice(0, 10))} ${fmtRange(start.slice(11, 16), end.slice(11, 16))}`, () => moveBlock(b.id, before.start, before.end));
+  };
   const add = () => {
     if (!time) return;
     store.write('blocks', newId(), { taskId: task.id, start: `${day}T${time}`, end: `${day}T${fromMinutes(Math.min(toMinutes(time) + len, 1439))}` });
@@ -222,24 +232,50 @@ function Blocks({ task, today, blocks, len, onDays }: { task: Task; today: strin
   return (
     <div className="sch-group">
       <div className="small-h">Time blocks{blocks.length > 1 && blocks.some((b) => b.doneAt) ? ` · ${blocks.filter((b) => b.doneAt).length} of ${blocks.length} done` : ''}</div>
-      {blocks.map((b) => (
-        <div key={b.id} className={`sch-block${b.doneAt ? ' done' : ''}`}>
+      {blocks.map((b) => {
+        const open = openId === b.id;
+        const s = toMinutes(b.start.slice(11, 16)), e = toMinutes(b.end.slice(11, 16)), d = b.start.slice(0, 10);
+        return (
+        <div key={b.id} className={`sch-blk${open ? ' open' : ''}`}>
+        <div className={`sch-block${b.doneAt ? ' done' : ''}`}>
           <Checkbox checked={!!b.doneAt} onChange={() => (b.doneAt ? untickBlock(b) : tickBlock(b))} label={`${b.doneAt ? 'Not done' : 'Done'}: ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} />
-          {/* One line struck across day and times when it's ticked (the time box can't strike itself). */}
-          <span className="sch-btext">
-          <span className="sch-bday">{label(b.start.slice(0, 10))}</span>
-          <TimeField className="block-time" value={b.start.slice(11, 16)} ariaLabel="Block start (moves the block)"
-            onChange={(t) => {
-              const l = toMinutes(b.end.slice(11, 16)) - toMinutes(b.start.slice(11, 16));
-              const d = b.start.slice(0, 10);
-              moveBlock(b.id, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + l, 1439))}`);
-            }} />
-          <span className="num">– {fmtTime(b.end.slice(11, 16))}</span>
-          </span>
-          <span className="sch-grow" />
-          <button type="button" className="iconbtn" aria-label={`Remove block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} onClick={() => store.remove('blocks', b.id)}><X {...ic} size={14} /></button>
+          {/* The block as one line: click it to open its editor under it. */}
+          <button type="button" className="sch-btext sch-bopen" aria-expanded={open} onClick={() => setOpenId(open ? null : b.id)}>
+            <span className="sch-bday">{label(d)}</span>
+            <span className="num">{fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}</span>
+            <span className="muted num">{fmtMinutes(e - s)}</span>
+            <span className="sch-grow" />
+            <span className="sch-bedit">{open ? 'Close' : 'Edit'}</span>
+          </button>
+          <button type="button" className="iconbtn" aria-label={`Remove block ${fmtRange(b.start.slice(11, 16), b.end.slice(11, 16))}`} onClick={() => removeBlock(b)}><X {...ic} size={14} /></button>
         </div>
-      ))}
+        {open && (
+          <div className="sch-bedit-panel">
+            <span className="muted">Day</span>
+            <select className="input" value={d} aria-label="Block's day" onChange={(ev) => change(b, `${ev.target.value}T${fromMinutes(s)}`, `${ev.target.value}T${fromMinutes(e)}`)}>
+              {[...new Set([d, ...days])].sort().map((x) => <option key={x} value={x}>{label(x)}</option>)}
+            </select>
+            <span className="muted">Starts</span>
+            <TimeField value={b.start.slice(11, 16)} ariaLabel="Block start (keeps its length)" style={{ width: 120 }}
+              onChange={(t) => change(b, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + (e - s), 1439))}`)} />
+            <span className="muted">Ends</span>
+            <TimeField value={b.end.slice(11, 16)} ariaLabel="Block end" style={{ width: 120 }}
+              onChange={(t) => { if (toMinutes(t) > s) change(b, b.start, `${d}T${t}`); }} />
+            <span className="muted">Length</span>
+            <span className="sch-chips">{[30, 45, 60, 90, 120].map((m) => (
+              <button key={m} type="button" className="chip" aria-pressed={e - s === m} onClick={() => change(b, b.start, `${d}T${fromMinutes(Math.min(s + m, 1439))}`)}>{fmtMinutes(m)}</button>
+            ))}</span>
+            <span className="sch-bacts">
+              <button type="button" className="btn small" onClick={() => (b.doneAt ? untickBlock(b) : tickBlock(b))}><Check {...ic} size={13} /> {b.doneAt ? 'Not done' : 'Done'}</button>
+              <button type="button" className="btn small" onClick={() => toggleBlockTimer(b.taskId)}>Start timer</button>
+              <button type="button" className="btn small" onClick={() => duplicateBlock(b)}>Duplicate</button>
+              <button type="button" className="btn small danger" onClick={() => { setOpenId(null); removeBlock(b); }}>Remove</button>
+            </span>
+          </div>
+        )}
+        </div>
+        );
+      })}
       <div className="sch-block add">
         <Plus {...ic} size={14} />
         {days.length > 1

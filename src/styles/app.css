@@ -1274,6 +1274,18 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .sch-day:disabled { opacity: .45; cursor: default; }
 .sch-block { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; background: var(--bg); font-size: 13px; }
 .sch-block.add { border-style: dashed; color: var(--muted); }
+/* A block on the task page: one line to click; its editor opens under it, the block edged in green. */
+.sch-blk { display: grid; gap: 0; border-radius: 7px; }
+.sch-blk.open { outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--surface); }
+.sch-blk.open > .sch-block { border-color: transparent; background: transparent; }
+.sch-bopen { all: unset; display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; }
+.sch-bopen .sch-bedit { color: var(--faint); font-size: 12px; opacity: 0; }
+.sch-block:hover .sch-bopen .sch-bedit, .sch-blk.open .sch-bedit { opacity: 1; }
+.sch-blk.open .sch-bedit { color: var(--accent-ink); }
+.sch-bedit-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; padding: 4px 10px 10px 36px; font-size: 13px; }
+.sch-bedit-panel select.input { width: max-content; }
+.sch-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.sch-bacts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
 .sch-bday { min-width: 84px; color: var(--muted); font-size: 12.5px; }
 .sch-block select.input { width: auto; }
 .sch-grow { flex: 1; }

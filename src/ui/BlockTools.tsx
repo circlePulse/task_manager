@@ -13,7 +13,7 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { blockTime, blockToTomorrow, duplicateBlock, removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { sc } from './common';
 import { useDismiss } from './DatePicker';
-import { ArrowRight, ArrowUpRight, Check, Copy, Pause, Play, RotateCcw, TimerIcon, X, ic } from './icons';
+import { ArrowRight, ArrowUpRight, Check, Clock, Copy, Pause, Play, RotateCcw, TimerIcon, X, ic } from './icons';
 import { setUI } from './state';
 import { completeWithUndo } from './TaskCard';
 
@@ -99,6 +99,7 @@ export function BlockCard({ blockId, x, y, onClose }: { blockId: string; x: numb
         <button type="button" onClick={act(() => removeBlock(b))}><X {...ic} size={13} /> Remove this block<kbd>⌫</kbd></button>
         <button type="button" onClick={act(() => blockToTomorrow(b))}><ArrowRight {...ic} size={13} /> Move to tomorrow, same time</button>
         <button type="button" onClick={act(() => duplicateBlock(b))}><Copy {...ic} size={13} /> Duplicate block<small>right after it</small></button>
+        <button type="button" onClick={act(() => setUI({ openTask: t.id, editBlock: b.id }))}><Clock {...ic} size={13} /> Edit time…<small>day, start, end</small></button>
         <button type="button" onClick={act(() => setUI({ openTask: t.id }))}><ArrowUpRight {...ic} size={13} /> Open task</button>
       </div>
       <p className="bcard-keys">While hovering a block: <kbd>S</kbd> start · <kbd>P</kbd> pomodoro · <kbd>D</kbd> done · <kbd>⌫</kbd> remove</p>
