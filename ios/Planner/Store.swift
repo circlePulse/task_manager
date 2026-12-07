@@ -653,3 +653,24 @@ enum TimerPhase { case idle, running, paused }
         focus = [2: [FocusRange(start: 900, end: 1050)], 3: weekday, 4: [], 5: weekday, 6: [FocusRange(start: 900, end: 1050)], 7: [FocusRange(start: 600, end: 720)], 1: []]
     }
 }
+
+/// What a held block or event carries while it's dragged. iOS says nothing when a drag ends
+/// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
+/// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
+final class DragItem: NSItemProvider {
+    var onEnd: (() -> Void)?
+    convenience init(_ text: String, onEnd: @escaping () -> Void) {
+        self.init(object: text as NSString)
+        self.onEnd = onEnd
+    }
+    deinit { let f = onEnd; DispatchQueue.main.async { f?() } }
+}
+
+extension Store {
+    /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
+    func dragEnded() {
+        guard draggingTask || draggedEvent != nil || draggedBlockId != nil else { return }
+        draggedEvent = nil
+        restorePeek()
+    }
+}

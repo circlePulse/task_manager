@@ -610,7 +610,7 @@ struct ItemView: View {
             // Tap for its sheet: time, place, space, reminder; skip this date, delete.
             .onTapGesture { store.openEvent = e }
             // Hold and drag to move it (a repeating one asks: just this one, or all of them).
-            .onDrag { store.beginEventDrag(e); return NSItemProvider(object: "event:\(e.id)" as NSString) } preview: {
+            .onDrag { store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded() } } preview: {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -647,7 +647,7 @@ struct ItemView: View {
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? 0.3 : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
-            .onDrag { store.beginBlockDrag(b.id); return NSItemProvider(object: "block:\(b.id)" as NSString) } preview: {
+            .onDrag { store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded() } } preview: {
                 HStack(spacing: 6) { Dot(color: store.color(of: t), size: 8); Text(t.title).font(.system(size: 15, weight: .medium)).lineLimit(1) }
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
