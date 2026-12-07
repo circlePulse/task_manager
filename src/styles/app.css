@@ -752,6 +752,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .week-head .span-chip.last { margin-right: 0; border-radius: 0 4px 4px 0; }
 .week-head .span-chip.first.last { border-radius: 4px; }
 .week-head .span-chip.gap { visibility: hidden; }
+.week-head .span-chip .span-n { opacity: .7; font-family: var(--mono); }
 .until-row { margin-top: 6px; }
 
 /* Subtasks */

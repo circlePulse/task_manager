@@ -93,7 +93,8 @@ export function WeekBoard() {
                   return (
                     <span key={t.id} className={`span-chip${s.n === 1 ? ' first' : ''}${s.n === s.of ? ' last' : ''}${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceColor(t.spaceId))}
                       onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}${ok ? ', done' : missed ? ', missed' : ''}`}>
-                      {ok && <Check {...ic} size={11} />}{s.n === 1 || d === days[0] ? t.title : `${t.title} · ${s.n}/${s.of}`}
+                      {ok && <Check {...ic} size={11} />}{/* The first piece in view names it; every piece says which day of it this is. */}
+                      {s.n === 1 || d === days[0] ? `${t.title} · ${s.n}/${s.of}` : <span className="span-n">{s.n}/{s.of}</span>}
                     </span>
                   );
                 })}
