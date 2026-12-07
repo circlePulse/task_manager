@@ -457,10 +457,14 @@ struct DayCalendar: View {
                 // letting go makes the block where the ghost is.
                 .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
                     // Updates that arrive after the drop (iOS can send one) are ignored.
-                    moved: { loc in guard store.draggingTask else { return }; store.dragReachedCalendar = true; dropAt = dropMinute(loc.y); edgeScroll(loc.y) },
-                    left: { dropAt = nil; scrollDir = 0 },
-                    dropped: { id in
-                        let m = dropAt ?? (firstHour * 60)
+                    moved: { loc in
+                        guard store.draggedBlockId != nil || store.draggedEvent != nil || store.draggedTaskId != nil else { return }
+                        store.dragMoved(); dropAt = dropMinute(loc.y); edgeScroll(loc.y)
+                    },
+                    left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
+                    dropped: { id, loc in
+                        // Where the finger let go (not the last update, which may be missing).
+                        let m = dropMinute(loc.y)
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
                         // An event: moved (ask first if it repeats).
@@ -606,11 +610,12 @@ struct ItemView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, tall(e.start, e.end) ? 4 : 2)
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-            .opacity(store.draggingTask && store.draggedEvent?.id == e.id && store.draggedEvent?.start == e.start ? 0.3 : 1)
+            // Being moved: hidden while its ghost shows on the calendar, faint while it's off it.
+            .opacity(store.draggingTask && store.draggedEvent?.id == e.id && store.draggedEvent?.start == e.start ? (store.dragOverCalendar ? 0 : 0.3) : 1)
             // Tap for its sheet: time, place, space, reminder; skip this date, delete.
             .onTapGesture { store.openEvent = e }
             // Hold and drag to move it (a repeating one asks: just this one, or all of them).
-            .onDrag { store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded() } } preview: {
+            .onDrag { store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded("event:\(e.id)") } } preview: {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -644,10 +649,10 @@ struct ItemView: View {
             .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(Theme.accent).frame(width: 3) }
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : Theme.accent.opacity(0.4), lineWidth: live ? 2 : 1))
             .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
-            .opacity(store.draggingTask && store.draggedBlockId == b.id ? 0.3 : b.done ? 0.55 : 1)
+            .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
-            .onDrag { store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded() } } preview: {
+            .onDrag { store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded("block:\(b.id)") } } preview: {
                 HStack(spacing: 6) { Dot(color: store.color(of: t), size: 8); Text(t.title).font(.system(size: 15, weight: .medium)).lineLimit(1) }
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -737,16 +742,18 @@ struct WeekCalendar: View {
 struct CalendarDrop: DropDelegate {
     let moved: (CGPoint) -> Void
     let left: () -> Void
-    let dropped: (String?) -> Void
+    /// What was dropped, and where (in the calendar's space).
+    let dropped: (String?, CGPoint) -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
     func dropEntered(info: DropInfo) { moved(info.location) }
     func dropUpdated(info: DropInfo) -> DropProposal? { moved(info.location); return DropProposal(operation: .copy) }
     func dropExited(info: DropInfo) { left() }
     func performDrop(info: DropInfo) -> Bool {
-        guard let p = info.itemProviders(for: [.plainText, .utf8PlainText, .text]).first else { dropped(nil); return false }
+        let loc = info.location
+        guard let p = info.itemProviders(for: [.plainText, .utf8PlainText, .text]).first else { dropped(nil, loc); return false }
         _ = p.loadObject(ofClass: NSString.self) { obj, _ in
             let id = obj as? String
-            Task { @MainActor in dropped(id) }
+            Task { @MainActor in dropped(id, loc) }
         }
         return true
     }

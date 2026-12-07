@@ -514,10 +514,25 @@ enum TimerPhase { case idle, running, paused }
     /// A block lifted from the calendar to move it.
     /// An event being dragged on the calendar (its occurrence, with the date it first had).
     var draggedEvent: CalEvent?
-    func beginEventDrag(_ e: CalEvent) { draggingTask = true; draggedEvent = e; draggedBlockId = nil; draggedTaskId = nil; dragReachedCalendar = true; peekCalendar() }
+    /// A hold on an event or block notes what's lifted, and nothing more: iOS starts a drag as
+    /// soon as a hold begins, even one that only opens the menu. It counts as a drag (dimmed, ghost,
+    /// card lowered) once it moves over the calendar: dragMoved.
+    func beginEventDrag(_ e: CalEvent) { draggedEvent = e; draggedBlockId = nil; draggedTaskId = nil }
     /// A repeating event dropped somewhere new: the UI asks "Just this one" or "All of them".
     var pendingEventMove: (id: String, orig: String, start: Date, end: Date)?
-    func beginBlockDrag(_ id: String) { draggingTask = true; draggedBlockId = id; draggedTaskId = nil; dragReachedCalendar = true; peekCalendar() }
+    func beginBlockDrag(_ id: String) { draggedBlockId = id; draggedEvent = nil; draggedTaskId = nil }
+    /// A lifted block or event moved over the calendar: now it's a drag.
+    func dragMoved() {
+        lastDragMove = Date()
+        dragOverCalendar = true
+        guard !draggingTask else { return }
+        draggingTask = true; dragReachedCalendar = true
+        peekCalendar()
+    }
+    /// When a drag last moved over the calendar, and whether it's over it now (the item being
+    /// moved hides while its ghost shows there).
+    var lastDragMove = Date.distantPast
+    var dragOverCalendar = false
     /// A block moved to a new start, keeping its length.
     func moveBlock(_ id: String, to start: Date) {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
@@ -528,7 +543,7 @@ enum TimerPhase { case idle, running, paused }
     func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; dragReachedCalendar = false }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
-        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil
+        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil; dragOverCalendar = false
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
         heightBeforePeek = nil
     }
@@ -668,9 +683,15 @@ final class DragItem: NSItemProvider {
 
 extension Store {
     /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
-    func dragEnded() {
-        guard draggingTask || draggedEvent != nil || draggedBlockId != nil else { return }
+    func dragEnded(_ key: String) {
+        // Only the drag this item belongs to: one left from an earlier hold can be let go of just
+        // as a new one starts.
+        let mine = key == "block:\(draggedBlockId ?? "")" || key == "event:\(draggedEvent?.id ?? "")"
+        guard mine else { return }
+        // Still moving over the calendar a moment ago: the drag isn't over (iOS can let go of the
+        // item early); its drop, or a tap, ends it.
+        if draggingTask && Date().timeIntervalSince(lastDragMove) < 0.3 { return }
         draggedEvent = nil
-        restorePeek()
+        if draggingTask || draggedBlockId != nil || peeking { restorePeek() }
     }
 }

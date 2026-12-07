@@ -149,7 +149,7 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
         // A task dragged back over the card: that cancels the drag, and the card comes back up.
-        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(entered: { if store.dragReachedCalendar { store.restorePeek() } }, cancel: { store.restorePeek() }))
+        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(entered: { store.dragOverCalendar = false }, cancel: { store.draggedEvent = nil; store.restorePeek() }))
         // More opens over everything, the way a task does.
         .sheet(isPresented: Binding(get: { store.showMore }, set: { store.showMore = $0 })) {
             MoreView().environment(store).environment(sync).tint(Theme.accent).presentationDragIndicator(.visible)
