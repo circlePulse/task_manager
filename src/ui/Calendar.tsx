@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
-import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
+import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
 import { freeFocusMinutes } from '../lib/focus';
@@ -88,6 +88,16 @@ export function useDayData(from: string, to: string) {
 type DayData = ReturnType<typeof useDayData>;
 
 /** Earliest start and latest end of events and blocks on these dates. */
+/**
+ * The days whose events and blocks set the calendar's hours: the week shown, and the weeks either
+ * side, so moving a day or a week (arrows, swipe) keeps every hour where it was instead of
+ * refitting to each day's own items.
+ */
+export function hoursWindow(date: string, weekStart: 0 | 1): string[] {
+  const first = addDays(startOfWeek(date, weekStart), -7);
+  return Array.from({ length: 21 }, (_, i) => addDays(first, i));
+}
+
 export function spanOf(data: DayData, dates: string[]): { min: number; max: number } | null {
   let min = Infinity, max = -Infinity;
   for (const o of data.occ) if (dates.includes(o.date)) { min = Math.min(min, minutesOf(o.start)); max = Math.max(max, minutesOf(o.end)); }
@@ -708,7 +718,9 @@ export function DayView() {
   const { date } = useUI();
   const data = useDayData(date, date);
   const scroller = useRef<HTMLDivElement>(null);
-  const range = useRange(spanOf(data, [date]));
+  const wide = hoursWindow(date, useSettings().weekStart);
+  const wideData = useDayData(wide[0], wide[20]);
+  const range = useRange(spanOf(wideData, wide));
   // The header grows with its contents: fit the hours below whatever it takes.
   const headH = useElementHeight(scroller, '.day-head');
   const PAD = 14 + 30 + headH; // .cal-inner padding plus the sticky header
@@ -721,13 +733,14 @@ export function DayView() {
   const count = data.occ.length + dayBlocks.length;
   const summary = count ? `${count} item${count > 1 ? 's' : ''}${blockedMin ? ` · ${fmtDuration(blockedMin * 60000)} blocked` : ''}` : 'Nothing scheduled';
   useEffect(() => {
-    // Scroll so the current hour is in view.
+    // Scroll so the current hour is in view, when the calendar opens; moving a day keeps the
+    // scroll where it is, so the hours stay put.
     const el = scroller.current;
     if (!el) return;
     const n = now();
     const m = n.getHours() * 60 + n.getMinutes();
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
-  }, [date]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal dotted" ref={scroller} aria-label="Day calendar">
       <DayHeader date={date} data={data} hourH={hourH} summary={summary} />

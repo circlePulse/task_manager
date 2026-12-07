@@ -2,7 +2,7 @@ import type { Task } from '../data/types';
 import { byTask, focusOnDate, lengthToPlace, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
-import { DayColumn, HourLabels, spanOf, useDayData, useRange, type Frame } from './Calendar';
+import { DayColumn, HourLabels, hoursWindow, spanOf, useDayData, useRange, type Frame } from './Calendar';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 import { startDrag, endDrag } from './drag';
 import { sc } from './common';
@@ -21,7 +21,10 @@ export function WeekBoard() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const data = useDayData(days[0], days[6]);
   const scroller = useRef<HTMLDivElement>(null);
-  const range = useRange(spanOf(data, days));
+  // The hours fit this week and the weeks either side, so they stay put from week to week.
+  const wide = hoursWindow(date, settings.weekStart);
+  const wideData = useDayData(wide[0], wide[20]);
+  const range = useRange(spanOf(wideData, wide));
   // Fit the hours between the sticky day headers and the totals row.
   const headH = scroller.current?.querySelector<HTMLElement>('.week-head')?.offsetHeight ?? 70;
   const footH = scroller.current?.querySelector<HTMLElement>('.week-foot')?.offsetHeight ?? 46;
