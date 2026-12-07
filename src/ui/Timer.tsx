@@ -88,13 +88,17 @@ export function TimerControls({ big }: { big?: boolean }) {
   if (t.mode === 'idle') return null;
   const onBreak = t.phase === 'short' || t.phase === 'long';
   return (
-    <div className="row" style={big ? { justifyContent: 'center' } : undefined}>
+    // One line: the main action (Pause, Resume or Skip break) wide, Done beside it, Stop as a small
+    // square (in the big timer, all three in words).
+    <div className={`row timer-acts${big ? ' big' : ''}`} style={big ? { justifyContent: 'center' } : undefined}>
       {isRunning(t) && !onBreak && <button className={`${cls} primary`} onClick={pauseTimer}><Pause {...ic} fill="currentColor" /> Pause</button>}
       {t.pausedAt && <button className={`${cls} primary`} onClick={resumeTimer}><Play {...ic} fill="currentColor" /> {(t.elapsedBeforeMs ?? 0) === 0 && t.mode === 'pomodoro' ? 'Start' : 'Resume'}</button>}
       {onBreak && !t.pausedAt && <button className={`${cls} primary`} onClick={skipBreak}><SkipForward {...ic} /> Skip break</button>}
       {/* Done: stops the timer and ticks the task (that day, for one on several days), as on the phone. */}
       {task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}><Check {...ic} /> Done</button>}
-      <button className={cls} onClick={stopTimer}><Square {...ic} size={13} fill="currentColor" /> Stop</button>
+      {big
+        ? <button className={cls} onClick={stopTimer}><Square {...ic} size={13} fill="currentColor" /> Stop</button>
+        : <button className={`${cls} icon-only stop`} onClick={stopTimer} title="Stop" aria-label="Stop the timer"><Square {...ic} size={12} fill="currentColor" /></button>}
     </div>
   );
 }
