@@ -18,6 +18,7 @@ import { TopBar } from './TopBar';
 import { Dock, DockResize, PanelBars, useDocked, useDockWidths } from './Panels';
 import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
+import { useSwipeNav } from './swipe';
 import { WeekBoard } from './WeekBoard';
 import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
@@ -123,6 +124,8 @@ export function App() {
   useTheme();
   useShortcuts();
   useSearchShortcut();
+  // A two-finger sideways swipe on the calendar moves a day or a week (ui/swipe.ts).
+  useSwipeNav();
   const phone = useMedia('(max-width: 760px)');
   const { openTask, date, routine } = useUI();
   const session = useSession();

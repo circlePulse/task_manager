@@ -1,0 +1,68 @@
+// A two-finger sideways swipe on the calendar moves a day (Day view) or a week (Week view), as the
+// top bar's arrows do. Browsers only report scrolling, so it's one step per swipe: the sideways
+// scroll adds up until it passes a threshold, steps once, then ignores the rest of that swipe
+// (and the trackpad's coasting) until it pauses. The calendar slides in from the side it came
+// from, so the change isn't a jump. Mostly-vertical scrolling (through the hours) never counts,
+// and a part of the calendar that itself scrolls sideways scrolls first.
+import { useEffect } from 'react';
+import { getSettings, now } from '../data/app';
+import { addDays, stepWeek, ymd } from '../lib/dates';
+import { getUI, setUI } from './state';
+
+const THRESHOLD = 60; // px of sideways scroll for one step
+const QUIET_MS = 220; // a pause this long ends a swipe
+
+/** Can `el` or something between it and `root` still scroll sideways in that direction? */
+function scrollsSideways(el: Element | null, root: Element, dx: number): boolean {
+  for (let n = el; n && n !== root.parentElement; n = n.parentElement) {
+    const h = n as HTMLElement;
+    if (h.scrollWidth > h.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(h).overflowX)) {
+      if (dx > 0 ? h.scrollLeft + h.clientWidth < h.scrollWidth - 1 : h.scrollLeft > 0) return true;
+    }
+  }
+  return false;
+}
+
+/** Slide the calendar in from the side it came from (a fade alone when motion is reduced). */
+function slideIn(root: Element, dir: 1 | -1) {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const from = reduce ? { opacity: 0.4 } : { opacity: 0.3, transform: `translateX(${dir * 28}px)` };
+  root.animate([from, { opacity: 1, transform: 'none' }], { duration: reduce ? 120 : 200, easing: 'cubic-bezier(.2,.7,.3,1)' });
+}
+
+/** The step the arrows take: a day, or a week (keeping the weekday in focus; today in its own week). */
+export function stepCalendar(dir: 1 | -1) {
+  const { view, date } = getUI();
+  const today = ymd(now());
+  const d = date || today;
+  setUI({ date: view === 'week' ? stepWeek(d, dir, today, getSettings().weekStart) : addDays(d, dir) });
+}
+
+export function useSwipeNav() {
+  useEffect(() => {
+    let acc = 0, used = false;
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const onWheel = (e: WheelEvent) => {
+      const root = (e.target as Element | null)?.closest?.('.cal, .week-board');
+      if (!root || e.ctrlKey || e.metaKey) return; // ctrl/⌘ + scroll zooms
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
+      if (scrollsSideways(e.target as Element, root, e.deltaX)) return;
+      e.preventDefault(); // not Safari's back/forward swipe
+      clearTimeout(quiet);
+      quiet = setTimeout(() => { acc = 0; used = false; }, QUIET_MS);
+      if (used) return;
+      acc += e.deltaX;
+      if (Math.abs(acc) < THRESHOLD) return;
+      const dir = acc > 0 ? 1 : -1;
+      used = true;
+      stepCalendar(dir);
+      // After the new day draws, slide it in from where the fingers came from.
+      requestAnimationFrame(() => {
+        const now = document.querySelector('.cal, .week-board');
+        if (now) slideIn(now, dir);
+      });
+    };
+    window.addEventListener('wheel', onWheel, { passive: false });
+    return () => { window.removeEventListener('wheel', onWheel); clearTimeout(quiet); };
+  }, []);
+}

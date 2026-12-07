@@ -310,6 +310,8 @@ The calendar is private to this app and separate from any other calendar. Switch
 - Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
 - With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.
 
+**Swiping.** On a trackpad, swipe sideways with two fingers on the calendar to go to the next or previous day (in Week view, week), as the arrows do; the calendar slides in from that side. Scrolling up and down through the hours never changes the day.
+
 **Zooming.** The Day and Week views and the Routine window fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
 
 **Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
