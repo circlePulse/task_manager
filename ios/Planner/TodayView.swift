@@ -409,7 +409,8 @@ struct DayCalendar: View {
                         ForEach(layout(), id: \.id) { item in
                             let w = (geo.size.width - 54) / CGFloat(item.lanes)
                             ItemView(item: item)
-                                .frame(width: w - 3, height: max(24, y(item.end) - y(item.start) - 2))
+                                .frame(width: w - 3, height: max(12, y(item.end) - y(item.start) - 2))
+                                .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
                         // Tasks due at a time: a dashed line with a label clear of block words.
@@ -595,11 +596,14 @@ struct ItemView: View {
         if let e = item.event {
             let color = store.space(e.spaceId)?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
-                Text(e.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(e.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                    if !tall(e.start, e.end) { Text(fmtTime(e.start)).font(.mono(10.5)).opacity(0.85).lineLimit(1).fixedSize().layoutPriority(1) }
+                }
                 if tall(e.start, e.end) { Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.mono(10.5)).opacity(0.85).lineLimit(1) }
             }
             .foregroundStyle(e.isClass ? color : Theme.ink)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, tall(e.start, e.end) ? 4 : 2)
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
             .opacity(store.draggingTask && store.draggedEvent?.id == e.id && store.draggedEvent?.start == e.start ? 0.3 : 1)
@@ -627,6 +631,7 @@ struct ItemView: View {
                 HStack(spacing: 6) {
                     if b.done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accentInk) } else { Dot(color: store.color(of: t), size: 7) }
                     (parent.map { roomy ? Text("") : Text("\($0) › ").foregroundStyle(Theme.muted).fontWeight(.regular) } ?? Text("")) + Text(t.title)
+                    if !tall(b.start, b.end) { Text(fmtTime(b.start)).font(.mono(10.5)).foregroundStyle(Theme.muted).strikethrough(false).lineLimit(1).fixedSize().layoutPriority(1) }
                 }
                 .font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
                 if tall(b.start, b.end) { Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1) }
