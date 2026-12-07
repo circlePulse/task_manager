@@ -9,14 +9,15 @@ import { getSettings, now } from '../data/app';
 import { addDays, stepWeek, ymd } from '../lib/dates';
 import { getUI, setUI } from './state';
 
-const THRESHOLD = 60; // px of sideways scroll for one step
-const QUIET_MS = 220; // a pause this long ends a swipe
+const THRESHOLD = 28; // px of sideways scroll for one step
+const QUIET_MS = 160; // a pause this long ends a swipe
+const DECIDE = 8; // px of movement before the swipe's direction is judged (sideways or not)
 
 /** Can `el` or something between it and `root` still scroll sideways in that direction? */
 function scrollsSideways(el: Element | null, root: Element, dx: number): boolean {
   for (let n = el; n && n !== root.parentElement; n = n.parentElement) {
     const h = n as HTMLElement;
-    if (h.scrollWidth > h.clientWidth + 1 && /(auto|scroll)/.test(getComputedStyle(h).overflowX)) {
+    if (h.scrollWidth > h.clientWidth + 8 && /(auto|scroll)/.test(getComputedStyle(h).overflowX)) {
       if (dx > 0 ? h.scrollLeft + h.clientWidth < h.scrollWidth - 1 : h.scrollLeft > 0) return true;
     }
   }
@@ -40,21 +41,37 @@ export function stepCalendar(dir: 1 | -1) {
 
 export function useSwipeNav() {
   useEffect(() => {
-    let acc = 0, used = false;
+    // One swipe: its direction is judged once on its first few pixels (a slightly diagonal start
+    // still counts as sideways), then every event of it is ours or not. It steps once; a new swipe
+    // (a pause, a turn back, or the fingers pushing again while the last one still coasts) can
+    // step again.
+    let acc = 0, sx = 0, sy = 0, mode: 'undecided' | 'side' | 'other' = 'undecided', used = false;
+    let lastAbs = 0, steppedAt = 0;
     let quiet: ReturnType<typeof setTimeout> | undefined;
+    const reset = () => { acc = 0; sx = 0; sy = 0; mode = 'undecided'; used = false; lastAbs = 0; };
     const onWheel = (e: WheelEvent) => {
       const root = (e.target as Element | null)?.closest?.('.cal, .week-board');
       if (!root || e.ctrlKey || e.metaKey) return; // ctrl/⌘ + scroll zooms
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
-      if (scrollsSideways(e.target as Element, root, e.deltaX)) return;
-      e.preventDefault(); // not Safari's back/forward swipe
       clearTimeout(quiet);
-      quiet = setTimeout(() => { acc = 0; used = false; }, QUIET_MS);
-      if (used) return;
-      acc += e.deltaX;
-      if (Math.abs(acc) < THRESHOLD) return;
+      quiet = setTimeout(reset, QUIET_MS);
+      if (mode === 'undecided') {
+        sx += e.deltaX; sy += e.deltaY;
+        if (Math.abs(sx) + Math.abs(sy) < DECIDE) { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.preventDefault(); return; }
+        mode = Math.abs(sx) > Math.abs(sy) * 0.8 && !scrollsSideways(e.target as Element, root, sx) ? 'side' : 'other';
+        acc = sx;
+      } else if (mode === 'side') acc += e.deltaX;
+      if (mode !== 'side') return;
+      e.preventDefault(); // not Safari's back/forward swipe
+      const abs = Math.abs(e.deltaX);
+      // Pushed again while the last swipe coasts (speeding up, a moment after it stepped): a new swipe.
+      if (used && performance.now() - steppedAt > 300 && abs > lastAbs + 4 && abs > 6) { used = false; acc = e.deltaX; }
+      // Turned back: a new swipe the other way.
+      if (used && Math.sign(e.deltaX) !== Math.sign(acc) && abs > 4) { used = false; acc = e.deltaX; }
+      lastAbs = abs;
+      if (used || Math.abs(acc) < THRESHOLD) return;
       const dir = acc > 0 ? 1 : -1;
       used = true;
+      steppedAt = performance.now();
       stepCalendar(dir);
       // After the new day draws, slide it in from where the fingers came from.
       requestAnimationFrame(() => {
