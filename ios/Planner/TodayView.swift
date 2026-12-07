@@ -28,7 +28,7 @@ struct TodayView: View {
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         .padding(.bottom, 140)
-        .background { ZStack { Theme.bg; if dotted { DotGrid() } }.ignoresSafeArea() }
+        .background(Theme.bg)
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .sensoryFeedback(.selection, trigger: store.day)
     }
@@ -343,6 +343,7 @@ struct TaskLists: View {
 @MainActor private var lastHour: Int { Store.shared.dayEndHour }
 
 struct DayCalendar: View {
+    @AppStorage("lookDots") private var dotted = false
     @Environment(Store.self) private var store
     let day: Date
     /// How tall an hour is: pinch to change it (Store.hourHeight, kept between launches).
@@ -380,6 +381,8 @@ struct DayCalendar: View {
         ScrollViewReader { proxy in
             ScrollView {
                 ZStack(alignment: .topLeading) {
+                    // More → Look → Dotted calendar: the dots scroll with the hours, as on the laptop.
+                    if dotted { DotGrid() }
                     VStack(spacing: 0) {
                         ForEach(firstHour...lastHour, id: \.self) { h in
                             HStack(alignment: .top, spacing: 8) {
