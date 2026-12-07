@@ -1441,3 +1441,6 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .due-list { position: absolute; pointer-events: auto; z-index: 6; display: grid; min-width: 140px; padding: 4px; background: var(--card); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: var(--shadow-window); }
 .due-list button { border: 0; background: none; color: var(--ink); text-align: start; font: inherit; font-size: 12.5px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
 .due-list button:hover { background: var(--raised); }
+
+/* Focused after a swipe (ui/swipe.ts): no outline on the whole calendar. */
+.cal:focus, .week-board:focus { outline: none; }

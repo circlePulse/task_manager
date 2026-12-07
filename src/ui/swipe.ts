@@ -75,8 +75,15 @@ export function useSwipeNav() {
       stepCalendar(dir);
       // After the new day draws, slide it in from where the fingers came from.
       requestAnimationFrame(() => {
-        const now = document.querySelector('.cal, .week-board');
-        if (now) slideIn(now, dir);
+        const now = document.querySelector<HTMLElement>('.cal, .week-board');
+        if (!now) return;
+        slideIn(now, dir);
+        // The day's redraw can take away what had focus: give it back to the calendar, so keys
+        // and the next swipe work without a click first.
+        if (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected) {
+          if (!now.hasAttribute('tabindex')) now.setAttribute('tabindex', '-1');
+          now.focus({ preventScroll: true });
+        }
       });
     };
     window.addEventListener('wheel', onWheel, { passive: false });
