@@ -184,7 +184,7 @@ struct SheetRoot: View {
             }
         }
         // A repeating event dropped somewhere new: just this one, or all of them? (Always asked.)
-        .confirmationDialog("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } }), titleVisibility: .visible) {
+        .alert("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
             Button("Just this one") { if let m = store.pendingEventMove { store.moveEventOccurrence(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
             Button("All of them") { if let m = store.pendingEventMove { store.moveEventSeries(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved all to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
             Button("Cancel", role: .cancel) { store.pendingEventMove = nil }

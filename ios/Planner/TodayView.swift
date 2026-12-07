@@ -587,12 +587,16 @@ struct ItemView: View {
         return false
     }
 
+    /// Tall enough for the time on its own line (else the title alone, so a short item never spills
+    /// past its slot over the next one).
+    private func tall(_ s: Date, _ e: Date) -> Bool { CGFloat(e.timeIntervalSince(s) / 3600) * store.hourHeight >= 44 }
+
     @ViewBuilder private var content: some View {
         if let e = item.event {
             let color = store.space(e.spaceId)?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
                 Text(e.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.mono(10.5)).opacity(0.85).lineLimit(1)
+                if tall(e.start, e.end) { Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.mono(10.5)).opacity(0.85).lineLimit(1) }
             }
             .foregroundStyle(e.isClass ? color : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, 4)
@@ -625,7 +629,7 @@ struct ItemView: View {
                     (parent.map { roomy ? Text("") : Text("\($0) › ").foregroundStyle(Theme.muted).fontWeight(.regular) } ?? Text("")) + Text(t.title)
                 }
                 .font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
-                Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                if tall(b.start, b.end) { Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1) }
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
