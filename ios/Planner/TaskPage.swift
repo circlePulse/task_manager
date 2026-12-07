@@ -159,7 +159,7 @@ struct TaskPage: View {
                 HowLongEditor(id: id, hasParts: hasParts, fromParts: auto)
             }
             Divider()
-            row(.due, "Due", Text(t.due.map { "\(fmtDay($0)) · \(fmtTime($0))" } ?? "No due date").font(.mono(14)).foregroundStyle(t.due == nil ? Theme.muted : Theme.due)) {
+            row(.due, "Due", Text(t.due.map { "\(fmtDay($0)) · \(fmtTime($0))" } ?? "No due date").foregroundStyle(t.due == nil ? Theme.muted : Theme.due)) {
                 VStack(alignment: .leading) {
                     Toggle("Has a due date", isOn: Binding(get: { t.due != nil }, set: { on in store.update(id) { $0.due = on ? at(addDays(Date(), 1), 1439) : nil } }))
                     if t.due != nil { DatePicker("Due", selection: Binding(get: { t.due ?? Date() }, set: { v in store.update(id) { $0.due = v } })).datePickerStyle(.graphical) }

@@ -751,6 +751,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .week-head .span-chip.first { margin-left: 0; padding-left: 7px; border-left: 3px solid var(--sc, var(--accent)); border-radius: 4px 0 0 4px; }
 .week-head .span-chip.last { margin-right: 0; border-radius: 0 4px 4px 0; }
 .week-head .span-chip.first.last { border-radius: 4px; }
+.week-head .span-chip.gap { visibility: hidden; }
 .until-row { margin-top: 6px; }
 
 /* Subtasks */
@@ -1423,7 +1424,8 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 .batch-arrow { color: var(--faint); font-size: 12px; line-height: 22px; }
 
 /* A task due at a time (Calendar.tsx DueMarks): a dashed red line and its label, placed clear of block words. */
-.due-marks { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 5; pointer-events: none; }
+/* Below the week's sticky day heads (z-index 5), so a due mark scrolls under them. */
+.due-marks { position: absolute; left: 0; right: 0; top: 0; height: 0; z-index: 4; pointer-events: none; }
 .due-line { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--due); opacity: .9; }
 .due-label { position: absolute; pointer-events: auto; border: 0; background: none; padding: 0 2px; height: 16px; font: 500 12px/16px inherit; font-family: inherit;
   color: var(--due); white-space: nowrap; cursor: pointer; text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg); }

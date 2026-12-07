@@ -1,3 +1,4 @@
+import type { Task } from '../data/types';
 import { byTask, focusOnDate, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
@@ -37,6 +38,19 @@ export function WeekBoard() {
   const tray = [...needs.needsDay, ...needs.inbox];
   const spaceColor = (id?: string) => spaces.find((s) => s.id === id)?.color;
 
+  // Multi-day bars this week, each in its own row (lane): the first row free over its days.
+  const weekSpans: { t: Task; lane: number }[] = [];
+  {
+    const ends: string[] = [];
+    const shown = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && t.doDate! <= days[6] && t.doEnd! >= days[0] && (!filter || t.spaceId === filter))
+      .sort((a, b) => a.doDate!.localeCompare(b.doDate!) || a.id.localeCompare(b.id));
+    for (const t of shown) {
+      let lane = ends.findIndex((e) => e < t.doDate!);
+      if (lane < 0) { lane = ends.length; ends.push(t.doEnd!); } else ends[lane] = t.doEnd!;
+      weekSpans.push({ t, lane });
+    }
+  }
+
   const dropOnDay = (e: React.DragEvent, d: string) => {
     const id = e.dataTransfer.getData('text/task-id');
     if (!id) return;
@@ -56,8 +70,11 @@ export function WeekBoard() {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
             // A multi-day task's bar runs across every one of its days, even one with a time block
             // (else the bar would break off there), in the same order each day so the pieces line up.
-            const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, d) && (!filter || t.spaceId === filter))
-              .sort((a, b) => a.doDate!.localeCompare(b.doDate!) || a.id.localeCompare(b.id));
+            // Each bar keeps one row (lane) for the whole week; a row with no bar that day is left
+            // empty, so bars further down stay level with their pieces on the other days.
+            const here = weekSpans.filter((s) => onDoDay(s.t, d));
+            const rows = here.length ? Math.max(...here.map((s) => s.lane)) + 1 : 0;
+            const spans = Array.from({ length: rows }, (_, i) => here.find((s) => s.lane === i)?.t);
             const todo = unscheduledOn(tasks, blocksByTask, d, today, filter);
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
@@ -68,7 +85,8 @@ export function WeekBoard() {
                 <button className={`dn${d === focusDay ? ' focus' : ''}`} style={{ border: 'none', padding: 0, font: 'inherit', fontWeight: 800, fontSize: 20 }} aria-pressed={d === focusDay}
                   onDoubleClick={() => setUI({ date: d, view: 'day' })}
                   onClick={() => setUI({ date: d })} aria-label={`Show ${d}'s tasks`}>{parseLocal(d).getDate()}</button>
-                {spans.map((t) => {
+                {spans.map((t, i) => {
+                  if (!t) return <span key={`gap${i}`} className="span-chip gap" aria-hidden>&nbsp;</span>;
                   const s = spanDay(t, d)!;
                   // Each day ticks off separately; a past day that wasn't is marked missed.
                   const ok = doneOnDay(t, d), missed = !ok && d < today;
