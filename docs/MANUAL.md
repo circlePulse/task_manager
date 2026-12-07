@@ -314,6 +314,8 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
 
+**Moving events.** Drag an event to another time (or, in Week view, another day); drag its bottom edge to change when it ends. On the iPhone, hold it and drag. A one-off event simply moves. A repeating event always asks: **Just this one** (that day only; the rest stay put) or **All of them** (the whole series shifts by the same amount, to new weekdays too if you dropped it on another day). A class meeting moves just that meeting; a class's schedule changes in **Settings → Classes**. Every move can be undone from the message that follows.
+
 **Week view**
 
 - Seven days side by side. Under each day's name: multi-day tasks as a bar across their days, then the day's tasks that don't have a time yet (today also shows tasks rolled over from earlier days; past five, **+N more** opens the day), then due dates as red chips. Drag a task from the top of a day onto a time to block it, and it leaves the top. Focus and tracked totals are at the bottom of each day.

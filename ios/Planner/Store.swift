@@ -41,8 +41,13 @@ struct CalEvent: Identifiable, Hashable {
     var within: [DateSpan] = []
     /// Its own reminder: "none" or minutes before each meeting (Reminders.swift). nil: the phone's choice.
     var remind: String?
+    /// Occurrences moved on their own, by the date they first had (YYYY-MM-DD).
+    var moved: [String: EventMove] = [:]
+    /// On an occurrence that was moved: the date it was moved from (its key in `moved`).
+    var orig: String? = nil
 }
 struct DateSpan: Hashable { var from: String; var to: String }
+struct EventMove: Hashable { var start: Date; var end: Date }
 
 struct PTask: Identifiable, Hashable {
     let id: String
@@ -217,7 +222,7 @@ enum TimerPhase { case idle, running, paused }
     func blocks(of id: String) -> [Block] { blocks.filter { $0.taskId == id }.sorted { $0.start < $1.start } }
     func blocks(on day: Date) -> [Block] { blocks.filter { sameDay($0.start, day) && task($0.taskId) != nil } }
     /// Each event's occurrence on that day, if it has one, with its times moved to that day.
-    func events(on day: Date) -> [CalEvent] { events.compactMap { occurrence(of: $0, on: day) } }
+    func events(on day: Date) -> [CalEvent] { events.flatMap { e in [occurrence(of: e, on: day)].compactMap { $0 } + movedOccurrences(of: e, on: day) } }
     func focus(on day: Date) -> [FocusRange] {
         if let o = dateHours.first(where: { startOfDay(day) >= startOfDay($0.from) && startOfDay(day) <= startOfDay($0.to) }) {
             return o.hours[startOfDay(day)] ?? []
@@ -497,6 +502,11 @@ enum TimerPhase { case idle, running, paused }
     /// A task lifted from the list: the card stays down for the drag.
     func beginDrag(_ id: String) { draggingTask = true; draggedTaskId = id; draggedBlockId = nil; peekCalendar() }
     /// A block lifted from the calendar to move it.
+    /// An event being dragged on the calendar (its occurrence, with the date it first had).
+    var draggedEvent: CalEvent?
+    func beginEventDrag(_ e: CalEvent) { draggingTask = true; draggedEvent = e; draggedBlockId = nil; draggedTaskId = nil; dragReachedCalendar = true; peekCalendar() }
+    /// A repeating event dropped somewhere new: the UI asks "Just this one" or "All of them".
+    var pendingEventMove: (id: String, orig: String, start: Date, end: Date)?
     func beginBlockDrag(_ id: String) { draggingTask = true; draggedBlockId = id; draggedTaskId = nil; dragReachedCalendar = true; peekCalendar() }
     /// A block moved to a new start, keeping its length.
     func moveBlock(_ id: String, to start: Date) {

@@ -5,7 +5,7 @@ import {
   DEFAULT_SETTINGS, EMPTY_FOCUS, SINGLETON,
   type Course, type FocusTemplate, type Settings, type Space, type Tables, type Task, type TimeBlock, type TimeEntry, type TimerState,
 } from './types';
-import { addDays, daysBetween, localDT, ymd } from '../lib/dates';
+import { addDays, daysBetween, fromMinutes, localDT, minutesOf, ymd } from '../lib/dates';
 
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
@@ -379,4 +379,44 @@ export function normalizeDays() {
     const day = k.completedAt?.slice(0, 10);
     store.write('tasks', k.id, { status: 'open', completedAt: undefined, doneDays: day ? [...new Set([...(k.doneDays ?? []), day])].sort() : k.doneDays });
   }
+}
+
+// ---------- moving events (drag on the calendar) ----------
+
+/**
+ * Move one occurrence of a repeating event (or a class meeting): recorded in `moved` under the
+ * date it first had, so moving it again replaces that, and moving it back where it was removes it.
+ * Returns an undo.
+ */
+export function moveEventOccurrence(id: string, orig: string, start: string, end: string): () => void {
+  const ev = store.get('events', id);
+  if (!ev) return () => {};
+  const before = ev.moved;
+  const moved = { ...(ev.moved ?? {}) };
+  const home = `${orig}T${ev.start.slice(11, 16)}`;
+  if (start === home && end.slice(11, 16) === ev.end.slice(11, 16)) delete moved[orig];
+  else moved[orig] = { start, end };
+  store.write('events', id, { moved: Object.keys(moved).length ? moved : undefined });
+  return () => store.write('events', id, { moved: before });
+}
+
+/**
+ * Move a whole event to where one occurrence was dropped: a one-off event to its new time; a
+ * repeating one shifted by the same amount (its weekdays too, when it moved to another day), its
+ * history kept. Returns an undo.
+ */
+export function moveEventSeries(id: string, orig: string, start: string, end: string): () => void {
+  const ev = store.get('events', id);
+  if (!ev) return () => {};
+  const before = { start: ev.start, end: ev.end, rrule: ev.rrule };
+  const shift = daysBetween(orig, start.slice(0, 10));
+  const day = addDays(ev.start.slice(0, 10), shift);
+  const len = minutesOf(end) - minutesOf(start);
+  const s = `${day}T${start.slice(11, 16)}`;
+  const e = `${day}T${fromMinutes(Math.min(minutesOf(s) + len, 1439))}`;
+  const codes = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const rrule = ev.rrule && shift ? ev.rrule.replace(/BYDAY=([A-Z,]+)/, (_, days: string) =>
+    `BYDAY=${days.split(',').map((c) => codes[(codes.indexOf(c.slice(-2)) + shift % 7 + 7) % 7]).join(',')}`) : ev.rrule;
+  store.write('events', id, { start: s, end: e, rrule });
+  return () => store.write('events', id, before);
 }

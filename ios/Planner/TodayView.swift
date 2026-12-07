@@ -419,12 +419,13 @@ struct DayCalendar: View {
                         if let m = dropAt, store.draggingTask {
                             let moving = store.blocks.first { $0.id == store.draggedBlockId }
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
-                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t?.estimate ?? 60
+                            let ev = store.draggedEvent
+                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? ev.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t?.estimate ?? 60
                             RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                                 .overlay(alignment: .topLeading) {
                                     VStack(alignment: .leading, spacing: 1) {
-                                        if let t { Text(t.title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1) }
+                                        if let title = ev?.title ?? t?.title { Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1) }
                                         Text("\(fmtTime(at(day, m)))–\(fmtTime(at(day, m + len)))").font(.mono(10.5, .medium)).foregroundStyle(Theme.accentInk)
                                     }
                                     .padding(.horizontal, 8).padding(.vertical, 5)
@@ -461,6 +462,13 @@ struct DayCalendar: View {
                         let m = dropAt ?? (firstHour * 60)
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
+                        // An event: moved (ask first if it repeats).
+                        if let id, id.hasPrefix("event:"), let e = store.draggedEvent {
+                            store.draggedEvent = nil
+                            store.restorePeek()
+                            store.dropEvent(e, start: at(day, m))
+                            return
+                        }
                         if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
                             store.restorePeek()
                             store.moveBlock(b.id, to: at(day, m))
@@ -590,6 +598,12 @@ struct ItemView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, 4)
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+            .opacity(store.draggingTask && store.draggedEvent?.id == e.id && store.draggedEvent?.start == e.start ? 0.3 : 1)
+            // Hold and drag to move it (a repeating one asks: just this one, or all of them).
+            .onDrag { store.beginEventDrag(e); return NSItemProvider(object: "event:\(e.id)" as NSString) } preview: {
+                Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
+                    .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
+            }
             // Hold an event for its own reminder (every meeting).
             .contextMenu {
                 Section("Remind me · \(RemindMenu.label(e.remind, isTask: false))") {

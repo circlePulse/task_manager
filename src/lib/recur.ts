@@ -24,6 +24,8 @@ export interface Occurrence {
   date: string; // YYYY-MM-DD
   start: string; // local datetime
   end: string;
+  /** A moved occurrence: the date it was moved from (its key in `moved`). */
+  orig?: string;
 }
 
 /** All occurrences of the events between from and to (inclusive, YYYY-MM-DD). */
@@ -37,11 +39,19 @@ export function expandEvents(events: CalEvent[], from: string, to: string): Occu
     const push = (startLocal: string) => {
       const date = startLocal.slice(0, 10);
       if (ev.exdates?.includes(date)) return;
+      // Moved on its own: shown at its new time instead (below).
+      if (ev.moved?.[date]) return;
       if (ev.within && !ev.within.some((r) => date >= r.from && date <= r.to)) return;
       const endMin = minutesOf(startLocal) + durMin;
       const end = `${date}T${pad(Math.floor(Math.min(endMin, 1439) / 60))}:${pad(Math.min(endMin, 1439) % 60)}`;
       out.push({ event: ev, date, start: startLocal, end });
     };
+    // Occurrences moved on their own, at their new time (skipped: by their old date or their new one).
+    for (const [orig, m] of Object.entries(ev.moved ?? {})) {
+      const date = m.start.slice(0, 10);
+      if (ev.exdates?.includes(orig) || ev.exdates?.includes(date)) continue;
+      if (date >= from && date <= to) out.push({ event: ev, date, start: m.start.slice(0, 16), end: m.end.slice(0, 16), orig });
+    }
     if (!ev.rrule) {
       const s = toFloating(ev.start);
       if (s >= winStart && s < winEnd) push(ev.start.slice(0, 16));

@@ -176,6 +176,8 @@ extension Store {
     func occurrence(of e: CalEvent, on day: Date) -> CalEvent? {
         let d = startOfDay(day), key = ymd(d)
         if e.exdates.contains(key) { return nil }
+        // Moved on its own: it shows at its new time instead (movedOccurrences).
+        if e.moved[key] != nil { return nil }
         if !e.within.isEmpty, !e.within.contains(where: { key >= $0.from && key <= $0.to }) { return nil }
         if let rule = Rule(e.rrule) {
             guard rule.occurs(on: d, anchor: e.start) else { return nil }
@@ -185,6 +187,56 @@ extension Store {
         o.start = at(d, minutesOf(e.start))
         o.end = min(o.start.addingTimeInterval(len), at(d, 1439))
         return o
+    }
+
+    /// An event's occurrences moved on their own onto `day` (skipped, by either date: gone).
+    func movedOccurrences(of e: CalEvent, on day: Date) -> [CalEvent] {
+        e.moved.compactMap { orig, m in
+            guard sameDay(m.start, day), !e.exdates.contains(orig), !e.exdates.contains(ymd(m.start)) else { return nil }
+            var o = e; o.start = m.start; o.end = m.end; o.orig = orig
+            return o
+        }
+    }
+
+    /// Move one occurrence of a repeating event (or a class meeting), by the date it first had.
+    /// Moving it back where it was removes the move. As the laptop (src/data/app.ts).
+    func moveEventOccurrence(_ id: String, orig: String, start: Date, end: Date) {
+        guard let i = events.firstIndex(where: { $0.id == id }) else { return }
+        let e = events[i]
+        var moved = e.moved
+        if minutesOf(start) == minutesOf(e.start) && minutesOf(end) == minutesOf(e.end) && ymd(start) == orig { moved[orig] = nil } else { moved[orig] = EventMove(start: start, end: end) }
+        events[i].moved = moved
+        records.write("events", id, ["moved": moved.isEmpty ? .null : .object(Dictionary(uniqueKeysWithValues: moved.map { ($0.key, JSON.object(["start": .string(localDT($0.value.start)), "end": .string(localDT($0.value.end))])) }))])
+    }
+
+    /// Move a whole event to where one occurrence was dropped: shifted by the same amount (its
+    /// weekdays too, if it moved to another day). As the laptop.
+    func moveEventSeries(_ id: String, orig: String, start: Date, end: Date) {
+        guard let i = events.firstIndex(where: { $0.id == id }), let o = parseYMD(orig) else { return }
+        let e = events[i]
+        let shift = daysBetween(o, start)
+        let s = at(addDays(startOfDay(e.start), shift), minutesOf(start))
+        let en = min(s.addingTimeInterval(end.timeIntervalSince(start)), at(s, 1439))
+        let codes = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"]
+        var rule = e.rrule
+        if shift != 0, let r = rule, let range = r.range(of: #"BYDAY=[A-Z,]+"#, options: .regularExpression) {
+            let days = r[range].dropFirst(6).split(separator: ",").map { c in codes[((codes.firstIndex(of: String(c.suffix(2))) ?? 0) + shift % 7 + 7) % 7] }
+            rule = r.replacingCharacters(in: range, with: "BYDAY=" + days.joined(separator: ","))
+        }
+        events[i].start = s; events[i].end = en; events[i].rrule = rule
+        records.write("events", id, ["start": .string(localDT(s)), "end": .string(localDT(en)), "rrule": .of(rule)])
+    }
+
+    /// An event dropped on the calendar: a one-off moves; a class meeting, just that one (a class's
+    /// schedule changes on the laptop, in Settings → Classes); a repeating one asks first.
+    func dropEvent(_ e: CalEvent, start: Date) {
+        let end = start.addingTimeInterval(e.end.timeIntervalSince(e.start))
+        let orig = e.orig ?? ymd(e.start)
+        guard let series = events.first(where: { $0.id == e.id }) else { return }
+        if series.rrule == nil { moveEventSeries(e.id, orig: orig, start: start, end: end) }
+        else if series.isClass { moveEventOccurrence(e.id, orig: orig, start: start, end: end) }
+        else { pendingEventMove = (e.id, orig, start, end); return }
+        say("Moved \(e.title) to \(fmtTime(start))")
     }
 }
 
@@ -271,7 +323,8 @@ extension Store {
                             routine: kind == "recurring", courseId: d["courseId"]?.string, location: d["location"]?.string, rrule: d["rrule"]?.string,
                             exdates: d["exdates"]?.array?.compactMap(\.string) ?? [],
                             within: d["within"]?.array?.compactMap { w in w["from"]?.string.flatMap { f in w["to"]?.string.map { DateSpan(from: f, to: $0) } } } ?? [],
-                            remind: d["remind"]?.string)
+                            remind: d["remind"]?.string,
+                            moved: { var m: [String: EventMove] = [:]; if case .object(let o)? = d["moved"] { for (k, v) in o { if let s = parseLocal(v["start"]?.string), let e = parseLocal(v["end"]?.string) { m[k] = EventMove(start: s, end: e) } } }; return m }())
         }
         tasks = r.live("tasks").compactMap(decodeTask)
         blocks = r.live("blocks").compactMap { rec in

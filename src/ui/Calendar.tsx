@@ -14,6 +14,7 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { setUI, toast, useUI, justDismissed } from './state';
+import { dropEvent } from './eventMove';
 import { useDismiss } from './DatePicker';
 import { parseQuickAdd } from '../lib/parse';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
@@ -208,7 +209,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const m = frame.startMin + ((clientY - r.top) / frame.hourH) * 60;
     return Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.round(m / SNAP) * SNAP));
   };
-  const dragging = (e: React.DragEvent) => e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id');
+  const dragging = (e: React.DragEvent) => e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id') || e.dataTransfer.types.includes('text/event-id');
 
   const onDragOver = (e: React.DragEvent) => {
     if (!dragging(e)) return;
@@ -225,9 +226,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     lastDrag.current = Date.now();
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
+    const eventId = e.dataTransfer.getData('text/event-id');
     const m = minAt(e.clientY - (drag.grabOffset ?? 0));
+    const moving = { orig: drag.orig, minutes: drag.minutes ?? 60 };
     endDrag();
-    if (taskId) {
+    if (eventId && moving.orig) {
+      // An event: one-off moves; a class meeting, just that one; a repeating one asks (ui/eventMove.ts).
+      dropEvent(eventId, moving.orig, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + moving.minutes, 1439))}`);
+    } else if (taskId) {
       const len = blockLength(taskId);
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
@@ -245,6 +251,28 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       const len = (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000;
       moveBlock(blockId, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + len, 1439))}`);
     }
+  };
+
+  /** Drag an event's bottom edge to change when it ends (this one, or all of them: ui/eventMove.ts). */
+  const [eResize, setEResize] = useState<{ key: string; e: number } | null>(null);
+  const startEventResize = (ev: React.PointerEvent, o: Occurrence) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    resizing.current = true;
+    const orig = o.orig ?? o.date, key = `${o.event.id}-${orig}`, s0 = minutesOf(o.start);
+    const at = (y: number) => Math.max(s0 + SNAP, minAt(y));
+    const move = (e: PointerEvent) => setEResize({ key, e: at(e.clientY) });
+    const up = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      const end = at(e.clientY);
+      setEResize(null);
+      resizing.current = false;
+      lastDrag.current = Date.now();
+      if (end !== minutesOf(o.end)) dropEvent(o.event.id, orig, o.start, `${o.date}T${fromMinutes(Math.min(end, 1439))}`);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
   };
 
   /** Drag a block's bottom edge to change its end, or its top edge to change its start. */
@@ -353,14 +381,26 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           const space = spaceOf(ev.spaceId);
           const dim = filter && ev.spaceId !== filter;
           const time = fmtRange(item.occ.start.slice(11), item.occ.end.slice(11));
+          const orig = item.occ.orig ?? item.occ.date;
           return (
-            <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}`} style={{ ...base, ...sc(space?.color) }}
+            <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}${eResize?.key === `${ev.id}-${orig}` ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color), ...(eResize?.key === `${ev.id}-${orig}` ? posStyle(s, eResize.e) : {}) }}
               role="button" tabIndex={0}
+              // Drag to move it (with a mouse or trackpad); its bottom edge changes when it ends.
+              draggable={!coarse && onEdge !== `${ev.id}-${orig}`}
+              onDragStart={(d) => {
+                const rect = d.currentTarget.getBoundingClientRect();
+                d.dataTransfer.setData('text/event-id', ev.id);
+                startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top });
+              }}
+              onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
               onClick={() => setUI({ eventPop: { id: ev.id, date: item.occ.date } })}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
               <b dir="auto">{ev.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
               {showTime && <small>{time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
+              {!coarse && <div className="resize end" aria-hidden title="Drag to change the end"
+                onPointerEnter={() => setOnEdge(`${ev.id}-${orig}`)} onPointerLeave={() => { if (!resizing.current) setOnEdge(null); }}
+                onPointerDown={(p) => startEventResize(p, item.occ)} onClick={(c) => c.stopPropagation()} />}
             </div>
           );
         }

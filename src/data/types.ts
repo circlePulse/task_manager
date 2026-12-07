@@ -54,6 +54,8 @@ export interface CalEvent extends Meta {
   end: string;
   rrule?: string; // e.g. FREQ=WEEKLY;BYDAY=FR
   exdates?: string[]; // YYYY-MM-DD
+  /** Occurrences of a repeating event moved on their own: { originalDate: { start, end } } (local datetimes). */
+  moved?: Record<string, { start: string; end: string }>;
   /** Only meets on dates inside these ranges (a class's terms). Missing: no limit. */
   within?: { from: string; to: string }[];
   /** Its own reminder: 'none', or minutes before each meeting ("15"). Missing: the device's choices. */
