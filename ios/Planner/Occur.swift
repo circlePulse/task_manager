@@ -366,6 +366,23 @@ enum Occur {
     expect(!s.isDone(s.task("q")!, on: tmr), "ticking the block alone doesn't tick the day")
     s.toggle("q", on: tmr); s.tickBlock("b2")
     expect(!s.isDone(s.task("q")!, on: tmr), "unticking the block unticks that day")
+    // A task dropped on the calendar (placeTask): its block, and which days move.
+    s.placeTask("q", at: at(addDays(today, 3), 540))
+    expect(s.task("q")!.doDate == q.doDate, "a repeating task's days don't move with a dropped block")
+    s.tasks.append(PTask(id: "one", title: "One", doDate: addDays(today, -1)))
+    s.placeTask("one", at: at(today, 600))
+    expect(s.task("one")!.doDate.map { sameDay($0, today) } == true && s.blocks(of: "one").count == 1, "a one-off task's first block moves its day there")
+    s.placeTask("one", at: at(addDays(today, 1), 600))
+    expect(s.task("one")!.doDate.map { sameDay($0, today) } == true, "a second block elsewhere doesn't move it again")
+    s.placeTask("juz", at: at(today, 660))
+    expect(s.task("juz")!.doDate == nil, "a part never gets a day from a block")
+    // A hold notes the task; only moving it starts the drag; however it ends, nothing is left.
+    s.beginDrag("one")
+    expect(!s.draggingTask, "a hold alone isn't a drag")
+    s.dragOverCard()
+    expect(s.draggingTask, "moving it is")
+    s.dragEnded("task:one"); s.lastDragMove = .distantPast; s.dragEnded("task:one")
+    expect(!s.draggingTask && s.draggedTaskId == nil, "a drag let go anywhere leaves nothing behind")
     print(failed == 0 ? "DAY ACTIONS: all passed" : "DAY ACTIONS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

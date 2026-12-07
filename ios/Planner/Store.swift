@@ -510,7 +510,35 @@ enum TimerPhase { case idle, running, paused }
         }
     }
     /// A task lifted from the list: the card stays down for the drag.
-    func beginDrag(_ id: String) { draggingTask = true; draggedTaskId = id; draggedBlockId = nil; peekCalendar() }
+    /// A hold on a task in the list notes it, and nothing more (iOS starts a drag as a hold begins,
+    /// even one that only opens the menu). Moving it over the card (dragOverCard) lowers the card to
+    /// show the calendar; moving over the calendar shows its ghost (dragMoved).
+    func beginDrag(_ id: String) { draggedTaskId = id; draggedBlockId = nil; draggedEvent = nil }
+    /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
+    func dragOverCard() {
+        lastDragMove = Date()
+        dragOverCalendar = false
+        guard draggedTaskId != nil, !draggingTask else { return }
+        draggingTask = true
+        peekCalendar()
+    }
+    /// A task dropped on a day's hours: a block there (its length, else an hour). A one-off task's
+    /// day follows its first block (as on the laptop); a repeating task's days and a part's never move.
+    func placeTask(_ id: String, at start: Date) {
+        guard let t = task(id) else { return }
+        let first = blocks(of: id).isEmpty
+        addBlock(id, start: start)
+        if first, !t.isPart, t.kind == .oneoff, let d = t.doDate, !sameDay(d, start) { update(id) { $0.doDate = startOfDay(start) } }
+        say("Blocked \(t.title) at \(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtTime(start))")
+    }
+    /// A task dropped on a day in Week view: planned for that day (a repeating one moves its next
+    /// day there; a part follows its parent's days, so it's blocked in Day view instead).
+    func dropOnWeekDay(_ raw: String?, _ day: Date) {
+        defer { restorePeek() }
+        guard let raw, raw.hasPrefix("task:"), let t = task(String(raw.dropFirst(5))) else { return }
+        if t.isPart { say("\(t.title) follows its parent's days: drop it on a time in Day view"); return }
+        moveTo(t.id, startOfDay(day))
+    }
     /// A block lifted from the calendar to move it.
     /// An event being dragged on the calendar (its occurrence, with the date it first had).
     var draggedEvent: CalEvent?
@@ -540,10 +568,11 @@ enum TimerPhase { case idle, running, paused }
         blocks[i].start = start; blocks[i].end = start.addingTimeInterval(len)
     }
     /// The card was moved by hand while it was down: that's where it stays.
-    func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; dragReachedCalendar = false }
+    func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragReachedCalendar = false; dragOverCalendar = false }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
-        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil; dragOverCalendar = false
+        // However a drag ends, nothing of it is left: no dimming, no ghost, the card back up.
+        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragOverCalendar = false
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
         heightBeforePeek = nil
     }
@@ -686,12 +715,12 @@ extension Store {
     func dragEnded(_ key: String) {
         // Only the drag this item belongs to: one left from an earlier hold can be let go of just
         // as a new one starts.
-        let mine = key == "block:\(draggedBlockId ?? "")" || key == "event:\(draggedEvent?.id ?? "")"
+        let mine = key == "block:\(draggedBlockId ?? "")" || key == "event:\(draggedEvent?.id ?? "")" || key == "task:\(draggedTaskId ?? "")"
         guard mine else { return }
         // Still moving over the calendar a moment ago: the drag isn't over (iOS can let go of the
         // item early); its drop, or a tap, ends it.
         if draggingTask && Date().timeIntervalSince(lastDragMove) < 0.3 { return }
-        draggedEvent = nil
+        draggedEvent = nil; draggedTaskId = nil
         if draggingTask || draggedBlockId != nil || peeking { restorePeek() }
     }
 }

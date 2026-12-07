@@ -149,7 +149,7 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
         // A task dragged back over the card: that cancels the drag, and the card comes back up.
-        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(entered: { store.dragOverCalendar = false }, cancel: { store.draggedEvent = nil; store.restorePeek() }))
+        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { store.dragOverCard() }, cancel: { store.restorePeek() }))
         // More opens over everything, the way a task does.
         .sheet(isPresented: Binding(get: { store.showMore }, set: { store.showMore = $0 })) {
             MoreView().environment(store).environment(sync).tint(Theme.accent).presentationDragIndicator(.visible)
@@ -288,8 +288,9 @@ struct TaskRow: View {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
             if !task.isPart { Button { store.tomorrow(task.id) } label: { Label("Tomorrow", systemImage: "arrow.right") }.tint(Theme.blue) }
         }
-        // Hold a task for its actions, like a time block on the calendar. While held, the card
-        // drops to show the calendar; drag the task out and drop it on a time to block it.
+        // Hold a task for its actions; hold and drag it to the calendar to block time (the card
+        // lowers out of the way once it moves; a ghost shows where it lands).
+        .modifier(TaskDrag(store: store, task: task))
         .contextMenu { TaskMenuItems(store: store, task: task) } preview: { TaskPreview(store: store, task: task) }
     }
 }
@@ -322,6 +323,7 @@ struct PartRow: View {
         .overlay(alignment: .leading) { Rectangle().fill(store.color(of: parent).opacity(0.45)).frame(width: 2).padding(.leading, 9) }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = part.id }
+        .modifier(TaskDrag(store: store, task: part))
         .contextMenu { TaskMenuItems(store: store, task: part) } preview: { TaskPreview(store: store, task: part) }
     }
 }
@@ -376,7 +378,21 @@ struct TaskMenuItems: View {
     }
 }
 
-/// What a held task shows above its menu.
+/// A task in a list, held and dragged to the calendar to block time (open tasks only: a done one
+/// just has its menu). The hold notes it; moving it starts the drag (Store.beginDrag).
+struct TaskDrag: ViewModifier {
+    let store: Store
+    let task: PTask
+    func body(content: Content) -> some View {
+        if task.done { content } else {
+            content.onDrag {
+                store.beginDrag(task.id)
+                return DragItem("task:\(task.id)") { store.dragEnded("task:\(task.id)") }
+            } preview: { DragChip(store: store, task: task) }
+        }
+    }
+}
+
 /// What follows your finger while you drag a task to the calendar.
 struct DragChip: View {
     let store: Store

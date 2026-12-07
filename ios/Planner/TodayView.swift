@@ -480,11 +480,11 @@ struct DayCalendar: View {
                             store.say("Moved \(store.task(b.taskId)?.title ?? "") to \(fmtTime(at(day, m)))")
                             store.restorePeek(); return
                         }
-                        guard let id, store.task(id) != nil else { store.restorePeek(); return }
+                        // A task from the list: a block where it was let go.
+                        let tid = id.map { $0.hasPrefix("task:") ? String($0.dropFirst(5)) : $0 }
+                        guard let tid, store.task(tid) != nil else { store.restorePeek(); return }
                         store.restorePeek()
-                        store.addBlock(id, start: at(day, m))
-                        store.say("Blocked \(store.task(id)?.title ?? "") at \(fmtTime(at(day, m)))")
-                        store.restorePeek()
+                        store.placeTask(tid, at: at(day, m))
                     }))
                 .padding(.top, topPad).padding(.trailing, 10)
             }
@@ -688,6 +688,8 @@ struct ItemView: View {
 struct WeekCalendar: View {
     @Environment(Store.self) private var store
     let start: Date
+    /// The day a dragged task is over (lit), if any.
+    @State private var hover: Date?
     var body: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 3) {
@@ -718,7 +720,21 @@ struct WeekCalendar: View {
                                 .onTapGesture { store.openTask = b.taskId }
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .top)
+                    // The whole column takes a task dragged from the list: it's planned for that day.
+                    .frame(maxWidth: .infinity, minHeight: 560, alignment: .top)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(hover.map { sameDay($0, d) } == true ? Theme.accent.opacity(0.14) : .clear))
+                    .contentShape(Rectangle())
+                    .onDrop(of: [.plainText, .utf8PlainText, .text], isTargeted: Binding(
+                        get: { hover.map { sameDay($0, d) } ?? false },
+                        set: { on in if on { hover = d; store.lastDragMove = Date() } else if hover.map({ sameDay($0, d) }) == true { hover = nil } }
+                    )) { providers in
+                        guard let p = providers.first else { return false }
+                        _ = p.loadObject(ofClass: NSString.self) { obj, _ in
+                            let id = obj as? String
+                            Task { @MainActor in hover = nil; store.dropOnWeekDay(id, d) }
+                        }
+                        return true
+                    }
                 }
             }
             .padding(.horizontal, 6).padding(.top, 8)
@@ -763,10 +779,10 @@ struct CalendarDrop: DropDelegate {
 /// A drag starts over the card, so only coming back to it after reaching the calendar cancels;
 /// letting go over it always does.
 struct CardDrop: DropDelegate {
-    let entered: () -> Void
+    let over: () -> Void
     let cancel: () -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
-    func dropEntered(info: DropInfo) { entered() }
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .cancel) }
+    func dropEntered(info: DropInfo) { over() }
+    func dropUpdated(info: DropInfo) -> DropProposal? { over(); return DropProposal(operation: .cancel) }
     func performDrop(info: DropInfo) -> Bool { cancel(); return false }
 }
