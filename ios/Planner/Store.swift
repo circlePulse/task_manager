@@ -462,6 +462,11 @@ enum TimerPhase { case idle, running, paused }
         didSet { UserDefaults.standard.set(Array(foldedGroups), forKey: "foldedGroups") }
     }
 
+    /// A block's new day and times (from the task page).
+    func setBlock(_ id: String, start: Date, end: Date) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
+        blocks[i].start = start; blocks[i].end = end
+    }
     func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
     func blockTomorrow(_ id: String) {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }

@@ -41,6 +41,8 @@ struct ScheduleEditor: View {
     let id: String
     @State private var anchor: Date?
     @State private var month = startOfDay(Date())
+    /// The block whose time is being changed (its editor shows under it).
+    @State private var editingBlock: String?
     @State private var blockDay = startOfDay(Date())
     @State private var blockTime = at(Date(), 15 * 60)
     /// The kind picked here: stays "Several" while a range is being picked (it's one day in between).
@@ -237,6 +239,34 @@ struct ScheduleEditor: View {
 
     // MARK: Blocks
 
+    /// One block's day, start, end and length (it keeps its length when the start changes).
+    @ViewBuilder private func blockEditor(_ b: Block) -> some View {
+        let len = Int(b.end.timeIntervalSince(b.start) / 60)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Starts").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Spacer()
+                DatePicker("Starts", selection: Binding(get: { b.start }, set: { store.setBlock(b.id, start: $0, end: $0.addingTimeInterval(Double(len * 60))) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+            }
+            HStack {
+                Text("Ends").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                Spacer()
+                DatePicker("Ends", selection: Binding(get: { b.end }, set: { e in store.setBlock(b.id, start: b.start, end: max(e, b.start.addingTimeInterval(300))) }), displayedComponents: .hourAndMinute).labelsHidden()
+            }
+            HStack(spacing: 6) {
+                ForEach([30, 45, 60, 90, 120], id: \.self) { m in
+                    Button { store.setBlock(b.id, start: b.start, end: b.start.addingTimeInterval(Double(m * 60))) } label: {
+                        Text(fmtMinutes(m)).font(.system(size: 13, weight: .medium)).foregroundStyle(len == m ? Theme.ink : Theme.muted)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(len == m ? Theme.raised : .clear, in: Capsule())
+                            .overlay(Capsule().stroke(len == m ? Theme.accent.opacity(0.6) : Theme.line))
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.leading, 34).padding(.vertical, 4)
+    }
+
     @ViewBuilder private func blocksCard(_ t: PTask) -> some View {
         let days = store.blockDays(t)
         SchCard {
@@ -245,12 +275,19 @@ struct ScheduleEditor: View {
             ForEach(blocks) { b in
                 HStack(spacing: 10) {
                     Button { store.tickBlock(b.id) } label: { CheckBox(checked: b.done) }.buttonStyle(.plain)
-                    Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start))").font(.system(size: 15)).foregroundStyle(b.done ? Theme.faint : Theme.ink)
-                    Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(14)).strikethrough(b.done).foregroundStyle(b.done ? Theme.faint : Theme.muted)
-                    Spacer()
+                    // Tap the day and time to change them (the block's own editor opens under it).
+                    Button { withAnimation(.snappy) { editingBlock = editingBlock == b.id ? nil : b.id } } label: {
+                        HStack(spacing: 10) {
+                            Text("\(fmtWeekday(b.start)) \(cal.component(.day, from: b.start))").font(.system(size: 15)).foregroundStyle(b.done ? Theme.faint : Theme.ink)
+                            Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(14)).strikethrough(b.done).foregroundStyle(b.done ? Theme.faint : editingBlock == b.id ? Theme.accentInk : Theme.muted)
+                            Spacer()
+                        }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Change this block's time")
                     Button { store.removeBlock(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint) }
                         .buttonStyle(.plain).accessibilityLabel("Remove block")
                 }
+                if editingBlock == b.id { blockEditor(b) }
                 Divider()
             }
             HStack(spacing: 8) {

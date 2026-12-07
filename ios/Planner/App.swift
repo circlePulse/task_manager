@@ -93,6 +93,7 @@ struct RootView: View {
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
     if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f) }
     if let f = d.string(forKey: "checkDays") { checkDayFixtures(f) }
+    if let f = d.string(forKey: "renderMocks") { renderMocks(to: f) }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
