@@ -165,12 +165,8 @@
     "anki"
    ],
    "comingUp": [
-    "review@01-14",
-    "workout@01-15",
     "kahf@01-15",
     "outline@01-15",
-    "gym@01-15",
-    "mondays@01-18",
     "exam@01-20"
    ],
    "inbox": [
@@ -179,7 +175,11 @@
    ],
    "routines": [
     "quran@01-14",
-    "anki@01-14"
+    "anki@01-14",
+    "review@01-14",
+    "workout@01-15",
+    "gym@01-15",
+    "mondays@01-18"
    ],
    "left": 5,
    "doneCount": 3
@@ -197,18 +197,19 @@
    ],
    "done": [],
    "comingUp": [
-    "workout@01-15",
     "kahf@01-15",
     "outline@01-15",
-    "gym@01-15",
-    "mondays@01-18",
     "exam@01-20"
    ],
    "inbox": [
     "due",
     "idea"
    ],
-   "routines": [],
+   "routines": [
+    "workout@01-15",
+    "gym@01-15",
+    "mondays@01-18"
+   ],
    "left": 5,
    "doneCount": 0
   },
@@ -226,15 +227,16 @@
    ],
    "done": [],
    "comingUp": [
-    "mondays@01-18",
-    "exam@01-20",
-    "review@01-20"
+    "exam@01-20"
    ],
    "inbox": [
     "due",
     "idea"
    ],
-   "routines": [],
+   "routines": [
+    "mondays@01-18",
+    "review@01-20"
+   ],
    "left": 6,
    "doneCount": 0
   },
@@ -264,13 +266,8 @@
     "stretch"
    ],
    "comingUp": [
-    "review@01-14",
-    "workout@01-15",
     "kahf@01-15",
     "outline@01-15",
-    "gym@01-15",
-    "stretch@01-16",
-    "mondays@01-18",
     "exam@01-20"
    ],
    "inbox": [
@@ -279,7 +276,12 @@
    ],
    "routines": [
     "quran@01-14",
-    "anki@01-14"
+    "anki@01-14",
+    "review@01-14",
+    "workout@01-15",
+    "gym@01-15",
+    "stretch@01-16",
+    "mondays@01-18"
    ],
    "left": 4,
    "doneCount": 4
@@ -295,18 +297,19 @@
    ],
    "done": [],
    "comingUp": [
-    "workout@01-18",
-    "gym@01-18",
-    "mondays@01-18",
     "exam@01-20",
-    "review@01-20",
     "kahf@01-22"
    ],
    "inbox": [
     "due",
     "idea"
    ],
-   "routines": [],
+   "routines": [
+    "workout@01-18",
+    "gym@01-18",
+    "mondays@01-18",
+    "review@01-20"
+   ],
    "left": 3,
    "doneCount": 0
   },
@@ -325,20 +328,21 @@
    ],
    "comingUp": [
     "paper@01-13",
-    "old@01-13",
-    "review@01-14",
-    "workout@01-15",
     "kahf@01-15",
     "outline@01-15",
-    "gym@01-15",
-    "mondays@01-18",
     "exam@01-20"
    ],
    "inbox": [
     "due",
     "idea"
    ],
-   "routines": [],
+   "routines": [
+    "old@01-13",
+    "review@01-14",
+    "workout@01-15",
+    "gym@01-15",
+    "mondays@01-18"
+   ],
    "left": 3,
    "doneCount": 2
   }

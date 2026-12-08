@@ -266,8 +266,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
           ? parts.filter((k) => k.status === 'open' && k.partDay !== undefined && !isPlaced(k, t, day, today, blocks))
             .map((k) => addDays(t.doDate!, k.partDay!)).filter((d) => d > day).sort()[0]
           : nextOpenDay(t, addDays(day, 1), today);
-      // A settled repeating task waits in Routines; a settled multi-day one in Coming up.
-      if (next) (kind === 'repeat' && (t.onlyOnDay || settled) ? L.routines : L.comingUp).push({ task: t, on: next });
+      // A repeating task waits for its next day in Routines; anything else comes up in Coming up.
+      if (next) (kind === 'repeat' ? L.routines : L.comingUp).push({ task: t, on: next });
     }
   }
 

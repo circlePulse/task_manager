@@ -213,7 +213,7 @@ enum Occur {
                         : nextOpenDay(t, from: addDays(day, 1), today: today)
                 if let next {
                     let item = Item(task: t, on: next)
-                    if kind == .repeating && (t.onlyOnDay || settled) { L.routines.append(item) } else { L.comingUp.append(item) }
+                    if kind == .repeating { L.routines.append(item) } else { L.comingUp.append(item) }
                 }
             }
         }
@@ -348,7 +348,7 @@ enum Occur {
     expect(s.task("q")!.doneDays == [today], "ticking a repeating task marks today")
     expect(s.task("q")!.doDate == q.doDate, "the series' first day doesn't move")
     var g = s.groups()
-    expect(g.done.map(\.id).contains("q") && g.laterOn["q"] == tmr, "done today, and in Coming up tomorrow")
+    expect(g.done.map(\.id).contains("q") && g.everyDay.contains { $0.id == "q" } && g.laterOn["q"] == tmr, "done today, and in Routines for tomorrow")
     expect(g.later.contains { $0.id == "kahf" } && g.laterOn["kahf"] == tmr, "a part with its own day is in Coming up")
     s.toggle("q"); expect(s.task("q")!.doneDays.isEmpty, "unticking today")
     s.toggle("q")
