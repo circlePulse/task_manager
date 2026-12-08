@@ -70,7 +70,9 @@ function ruleDay(t: Task, day: string, today: string): boolean {
   if (!t.doDate || day < t.doDate) return false;
   if (t.repeatAfter) return day === afterDoneDue(t, day < today ? day : today, day);
   if (!t.recurrence) return false;
-  return day === t.doDate || nextDate(t.recurrence, t.doDate, addDays(day, -1)) === day;
+  // Only the days the rule gives: a first day that isn't one of them (a Tuesday, for a Mon/Fri
+  // workout) doesn't count.
+  return nextDate(t.recurrence, t.doDate, addDays(day, -1)) === day;
 }
 
 /**

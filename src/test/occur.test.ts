@@ -57,3 +57,12 @@ describe('day model', () => {
     expect(occursOn(t('kahf'), '2027-01-14', fx.today, t('quran'))).toBe(false);
   });
 });
+
+describe('a repeating task\'s first day', () => {
+  it('counts only if the rule gives it', () => {
+    // Sun, Mon, Fri, Sat, first day a Tuesday (2027-01-12): not on that Tuesday, on the Friday.
+    const t = { id: 'w', title: 'Workout', status: 'open', createdAt: '', updatedAt: '', order: 0, doDate: '2027-01-12', recurrence: 'FREQ=WEEKLY;BYDAY=SU,MO,FR,SA' } as Task;
+    expect(occursOn(t, '2027-01-12', '2027-01-11')).toBe(false);
+    expect(occursOn(t, '2027-01-15', '2027-01-11')).toBe(true);
+  });
+});

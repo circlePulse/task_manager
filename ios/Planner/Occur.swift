@@ -41,7 +41,8 @@ enum Occur {
         guard let a = t.doDate.map(startOfDay), day >= a else { return false }
         if let n = t.repeatAfter, n > 0 { return day == afterDoneDue(t, from: min(day, today), before: day) }
         guard let r = rule(t.recurrence) else { return false }
-        return day == a || r.occurs(on: day, anchor: a)
+        // Only the days the rule gives: a first day that isn't one of them doesn't count.
+        return r.occurs(on: day, anchor: a)
     }
 
     /// "N days after it's done": the day it's due, seen from `from`: the anchor, or n days after the
