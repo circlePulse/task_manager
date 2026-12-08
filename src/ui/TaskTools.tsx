@@ -33,10 +33,11 @@ export function useTaskTimerLabel(taskId: string): { label: string; Icon: typeof
  * A repeating task's next day still to do moves to `day` (that one day; the series stays put).
  * Returns false when it doesn't repeat.
  */
-function moveRepeatDay(t: Task, day: string): boolean {
+export function moveRepeatDay(t: Task, day: string, fromDay?: string): boolean {
   if (!isRepeating(t)) return false;
   const today = ymd(now());
-  const from = nextOpenDay(t, today, today);
+  // The day it was dragged from (Week view), else its next day still to do.
+  const from = fromDay ?? nextOpenDay(t, today, today);
   const undo = from ? moveOccurrence(t.id, from, day) : undefined;
   if (undo) toast(`${t.title}: ${fmtLongDate(from!)} moved to ${fmtLongDate(day)}`, undo);
   return true;

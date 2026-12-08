@@ -294,8 +294,11 @@ struct TaskLists: View {
                     TaskRow(task: t, on: day, listDay: listDay).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts on that day, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) && !t.isPart {
-                        let d = day ?? listDay
-                        let ps = store.parts(of: t, on: d)
+                        // The day you're looking at (what was ticked and blocked then, as on the
+                        // laptop); a task not on that day shows its next day's.
+                        let here = store.parts(of: t, on: listDay)
+                        let d = here.isEmpty ? (day ?? listDay) : listDay
+                        let ps = here.isEmpty ? store.parts(of: t, on: d) : here
                         ForEach(ps.filter { !store.isDone($0, on: d) } + ps.filter { store.isDone($0, on: d) }) { k in
                             PartRow(part: k, parent: t, day: d).listRowBackground(Color.clear).listRowSeparator(.hidden)
                         }

@@ -8,6 +8,7 @@ import { startDrag, endDrag } from './drag';
 import { sc } from './common';
 import { Check, ic } from './icons';
 import { setUI, useUI } from './state';
+import { moveRepeatDay } from './TaskTools';
 import { groupTasks, isPart, unscheduledOn } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 
@@ -61,6 +62,8 @@ export function WeekBoard() {
     // A part follows its parent's days; give it time on the day's calendar instead.
     const t = store.get('tasks', id);
     if (t && isPart(t)) return;
+    // A repeating task moves just that day (the one dragged, else its next one); the series stays.
+    if (t && moveRepeatDay(t, d, e.dataTransfer.getData('text/from-day') || undefined)) return;
     updateTask(id, { doDate: d });
   };
 
@@ -106,7 +109,7 @@ export function WeekBoard() {
                   <span key={t.id} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
                     title={`${t.title}: drag onto a time to block it`}
                     onClick={() => setUI({ openTask: t.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
-                    onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
+                    onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.setData('text/from-day', d); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
                     onDragEnd={endDrag}>
                     <i className="dot" /><span dir="auto">{t.title}</span>
                   </span>

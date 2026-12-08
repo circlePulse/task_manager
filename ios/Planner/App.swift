@@ -229,9 +229,13 @@ struct TaskRow: View {
         let day = on ?? listDay ?? Date()
         let done = store.isDone(task, on: day)
         let parent = task.isPart ? store.task(task.parentId) : nil
-        let parts = task.isPart ? [] : store.parts(of: task, on: day)
-        let partsLeft = parts.filter { !store.isDone($0, on: day) }
-        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, day) && !$0.done } }.count
+        // Its parts on the day you're looking at (as the list under it shows them), else its own day's.
+        let lookDay = listDay.map(startOfDay) ?? day
+        let here = task.isPart ? [] : store.parts(of: task, on: lookDay)
+        let pDay = here.isEmpty ? day : lookDay
+        let parts = task.isPart ? [] : here.isEmpty ? store.parts(of: task, on: day) : here
+        let partsLeft = parts.filter { !store.isDone($0, on: pDay) }
+        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, pDay) && !$0.done } }.count
         HStack(alignment: .top, spacing: 12) {
             CheckButton(task: task, day: day).padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
