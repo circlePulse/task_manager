@@ -285,11 +285,11 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
           ? parts.filter((k) => k.status === 'open' && k.partDay !== undefined && !isPlaced(k, t, day, today, blocks))
             .map((k) => addDays(t.doDate!, k.partDay!)).filter((d) => d > day).sort()[0]
           : nextOpenDay(t, addDays(day, 1), today);
-      // A repeating task waits for its next day in Routines. Anything else is Planned once nothing
-      // is left to plan (covered on the day, or ahead: its own block, or every subtask covered),
-      // else it comes up in Coming up on its next day.
+      // A repeating task waits for its next day in Routines; a multi-day one is Planned once nothing
+      // is left to plan (covered on the day, or ahead: its own block, or every subtask covered).
+      // Anything else comes up in Coming up on its next day.
       if (kind === 'repeat') { if (next) L.routines.push({ task: t, on: next }); }
-      else if (settled || (next && coveredAhead(t, next))) L.planned.push({ task: t, on: next });
+      else if (kind === 'span' && (settled || (next && coveredAhead(t, next)))) L.planned.push({ task: t, on: next });
       else if (next) L.comingUp.push({ task: t, on: next });
     }
   }

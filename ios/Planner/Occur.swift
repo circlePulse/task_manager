@@ -229,7 +229,7 @@ enum Occur {
                 // A repeating task waits for its next day in Routines. Anything else is Planned once
                 // nothing is left to plan (covered on the day, or ahead), else Coming up.
                 if kind == .repeating { if let next { L.routines.append(Item(task: t, on: next)) } }
-                else if settled || (next.map { coveredAhead(t, $0) } ?? false) { L.planned.append(Item(task: t, on: next)) }
+                else if kind == .span && (settled || (next.map { coveredAhead(t, $0) } ?? false)) { L.planned.append(Item(task: t, on: next)) }
                 else if let next { L.comingUp.append(Item(task: t, on: next)) }
             }
         }

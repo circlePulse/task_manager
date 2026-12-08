@@ -84,7 +84,7 @@ describe('a task whose subtasks have days of their own', () => {
     const L = dayLists(tasks, blocks, '2027-01-12', '2027-01-12');
     expect(ids(L.todo)).not.toContain('aleks');
     expect(ids(L.comingUp)).not.toContain('aleks');
-    expect(ids(L.planned)).toEqual(['aleks', 'u2']);
+    expect(ids(L.planned)).toEqual(['aleks']);
   });
   it('covered on its last day: Planned', () => {
     const L = dayLists(tasks, blocks, '2027-01-13', '2027-01-12');

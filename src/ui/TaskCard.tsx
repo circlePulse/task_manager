@@ -192,7 +192,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
   const partsBlocked = useStore((s) => parts.filter((k) => !partDone(k) && partBlock(k, task, today, byTask('blocks', s))).length);
   const kidsTracked = useStore((s) => kids.reduce((n, k) => n + trackedMs(k.id, now(), byTask('entries', s).get(k.id) ?? []), 0));
   const [partsOpen, togglePartsOpen] = usePartsOpen(task.id);
-  const part = isPart(task) && parent;
+  // Any subtask looks like a part: its parent above it, a bar in the parent's colour.
+  const part = parent;
   const tracked = trackedMs(task.id, now(), entries) + kidsTracked;
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   // A multi-day task ticked for today shows as done here; it's back tomorrow.
@@ -251,7 +252,6 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
           )}
           {ticked > 0 && dayBlocks.length > 1 && !done && <span className="num" title="Time blocks ticked off">{ticked} of {dayBlocks.length} blocks done</span>}
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
-          {parent && !part && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
           {partsBlocked > 0 && !done && <span>{partsBlocked === parts.filter((k) => !partDone(k)).length ? 'all scheduled' : `${partsBlocked} scheduled`}</span>}
           {task.estimate && !done && <span className="num" title={`Estimate: ${fmtMinutes(task.estimate)}`}>~{fmtMinutes(task.estimate)}</span>}
           {isRepeating(task) && <span className="rep" title={describeRepeat(task)}><Repeat {...ic} size={11} /> {shortRepeat(task)}</span>}

@@ -228,7 +228,8 @@ struct TaskRow: View {
     var body: some View {
         let day = on ?? listDay ?? Date()
         let done = store.isDone(task, on: day)
-        let parent = task.isPart ? store.task(task.parentId) : nil
+        // Any subtask shows its parent above it and a bar in the parent's colour, as a part does.
+        let parent = store.task(task.parentId)
         // Its parts on the day you're looking at (as the list under it shows them), else its own day's.
         let lookDay = listDay.map(startOfDay) ?? day
         let here = task.isPart ? [] : store.parts(of: task, on: lookDay)
