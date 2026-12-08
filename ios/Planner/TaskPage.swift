@@ -231,7 +231,8 @@ struct TaskPage: View {
         VStack(alignment: .leading, spacing: 8) {
             // Done today, for a part of a task on several days.
             let kidDone = { (k: PTask) in store.isDone(k) }
-            SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(kids.filter(kidDone).count) of \(kids.count)")
+            // A repeating task's subtasks are ticked per day: these are today's, whatever day the list showed.
+            SmallLabel(kids.isEmpty ? "Subtasks" : "Subtasks · \(t.isRepeating ? "Today · " : "")\(kids.filter(kidDone).count) of \(kids.count)")
             ForEach(kids) { k in
                 HStack {
                     CheckButton(task: k); Text(k.title).strikethrough(kidDone(k)).foregroundStyle(kidDone(k) ? .secondary : .primary).onTapGesture { store.openTask = k.id }

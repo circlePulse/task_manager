@@ -6,7 +6,7 @@ import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, fmtMinutes, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
-import { isDoneOn } from '../lib/occur';
+import { isCyclic, isDoneOn } from '../lib/occur';
 import { Check, isTopDialog, sc } from './common';
 import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
@@ -81,7 +81,8 @@ function Subtasks({ parent, today }: { parent: Task; today: string }) {
     <section className="subtasks" aria-label="Subtasks">
       <div className="sub-head">
         <span className="small-h">Subtasks</span>
-        {kids.length > 0 && <span className="num muted">{done} of {kids.length}</span>}
+        {/* A repeating task's subtasks are ticked per day: these are today's, whatever day the list showed. */}
+        {kids.length > 0 && <span className="num muted">{isCyclic(parent) ? 'Today · ' : ''}{done} of {kids.length}</span>}
       </div>
       {kids.map((k) => (
         <div key={k.id} className={`sub-row${isDone(k) ? ' done' : ''}`}>
