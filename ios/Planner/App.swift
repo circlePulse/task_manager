@@ -9,7 +9,11 @@ struct PlannerApp: App {
     @State private var sync = SyncService.shared
     init() { Theme.registerFonts() }
     var body: some Scene {
-        WindowGroup { RootView().environment(store).environment(sync).tint(Theme.accent) }
+        WindowGroup {
+            RootView().environment(store).environment(sync).tint(Theme.accent)
+                // Toasts float over everything, sheets included, in a window of their own.
+                .onAppear { ToastWindow.install(store) }
+        }
     }
 }
 
@@ -184,19 +188,14 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotNotify"))) { NavigationStack { NotificationsView() }.environment(store) }
         #endif
-        .overlay(alignment: .top) {
-            if let t = store.toast {
-                ToastView(toast: t) { store.runToast() }.padding(.top, 10)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-        }
         // A repeating event dropped somewhere new: just this one, or all of them? (Always asked.)
         .alert("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
             Button("Just this one") { if let m = store.pendingEventMove { store.moveEventOccurrence(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
             Button("All of them") { if let m = store.pendingEventMove { store.moveEventSeries(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved all to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
             Button("Cancel", role: .cancel) { store.pendingEventMove = nil }
         } message: { Text("It repeats.") }
-        .animation(.snappy, value: store.toast)
+        // Where the card's top edge is, for toasts above it (More → Look).
+        .background(GeometryReader { g in Color.clear.onChange(of: g.frame(in: .global).minY, initial: true) { _, y in store.cardTop = y } })
     }
 }
 
@@ -416,20 +415,113 @@ struct TaskPreview: View {
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
         // The menu closed: if the task wasn't dragged out of it, the hold is over.
         .onDisappear { store.menuClosed(task.id) }
-        // The menu is up: drop the card to show the calendar; it comes back when the menu closes.
     }
 }
 
 /// More → Look: the laptop's dotted calendar, to try out.
 struct LookSettings: View {
     @AppStorage("lookDots") private var dots = false
+    @AppStorage("toastPlace") private var toastPlace = "top"
+    @Environment(Store.self) private var store
     var body: some View {
         Form {
             Section(footer: Text("Changes the look only, and only on this phone.")) {
                 Toggle("Dotted calendar", isOn: $dots)
             }
+            Section(footer: Text("Where messages and the Undo box show: at the top of the screen as a dark box, or just above the card as a glass pill.")) {
+                Picker("Messages", selection: $toastPlace) {
+                    Text("Top of screen").tag("top")
+                    Text("Above the card").tag("card")
+                }
+                Button("Show an example") { store.rollUp("Finished Final Paper", "All 3 parts ticked") {} }
+            }
         }
         .navigationTitle("Look")
+    }
+}
+
+/// A window over the app's own (sheets included) that only takes touches on the toast itself.
+final class ToastPassWindow: UIWindow {
+    override func hitTest(_ p: CGPoint, with e: UIEvent?) -> UIView? {
+        ToastWindow.hot.contains(p) ? super.hitTest(p, with: e) : nil
+    }
+}
+
+@MainActor enum ToastWindow {
+    static var window: UIWindow?
+    /// Where the toast is on screen: the only place this window takes a touch.
+    static var hot = CGRect.zero
+    static func install(_ store: Store) {
+        guard window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        let w = ToastPassWindow(windowScene: scene)
+        let host = UIHostingController(rootView: ToastLayer().environment(store))
+        host.view.backgroundColor = .clear
+        w.rootViewController = host
+        w.windowLevel = .alert + 1
+        w.isHidden = false
+        window = w
+    }
+}
+
+/// The toast, where More → Look puts it: at the top of the screen (a dark box), or just above the
+/// card's top edge (a glass pill).
+struct ToastLayer: View {
+    @Environment(Store.self) private var store
+    @AppStorage("toastPlace") private var place = "top"
+    var body: some View {
+        GeometryReader { g in
+            // The status bar and Dynamic Island (this layer ignores the safe area to reach the card).
+            let top = ToastWindow.window?.safeAreaInsets.top ?? 59
+            VStack(spacing: 0) {
+                if place == "card" { Spacer(minLength: 0) }
+                if let t = store.toast {
+                    Group {
+                        if place == "card" { ToastPill(toast: t) { store.runToast() } } else { ToastView(toast: t) { store.runToast() } }
+                    }
+                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
+                    .onDisappear { ToastWindow.hot = .zero }
+                    .transition(.move(edge: place == "card" ? .bottom : .top).combined(with: .opacity))
+                }
+                if place == "top" { Spacer(minLength: 0) }
+            }
+            .padding(.top, place == "top" ? top + 4 : 0)
+            // Above the card: its bottom 10pt over the card's edge (never under the status bar).
+            .frame(height: place == "card" ? max(store.cardTop - 10, top + 56) : g.size.height, alignment: .top)
+            .frame(maxWidth: .infinity)
+            .animation(.snappy, value: store.toast)
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// The toast as a glass pill: one line, the second quieter beside it, the button in green.
+struct ToastPill: View {
+    let toast: Toast
+    let run: () -> Void
+    @State private var full = true
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(toast.text).font(.subheadline.weight(toast.action == nil ? .regular : .semibold)).lineLimit(1)
+                if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(1) }
+            }
+            if let a = toast.action {
+                Button(a, action: run).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
+            }
+        }
+        .padding(.leading, 18).padding(.trailing, toast.action == nil ? 18 : 16).padding(.vertical, toast.sub == nil ? 11 : 8)
+        .overlay(alignment: .bottom) {
+            if toast.bar {
+                GeometryReader { g in
+                    Capsule().fill(Theme.accent).frame(width: full ? g.size.width : 0, height: 2.5)
+                }
+                .frame(height: 2.5).padding(.horizontal, 18).padding(.bottom, 3)
+                .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
+            }
+        }
+        .glassPill()
+        .padding(.horizontal, 16)
+        .id(toast.id)
     }
 }
 
@@ -470,7 +562,7 @@ struct ToastView: View {
             .clipShape(RoundedRectangle(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
             .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
-            .frame(maxWidth: 420).padding(.horizontal, 12)
+            .padding(.horizontal, 12).frame(maxWidth: 444)
             .id(toast.id)
         }
     }

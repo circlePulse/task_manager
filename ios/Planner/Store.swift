@@ -156,6 +156,8 @@ struct Toast: Equatable {
     var toast: Toast?
     /// What the toast's button does (Undo, or Finish anyway).
     @ObservationIgnored var toastRun: (() -> Void)?
+    /// The card's top edge on screen (for a toast just above it).
+    var cardTop: CGFloat = 600
     var tab = 0
     /// More (Routine, stats, settings, help), in its own sheet over everything, as a task opens.
     var showMore = false
