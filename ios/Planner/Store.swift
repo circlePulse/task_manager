@@ -274,6 +274,8 @@ struct Toast: Equatable {
     struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var done: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = []
         /// "Only show it on the day" tasks before their day, in a folded list.
         var everyDay: [PTask] = []
+        /// Planned: covered for the day (every subtask ticked, blocked or on its own day), no later day.
+        var planned: [PTask] = []
         /// Coming up and Routines: the day each is next on.
         var laterOn: [String: Date] = [:] }
 
@@ -288,6 +290,7 @@ struct Toast: Equatable {
         g.scheduled = L.calendar.map(\.task)
         g.today = L.todo.map(\.task)
         g.done = L.done.map(\.task)
+        g.planned = L.planned.map(\.task)
         for i in L.comingUp { g.later.append(i.task); g.laterOn[i.task.id] = i.on }
         for i in L.routines { g.everyDay.append(i.task); g.laterOn[i.task.id] = i.on }
         g.needsDay = L.inbox.map(\.task).filter { $0.due != nil }

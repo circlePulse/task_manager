@@ -187,8 +187,13 @@ export interface DayLists {
   inbox: DayItem[];
   /** "Only show it on the day" repeating tasks before their day. */
   routines: DayItem[];
-  /** Not listed: parents on the day whose parts that day are all placed or ticked (for the counts). */
+  /** Not listed: parents on the day whose subtasks that day are all covered (for the counts). */
   settled: DayItem[];
+  /**
+   * Planned: an open one-off or multi-day task on the day with every subtask covered (ticked,
+   * blocked, or on a day of its own) and no later day of its own to come up on.
+   */
+  planned: DayItem[];
 }
 
 export interface DayOpts { spaceFilter?: string }
@@ -207,12 +212,15 @@ const byOrder = (a: DayItem, b: DayItem) => a.task.order - b.task.order || a.tas
  * one-off tasks show on the day they were completed.
  */
 export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: string, opts: DayOpts = {}): DayLists {
-  const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [], settled: [] };
+  const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [], settled: [], planned: [] };
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const inSpace = (t: Task) => !opts.spaceFilter || (t.spaceId ?? (t.parentId ? byId.get(t.parentId)?.spaceId : undefined)) === opts.spaceFilter;
   const onDayIds = new Set<string>();
   const kids = new Map<string, Task[]>();
   for (const k of tasks) if (!k.deletedAt && isPart(k)) kids.set(k.parentId!, [...(kids.get(k.parentId!) ?? []), k]);
+  // Subtasks that aren't parts (a day or due date of their own): open ones, by parent.
+  const others = new Map<string, Task[]>();
+  for (const k of tasks) if (!k.deletedAt && k.parentId && !isPart(k) && k.status === 'open') others.set(k.parentId, [...(others.get(k.parentId) ?? []), k]);
 
   for (const t of tasks) {
     if (t.deletedAt || isPart(t) || !inSpace(t)) continue;
@@ -247,7 +255,9 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
         const at = firstOpenBlockOn(t.id, day, blocks);
         // A parent whose parts that day are all placed or ticked isn't listed: its parts are on
         // the calendar (and lead to it), or there's nothing left of it that day.
-        settled = ps.length > 0 && ps.every((k) => isDoneOn(k, day, t) || isPlaced(k, t, day, today, blocks));
+        // A subtask with a day of its own is covered by that day (it's listed there itself).
+        const own = kind === 'repeat' ? [] : others.get(t.id) ?? [];
+        settled = ps.length + own.length > 0 && own.every((k) => !!k.doDate) && ps.every((k) => isDoneOn(k, day, t) || isPlaced(k, t, day, today, blocks));
         if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? last : undefined });
         else if (!settled) L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
         else L.settled.push({ task: t });
@@ -268,6 +278,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
           : nextOpenDay(t, addDays(day, 1), today);
       // A repeating task waits for its next day in Routines; anything else comes up in Coming up.
       if (next) (kind === 'repeat' ? L.routines : L.comingUp).push({ task: t, on: next });
+      // Covered for the day with no later day to come up on: Planned.
+      else if (settled && kind !== 'repeat') L.planned.push({ task: t });
     }
   }
 
@@ -295,6 +307,7 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
   L.done.sort((a, b) => (b.task.completedAt ?? '').localeCompare(a.task.completedAt ?? '') || byOrder(a, b));
   L.comingUp.sort((a, b) => a.on!.localeCompare(b.on!) || byOrder(a, b));
   L.routines.sort((a, b) => a.on!.localeCompare(b.on!) || byOrder(a, b));
+  L.planned.sort(byOrder);
   L.inbox.sort((a, b) => (a.task.dueAt ?? '9').localeCompare(b.task.dueAt ?? '9') || byOrder(a, b));
   return L;
 }

@@ -232,6 +232,9 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
       {/* What's been finished that day (and multi-day tasks done for it), most recent first. On
           another day, Done shows only once something's in it. */}
       {(isToday || doneToday.length > 0) && <Group id="doneToday" title="Done" note={doneToday.length ? (isToday ? 'today' : 'that day') : undefined} items={doneToday} today={today} empty="Nothing done yet today." />}
+      {/* Planned: on the day, every subtask covered (ticked, blocked or on a day of its own), and no
+          later day to come up on. Repeating tasks wait in Routines instead. */}
+      <Group id="planned" title="Planned" note="all covered" items={L.planned.map(item)} today={today} />
       {/* After the day; nothing for a day gone by. */}
       {!past && <Group id="later" title="Coming up" note={isToday ? 'by day' : `after ${dayName(today)}`} items={g.later} today={today} showDoDay />}
       {/* Not planned on a day yet: tasks with a due date first (soonest due), then the rest. */}

@@ -265,6 +265,8 @@ struct TaskLists: View {
             section("today", store.listTitle(listDay), "", g.today)
             // On another day, Done shows only once something's in it.
             section("doneToday", "Done", g.done.isEmpty ? "" : isToday ? "today" : "that day", g.done, empty: isToday ? "Nothing done yet today." : nil)
+            // Planned: covered for the day, and no later day to come up on (repeats wait in Routines).
+            section("planned", "Planned", "all covered", g.planned)
             if showAll {
                 // A repeating or multi-day task done that day shows here too, on its next day.
                 // Nothing comes up after a day gone by.

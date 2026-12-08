@@ -142,6 +142,9 @@ enum Occur {
         var routines: [Item] = []
         /// Not listed: parents on the day whose parts that day are all placed or ticked (for the counts).
         var settled: [Item] = []
+        /// Covered for the day (every subtask ticked, blocked or on a day of its own) with no later
+        /// day to come up on: a one-off or multi-day task.
+        var planned: [Item] = []
     }
 
     typealias Blocks = [String: [Block]]
@@ -165,6 +168,8 @@ enum Occur {
         let inSpace = { (t: PTask) in space == nil || (t.spaceId ?? t.parentId.flatMap { byId[$0]?.spaceId }) == space }
         var onDayIds = Set<String>()
         let kids = Dictionary(grouping: tasks.filter(\.isPart), by: { $0.parentId ?? "" })
+        // Subtasks that aren't parts (a day or due date of their own): open ones, by parent.
+        let others = Dictionary(grouping: tasks.filter { $0.parentId != nil && !$0.isPart && !$0.done }, by: { $0.parentId ?? "" })
 
         for t in tasks where !t.isPart && inSpace(t) {
             let doneDay = t.completedAt.map(startOfDay)
@@ -195,7 +200,9 @@ enum Occur {
                 } else {
                     // A parent whose parts that day are all placed or ticked isn't listed: its parts
                     // are on the calendar (and lead to it), or there's nothing left of it that day.
-                    settled = !ps.isEmpty && ps.allSatisfy { isDoneOn($0, day, parent: t) || isPlaced($0, parent: t, day, today: today, blocks) }
+                    // A subtask with a day of its own is covered by that day (it's listed there itself).
+                    let own = kind == .repeating ? [] : others[t.id] ?? []
+                    settled = !(ps.isEmpty && own.isEmpty) && own.allSatisfy { $0.doDate != nil } && ps.allSatisfy { isDoneOn($0, day, parent: t) || isPlaced($0, parent: t, day, today: today, blocks) }
                     if settled { L.settled.append(Item(task: t)) } else { L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil)) }
                 }
             } else if t.done && doneDay == day {
@@ -214,6 +221,9 @@ enum Occur {
                 if let next {
                     let item = Item(task: t, on: next)
                     if kind == .repeating { L.routines.append(item) } else { L.comingUp.append(item) }
+                } else if settled && kind != .repeating {
+                    // Covered for the day with no later day to come up on: Planned.
+                    L.planned.append(Item(task: t))
                 }
             }
         }

@@ -66,3 +66,33 @@ describe('a repeating task\'s first day', () => {
     expect(occursOn(t, '2027-01-15', '2027-01-11')).toBe(true);
   });
 });
+
+describe('a task whose subtasks have days of their own', () => {
+  // ALEKS, Tue–Wed; two subtasks with their own days (Tue, Wed), each blocked.
+  const T = (p: Partial<Task>) => ({ status: 'open', createdAt: '', updatedAt: '', order: 0, ...p }) as Task;
+  const tasks = [
+    T({ id: 'aleks', title: 'ALEKS', doDate: '2027-01-12', doEnd: '2027-01-13' }),
+    T({ id: 'u1', title: 'Units', parentId: 'aleks', doDate: '2027-01-12' }),
+    T({ id: 'u2', title: 'Units', parentId: 'aleks', doDate: '2027-01-13' }),
+    T({ id: 'rep', title: 'Workout', doDate: '2027-01-01', recurrence: 'FREQ=DAILY' }),
+    T({ id: 'w1', title: 'Pull-ups', parentId: 'rep' }),
+  ];
+  const blocks = new Map([['w1', [{ start: '2027-01-12T06:00' }]], ['u1', [{ start: '2027-01-12T16:15' }]], ['u2', [{ start: '2027-01-13T12:30' }]]]);
+  const ids = (xs: DayItem[]) => xs.map((i) => i.task.id);
+  it('covered with a day still to come: Coming up on it', () => {
+    const L = dayLists(tasks, blocks, '2027-01-12', '2027-01-12');
+    expect(ids(L.todo)).not.toContain('aleks');
+    expect(L.comingUp.find((i) => i.task.id === 'aleks')?.on).toBe('2027-01-13');
+    expect(ids(L.planned)).toEqual([]);
+  });
+  it('covered on its last day: Planned', () => {
+    const L = dayLists(tasks, blocks, '2027-01-13', '2027-01-12');
+    expect(ids(L.todo)).not.toContain('aleks');
+    expect(ids(L.planned)).toEqual(['aleks']);
+  });
+  it('a covered repeating task waits in Routines, never Planned', () => {
+    const L = dayLists(tasks, blocks, '2027-01-12', '2027-01-12');
+    expect(ids(L.routines)).toContain('rep');
+    expect(ids(L.planned)).not.toContain('rep');
+  });
+});
