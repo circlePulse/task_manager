@@ -514,6 +514,14 @@ enum TimerPhase { case idle, running, paused }
     /// even one that only opens the menu). Moving it over the card (dragOverCard) lowers the card to
     /// show the calendar; moving over the calendar shows its ghost (dragMoved).
     func beginDrag(_ id: String) { draggedTaskId = id; draggedBlockId = nil; draggedEvent = nil }
+    /// A held task's menu closed. Dragged, its first move came over the card (dragOverCard);
+    /// otherwise it was only held, and nothing of it is kept.
+    func menuClosed(_ id: String) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            if draggedTaskId == id, !draggingTask { draggedTaskId = nil }
+        }
+    }
     /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
     func dragOverCard() {
         lastDragMove = Date()
@@ -724,3 +732,4 @@ extension Store {
         if draggingTask || draggedBlockId != nil || peeking { restorePeek() }
     }
 }
+

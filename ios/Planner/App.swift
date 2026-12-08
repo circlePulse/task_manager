@@ -34,7 +34,9 @@ struct RootView: View {
                     // While a held task has the card down, only the low height is allowed, so the finger
                     // moving off the menu into a drag can't pull the card back up.
                     .presentationDetents(store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                    // Down for a drag, the calendar must still take it: 140 is then the only height, and a
+                    // height not on the list would dim (and lock) the calendar.
+                    .presentationBackgroundInteraction(.enabled(upThrough: store.peeking ? .height(140) : .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
@@ -149,7 +151,14 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
         .background(Theme.sheetShade.ignoresSafeArea())
         // A task dragged back over the card: that cancels the drag, and the card comes back up.
-        .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { store.dragOverCard() }, cancel: { store.restorePeek() }))
+        .modifier(CardDropZone(store: store))
+        // While a task is held, the whole card listens for its drag (the list would keep it to
+        // itself). A tap puts away a hold that somehow lingers.
+        .overlay {
+            if store.draggedTaskId != nil {
+                Color.clear.contentShape(Rectangle()).onTapGesture { store.restorePeek() }.modifier(CardDropZone(store: store))
+            }
+        }
         // More opens over everything, the way a task does.
         .sheet(isPresented: Binding(get: { store.showMore }, set: { store.showMore = $0 })) {
             MoreView().environment(store).environment(sync).tint(Theme.accent).presentationDragIndicator(.visible)
@@ -423,6 +432,8 @@ struct TaskPreview: View {
             if let d = task.due { Text("Due \(fmtDay(d)) · \(fmtTime(d))").font(.mono(12)).foregroundStyle(Theme.due) }
         }
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
+        // The menu closed: if the task wasn't dragged out of it, the hold is over.
+        .onDisappear { store.menuClosed(task.id) }
         // The menu is up: drop the card to show the calendar; it comes back when the menu closes.
     }
 }

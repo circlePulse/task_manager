@@ -775,6 +775,16 @@ struct CalendarDrop: DropDelegate {
     }
 }
 
+/// The card as a drop target: the first move of a held task over it makes it a drag, and lowers
+/// the card (SheetRoot lays this over the whole card while a task is held, as the list would
+/// otherwise keep the drag to itself).
+struct CardDropZone: ViewModifier {
+    let store: Store
+    func body(content: Content) -> some View {
+        content.onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { store.dragOverCard() }, cancel: { store.restorePeek() }))
+    }
+}
+
 /// The card, as a place to drop a dragged task: bringing it back here cancels the drag.
 /// A drag starts over the card, so only coming back to it after reaching the calendar cancels;
 /// letting go over it always does.
@@ -783,6 +793,7 @@ struct CardDrop: DropDelegate {
     let cancel: () -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
     func dropEntered(info: DropInfo) { over() }
-    func dropUpdated(info: DropInfo) -> DropProposal? { over(); return DropProposal(operation: .cancel) }
+    // .move, not .cancel: a drag let go here must reach performDrop to be put away.
+    func dropUpdated(info: DropInfo) -> DropProposal? { over(); return DropProposal(operation: .move) }
     func performDrop(info: DropInfo) -> Bool { cancel(); return false }
 }

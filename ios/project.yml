@@ -18,6 +18,8 @@ settings:
 targets:
   Planner:
     type: application
+    scheme:
+      testTargets: [PlannerUITests]
     platform: iOS
     # WidgetViews.swift too, so the debug build can draw the widgets for screenshots.
     sources: [Planner, Shared, Widgets/WidgetViews.swift]
@@ -87,3 +89,15 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+  # Drives the app as a finger would (hold, drag), for checks a unit test can't make.
+  PlannerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Planner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.uitests
+        TARGETED_DEVICE_FAMILY: "1"
