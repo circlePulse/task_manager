@@ -1234,9 +1234,9 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 @media (max-width: 760px) { .pal-close { margin-left: auto; } }
 
 /* Multi-day tasks: a day ticked done, or a past day that wasn't (week view and the Day header). */
-.week-head .span-chip.done, .dh-span.done { opacity: .6; text-decoration: line-through; }
+/* Done or missed days stay full strength, so the name stays readable: a check, or hatching. */
 .week-head .span-chip.done svg { vertical-align: -1px; margin-right: 3px; text-decoration: none; }
-.week-head .span-chip.missed, .dh-span.missed { opacity: .5; background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--sc, var(--muted)) 14%, transparent) 4px 8px); }
+.week-head .span-chip.missed, .dh-span.missed { background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--sc, var(--muted)) 14%, transparent) 4px 8px); }
 .dh-span.missed small { color: var(--due-ink); }
 
 /* The task page's Schedule row (ui/Schedule.tsx). */
