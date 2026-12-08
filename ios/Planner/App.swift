@@ -237,7 +237,7 @@ struct TaskRow: View {
         // Any task with subtasks opens them: the day's parts, else all its subtasks.
         let parts = task.isPart || !dayParts.isEmpty ? dayParts : store.subtasks(task.id)
         let partsLeft = parts.filter { !store.isDone($0, on: pDay) }
-        let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, pDay) && !$0.done } }.count
+        let blocked = partsLeft.filter { k in store.partBlock(k, parent: task, day: pDay) != nil }.count
         HStack(alignment: .top, spacing: 12) {
             CheckButton(task: task, day: day).padding(.top, 1)
             VStack(alignment: .leading, spacing: 3) {
@@ -298,7 +298,7 @@ struct PartRow: View {
     let parent: PTask
     var day = Date()
     var body: some View {
-        let next = store.blocks(of: part.id).first { sameDay($0.start, Date()) && !$0.done }
+        let next = store.partBlock(part, parent: parent, day: day)
         HStack(spacing: 10) {
             CheckButton(task: part, day: day)
             Text(part.title).font(.system(size: 15)).strikethrough(store.isDone(part, on: day)).foregroundStyle(store.isDone(part, on: day) ? Theme.faint : Theme.ink).lineLimit(1)
@@ -306,7 +306,7 @@ struct PartRow: View {
             if store.isDone(part, on: day) {
                 EmptyView()
             } else if let b = next {
-                Text(fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk)
+                Text((sameDay(b.start, day) ? "" : fmtWeekday(b.start) + " ") + fmtTime(b.start)).font(.mono(11, .medium)).foregroundStyle(Theme.accentInk)
                     .padding(.horizontal, 6).padding(.vertical, 2)
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.accent.opacity(0.5)))
             } else if let days = part.partDaysLabel(parent: parent) {

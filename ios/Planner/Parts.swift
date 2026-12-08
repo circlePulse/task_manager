@@ -52,6 +52,14 @@ extension Store {
         return sum > 0 ? sum : nil
     }
 
+    /// The block that places a part on `day`: a repeating parent's part, that day's; anyone else's
+    /// (done once), its next open block from that day on (Occur isPlaced).
+    func partBlock(_ k: PTask, parent: PTask, day: Date) -> Block? {
+        let mine = blocks.filter { $0.taskId == k.id && !$0.done }.sorted { $0.start < $1.start }
+        if k.isCyclic(parent: parent) { return mine.first { sameDay($0.start, day) } }
+        return mine.first { $0.start >= startOfDay(day) }
+    }
+
     /// A repeating task's next day still to do, from today (its `doDate` is only where the
     /// series starts: "next yesterday" otherwise).
     func nextDay(_ t: PTask) -> Date? {

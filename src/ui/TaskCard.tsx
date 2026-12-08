@@ -1,4 +1,4 @@
-import type { Task } from '../data/types';
+import type { Task, TimeBlock } from '../data/types';
 import { byTask, courseById, now, setDayDone, setDone, spaceById, store, subtasksOf, tickOn, trackedMs, useStore, useSubtasks, useTaskBlocks, useTaskEntries, useTimer, blockLength } from '../data/app';
 import { askConfirm } from './dialog';
 import { settleBlocks } from '../data/blocks';
@@ -117,19 +117,29 @@ function usePartsOpen(id: string): [boolean, () => void] {
 }
 
 /** What a part's row says on the right: its time today if blocked, else its own days, else its length. */
-function partNote(k: Task, parent: Task, at: string | undefined): { text: string; at?: boolean } {
+function partNote(k: Task, parent: Task, at: string | undefined, today: string): { text: string; at?: boolean } {
   if (k.status === 'done') return { text: '' };
-  if (at) return { text: fmtTime(at.slice(11, 16)), at: true };
+  // Its block: the time, with the weekday when it's another day (a multi-day task's part).
+  if (at) return { text: `${at.slice(0, 10) === today ? '' : `${dayName(at.slice(0, 10))} `}${fmtTime(at.slice(11, 16))}`, at: true };
   if (k.partWeekdays?.length) return { text: k.partWeekdays.length === 1 ? `${WEEKDAY_SHORT[k.partWeekdays[0]]}s` : k.partWeekdays.map((d) => WEEKDAY_SHORT[d]).join(', ') };
   if (k.partDay !== undefined && parent.doDate) return { text: dayName(addDays(parent.doDate, k.partDay)) };
   return { text: k.estimate ? `~${fmtMinutes(k.estimate)}` : '' };
 }
 
+/**
+ * The block that places a part on `day`: a repeating parent's part, that day's; anyone else's
+ * (done once), its next open block from that day on (lib/occur.ts isPlaced).
+ */
+function partBlock(k: Task, parent: Task, day: string, blocks: Map<string, TimeBlock[]>): string | undefined {
+  if (isCyclic(k, parent)) return firstBlockOn(k.id, day, blocks);
+  return (blocks.get(k.id) ?? []).filter((b) => !b.doneAt && b.start.slice(0, 10) >= day).map((b) => b.start).sort()[0];
+}
+
 function PartRow({ k, parent, today }: { k: Task; parent: Task; today: string }) {
-  const at = useStore((s) => firstBlockOn(k.id, today, byTask('blocks', s)));
+  const at = useStore((s) => partBlock(k, parent, today, byTask('blocks', s)));
   // Done on the day: a repeating or multi-day parent's parts are per day.
   const done = isDoneOn(k, today, parent);
-  const note = partNote(k, parent, at);
+  const note = partNote(k, parent, at, today);
   return (
     <div className={`part-row${done ? ' done' : ''}`} draggable={!done}
       onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData('text/task-id', k.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: k.id, minutes: blockLength(k.id) }); }}
@@ -179,7 +189,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
   const partDone = (k: Task) => isDoneOn(k, today, task);
   // What the dropdown lists: the day's parts, or (none that day) every subtask.
   const shown = parts.length ? parts : kids.filter((k) => !k.deletedAt);
-  const partsBlocked = useStore((s) => parts.filter((k) => !partDone(k) && firstBlockOn(k.id, today, byTask('blocks', s))).length);
+  const partsBlocked = useStore((s) => parts.filter((k) => !partDone(k) && partBlock(k, task, today, byTask('blocks', s))).length);
   const kidsTracked = useStore((s) => kids.reduce((n, k) => n + trackedMs(k.id, now(), byTask('entries', s).get(k.id) ?? []), 0));
   const [partsOpen, togglePartsOpen] = usePartsOpen(task.id);
   const part = isPart(task) && parent;
