@@ -178,8 +178,10 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
   const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
   // A parent's parts today, and the time tracked on them (it adds up on the parent).
   const parts = kids.length ? partsOn(task, kids, today) : [];
-  const partsDone = parts.filter(kidDone).length;
-  const partsBlocked = useStore((s) => parts.filter((k) => !kidDone(k) && firstBlockOn(k.id, today, byTask('blocks', s))).length);
+  // Parts are the list day's (as the rows under the card show them), so they count on that day too.
+  const partDone = (k: Task) => isDoneOn(k, today, task);
+  const partsDone = parts.filter(partDone).length;
+  const partsBlocked = useStore((s) => parts.filter((k) => !partDone(k) && firstBlockOn(k.id, today, byTask('blocks', s))).length);
   const kidsTracked = useStore((s) => kids.reduce((n, k) => n + trackedMs(k.id, now(), byTask('entries', s).get(k.id) ?? []), 0));
   const [partsOpen, togglePartsOpen] = usePartsOpen(task.id);
   const part = isPart(task) && parent;
@@ -243,7 +245,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
           {kids.length > 0 && !parts.length && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
           {parent && !part && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
-          {partsBlocked > 0 && !done && <span>{partsBlocked === parts.filter((k) => !kidDone(k)).length ? 'all scheduled' : `${partsBlocked} scheduled`}</span>}
+          {partsBlocked > 0 && !done && <span>{partsBlocked === parts.filter((k) => !partDone(k)).length ? 'all scheduled' : `${partsBlocked} scheduled`}</span>}
           {task.estimate && !done && <span className="num" title={`Estimate: ${fmtMinutes(task.estimate)}`}>~{fmtMinutes(task.estimate)}</span>}
           {isRepeating(task) && <span className="rep" title={describeRepeat(task)}><Repeat {...ic} size={11} /> {shortRepeat(task)}</span>}
           {tracked > 30000 && <span className="num">{fmtDuration(tracked)}</span>}
@@ -260,7 +262,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
     {partsOpen && parts.length > 0 && (
       <div className="parts" style={sc(space?.color)} role="group" aria-label={`Parts of ${task.title}`}>
         {/* Open parts in their order, then ticked ones. */}
-        {[...parts.filter((k) => !kidDone(k)), ...parts.filter(kidDone)].map((k) => <PartRow key={k.id} k={k} parent={task} today={today} />)}
+        {[...parts.filter((k) => !partDone(k)), ...parts.filter(partDone)].map((k) => <PartRow key={k.id} k={k} parent={task} today={today} />)}
       </div>
     )}
     </>
