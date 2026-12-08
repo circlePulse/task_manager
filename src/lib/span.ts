@@ -18,11 +18,19 @@ export function spanDay(t: Spanned, day: string): { n: number; of: number } | un
   return { n: daysBetween(t.doDate!, day) + 1, of: daysBetween(t.doDate!, t.doEnd!) + 1 };
 }
 
-/** Change the first do day, keeping a range the same length. */
-export function moveSpan(t: Spanned, doDate: string | undefined): { doDate?: string; doEnd?: string } {
+/**
+ * Move a task's days to start on `doDate`, keeping a range the same length. Given `today` (an
+ * open task's): a range already under way, moved to today or later, keeps the days gone by and
+ * moves only the rest: its end goes by as many days as the move ("push the rest back a day").
+ */
+export function moveSpan(t: Spanned, doDate: string | undefined, today?: string): { doDate?: string; doEnd?: string } {
   if (!doDate || !isMultiDay(t)) return { doDate, doEnd: undefined };
+  if (today && startedSpan(t, today) && doDate >= today) return { doDate: t.doDate, doEnd: addDays(t.doEnd!, daysBetween(today, doDate)) };
   return { doDate, doEnd: addDays(doDate, daysBetween(t.doDate!, t.doEnd!)) };
 }
+
+/** A range under way: its first day gone by, its last still to come. */
+export const startedSpan = (t: Spanned, today: string) => isMultiDay(t) && t.doDate! < today && t.doEnd! >= today;
 
 /** Each day of a multi-day task, first to last. */
 export function spanDays(t: Spanned): string[] {

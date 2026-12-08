@@ -110,8 +110,8 @@ Every rule about tasks, subtasks, days, blocks and ticking follows from one ques
 
 1. **The checkbox finishes the occurrence.** A one-off task is done; a repeating task is done for that day; a multi-day task is done for good, on any day.
 2. **A multi-day task's "done for today" is progress, not completion.** When the parts set for a day are all ticked, it's done for that day by itself: it leaves that day's list and comes back on its next day with a part to do. Without parts, **Done for today** in its menu marks the day.
-3. **Ticking the last subtask asks about the parent.** A repeating task: when that day's parts are all ticked, "Done for today?". A one-off or multi-day task: when all its parts are ticked, "Finish it?".
-4. **Ticking a block means that session happened.** Only the last open block of a day asks about what it belongs to (that day, for a repeating or multi-day task; the task, for anything else). Unticking a block undoes only what it ticked.
+3. **Ticking the last subtask rolls up to the parent, with Undo.** Nothing asks: the default happens at once, and a box at the bottom (on the iPhone, the top) says what happened, with **Undo**, while a green bar under it runs down over 5 seconds (the pointer over it holds it). A repeating task: when that day's parts are all ticked, it's done for that day. A one-off or multi-day task: when all its parts are ticked, it's finished.
+4. **Ticking a block means that session happened.** Only the last open block of a day rolls up, the same way (with Undo): a repeating or multi-day task (or a part of one) is done for that day; anything else is finished, unless it has subtasks still open: then it stays open, and the box says how many are left and offers **Finish anyway**. Unticking a block undoes only what it ticked.
 
 **Placing**
 
@@ -122,7 +122,7 @@ Every rule about tasks, subtasks, days, blocks and ticking follows from one ques
 
 **Moving**
 
-9. **Moving changes the occurrence, never the history.** A repeating task moves or skips one occurrence (the series stays put); a one-off task moves its do day; a multi-day task moves its whole range, keeping its length. Dropping a block on another day moves a one-off task's do day only if it's that task's only block; never a repeating or multi-day task's.
+9. **Moving changes the occurrence, never the history.** A repeating task moves or skips one occurrence (the series stays put); a one-off task moves its do day; a multi-day task moves its whole range, keeping its length, until it starts; once it's under way, moving it keeps the days gone by and moves only the rest: its end moves by as many days as the move (pushed a day on Wednesday, a Monday–Friday task runs Monday–Saturday). Dropping a block on another day moves a one-off task's do day only if it's that task's only block; never a repeating or multi-day task's.
 
 **The lists, for any day the calendar shows**
 
@@ -208,7 +208,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 - **Open a task** by clicking it.
 - **Parts.** A task's subtasks without dates of their own are its parts, and they follow its days. Its card shows how many of today's parts are done (**1/3**); click that to open them under the card. Each part has its own checkbox; drag one onto the calendar to block time for just that part.
 - **A blocked part** shows in **On the calendar** at its time, marked **↳** with its parent's name and a stripe in the space's colour, and its block says "Parent ›" above its title. Under the parent it keeps its row, with its time in place of its length (click the time to see the block). The parent stays in Today until it's done, even when every part is blocked.
-- **Ticking a part** (its box, its card in Scheduled, or its last block of the day) moves it back under the parent, struck through. When the last of today's parts is ticked, the app asks whether the parent is **done for today** (a repeating or multi-day task) or **finished**; **Not yet** keeps it open. Ticking the parent ticks its open parts. Time tracked on parts adds up on the parent.
+- **Ticking a part** (its box, its card in Scheduled, or its last block of the day) moves it back under the parent, struck through. When the last of today's parts is ticked, the parent is **done for today** (a repeating task) or **finished** (anything else) at once; **Undo** in the box that says so keeps it open. Ticking the parent ticks its open parts. Time tracked on parts adds up on the parent.
 - **A parent's length** (its **How long** row, which reads **Auto** here) comes from its parts unless you set its own: the open parts not yet blocked today, added up. So as you drag parts onto the calendar, the parent's length and the day's **to place** shrink; once every part is blocked the parent still shows above the calendar, marked **parts placed**, but counts for nothing. **Dragging the parent** itself makes one block that long.
 
 ---
@@ -307,7 +307,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
 
-- When the last of a task's blocks on a day is ticked, the app asks first: a repeating or multi-day task (or a part of one), whether it's **Done** for that day; a one-day task, whether to **Finish task** or **Keep open** (in case you need to block more time). Ticking a task (or its day) ticks that day's blocks.
+- When the last of a task's blocks on a day is ticked, it rolls up at once, with **Undo** (see Core logic, rule 4): a repeating or multi-day task (or a part of one) is done for that day; a one-day task is finished, unless subtasks are still open (then **Finish anyway**). Undo keeps it open, in case you need to block more time. Ticking a task (or its day) ticks that day's blocks.
 - Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks its blocks that have already started and removes the ones still to come, which frees the time. Finishing a task covers all its blocks, from earlier days too; **Done for today** (and a repeating task done for today) covers that day's. Its open subtasks' blocks are settled the same way, and ticking a subtask settles its own. **Undo** brings them back.
 - Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
 - With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.

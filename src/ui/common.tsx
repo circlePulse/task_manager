@@ -38,14 +38,28 @@ export function SpaceFilter() {
   );
 }
 
+/** How long a toast stays (its bar drains over this). */
+export const TOAST_MS = 5000;
+
 export function Toast() {
   const { toast } = useUI();
+  const [held, setHeld] = useState(false);
+  const left = useRef(TOAST_MS);
+  // Counts down while not held; a new toast starts again from full.
+  useEffect(() => { left.current = TOAST_MS; setHeld(false); }, [toast?.id]);
+  useEffect(() => {
+    if (!toast || toast.sticky || held) return;
+    const from = Date.now();
+    const t = setTimeout(() => setUI({ toast: undefined }), left.current);
+    return () => { clearTimeout(t); left.current -= Date.now() - from; };
+  }, [toast, held]);
   if (!toast) return null;
   return (
-    <div className="toast" role="status">
-      <span>{toast.text}</span>
+    <div className="toast" role="status" key={toast.id} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
+      <span className="toast-text">{toast.text}{toast.sub && <small>{toast.sub}</small>}</span>
       {toast.undo && <button onClick={() => { toast.undo!(); setUI({ toast: undefined }); }}>{toast.action ?? 'Undo'}</button>}
       <button aria-label="Dismiss" onClick={() => setUI({ toast: undefined })} style={{ color: 'inherit', opacity: .6, display: 'flex' }}><X {...ic} /></button>
+      {!toast.sticky && <i className="toast-bar" style={{ animationDuration: `${TOAST_MS}ms`, animationPlayState: held ? 'paused' : 'running' }} />}
     </div>
   );
 }

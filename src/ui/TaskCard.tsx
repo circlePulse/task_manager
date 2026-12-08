@@ -45,8 +45,9 @@ function dayWord(d: string): string {
  * repeating or multi-day task, or a part of one) it ticks that day: the day model (lib/occur.ts)
  * keeps the days, and the series stays put. On a one-off task, or with `finish`, it finishes the
  * task. Ticking a day ticks its parts on that day and that day's blocks; Undo puts all back.
+ * `say` replaces the toast's words (a done-by-default roll-up says what it did, and why).
  */
-export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false, forDay = false }: { day?: string; finish?: boolean; asked?: boolean; forDay?: boolean } = {}) {
+export async function completeWithUndo(t: Task, { day = ymd(now()), finish = false, asked = false, forDay = false, say }: { day?: string; finish?: boolean; asked?: boolean; forDay?: boolean; say?: { text: string; sub: string } } = {}) {
   const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
   // A repeating task (or its part) ticks that day; a multi-day task does only when asked for the
   // day ("Done for today"): its checkbox finishes it.
@@ -57,7 +58,8 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
     if (!r) return;
     const undo = () => { r.undo(); undoBlocks(); };
     const what = isPart(t) ? 'Done' : kindOf(t) === 'span' && !r.finished ? `Done for ${dayWord(day)}` : 'Done';
-    toast(`${what}: ${t.title}${r.next ? `. Next: ${dayWord(r.next)}` : ''}`, undo);
+    if (say) toast(say.text, undo, undefined, { sub: say.sub });
+    else toast(`${what}: ${t.title}${r.next ? `. Next: ${dayWord(r.next)}` : ''}`, undo);
     if (isPart(t)) await askParentDone(t, day);
     return;
   }
@@ -74,12 +76,12 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
   // Finished (a one-off task, or a series ended early): blocks under way are ticked, blocks still to come go.
   const undoBlocks = done ? settleWithKids(t.id, 'task') : () => {};
   setDone(t.id, done);
-  if (done) toast(`Done: ${t.title}`, () => { setDone(t.id, false); undoBlocks(); });
+  if (done) toast(say?.text ?? `Done: ${t.title}`, () => { setDone(t.id, false); undoBlocks(); }, undefined, { sub: say?.sub });
 }
 
 /**
- * After a part is ticked: if it was the last of its parent's parts on the day, ask whether the
- * parent is done for that day (a repeating or multi-day parent) or finished.
+ * After a part is ticked: if it was the last of its parent's parts on the day, the parent is done
+ * for that day (a repeating parent) or finished (anyone else's), at once, with Undo in the toast.
  */
 async function askParentDone(part: Task, day: string) {
   const parent = part.parentId ? store.get('tasks', part.parentId) : undefined;
@@ -91,12 +93,11 @@ async function askParentDone(part: Task, day: string) {
   if (forDay && (!parent.doDate || !occursOn(parent, day, ymd(now())))) return;
   const parts = forDay ? partsOn(parent, subtasksOf(parent.id), day) : subtasksOf(parent.id).filter((k) => isPart(k) && !k.deletedAt);
   if (!parts.length || parts.some((k) => !isDoneOn(k, day, parent))) return;
-  const ok = await askConfirm({
-    title: forDay ? `${parent.title} done for ${dayWord(day)}?` : `Finish ${parent.title}?`,
-    body: `All ${parts.length === 1 ? 'of its parts' : `${parts.length} of the day's parts`} are ticked.`,
-    ok: forDay ? 'Done' : 'Finish task', cancel: 'Not yet',
+  const n = parts.length === 1 ? 'Its part' : forDay ? `${dayWord(day).replace(/^./, (c) => c.toUpperCase())}'s ${parts.length} parts` : `All ${parts.length} parts`;
+  await completeWithUndo(store.get('tasks', parent.id)!, {
+    day, asked: true,
+    say: { text: forDay ? `${parent.title} done for ${dayWord(day)}` : `Finished ${parent.title}`, sub: `${n} ticked` },
   });
-  if (ok) completeWithUndo(store.get('tasks', parent.id)!, { day, asked: true });
 }
 
 // ---------- a parent's parts, folded under its card ----------

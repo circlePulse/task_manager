@@ -102,6 +102,7 @@ struct RootView: View {
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
+    if d.bool(forKey: "shotToast") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { store.rollUp("Finished Final Paper", "All 3 parts ticked") {} } }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
@@ -166,15 +167,6 @@ struct SheetRoot: View {
         .sheet(item: Binding(get: { store.openTask.map(TaskRef.init) }, set: { store.openTask = $0?.id })) { ref in
             TaskPage(id: ref.id).environment(store).tint(Theme.accent).presentationDragIndicator(.visible)
         }
-        .alert(finishTitle, isPresented: Binding(get: { store.pendingFinish != nil }, set: { if !$0 { store.pendingFinish = nil } })) {
-            Button(finishForDay ? "Done for the day" : "Finish task") { if let id = store.pendingFinish { store.toggle(id, on: store.pendingFinishDay, forDay: true) }; store.pendingFinish = nil }
-            Button("Keep open", role: .cancel) { store.pendingFinish = nil }
-        } message: { Text(finishForDay ? "That was its last block that day." : "That was its last block. Finish it, or keep it open to block more time.") }
-        // The last of today's parts was ticked: is the parent done (for today)?
-        .alert(parentTitle, isPresented: Binding(get: { store.pendingParent != nil }, set: { if !$0 { store.pendingParent = nil } })) {
-            Button(parentForDay ? "Done for today" : "Finish task") { if let id = store.pendingParent { store.toggle(id, on: store.pendingParentDay) }; store.pendingParent = nil }
-            Button("Not yet", role: .cancel) { store.pendingParent = nil }
-        } message: { Text(parentForDay ? "All of the day's parts are ticked." : "All of its parts are ticked.") }
         .sheet(item: Binding(get: { store.openEvent }, set: { store.openEvent = $0 })) { e in EventDetail(occ: e).environment(store).presentationDetents([.medium, .large]) }
         .sheet(isPresented: Binding(get: { store.showNewEvent }, set: { store.showNewEvent = $0 })) { NewEventForm(startAt: store.newEventAt).environment(store) }
         .alert("New at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
@@ -194,8 +186,7 @@ struct SheetRoot: View {
         #endif
         .overlay(alignment: .top) {
             if let t = store.toast {
-                Text(t).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 11)
-                    .glassPill().padding(.top, 10)
+                ToastView(toast: t) { store.runToast() }.padding(.top, 10)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
@@ -207,15 +198,6 @@ struct SheetRoot: View {
         } message: { Text("It repeats.") }
         .animation(.snappy, value: store.toast)
     }
-
-    /// The parent (or the task whose last block was ticked) is on several days: ask about that day.
-    // A repeating parent: done for the day; anyone else's (parts done once): finish it.
-    private func forDay(_ id: String?) -> Bool { store.task(id).map { $0.isCyclic(parent: store.task($0.parentId)) } ?? false }
-    private var parentForDay: Bool { forDay(store.pendingParent) }
-    private var finishForDay: Bool { store.task(store.pendingFinish).map { $0.isCyclic(parent: store.task($0.parentId)) || $0.hasDayMarks } ?? false }
-    private var dayWord: String { sameDay(store.pendingParentDay, Date()) ? "today" : "that day" }
-    private var parentTitle: String { let t = store.task(store.pendingParent)?.title ?? "it"; return parentForDay ? "\(t) done for \(dayWord)?" : "Finish \(t)?" }
-    private var finishTitle: String { let t = store.task(store.pendingFinish)?.title ?? "task"; return finishForDay ? "Done with \(t) for the day?" : "Finish \(t)?" }
 }
 
 
@@ -448,5 +430,48 @@ struct LookSettings: View {
             }
         }
         .navigationTitle("Look")
+    }
+}
+
+/// The toast: a plain message as a glass pill; one with a button (Undo, Finish anyway) as a card
+/// in the app's own dark, its bar draining in green until it goes.
+struct ToastView: View {
+    let toast: Toast
+    let run: () -> Void
+    @State private var full = true
+    var body: some View {
+        if toast.action == nil {
+            Text(toast.text).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 11).glassPill()
+        } else {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(toast.text).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(1) }
+                    }
+                    Spacer(minLength: 4)
+                    Button(action: run) {
+                        Text(toast.action ?? "").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
+                            .foregroundStyle(toast.action == "Undo" ? Theme.ink : Theme.onAccent)
+                            .background(toast.action == "Undo" ? Theme.raised : Theme.accent, in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
+                if toast.bar {
+                    GeometryReader { g in
+                        Rectangle().fill(Theme.accent).frame(width: full ? g.size.width : 0, alignment: .leading)
+                    }
+                    .frame(height: 3)
+                    .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
+                }
+            }
+            .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14))
+            .clipShape(RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+            .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
+            .frame(maxWidth: 420).padding(.horizontal, 12)
+            .id(toast.id)
+        }
     }
 }

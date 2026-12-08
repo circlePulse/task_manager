@@ -52,8 +52,8 @@ extension Store {
         return sum > 0 ? sum : nil
     }
 
-    /// After a part is ticked on `day`: if it was the last of its parent's parts that day, ask
-    /// about the parent (done that day, or finished).
+    /// After a part is ticked on `day`: if it was the last of its parent's parts that day, the
+    /// parent is done that day (a repeating one) or finished (anyone else's), at once, with Undo.
     func askAboutParent(of part: PTask, day: Date) {
         let day = startOfDay(day)
         guard let p = task(part.parentId), !isDone(p, on: day) else { return }
@@ -62,6 +62,9 @@ extension Store {
         // is done for that day on its own.)
         if p.isRepeating && !Occur.occursOn(p, day, today: startOfDay(Date())) { return }
         let ps = p.isRepeating ? parts(of: p, on: day) : tasks.filter { $0.parentId == p.id && $0.isPart }
-        if !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) { pendingParent = p.id; pendingParentDay = day }
+        guard !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) else { return }
+        let when = sameDay(day, Date()) ? "today" : "that day"
+        let n = ps.count == 1 ? "Its part" : p.isRepeating ? "\(when == "today" ? "Today" : "That day")'s \(ps.count) parts" : "All \(ps.count) parts"
+        rollUp(p.isRepeating ? "\(p.title) done for \(when)" : "Finished \(p.title)", "\(n) ticked") { toggle(p.id, on: day) }
     }
 }

@@ -20,4 +20,10 @@ describe('multi-day tasks', () => {
     expect(moveSpan(t, '2027-01-20')).toEqual({ doDate: '2027-01-20', doEnd: '2027-01-23' });
     expect(moveSpan(t, undefined)).toEqual({ doDate: undefined, doEnd: undefined });
   });
+  it("under way, moves only the days still ahead", () => {
+    // 14th to 17th, on the 15th: pushed a day, the 14th stays and it ends on the 18th.
+    expect(moveSpan(t, "2027-01-16", "2027-01-15")).toEqual({ doDate: "2027-01-14", doEnd: "2027-01-18" });
+    // Before it starts, the whole range moves.
+    expect(moveSpan(t, "2027-01-20", "2027-01-10")).toEqual({ doDate: "2027-01-20", doEnd: "2027-01-23" });
+  });
 });

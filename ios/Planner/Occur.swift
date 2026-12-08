@@ -338,10 +338,11 @@ enum Occur {
     s.normalizeDays()
     expect(s.task("o")!.done == false && s.task("o")!.doneDays == [addDays(today, -1)], "an old part done for good becomes done that day")
     s.toggle("juz")
-    expect(s.task("juz")!.doneDays == [today] && s.pendingParent == nil, "a part ticks for today; others left, so no question")
+    expect(s.task("juz")!.doneDays == [today] && s.toast?.action == nil, "a part ticks for today; others left, so nothing rolls up")
     s.toggle("o")
-    expect(s.pendingParent == "q" && s.pendingParentDay == today, "the last part asks about the parent")
-    s.pendingParent = nil
+    expect(s.isDone(s.task("q")!, on: today) && s.toast?.action == "Undo", "the last part: the parent is done for today, with Undo")
+    s.runToast()
+    expect(!s.isDone(s.task("q")!, on: today) && s.isDone(s.task("o")!, on: today), "Undo: the parent open again, the part still ticked")
     s.toggle("q")
     expect(s.task("q")!.doneDays == [today], "ticking a repeating task marks today")
     expect(s.task("q")!.doDate == q.doDate, "the series' first day doesn't move")
@@ -358,12 +359,18 @@ enum Occur {
     expect(Occur.occursOn(t, addDays(today, 5), today: today) && !Occur.occursOn(t, addDays(today, 2), today: today), "moved day is on its new day only")
     g = s.groups()
     expect(g.today.map(\.id).contains("e") && g.today.map(\.id).contains("p"), "an open one-off and a multi-day task roll into today")
+    let pBefore = s.task("p")!
+    if let d0 = pBefore.doDate, let e = pBefore.doEnd, d0 < today, e >= today {
+        s.moveTo("p", addDays(today, 1))
+        expect(s.task("p")!.doDate == d0 && s.task("p")!.doEnd == addDays(e, 1), "a multi-day task under way: moved a day, it keeps its start and ends a day later")
+        s.update("p") { $0.doEnd = e }
+    }
     s.toggle("p"); expect(s.task("p")!.done, "the last day of a multi-day task finishes it")
     s.toggle("e"); expect(s.task("e")!.done, "a one-off task finishes")
     s.tickBlock("b2")
-    expect(s.pendingFinish == "q" && s.pendingFinishDay == tmr, "the day's last block asks first (that day)")
-    s.pendingFinish = nil
-    expect(!s.isDone(s.task("q")!, on: tmr), "ticking the block alone doesn't tick the day")
+    expect(s.isDone(s.task("q")!, on: tmr) && s.toast?.action == "Undo", "the day's last block: done for that day, with Undo")
+    s.runToast()
+    expect(!s.isDone(s.task("q")!, on: tmr) && s.blocks.first { $0.id == "b2" }!.done, "Undo: the day open again, the block still ticked")
     s.toggle("q", on: tmr); s.tickBlock("b2")
     expect(!s.isDone(s.task("q")!, on: tmr), "unticking the block unticks that day")
     // A task dropped on the calendar (placeTask): its block, and which days move.

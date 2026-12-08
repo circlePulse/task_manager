@@ -8,7 +8,7 @@ import {
 import { addDays, daysBetween, fromMinutes, localDT, minutesOf, ymd } from '../lib/dates';
 
 import { focusOn } from '../lib/focus';
-import { lastDoDay, moveSpan, onDoDay } from '../lib/span';
+import { lastDoDay, moveSpan, onDoDay, startedSpan } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
 import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn, isPlaced, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
 import { backlinkIndex } from '../lib/refs';
@@ -163,15 +163,21 @@ export function lengthToPlace(t: Task, day: string, s: Store = store): number | 
 
 export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = false } = {}) {
   const t = 'doDate' in patch ? store.get('tasks', id) : undefined;
-  // Clearing the first day clears the range; moving it moves the range.
-  if (t?.doEnd && !('doEnd' in patch)) patch = { ...patch, ...moveSpan(t, patch.doDate) };
-  if (t?.doDate && patch.doDate && patch.doDate !== t.doDate && !keepBlocks) {
-    const shift = daysBetween(t.doDate, patch.doDate);
+  const today = ymd(now());
+  // Clearing the first day clears the range; moving it moves the range (one under way keeps the
+  // days gone by and moves the rest: lib/span.ts moveSpan).
+  const started = !!t && t.status === 'open' && !('doEnd' in patch) && !!patch.doDate && patch.doDate >= today && startedSpan(t, today);
+  const target = patch.doDate;
+  if (t?.doEnd && !('doEnd' in patch)) patch = { ...patch, ...moveSpan(t, patch.doDate, t.status === 'open' ? today : undefined) };
+  if (t?.doDate && target && (started || target !== t.doDate) && !keepBlocks) {
+    // The blocks on the days that move go with them (only those from today on, for a range under way).
+    const from = started ? today : t.doDate;
+    const shift = daysBetween(from, target);
     const last = lastDoDay(t)!;
     const move = (at: string) => addDays(at.slice(0, 10), shift) + at.slice(10);
     for (const b of byTask('blocks').get(id) ?? []) {
       const day = b.start.slice(0, 10);
-      if (day >= t.doDate && day <= last) store.write('blocks', b.id, { start: move(b.start), end: move(b.end) });
+      if (shift && day >= from && day <= last) store.write('blocks', b.id, { start: move(b.start), end: move(b.end) });
     }
   }
   store.write('tasks', id, patch);

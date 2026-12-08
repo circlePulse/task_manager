@@ -118,6 +118,17 @@ enum TimerPhase { case idle, running, paused }
 
 // MARK: - Store
 
+/// A message at the top of the screen: a second line, a button, and (for a done-by-default
+/// roll-up) a bar that drains over its time.
+struct Toast: Equatable {
+    var id = UUID()
+    var text: String
+    var sub: String? = nil
+    var action: String? = nil
+    var seconds: Double = 2.5
+    var bar = false
+}
+
 @MainActor @Observable final class Store {
     /// The one store, so the widgets' and Live Activity's buttons reach it (AppActions.swift).
     static let shared = Store()
@@ -141,7 +152,10 @@ enum TimerPhase { case idle, running, paused }
     var createAt: Date?
     /// How far up the sheet is.
     var detent: PresentationDetent = .height(140)
-    var toast: String?
+    /// The message at the top of the screen (Toast).
+    var toast: Toast?
+    /// What the toast's button does (Undo, or Finish anyway).
+    @ObservationIgnored var toastRun: (() -> Void)?
     var tab = 0
     /// More (Routine, stats, settings, help), in its own sheet over everything, as a task opens.
     var showMore = false
@@ -236,9 +250,19 @@ enum TimerPhase { case idle, running, paused }
     }
     func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? Theme.gray }
 
-    func say(_ text: String) {
-        toast = text
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if self.toast == text { self.toast = nil } }
+    func say(_ text: String) { show(Toast(text: text)) }
+    /// Show a toast; `run` is its button's action. It goes by itself after its time.
+    func show(_ t: Toast, run: (() -> Void)? = nil) {
+        toast = t; toastRun = run
+        DispatchQueue.main.asyncAfter(deadline: .now() + t.seconds) { if self.toast?.id == t.id { self.toast = nil; self.toastRun = nil } }
+    }
+    func runToast() { let r = toastRun; toast = nil; toastRun = nil; r?() }
+    /// Done by default, with Undo: `apply` happens now; Undo puts the tasks and blocks back as
+    /// they were just before. (The last part or block ticked rolls up this way, instead of asking.)
+    func rollUp(_ text: String, _ sub: String, apply: () -> Void) {
+        let before = (tasks, blocks)
+        apply()
+        show(Toast(text: text, sub: sub, action: "Undo", seconds: 5, bar: true)) { [weak self] in self?.tasks = before.0; self?.blocks = before.1 }
     }
 
     // MARK: Lists
@@ -402,6 +426,14 @@ enum TimerPhase { case idle, running, paused }
             say("\(t.title): \(fmtDay(from)) moved to \(fmtDay(day))")
             return
         }
+        // A multi-day task under way keeps the days gone by; the rest move (its end goes by as many
+        // days as the move). Before it starts, the whole range moves.
+        if !t.done, t.isMultiDay, let d0 = t.doDate, let e = t.doEnd, d0 < today, e >= today, day >= today {
+            let end = addDays(e, daysBetween(today, day))
+            update(id) { $0.doEnd = end }
+            say("\(t.title): the rest moved, now through \(fmtDay(end))")
+            return
+        }
         update(id) { t in
             let len = t.isMultiDay ? daysBetween(t.doDate!, t.doEnd!) : 0
             t.doDate = day
@@ -436,8 +468,10 @@ enum TimerPhase { case idle, running, paused }
     }
 
     // Blocks
-    /// Ticking a block; the last of the day's blocks asks first whether the task (or that day of
-    /// it) is done. Unticking one unticks that day of a task on several days.
+    /// Ticking a block. The last of the day's blocks rolls up at once, with Undo: a repeating or
+    /// multi-day task (or a part of one) is done for that day; anything else is finished, unless
+    /// it has subtasks still open: then it stays open, and the toast offers to finish it.
+    /// Unticking one unticks that day of a task on several days.
     func tickBlock(_ id: String) {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
         blocks[i].done.toggle()
@@ -448,16 +482,22 @@ enum TimerPhase { case idle, running, paused }
             return
         }
         say("Done: \(t.title) \(fmtTime(b.start))")
-        if blocks.filter({ $0.taskId == t.id && sameDay($0.start, day) }).allSatisfy(\.done) && !isDone(t, on: day) {
-            pendingFinish = t.id; pendingFinishDay = day
+        guard blocks.filter({ $0.taskId == t.id && sameDay($0.start, day) }).allSatisfy(\.done) && !isDone(t, on: day) else { return }
+        let when = sameDay(day, Date()) ? "today" : "that day"
+        if t.isCyclic(parent: task(t.parentId)) || t.hasDayMarks {
+            rollUp("\(t.title) done for \(when)", "Its last block \(when)") { toggle(t.id, on: day, forDay: true) }
+            return
         }
+        // Subtasks still open: nothing is finished behind your back.
+        let open = tasks.filter { $0.parentId == t.id && !$0.done }.count
+        if open > 0 {
+            show(Toast(text: "\(t.title) kept open", sub: open == 1 ? "1 subtask still open" : "\(open) subtasks still open", action: "Finish anyway", seconds: 5, bar: true)) { [weak self] in
+                self?.toggle(t.id, on: day, forDay: true)
+            }
+            return
+        }
+        rollUp("Finished \(t.title)", "That was its last block") { toggle(t.id, on: day, forDay: true) }
     }
-    /// Set when a task's last block of a day was ticked: the UI asks whether it's done (that day).
-    var pendingFinish: String?
-    var pendingFinishDay = startOfDay(Date())
-    /// Set when the last of a parent's parts on a day was ticked: the UI asks about the parent.
-    var pendingParent: String?
-    var pendingParentDay = startOfDay(Date())
     /// Parents whose parts are shown under them (kept on this phone).
     var openParts: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "openParts") ?? []) {
         didSet { UserDefaults.standard.set(Array(openParts), forKey: "openParts") }

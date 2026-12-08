@@ -39,7 +39,7 @@ export interface UIState {
   fullPage: boolean;
   settings?: string; // open settings section
   review: boolean;
-  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean };
+  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string };
   phoneTab: 'today' | 'week' | 'tasks' | 'stats';
   sheet: boolean; // phone quick-add sheet
 }
@@ -64,14 +64,14 @@ export function useUI(): UIState {
 }
 export const getUI = () => state;
 
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-/** Show a short message. `undo` adds a button (labelled `action`, default Undo); a custom action stays until dismissed. */
-export function toast(text: string, undo?: () => void, action?: string) {
-  clearTimeout(toastTimer);
-  const id = Date.now();
-  const sticky = !!action;
-  setUI({ toast: { text, undo, id, action, sticky } });
-  if (!sticky) toastTimer = setTimeout(() => { if (getUI().toast?.id === id) setUI({ toast: undefined }); }, 5000);
+/**
+ * Show a short message. `undo` adds a button (labelled `action`, default Undo); `sub` is a
+ * second, quieter line. It goes after 5 seconds (a bar drains under it; the pointer over it holds
+ * it), except a custom action, which stays until dismissed unless `sticky` is false.
+ */
+export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean } = {}) {
+  const sticky = opts.sticky ?? !!action;
+  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub } });
 }
 
 /**

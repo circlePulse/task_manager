@@ -7,7 +7,6 @@ import type { TimeBlock } from '../data/types';
 import { addDays, dayName, fmtMonthDay, fmtRange, fromMinutes, minutesOf, ymd } from '../lib/dates';
 import { dayBlocksDone } from '../lib/blocks';
 import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn } from '../lib/occur';
-import { askConfirm } from './dialog';
 import { toast } from './state';
 import { completeWithUndo } from './TaskCard';
 
@@ -24,8 +23,9 @@ export function toggleBlockTimer(taskId: string) {
 export const startPomodoro = (taskId: string) => startTimer(taskId, 'pomodoro');
 
 /**
- * Tick a block off. The last of the task's blocks that day rolls up: a multi-day task's day is
- * done; a repeating task, or the task's last block on its last day, asks before finishing.
+ * Tick a block off. The last of the task's blocks that day rolls up, at once, with Undo in the
+ * toast: a repeating or multi-day task (or a part of one) is done for that day; anything else is
+ * finished, unless it has subtasks still open: then it stays open, and the toast offers to finish.
  */
 export async function tickBlock(b: TimeBlock, { log = true } = {}) {
   const t = store.get('tasks', b.taskId);
@@ -34,24 +34,24 @@ export async function tickBlock(b: TimeBlock, { log = true } = {}) {
   const day = b.start.slice(0, 10);
   toast(`Done: ${t.title} ${blockTime(b)}`, undo);
   if (t.status === 'done' || !dayBlocksDone(store.all('blocks'), t.id, day)) return;
-  // The day's last block: ask before ticking anything else.
+  // The day's last block: roll up.
   const parent = t.parentId ? store.get('tasks', t.parentId) : undefined;
   const today = ymd(now());
   const when = day === today ? 'today' : `${dayName(day)} ${fmtMonthDay(day)}`;
   if (isCyclic(t, parent) || hasDayMarks(t)) {
     // A repeating or multi-day task, or a part of one: that day.
     if (isDoneOn(t, day, parent)) return;
-    const ok = await askConfirm({ title: `Done with ${t.title} for ${when}?`, body: `That was its last block ${day === today ? 'today' : 'that day'}.`, ok: 'Done', cancel: 'Not yet' });
-    if (ok) completeWithUndo(store.get('tasks', t.id)!, { day, asked: true, forDay: true });
+    await completeWithUndo(store.get('tasks', t.id)!, { day, asked: true, forDay: true, say: { text: `${t.title} done for ${when}`, sub: `Its last block ${day === today ? 'today' : 'that day'}` } });
     return;
   }
   const open = subtasksOf(t.id).filter((k) => k.status === 'open').length;
-  const ok = await askConfirm({
-    title: `Finish ${t.title}?`,
-    body: `That was its last block. Finish it, or keep it open to block more time.${open ? ` ${open === 1 ? '1 subtask is' : `${open} subtasks are`} still open; finishing ticks ${open === 1 ? 'it' : 'them'} too.` : ''}`,
-    ok: 'Finish task', cancel: 'Keep open',
-  });
-  if (ok) completeWithUndo(store.get('tasks', t.id)!, { finish: true, asked: true });
+  // Subtasks still open: nothing is finished behind your back.
+  if (open) {
+    toast(`${t.title} kept open`, () => { completeWithUndo(store.get('tasks', t.id)!, { finish: true, asked: true }); }, 'Finish anyway',
+      { sub: `${open === 1 ? '1 subtask' : `${open} subtasks`} still open`, sticky: false });
+    return;
+  }
+  await completeWithUndo(store.get('tasks', t.id)!, { finish: true, asked: true, say: { text: `Finished ${t.title}`, sub: 'That was its last block' } });
 }
 
 /** Untick a block (and the day it completed, for a task on more than one day). */

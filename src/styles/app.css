@@ -484,10 +484,15 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .pop-facts li { display: flex; gap: 10px; align-items: center; }
 .pop-facts svg { color: var(--faint); flex: none; }
 .toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; background: var(--card); color: var(--ink);
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 80; background: var(--bg); color: var(--ink); overflow: hidden;
   border: 1px solid var(--line-strong); border-radius: var(--radius-card); padding: 8px 8px 8px 14px; font-size: 13.5px;
   display: flex; gap: 12px; align-items: center; box-shadow: var(--shadow-window); max-width: calc(100vw - 32px);
 }
+.toast-text small { display: block; color: var(--muted); font-size: 12.5px; }
+/* Drains while the toast waits to go; held while the pointer is over it. */
+.toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform-origin: left; animation: toast-drain linear forwards; }
+@keyframes toast-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .toast-bar { animation: none; opacity: .5; } }
 .toast button { background: none; border: none; color: var(--accent-ink); font-weight: 500; padding: 4px 8px; display: inline-flex; align-items: center; }
 .review-row { padding: 12px 0; border-top: 1px solid var(--line); }
 .bars { display: grid; gap: 4px; margin: 6px 0; }
