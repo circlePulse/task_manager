@@ -233,7 +233,9 @@ struct TaskRow: View {
         let lookDay = listDay.map(startOfDay) ?? day
         let here = task.isPart ? [] : store.parts(of: task, on: lookDay)
         let pDay = here.isEmpty ? day : lookDay
-        let parts = task.isPart ? [] : here.isEmpty ? store.parts(of: task, on: day) : here
+        let dayParts = task.isPart ? [] : here.isEmpty ? store.parts(of: task, on: day) : here
+        // Any task with subtasks opens them: the day's parts, else all its subtasks.
+        let parts = task.isPart || !dayParts.isEmpty ? dayParts : store.subtasks(task.id)
         let partsLeft = parts.filter { !store.isDone($0, on: pDay) }
         let blocked = partsLeft.filter { k in store.blocks(of: k.id).contains { sameDay($0.start, pDay) && !$0.done } }.count
         HStack(alignment: .top, spacing: 12) {

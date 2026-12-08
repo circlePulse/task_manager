@@ -7,7 +7,7 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/sp
 import { Check, sc } from './common';
 import { setUI, toast, useUI } from './state';
 import { endDrag, startDrag } from './drag';
-import { ChevronDown, ChevronRight, CornerDownRight, ListChecks, Repeat, ic } from './icons';
+import { ChevronDown, ChevronRight, CornerDownRight, Repeat, ic } from './icons';
 import { useLongPress } from './BlockTools';
 import { hoverTask, TaskToolbar } from './TaskTools';
 import { describeRepeat, isRepeating, shortRepeat } from '../lib/repeat';
@@ -172,15 +172,13 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
   const block = dayBlocks.find((b) => !b.doneAt) ?? myBlocks.find((b) => b.start.slice(0, 10) > blockDay && !b.doneAt);
   const span = spanDay(task, today);
   const kids = useSubtasks(task.id);
-  // Subtasks done on the day: a repeating or multi-day task's are per day (lib/occur.ts).
-  const kidDone = (k: Task) => isDoneOn(k, on ?? today, task);
-  const kidsDone = kids.filter(kidDone).length;
   const parent = task.parentId ? store.get('tasks', task.parentId) : undefined;
   // A parent's parts today, and the time tracked on them (it adds up on the parent).
   const parts = kids.length ? partsOn(task, kids, today) : [];
   // Parts are the list day's (as the rows under the card show them), so they count on that day too.
   const partDone = (k: Task) => isDoneOn(k, today, task);
-  const partsDone = parts.filter(partDone).length;
+  // What the dropdown lists: the day's parts, or (none that day) every subtask.
+  const shown = parts.length ? parts : kids.filter((k) => !k.deletedAt);
   const partsBlocked = useStore((s) => parts.filter((k) => !partDone(k) && firstBlockOn(k.id, today, byTask('blocks', s))).length);
   const kidsTracked = useStore((s) => kids.reduce((n, k) => n + trackedMs(k.id, now(), byTask('entries', s).get(k.id) ?? []), 0));
   const [partsOpen, togglePartsOpen] = usePartsOpen(task.id);
@@ -243,7 +241,6 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
           )}
           {ticked > 0 && dayBlocks.length > 1 && !done && <span className="num" title="Time blocks ticked off">{ticked} of {dayBlocks.length} blocks done</span>}
           {isToday && !block && !done && !task.dueAt && !rolledFrom && !span && <span>Anytime</span>}
-          {kids.length > 0 && !parts.length && <span className="num" title={`${kidsDone} of ${kids.length} subtasks done`}><ListChecks {...ic} size={12} /> {kidsDone}/{kids.length}</span>}
           {parent && !part && <span className="parent-of" dir="auto" title={`Subtask of ${parent.title}`}><CornerDownRight {...ic} size={12} /> {parent.title}</span>}
           {partsBlocked > 0 && !done && <span>{partsBlocked === parts.filter((k) => !partDone(k)).length ? 'all scheduled' : `${partsBlocked} scheduled`}</span>}
           {task.estimate && !done && <span className="num" title={`Estimate: ${fmtMinutes(task.estimate)}`}>~{fmtMinutes(task.estimate)}</span>}
@@ -252,17 +249,18 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
         </div>
       </div>
       <TaskToolbar t={task} today={today} />
-      {parts.length > 0 && (
+      {/* Any task with subtasks opens them here: the day's parts, else all its subtasks. */}
+      {shown.length > 0 && (
         <button type="button" className="parts-tw num" aria-expanded={partsOpen} title={partsOpen ? 'Hide its parts' : 'Show its parts'}
           onClick={(e) => { e.stopPropagation(); togglePartsOpen(); }} onKeyDown={(e) => e.stopPropagation()}>
-          {partsOpen ? <ChevronDown {...ic} size={12} /> : <ChevronRight {...ic} size={12} />} {partsDone}/{parts.length}
+          {partsOpen ? <ChevronDown {...ic} size={12} /> : <ChevronRight {...ic} size={12} />} {shown.filter(partDone).length}/{shown.length}
         </button>
       )}
     </div>
-    {partsOpen && parts.length > 0 && (
+    {partsOpen && shown.length > 0 && (
       <div className="parts" style={sc(space?.color)} role="group" aria-label={`Parts of ${task.title}`}>
         {/* Open parts in their order, then ticked ones. */}
-        {[...parts.filter((k) => !partDone(k)), ...parts.filter(partDone)].map((k) => <PartRow key={k.id} k={k} parent={task} today={today} />)}
+        {[...shown.filter((k) => !partDone(k)), ...shown.filter(partDone)].map((k) => <PartRow key={k.id} k={k} parent={task} today={today} />)}
       </div>
     )}
     </>
