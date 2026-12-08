@@ -116,7 +116,7 @@ Every rule about tasks, subtasks, days, blocks and ticking follows from one ques
 **Placing**
 
 5. **A subtask is placed when it has a block still to do.** A repeating task's subtask must have one that day (it comes back each day). Anyone else's counts on any day from today on. A past block that was never ticked doesn't count, so the subtask comes back to be placed.
-6. **A parent whose subtasks for the day are all covered leaves that day's list** (and the strip above the calendar, and "to place"). Covered means ticked, in a time block, or on a day of its own (a subtask with its own day is listed there itself). You reach it through its subtasks ("↳ Essay"). A repeating one waits in **Routines** for its next day; anything else goes to **Coming up** on its next day still to come, or, with none (its last day, or a one-day task), to **Planned**.
+6. **A parent whose subtasks for the day are all covered leaves that day's list** (and the strip above the calendar, and "to place"). Covered means ticked, in a time block, or on a day of its own (a subtask with its own day is listed there itself). You reach it through its subtasks ("↳ Essay"). A repeating one waits in **Routines** for its next day; anything else goes to **Planned**.
 7. **To place** counts the open subtasks not yet placed: for a multi-day task, those set for that day plus any carried over.
 8. **A subtask set to one day of a multi-day task** (Day 2) is under the task on that day. Still open after that day, it carries forward into Today. A subtask with a block shows on the calendar on the block's day, whatever day it's set to.
 
@@ -191,7 +191,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Today** | Tasks planned for today, and open tasks from past do days, that don't have a time yet | Your own order; drag to rearrange |
 | **On the calendar** | Today's tasks that have a time block today. Drag one onto the calendar again to block more time. | By time |
 | **Done** | What you finished today, and multi-day tasks done for today. Says "Nothing done yet today" until you tick something. | Most recent first |
-| **Planned** | Tasks on the day with every subtask covered (ticked, in a time block, or on a day of its own) and no later day to come up on, such as a multi-day task on its last day. Repeating tasks wait in Routines instead. | Your own order |
+| **Planned** | One-day and multi-day tasks with nothing left to plan: every subtask covered (ticked, in a time block, or on a day of its own), or, for one ahead, a time block of its own on its day. What still needs planning is in Today or Coming up instead. Repeating tasks always wait in Routines. | Your own order |
 | **Coming up** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. A multi-day task done for today shows here too on its next day (and stays in Done for today), with its parts on their next days. Repeating tasks don't: they wait in **Routines**. | By do day |
 | **Inbox** | Tasks not planned on a day yet: those with a due date first (soonest due), then those with no dates | Soonest due, then newest |
 

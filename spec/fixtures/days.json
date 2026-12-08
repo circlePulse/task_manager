@@ -327,7 +327,6 @@
     "old"
    ],
    "comingUp": [
-    "paper@01-13",
     "kahf@01-15",
     "outline@01-15",
     "exam@01-20"
@@ -344,7 +343,10 @@
     "mondays@01-18"
    ],
    "left": 3,
-   "doneCount": 2
+   "doneCount": 2,
+   "planned": [
+    "paper@01-13"
+   ]
   }
  ]
 }

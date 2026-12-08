@@ -222,6 +222,15 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
   const others = new Map<string, Task[]>();
   for (const k of tasks) if (!k.deletedAt && k.parentId && !isPart(k) && k.status === 'open') others.set(k.parentId, [...(others.get(k.parentId) ?? []), k]);
 
+  // Nothing left to plan from `next` on: an open block of its own then or later, or subtasks all
+  // covered (ticked, blocked, or on a day of their own).
+  const coveredAhead = (t: Task, next: string): boolean => {
+    if ((blocks.get(t.id) ?? []).some((b) => !b.doneAt && b.start.slice(0, 10) >= next)) return true;
+    const ps = kids.get(t.id) ?? [], own = others.get(t.id) ?? [];
+    if (!ps.length && !own.length) return false;
+    return own.every((k) => !!k.doDate) && ps.every((k) => k.status === 'done' || isDoneOn(k, next, t) || isPlaced(k, t, next, today, blocks));
+  };
+
   for (const t of tasks) {
     if (t.deletedAt || isPart(t) || !inSpace(t)) continue;
     const kind = kindOf(t);
@@ -276,10 +285,12 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
           ? parts.filter((k) => k.status === 'open' && k.partDay !== undefined && !isPlaced(k, t, day, today, blocks))
             .map((k) => addDays(t.doDate!, k.partDay!)).filter((d) => d > day).sort()[0]
           : nextOpenDay(t, addDays(day, 1), today);
-      // A repeating task waits for its next day in Routines; anything else comes up in Coming up.
-      if (next) (kind === 'repeat' ? L.routines : L.comingUp).push({ task: t, on: next });
-      // Covered for the day with no later day to come up on: Planned.
-      else if (settled && kind !== 'repeat') L.planned.push({ task: t });
+      // A repeating task waits for its next day in Routines. Anything else is Planned once nothing
+      // is left to plan (covered on the day, or ahead: its own block, or every subtask covered),
+      // else it comes up in Coming up on its next day.
+      if (kind === 'repeat') { if (next) L.routines.push({ task: t, on: next }); }
+      else if (settled || (next && coveredAhead(t, next))) L.planned.push({ task: t, on: next });
+      else if (next) L.comingUp.push({ task: t, on: next });
     }
   }
 

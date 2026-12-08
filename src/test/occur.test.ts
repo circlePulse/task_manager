@@ -36,6 +36,7 @@ describe('day model (shared cases)', () => {
       const L = dayLists(tasks, blocks, c.day, fx.today);
       expect({ calendar: show(L.calendar), todo: show(L.todo), done: show(L.done), comingUp: show(L.comingUp), inbox: show(L.inbox), routines: show(L.routines) })
         .toEqual({ calendar: c.calendar, todo: c.todo, done: c.done, comingUp: c.comingUp, inbox: c.inbox, routines: c.routines });
+      if (c.planned) expect(show(L.planned)).toEqual(c.planned);
       expect(leftOn(tasks, blocks, c.day, fx.today)).toEqual({ left: c.left, done: c.doneCount });
     });
   }
@@ -79,16 +80,21 @@ describe('a task whose subtasks have days of their own', () => {
   ];
   const blocks = new Map([['w1', [{ start: '2027-01-12T06:00' }]], ['u1', [{ start: '2027-01-12T16:15' }]], ['u2', [{ start: '2027-01-13T12:30' }]]]);
   const ids = (xs: DayItem[]) => xs.map((i) => i.task.id);
-  it('covered with a day still to come: Coming up on it', () => {
+  it('covered with a day still to come: Planned (nothing left to plan)', () => {
     const L = dayLists(tasks, blocks, '2027-01-12', '2027-01-12');
     expect(ids(L.todo)).not.toContain('aleks');
-    expect(L.comingUp.find((i) => i.task.id === 'aleks')?.on).toBe('2027-01-13');
-    expect(ids(L.planned)).toEqual([]);
+    expect(ids(L.comingUp)).not.toContain('aleks');
+    expect(ids(L.planned)).toEqual(['aleks', 'u2']);
   });
   it('covered on its last day: Planned', () => {
     const L = dayLists(tasks, blocks, '2027-01-13', '2027-01-12');
     expect(ids(L.todo)).not.toContain('aleks');
-    expect(ids(L.planned)).toEqual(['aleks']);
+    expect(ids(L.planned)).toContain('aleks');
+  });
+  it('uncovered ahead: Coming up', () => {
+    // No subtasks and no block: still to plan.
+    const L = dayLists(tasks.filter((t) => t.parentId !== 'aleks'), new Map(), '2027-01-11', '2027-01-11');
+    expect(L.comingUp.find((i) => i.task.id === 'aleks')?.on).toBe('2027-01-12');
   });
   it('a covered repeating task waits in Routines, never Planned', () => {
     const L = dayLists(tasks, blocks, '2027-01-12', '2027-01-12');

@@ -170,6 +170,14 @@ enum Occur {
         let kids = Dictionary(grouping: tasks.filter(\.isPart), by: { $0.parentId ?? "" })
         // Subtasks that aren't parts (a day or due date of their own): open ones, by parent.
         let others = Dictionary(grouping: tasks.filter { $0.parentId != nil && !$0.isPart && !$0.done }, by: { $0.parentId ?? "" })
+        // Nothing left to plan from `next` on: an open block of its own then or later, or subtasks
+        // all covered (ticked, blocked, or on a day of their own).
+        func coveredAhead(_ t: PTask, _ next: Date) -> Bool {
+            if (blocks[t.id] ?? []).contains(where: { !$0.done && startOfDay($0.start) >= next }) { return true }
+            let ps = kids[t.id] ?? [], own = others[t.id] ?? []
+            if ps.isEmpty && own.isEmpty { return false }
+            return own.allSatisfy { $0.doDate != nil } && ps.allSatisfy { $0.done || isDoneOn($0, next, parent: t) || isPlaced($0, parent: t, next, today: today, blocks) }
+        }
 
         for t in tasks where !t.isPart && inSpace(t) {
             let doneDay = t.completedAt.map(startOfDay)
@@ -218,13 +226,11 @@ enum Occur {
                         ? parts.filter { !$0.done && $0.partDay != nil && !isPlaced($0, parent: t, day, today: today, blocks) }
                             .map { addDays(startOfDay(t.doDate!), $0.partDay!) }.filter { $0 > day }.min()
                         : nextOpenDay(t, from: addDays(day, 1), today: today)
-                if let next {
-                    let item = Item(task: t, on: next)
-                    if kind == .repeating { L.routines.append(item) } else { L.comingUp.append(item) }
-                } else if settled && kind != .repeating {
-                    // Covered for the day with no later day to come up on: Planned.
-                    L.planned.append(Item(task: t))
-                }
+                // A repeating task waits for its next day in Routines. Anything else is Planned once
+                // nothing is left to plan (covered on the day, or ahead), else Coming up.
+                if kind == .repeating { if let next { L.routines.append(Item(task: t, on: next)) } }
+                else if settled || (next.map { coveredAhead(t, $0) } ?? false) { L.planned.append(Item(task: t, on: next)) }
+                else if let next { L.comingUp.append(Item(task: t, on: next)) }
             }
         }
 
