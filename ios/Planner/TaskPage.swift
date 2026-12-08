@@ -254,7 +254,7 @@ struct TaskPage: View {
         var parts: [String] = []
         if t.isPart, let p = store.task(t.parentId) {
             parts.append(t.partDaysLabel(parent: p).map { "\($0) only" } ?? "Same as \(p.title)")
-        } else if let r = t.repeats { parts.append(r); if let d = t.doDate { parts.append("next \(doLabel(d).lowercased())") } }
+        } else if let r = t.repeats { parts.append(r); if let d = store.nextDay(t) { parts.append("next \(doLabel(d).lowercased())") } }
         else if t.isMultiDay { parts.append("\(fmtDay(t.doDate!)) – \(fmtDay(t.doEnd!))"); if let sd = t.spanDay(Date()) { parts.append("day \(sd.n)/\(sd.of)") } }
         else if let d = t.doDate { parts.append(fmtDay(d)) } else { parts.append("Not planned") }
         let n = store.blocks(of: t.id).count

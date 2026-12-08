@@ -116,7 +116,7 @@ struct RoutineView: View {
             Section("Repeating tasks") {
                 ForEach(store.tasks.filter { $0.repeats != nil }) { t in
                     Button { store.openTask = t.id } label: {
-                        VStack(alignment: .leading) { Text(t.title).foregroundStyle(.primary); Text("\(t.repeats!) · next \(t.doDate.map { doLabel($0) } ?? "—")").font(.caption).foregroundStyle(.secondary) }
+                        VStack(alignment: .leading) { Text(t.title).foregroundStyle(.primary); Text("\(t.repeats!) · next \(store.nextDay(t).map { doLabel($0) } ?? "—")").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
                 TextField("Add: workout every 3 days, anki every day…", text: $newRepeat)

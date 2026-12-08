@@ -52,6 +52,13 @@ extension Store {
         return sum > 0 ? sum : nil
     }
 
+    /// A repeating task's next day still to do, from today (its `doDate` is only where the
+    /// series starts: "next yesterday" otherwise).
+    func nextDay(_ t: PTask) -> Date? {
+        let today = startOfDay(Date())
+        return Occur.nextOpenDay(t, from: today, today: today)
+    }
+
     /// After a part is ticked on `day`: if it was the last of its parent's parts that day, the
     /// parent is done that day (a repeating one) or finished (anyone else's), at once, with Undo.
     func askAboutParent(of part: PTask, day: Date) {
