@@ -117,3 +117,17 @@ describe('a task whose subtasks have days of their own', () => {
     expect(ids(L.planned)).not.toContain('rep');
   });
 });
+
+describe('due soon, with no day (spec/RULES.md §5)', () => {
+  const T = (p: Partial<Task>) => ({ id: 'x', title: 'x', status: 'open', createdAt: '', updatedAt: '', order: 0, ...p }) as Task;
+  it('flags an Inbox task due within the window, or overdue; not one with a day, done, or further out', async () => {
+    const { isDueSoon } = await import('../lib/occur');
+    const today = '2027-01-13';
+    expect(isDueSoon(T({ dueAt: '2027-01-16' }), today, 3)).toBe(true);
+    expect(isDueSoon(T({ dueAt: '2027-01-10' }), today, 3)).toBe(true);
+    expect(isDueSoon(T({ dueAt: '2027-01-17T09:00' }), today, 3)).toBe(false);
+    expect(isDueSoon(T({ dueAt: '2027-01-14', doDate: '2027-01-14' }), today, 3)).toBe(false);
+    expect(isDueSoon(T({ dueAt: '2027-01-14', status: 'done' }), today, 3)).toBe(false);
+    expect(isDueSoon(T({ dueAt: '2027-01-13' }), today, 0)).toBe(true);
+  });
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { byTask, now, placeTask, store, useNow, useTasks } from '../data/app';
+import { byTask, now, placeTask, store, useNow, useSettings, useTasks } from '../data/app';
 import { finishedOn, isPart, type RailItem } from '../lib/group';
-import { dayLists, type DayItem } from '../lib/occur';
+import { dayLists, isDueSoon, type DayItem } from '../lib/occur';
 import { addDays, dayListTitle, dayName, daysBetween, fmtLongDate, ymd } from '../lib/dates';
 import type { Task } from '../data/types';
 import { SpaceFilter } from './common';
@@ -30,22 +30,25 @@ function useFolded(id: string): [boolean, () => void] {
 }
 
 /** A group's heading: click it to fold or unfold the group. */
-function GroupHead({ title, note, isFolded, toggle }: { title: string; note?: string; isFolded: boolean; toggle: () => void }) {
+function GroupHead({ title, note, alert, isFolded, toggle }: { title: string; note?: string; alert?: string; isFolded: boolean; toggle: () => void }) {
   return (
     <button type="button" className="group-h fold" aria-expanded={!isFolded} onClick={toggle}>
       <h2><ChevronRight {...ic} size={12} className="fold-ic" aria-hidden />{title}</h2>
+      {/* Shown folded or not: "2 due soon" on the Inbox. */}
+      {alert && <small className="due-soon-n">{alert}</small>}
       {note && <small>{note}</small>}
     </button>
   );
 }
 
-function Group({ id, title, note, items, today, showDoDay, empty }: { id: string; title: string; note?: string; items: RailItem[]; today: string; showDoDay?: boolean; empty?: string }) {
+function Group({ id, title, note, items, today, showDoDay, empty, flag }: { id: string; title: string; note?: string; items: RailItem[]; today: string; showDoDay?: boolean; empty?: string; flag?: (t: Task) => boolean }) {
   const [isFolded, toggle] = useFolded(id);
   if (!items.length && !empty) return null;
+  const flagged = flag ? items.filter((i) => flag(i.task)).length : 0;
   return (
     <section aria-label={title}>
-      <GroupHead title={title} note={isFolded && items.length ? `${items.length}${note ? ` · ${note}` : ''}` : note} isFolded={isFolded} toggle={toggle} />
-      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} on={i.on} doneToday={i.doneToday} />) : <div className="empty">{empty}</div>)}
+      <GroupHead title={title} alert={flagged ? `${flagged} due soon` : undefined} note={isFolded && items.length ? `${items.length}${note ? ` · ${note}` : ''}` : note} isFolded={isFolded} toggle={toggle} />
+      {!isFolded && (items.length ? items.map((i) => <TaskCard key={i.task.id} task={i.task} today={today} rolledFrom={i.rolledFrom} showDoDay={showDoDay} on={i.on} doneToday={i.doneToday} dueSoon={flag?.(i.task)} />) : <div className="empty">{empty}</div>)}
     </section>
   );
 }
@@ -205,6 +208,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
   const tasks = useTasks();
   const { filter } = useUI();
   const realToday = ymd(now());
+  const dueSoonDays = useSettings().dueSoonDays ?? 3;
   // The lists are the calendar's day's; `today` below is that day, as each card sees it.
   const today = useListDay();
   const isToday = today === realToday, past = today < realToday;
@@ -238,7 +242,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
       {/* After the day; nothing for a day gone by. */}
       {!past && <Group id="later" title="Coming up" note={isToday ? 'by day' : `after ${dayName(today)}`} items={g.later} today={today} showDoDay />}
       {/* Not planned on a day yet: tasks with a due date first (soonest due), then the rest. */}
-      <Group id="inbox" title="Inbox" note="no day yet" items={[...g.needsDay, ...g.inbox]} today={today} />
+      <Group id="inbox" title="Inbox" note="no day yet" items={[...g.needsDay, ...g.inbox]} today={today} flag={(t) => isDueSoon(t, realToday, dueSoonDays)} />
       {/* Folded at first: routines you don't need reminding of, kept here to plan ahead (drag one
           onto a later day to block time); on their day they're in Today or Scheduled. */}
       <Group id="everyDay" title="Routines" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />

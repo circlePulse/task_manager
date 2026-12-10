@@ -166,9 +166,11 @@ interface Props {
   on?: string;
   /** Listed in Done: a repeating task ticked today. */
   doneToday?: boolean;
+  /** In the Inbox, due soon: a red edge. */
+  dueSoon?: boolean;
 }
 
-export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: Props) {
+export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, dueSoon }: Props) {
   const { openTask } = useUI();
   const timer = useTimer();
   const blocks = useTaskBlocks(task.id);
@@ -212,7 +214,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday }: 
     <>
     <div
       data-task-id={task.id}
-      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}`}
+      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}${dueSoon ? ' due-soon' : ''}`}
       style={part ? sc(spaceById(parent.spaceId)?.color) : undefined}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}

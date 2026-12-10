@@ -113,7 +113,7 @@ first that applies wins:
 
 Only **today** gets rolled tasks and carried-over subtasks. A past day's list shows what was on it.
 
-**Due soon, with no day (step 5).** The Inbox flags anything due within the "due soon" window:
+**Due soon, with no day.** The Inbox flags anything due within the "due soon" window:
 - its heading says "**2 due soon**" in red, even while folded;
 - each of those tasks is marked.
 
@@ -207,7 +207,7 @@ Each is a different input to the rules above, never a rule of its own:
 | --- | --- |
 | A subtask's days (follow / narrow / own day) | Section 4 |
 | **Show on days ahead**, per repeating task | Repeats on future days in the strip and Week view |
-| **Due soon** window, 3 days by default **(step 5)** | Which Inbox tasks are flagged |
+| **Due soon** window, 3 days by default (Settings → Calendar; synced) | Which Inbox tasks are flagged |
 | Space filter | Hides other spaces everywhere, using the same rules |
 
 ---
@@ -227,7 +227,7 @@ It finishes with: checks, deploy, Mac app rebuilt, phone install.
 4. **Ticking and subtask days.** ✓ Built.
    - The timer's Done on a multi-day task means done for today until its last day.
    - A repeating parent's subtasks get weekdays, not dates.
-5. **Due soon.** The Inbox flags due-soon tasks; the window is a setting.
+5. **Due soon.** ✓ Built. The Inbox flags due-soon tasks; the window is a setting.
 6. **iPhone Day view.**
    - The strip: mock-up first, then build.
    - With the card halfway up, the calendar scrolls far enough to show its last hour above the card.

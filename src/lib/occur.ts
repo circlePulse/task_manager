@@ -136,6 +136,14 @@ export function isDoneOn(t: Task, day: string, parent?: Task): boolean {
   return doneDaysOf(t).has(day);
 }
 
+/**
+ * Due soon, with no day (spec/RULES.md §5): an open task in the Inbox (no do day) due within
+ * `days` days of today, or overdue. The Inbox flags these.
+ */
+export function isDueSoon(t: Task, today: string, days: number): boolean {
+  return t.status === 'open' && !t.deletedAt && !t.doDate && !!t.dueAt && t.dueAt.slice(0, 10) <= addDays(today, days);
+}
+
 /** The first of its days on or after `from` that's still to do. */
 export function nextOpenDay(t: Task, from: string, today: string, parent?: Task): string | undefined {
   if (t.deletedAt || t.status === 'done') return undefined;

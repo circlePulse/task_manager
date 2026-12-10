@@ -385,6 +385,7 @@ export function CalendarSection() {
           </select>
         </label>
         <Num label="Default block length (min)" value={s.defaultBlockMinutes} min={5} max={480} onChange={(n) => saveSettings({ defaultBlockMinutes: n })} />
+        <Num label="Inbox: flag due within (days)" value={s.dueSoonDays ?? 3} min={0} max={60} onChange={(n) => saveSettings({ dueSoonDays: n })} />
       </div>
       <label className="row" style={{ marginTop: 14 }}><input type="checkbox" checked={showFocus} onChange={(e) => setUI({ showFocus: e.target.checked })} /> Show focus hours in Week view</label>
       <p className="hint">Day view always shows them. This choice is for this device.</p>

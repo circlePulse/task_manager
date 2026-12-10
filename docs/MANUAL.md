@@ -193,7 +193,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Done** | What you finished today, and multi-day tasks done for today. Says "Nothing done yet today" until you tick something. | Most recent first |
 | **Planned** | Multi-day tasks with nothing left to plan: every subtask covered (ticked, in a time block, or on a day of its own), or, for one ahead, a time block of its own from its next day. A one-day task whose subtasks are all covered is here on its own day (ahead of it, it's in Coming up). Repeating tasks wait in Routines. | Your own order |
 | **Coming up** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. A multi-day task done for today shows here too on its next day (and stays in Done for today), with its parts on their next days. Repeating tasks don't: they wait in **Routines**. | By do day |
-| **Inbox** | Tasks not planned on a day yet: those with a due date first (soonest due), then those with no dates | Soonest due, then newest |
+| **Inbox** | Tasks not planned on a day yet: those with a due date first (soonest due), then those with no dates. Anything due soon (within 3 days, or overdue; set how soon in **Settings → Calendar**) has a red edge, and the heading says **2 due soon** in red, even folded | Soonest due, then newest |
 
 **Left today.** Beside the Tasks panel's title, a ring and **4 left** say how much of today is still to do; the ring fills as you tick things off, and says **All done** at the end. The same number sits on the Tasks icon in the left bar, on Planner's Dock icon in the Mac app, and on the iPhone app's icon (allow it when asked), and the iPhone app shows the ring under its search bar. The number is exactly the rows you see in **On the calendar** and **Today**: a part at a time today is a row there, and so is its parent while it's still in Today.
 
@@ -485,7 +485,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. The same settings are under ⚙ in the Timer panel and the iPhone app's Timer tab. |
 | **Notifications** | This device's own reminders: turn them on, send a test, get them when the app is closed; what to be reminded about and how early (time blocks, events and classes, focus hours, due dates, morning and evening summaries, the timer), which spaces, and quiet hours. |
-| **Calendar** | Day start and end, first day of the week, default block length, whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
+| **Calendar** | Day start and end, first day of the week, default block length, how soon a due date gets an Inbox task flagged (**Inbox: flag due within**, 3 days), whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
 | **Appearance** | Follow the system, Light or Dark. |
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 

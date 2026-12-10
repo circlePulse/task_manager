@@ -162,6 +162,8 @@ export interface Settings extends Meta {
   theme: 'system' | 'light' | 'dark';
   /** Ticking a time block done logs its time as tracked, where no timer did. */
   logBlockTime: boolean;
+  /** The Inbox flags tasks due within this many days (spec/RULES.md §5). */
+  dueSoonDays?: number;
   setupDone?: boolean;
   notify?: NotifyPrefs;
 }
@@ -219,6 +221,7 @@ export const DEFAULT_SETTINGS: Omit<Settings, keyof Meta> = {
   pomodoro: { work: 25, short: 5, long: 15, longEvery: 4, sound: true },
   theme: 'system',
   logBlockTime: true,
+  dueSoonDays: 3,
 };
 
 export const EMPTY_FOCUS: FocusTemplate['ranges'] = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
