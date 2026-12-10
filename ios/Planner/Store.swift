@@ -418,9 +418,29 @@ struct Toast: Equatable {
         }
     }
 
-    /// Tomorrow: a one-day task moves there; a multi-day one keeps its length; a repeating one
-    /// moves its next day there (the series stays put).
-    func tomorrow(_ id: String) { moveTo(id, addDays(startOfDay(Date()), 1)) }
+    /// Tomorrow (spec/RULES.md §9): a one-day task moves there; a multi-day one is pushed back a
+    /// day (under way, the rest of it; not started, the whole range); a repeating one moves its
+    /// next day there (the series stays put).
+    func tomorrow(_ id: String) {
+        let today = startOfDay(Date())
+        if let t = task(id), !t.isRepeating, t.isMultiDay, let d0 = t.doDate, startOfDay(d0) >= today {
+            moveTo(id, addDays(startOfDay(d0), 1))
+        } else {
+            moveTo(id, addDays(today, 1))
+        }
+    }
+
+    /// Moves the blocks of a task and of its parts (they follow its days) whose day is in
+    /// `from...through` by `days` (spec/RULES.md §9: blocks go with the days that move).
+    func shiftBlocks(of id: String, from: Date, through: Date, by days: Int) {
+        guard days != 0 else { return }
+        let ids = Set([id] + tasks.filter { $0.parentId == id && $0.isPart }.map(\.id))
+        for i in blocks.indices where ids.contains(blocks[i].taskId) {
+            let d = startOfDay(blocks[i].start)
+            guard d >= startOfDay(from) && d <= startOfDay(through) else { continue }
+            blocks[i].start = addDays(blocks[i].start, days); blocks[i].end = addDays(blocks[i].end, days)
+        }
+    }
 
     /// Plan a task for `day`. A repeating task moves its next day still to do.
     func moveTo(_ id: String, _ day: Date) {
@@ -436,10 +456,14 @@ struct Toast: Equatable {
         // days as the move). Before it starts, the whole range moves.
         if !t.done, t.isMultiDay, let d0 = t.doDate, let e = t.doEnd, d0 < today, e >= today, day >= today {
             let end = addDays(e, daysBetween(today, day))
+            // The days from today on move, and their blocks with them.
+            shiftBlocks(of: id, from: today, through: e, by: daysBetween(today, day))
             update(id) { $0.doEnd = end }
             say("\(t.title): the rest moved, now through \(fmtDay(end))")
             return
         }
+        // Its blocks on the days that move go with them.
+        if let d0 = t.doDate { shiftBlocks(of: id, from: d0, through: t.doEnd ?? d0, by: daysBetween(d0, day)) }
         update(id) { t in
             let len = t.isMultiDay ? daysBetween(t.doDate!, t.doEnd!) : 0
             t.doDate = day
@@ -462,6 +486,8 @@ struct Toast: Equatable {
         guard let t = task(id), t.isRepeating, from != to else { return }
         // Moving a day that was itself moved: from its original day.
         let original = t.movedDays.first { $0.value == from }?.key ?? from
+        // That day's blocks (its own and its parts') go with it.
+        shiftBlocks(of: id, from: from, through: from, by: daysBetween(from, to))
         update(id) { if original == to { $0.movedDays[original] = nil } else { $0.movedDays[original] = to } }
     }
 
@@ -517,6 +543,14 @@ struct Toast: Equatable {
     func setBlock(_ id: String, start: Date, end: Date) {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
         blocks[i].start = start; blocks[i].end = end
+        dayFollowsOnlyBlock(blocks[i])
+    }
+    /// Only the block moves (spec/RULES.md §9), except a one-day task's only block: its day
+    /// follows. A multi-day or repeating task's days, and a part's, never move with a block.
+    func dayFollowsOnlyBlock(_ b: Block) {
+        guard let t = task(b.taskId), t.kind == .oneoff, let d = t.doDate, !sameDay(d, b.start),
+              !blocks.contains(where: { $0.taskId == t.id && $0.id != b.id }) else { return }
+        update(t.id) { $0.doDate = startOfDay(b.start) }
     }
     func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
     func blockTomorrow(_ id: String) {
@@ -620,6 +654,7 @@ struct Toast: Equatable {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
         let len = blocks[i].end.timeIntervalSince(blocks[i].start)
         blocks[i].start = start; blocks[i].end = start.addingTimeInterval(len)
+        dayFollowsOnlyBlock(blocks[i])
     }
     /// The card was moved by hand while it was down: that's where it stays.
     func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragReachedCalendar = false; dragOverCalendar = false }

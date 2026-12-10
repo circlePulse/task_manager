@@ -408,6 +408,22 @@ enum Occur {
     expect(s.draggingTask, "moving it is")
     s.dragEnded("task:one"); s.lastDragMove = .distantPast; s.dragEnded("task:one")
     expect(!s.draggingTask && s.draggedTaskId == nil, "a drag let go anywhere leaves nothing behind")
+    // Moving (spec/RULES.md §9): blocks go with the days that move; only a one-day task's only block moves its day.
+    let d5 = addDays(today, 5), d7 = addDays(today, 7)
+    s.tasks.append(PTask(id: "lab", title: "Lab", doDate: d5))
+    var data = PTask(id: "data", title: "Data"); data.parentId = "lab"; s.tasks.append(data)
+    s.blocks.append(Block(id: "bdata", taskId: "data", start: at(d5, 600), end: at(d5, 660)))
+    s.moveTo("lab", d7)
+    expect(s.blocks.first { $0.id == "bdata" }.map { sameDay($0.start, d7) } == true, "moving a one-day task moves its parts' blocks on that day")
+    s.blocks.append(Block(id: "bq", taskId: "q", start: at(addDays(today, 2), 540), end: at(addDays(today, 2), 600)))
+    s.moveOccurrence("q", from: addDays(today, 2), to: addDays(today, 4))
+    expect(s.blocks.first { $0.id == "bq" }.map { sameDay($0.start, addDays(today, 4)) } == true, "a repeating task's moved day takes its blocks along")
+    s.tasks.append(PTask(id: "ess", title: "Essay", doDate: d5, doEnd: d7))
+    s.blocks.append(Block(id: "bess", taskId: "ess", start: at(d5, 600), end: at(d5, 660)))
+    s.moveBlock("bess", to: at(addDays(today, 9), 600))
+    expect(s.task("ess")!.doDate.map { sameDay($0, d5) } == true, "a multi-day task's range doesn't move with a block")
+    s.tomorrow("ess")
+    expect(s.task("ess")!.doDate.map { sameDay($0, addDays(d5, 1)) } == true && s.task("ess")!.doEnd.map { sameDay($0, addDays(d7, 1)) } == true, "→ Tomorrow pushes a multi-day task not started back a day")
     print(failed == 0 ? "DAY ACTIONS: all passed" : "DAY ACTIONS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

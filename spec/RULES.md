@@ -170,7 +170,7 @@ Moving never changes the history.
 
 - → Tomorrow on a multi-day task means "push the rest back a day".
 - Pick a day never squashes a multi-day task to one day; to shorten or stretch a range, use the Schedule editor.
-- Blocks on the days that move go with them, on both apps. **(step 3; the iPhone doesn't yet)**
+- Blocks on the days that move go with them, on both apps, its parts' blocks too.
 
 Dropping a **block** on another day moves only the block. The exception is a one-day task's only
 block: then the task's do day follows it.
@@ -223,7 +223,7 @@ It finishes with: checks, deploy, Mac app rebuilt, phone install.
    - "N left" equals the visible rows.
    - **Show on days ahead** replaces "Only show it on the day" (a synced field: the sync spec changes too).
 2. **Surfaces from the lists.** ✓ Built. The strip and Week view columns take their items from the day's lists.
-3. **Moving.** One move rule for multi-day tasks; → Tomorrow pushes the rest; Pick a day doesn't squash; the iPhone moves blocks.
+3. **Moving.** ✓ Built. One move rule for multi-day tasks; → Tomorrow pushes the rest; Pick a day doesn't squash; the iPhone moves blocks.
 4. **Ticking and subtask days.**
    - The timer's Done on a multi-day task means done for today until its last day.
    - A repeating parent's subtasks get weekdays, not dates.
