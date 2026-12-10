@@ -304,6 +304,10 @@ struct PartRow: View {
             CheckButton(task: part, day: day)
             Text(part.title).font(.system(size: 15)).strikethrough(store.isDone(part, on: day)).foregroundStyle(store.isDone(part, on: day) ? Theme.faint : Theme.ink).lineLimit(1)
             Spacer(minLength: 4)
+            // A subtask with a due date (it follows its parent's days): the due date, as a marker.
+            if let d = part.due, !store.isDone(part, on: day) {
+                Text("Due \(sameDay(d, Date()) ? "today" : fmtWeekday(d))").font(.mono(11, .medium)).foregroundStyle(Theme.due).lineLimit(1)
+            }
             if store.isDone(part, on: day) {
                 EmptyView()
             } else if let b = next {

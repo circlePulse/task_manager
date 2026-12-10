@@ -31,8 +31,11 @@ export function kindOf(t: Task): Kind {
   return 'oneoff';
 }
 
-/** A subtask with no dates of its own: it follows its parent's days. */
-export const isPart = (t: Task) => !!t.parentId && !t.doDate && !t.dueAt;
+/**
+ * A subtask with no day of its own: it follows its parent's days (a due date alone doesn't give it
+ * a day; it shows as a marker). spec/RULES.md §4.
+ */
+export const isPart = (t: Task) => !!t.parentId && !t.doDate;
 
 /**
  * Is "done" per day? Only for a repeating task (each day is its own occurrence) and its parts,
@@ -290,6 +293,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
       // Anything else comes up in Coming up on its next day.
       if (kind === 'repeat') { if (next) L.routines.push({ task: t, on: next }); }
       else if (kind === 'span' && (settled || (next && coveredAhead(t, next)))) L.planned.push({ task: t, on: next });
+      // A one-day task covered on its own day: Planned, that day only (ahead it's in Coming up).
+      else if (kind === 'oneoff' && settled) L.planned.push({ task: t });
       else if (next) L.comingUp.push({ task: t, on: next });
     }
   }
@@ -324,9 +329,8 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
 }
 
 /**
- * "N left" for a day: everything on the calendar counts once (a task with a block, and each part
- * with one); a task to do counts once unless any of its open parts on the day has a block (then
- * only those count). `done` counts finished tasks and parts ticked that day, for the ring.
+ * "N left" for a day: the rows in On the calendar plus the day's list, exactly what you see
+ * (spec/RULES.md §7). `done` counts finished tasks and parts ticked that day, for the ring.
  */
 export function leftOn(tasks: Task[], blocks: Blocks, day: string, today: string): { left: number; done: number } {
   const L = dayLists(tasks, blocks, day, today);
@@ -336,16 +340,14 @@ export function leftOn(tasks: Task[], blocks: Blocks, day: string, today: string
   // A part counts as done on the day its occurrence was done that day (a repeating task's), or
   // the day it was finished (anyone else's: done once).
   const doneThatDay = (k: Task, p: Task) => (isCyclic(k, p) ? isDoneOn(k, day, p) : k.status === 'done' && k.completedAt?.slice(0, 10) === day);
-  let left = L.calendar.length, done = 0;
+  const left = L.calendar.length + L.todo.length;
+  let done = 0;
   for (const { task: t } of L.done) {
     done++;
     done += partsOnDay(t).filter((k) => doneThatDay(k, t)).length;
   }
   for (const { task: t } of [...L.todo, ...L.settled, ...L.calendar.filter((i) => !isPart(i.task))]) {
-    const ps = partsOnDay(t);
-    done += ps.filter((k) => doneThatDay(k, t)).length;
-    const blocked = ps.some((k) => !isDoneOn(k, day, t) && firstOpenBlockOn(k.id, day, blocks));
-    if (L.todo.some((i) => i.task === t) && !blocked) left++;
+    done += partsOnDay(t).filter((k) => doneThatDay(k, t)).length;
   }
   return { left, done };
 }

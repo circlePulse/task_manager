@@ -391,7 +391,7 @@ extension Store {
         t.order = d["order"]?.int ?? 0
         t.completedAt = parseLocal(d["completedAt"]?.string) ?? Stamp.parse(d["completedAt"]?.string)
         t.createdAt = d["createdAt"]?.string ?? ""
-        t.onlyOnDay = d["onlyOnDay"]?.bool ?? false
+        t.showAhead = d["showAhead"]?.bool ?? false
         t.partWeekdays = (d["partWeekdays"]?.array ?? []).compactMap(\.int)
         t.partDay = d["partDay"]?.int
         return t
@@ -428,7 +428,7 @@ extension Store {
             "skipDays": t.skipDays.isEmpty ? .null : .of(t.skipDays.map(ymd).sorted().suffix(500).map { $0 }),
             "movedDays": t.movedDays.isEmpty ? .null : .object(Dictionary(uniqueKeysWithValues: t.movedDays.map { (ymd($0.key), JSON.string(ymd($0.value))) })),
             "completions": .null, "daysDone": .null,
-            "onlyOnDay": t.onlyOnDay ? .bool(true) : .null,
+            "showAhead": t.showAhead ? .bool(true) : .null,
             "partWeekdays": t.partWeekdays.isEmpty ? .null : .array(t.partWeekdays.map { .number(Double($0)) }),
             "partDay": .of(t.partDay), "remind": .of(t.remind),
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),

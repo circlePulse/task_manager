@@ -230,6 +230,8 @@ enum Occur {
                 // nothing is left to plan (covered on the day, or ahead), else Coming up.
                 if kind == .repeating { if let next { L.routines.append(Item(task: t, on: next)) } }
                 else if kind == .span && (settled || (next.map { coveredAhead(t, $0) } ?? false)) { L.planned.append(Item(task: t, on: next)) }
+                // A one-day task covered on its own day: Planned, that day only (ahead: Coming up).
+                else if kind == .oneoff && settled { L.planned.append(Item(task: t)) }
                 else if let next { L.comingUp.append(Item(task: t, on: next)) }
             }
         }
@@ -276,16 +278,14 @@ enum Occur {
         // A part counts as done on the day its occurrence was done (a repeating task's), or the
         // day it was finished (anyone else's: done once).
         let doneThatDay = { (k: PTask, p: PTask) in k.isCyclic(parent: p) ? isDoneOn(k, day, parent: p) : k.done && k.completedAt.map(startOfDay) == day }
-        var left = L.calendar.count, done = 0
+        // N left: the rows in On the calendar plus the day's list, exactly what you see (spec/RULES.md §7).
+        let left = L.calendar.count + L.todo.count
+        var done = 0
         for i in L.done {
             done += 1 + partsOnDay(i.task).filter { doneThatDay($0, i.task) }.count
         }
-        let todoIds = Set(L.todo.map(\.task.id))
         for t in (L.todo + L.settled + L.calendar.filter { !$0.task.isPart }).map(\.task) {
-            let ps = partsOnDay(t)
-            done += ps.filter { doneThatDay($0, t) }.count
-            let blocked = ps.contains { !isDoneOn($0, day, parent: t) && firstOpenBlock($0.id, day, blocks) != nil }
-            if todoIds.contains(t.id) && !blocked { left += 1 }
+            done += partsOnDay(t).filter { doneThatDay($0, t) }.count
         }
         return (left, done)
     }
@@ -309,7 +309,7 @@ enum Occur {
         t.skipDays = days("skipDays")
         if case .object(let m)? = j["movedDays"] { for (k, v) in m { if let a = parseYMD(k), let b = parseYMD(v.string) { t.movedDays[a] = b } } }
         t.parentId = j["parentId"]?.string; t.order = i; t.createdAt = "2027-01-01T00:00"
-        t.completedAt = parseLocal(j["completedAt"]?.string); t.onlyOnDay = j["onlyOnDay"]?.bool ?? false
+        t.completedAt = parseLocal(j["completedAt"]?.string); t.showAhead = j["showAhead"]?.bool ?? false
         t.partWeekdays = (j["partWeekdays"]?.array ?? []).compactMap(\.int); t.partDay = j["partDay"]?.int
         return t
     }
@@ -329,6 +329,7 @@ enum Occur {
         let want = { (k: String) in (c[k]?.array ?? []).compactMap(\.string) }
         let got: [(String, [String])] = [("calendar", show(L.calendar)), ("todo", show(L.todo)), ("done", show(L.done)), ("comingUp", show(L.comingUp)),
                                         ("inbox", show(L.inbox)), ("routines", show(L.routines)), ("left", ["\(n.left)"]), ("doneCount", ["\(n.done)"])]
+            + (c["planned"] == nil ? [] : [("planned", show(L.planned))])
         for (k, g) in got {
             let w = k == "left" || k == "doneCount" ? ["\(c[k]?.int ?? -1)"] : want(k)
             if g != w { failed += 1; print("DAY FIXTURE FAILED: \(c["name"]?.string ?? "") \(k)\n  got  \(g)\n  want \(w)") }

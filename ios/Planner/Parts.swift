@@ -5,7 +5,9 @@ import Foundation
 
 extension PTask {
     /// A subtask with no do day or due date: planned with its parent.
-    var isPart: Bool { parentId != nil && doDate == nil && due == nil }
+    /// A subtask with no day of its own follows its parent's days; a due date alone doesn't give it
+    /// a day (it shows as a marker). spec/RULES.md §4.
+    var isPart: Bool { parentId != nil && doDate == nil }
 
     /// Is this part on `day`, given its parent is? It narrows the parent's days, never adds to them.
     /// A multi-day task's part set to a day that's past and still open carries forward into today

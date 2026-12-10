@@ -148,6 +148,8 @@ function PartRow({ k, parent, today }: { k: Task; parent: Task; today: string })
       <span className="part-grip" aria-hidden>{done ? '' : '⋮⋮'}</span>
       <Check checked={done} onChange={() => completeWithUndo(k, { day: today })} label={done ? `Reopen ${k.title}` : `Complete ${k.title}`} />
       <button type="button" className="part-title" dir="auto" onClick={() => setUI({ openTask: k.id })}>{k.title}</button>
+      {/* A subtask with a due date (it follows its parent's days): the due date, as a marker. */}
+      {k.dueAt && !done && <small className="due num">{dueLabel(k.dueAt, today)}</small>}
       {note.at
         ? <button type="button" className="part-at num" title="Its time block today (show it)" onClick={() => document.querySelector(`[data-block-id="${(byTask('blocks').get(k.id) ?? []).find((b) => b.start === at)?.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>◷ {note.text}</button>
         : <small className="part-note num">{note.text}</small>}

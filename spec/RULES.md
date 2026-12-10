@@ -79,7 +79,7 @@ There is one kind of subtask, with three options for when it happens:
 
 - A subtask that **follows** or is **narrowed** is listed under its parent (in the dropdown). It also shows by itself on the calendar when it has a block.
 - A subtask with **its own day** behaves like a one-day task for listing. It counts as planned for its parent.
-- A subtask with **only a due date** follows its parent's days; its due date shows as a marker. **(step 1)**
+- A subtask with **only a due date** follows its parent's days; its due date shows as a marker.
 - A repeating parent's subtask can't have a date of its own; its day picker offers weekdays (narrowing). **(step 4)**
 - Wherever a subtask appears, it shows its parent above it ("↳ Essay") and a bar in the parent's colour.
 - Every task with subtasks has the dropdown under its card. It lists that day's subtasks or, if none are on that day, all of them.
@@ -95,7 +95,7 @@ first that applies wins:
    - Not covered → **D's list**: Today, Tomorrow or Friday, or **Not done** for a past day.
    - Covered, repeating → **Routines**, on its next day.
    - Covered, multi-day → **Planned**.
-   - Covered, one-day → **Planned**, on its own day only. **(step 1)**
+   - Covered, one-day → **Planned**, on its own day only.
 4. **It's not on D, and has a day after D:**
    - Repeating → **Routines**.
    - One-day → **Coming up**.
@@ -104,7 +104,7 @@ first that applies wins:
 
 | | On D, not covered | On D, covered | On D, with its own block | Ahead of D | Day passed, not done |
 | --- | --- | --- | --- | --- | --- |
-| **One-day** | D's list | Planned **(step 1)** | On the calendar | Coming up | Rolls into Today |
+| **One-day** | D's list | Planned | On the calendar | Coming up | Rolls into Today |
 | **Multi-day** | D's list | Planned | On the calendar | Planned if covered, else Coming up | That day is missed; after the range, rolls into Today |
 | **Repeating** | D's list | Routines | On the calendar | Routines | Missed; Routines (next day) |
 | **Subtask, follows or narrowed** | Under its parent | Under its parent | On the calendar (and under its parent) | Narrowed ones: Coming up on their day | Day N of a multi-day task: carries into Today |
@@ -145,7 +145,7 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
 2. **"To place"** adds up what in D's list still needs time:
    - a task without subtasks: its estimate (or the default block length);
    - a task with subtasks: the estimates of its subtasks that aren't planned.
-3. **"N left"** is the number of rows in On the calendar plus D's list: exactly what you see. A subtask on the calendar and its parent still in the list are each a row. **(step 1)**
+3. **"N left"** is the number of rows in On the calendar plus D's list: exactly what you see. A subtask on the calendar and its parent still in the list are each a row.
 4. **"N scheduled" / "all scheduled"** on a card counts its subtasks planned by a block. A multi-day task's subtask shows its next block, with the weekday if it's on another day.
 
 ## 8. Missed and late
@@ -185,7 +185,7 @@ All of these read the lists in section 5 **(step 2)**:
 
   Anything covered or on the calendar isn't in the strip. The iPhone's Day view gets the same strip. **(step 6)**
 - **Needs a day** (Week view) is the Inbox.
-- **Repeating tasks ahead:** on days after today they appear in the strip only if the task's **Show on days ahead** setting is on. It's off by default, and it replaces "Only show it on the day". **(step 1)**
+- **Repeating tasks ahead:** on days after today they appear in the strip only if the task's **Show on days ahead** setting is on. It's off by default, and it replaces "Only show it on the day".
 
 ## 11. Timers
 
@@ -205,7 +205,7 @@ Each is a different input to the rules above, never a rule of its own:
 | Setting | What it changes |
 | --- | --- |
 | A subtask's days (follow / narrow / own day) | Section 4 |
-| **Show on days ahead**, per repeating task **(step 1)** | Repeats on future days in the strip and Week view |
+| **Show on days ahead**, per repeating task | Repeats on future days in the strip and Week view |
 | **Due soon** window, 3 days by default **(step 5)** | Which Inbox tasks are flagged |
 | Space filter | Hides other spaces everywhere, using the same rules |
 
@@ -216,7 +216,7 @@ Each is a different input to the rules above, never a rule of its own:
 Each step writes its rules into the shared cases first, then changes both apps, then the manual.
 It finishes with: checks, deploy, Mac app rebuilt, phone install.
 
-1. **Day model.**
+1. **Day model.** ✓ Built.
    - Due-only subtasks follow their parent.
    - A covered one-day task goes to Planned on its day.
    - "N left" equals the visible rows.

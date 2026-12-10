@@ -207,10 +207,10 @@ struct ScheduleEditor: View {
                 }
             }
             Divider()
-            Toggle(isOn: Binding(get: { t.onlyOnDay }, set: { v in store.update(id) { $0.onlyOnDay = v } })) {
+            Toggle(isOn: Binding(get: { t.showAhead }, set: { v in store.update(id) { $0.showAhead = v } })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Only show it on the day").font(.system(size: 15))
-                    Text("Stays out of Later until its day.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+                    Text("Show on days ahead").font(.system(size: 15))
+                    Text("Also at the top of days after today; off, only on today.").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
                 }
             }
             .tint(Theme.accent)

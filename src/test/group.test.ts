@@ -24,14 +24,16 @@ describe('rail groups', () => {
     expect(g.later.map((i) => i.task.id)).toEqual(['d']);
     expect(g.inbox.map((i) => i.task.id)).toEqual(['e']);
   });
-  it('repeating tasks wait in Routines; "only on the day" keeps one off the days ahead', () => {
-    const quran = T({ id: 'q', doDate: '2027-01-16', recurrence: 'FREQ=DAILY', onlyOnDay: true });
+  it('repeating tasks wait in Routines, and show on days ahead only if set to', () => {
+    const quran = T({ id: 'q', doDate: '2027-01-16', recurrence: 'FREQ=DAILY' });
     const workout = T({ id: 'w', doDate: '2027-01-16', repeatAfter: 3 });
     const g = groupTasks([quran, workout], today);
     expect(g.later.map((i) => i.task.id)).toEqual([]);
     // Both wait in the folded Routines list, to plan ahead from.
     expect(g.everyDay.map((i) => i.task.id).sort()).toEqual(['q', 'w']);
-    expect(unscheduledOn([quran, workout], new Map(), '2027-01-16', today).map((t) => t.id)).toEqual(['w']);
+    // Ahead of today: only a repeat set to Show on days ahead.
+    expect(unscheduledOn([quran, workout], new Map(), '2027-01-16', today).map((t) => t.id)).toEqual([]);
+    expect(unscheduledOn([quran, { ...workout, showAhead: true }], new Map(), '2027-01-16', today).map((t) => t.id)).toEqual(['w']);
     // On its day it shows as usual.
     expect(groupTasks([quran], '2027-01-16').today.map((i) => i.task.id)).toEqual(['q']);
     expect(unscheduledOn([quran], new Map(), '2027-01-16', '2027-01-16').map((t) => t.id)).toEqual(['q']);

@@ -91,8 +91,11 @@ export interface Task extends Meta {
   recurrence?: string;
   /** Repeats this many days after it's done (instead of a fixed schedule). */
   repeatAfter?: number;
-  /** Only shows from its do day: not in Later, nor at the top of a later day in the calendar. */
-  onlyOnDay?: boolean;
+  /**
+   * A repeating task: also show it at the top of days after today (the strip above the calendar,
+   * Week view). Off by default: then it shows only on today (spec/RULES.md §10).
+   */
+  showAhead?: boolean;
   /** Days a repeating task was done (YYYY-MM-DD), oldest first. */
   completions?: string[];
   /** Days of a multi-day task marked "done for today" (YYYY-MM-DD), sorted. The task stays open. */

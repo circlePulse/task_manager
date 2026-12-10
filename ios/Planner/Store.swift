@@ -82,7 +82,8 @@ struct PTask: Identifiable, Hashable {
     var completedAt: Date?
     var createdAt = ""
     /// Only shows from its do day: kept out of Later (for daily routines like Quran or Anki).
-    var onlyOnDay = false
+    /// A repeating task: also show it on days after today (off: only on today). spec/RULES.md §10.
+    var showAhead = false
     /// A part's own days within its parent's (see Parts.swift): weekdays (0 = Sunday) under a
     /// repeating parent, or which day of a multi-day parent's span (0 = the first).
     var partWeekdays: [Int] = []

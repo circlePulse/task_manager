@@ -1,0 +1,98 @@
+{
+ "about": "spec/RULES.md, checked by src/lib/occur.ts and ios/Planner/Occur.swift. Step 1: a subtask with only a due date follows its parent; a one-day task covered on its own day is Planned (ahead it stays in Coming up); N left is the visible rows (On the calendar plus the day's list). Today is Wed 2027-01-13. Same format as days.json, plus planned.",
+ "today": "2027-01-13",
+ "tasks": [
+  {
+   "id": "lab",
+   "title": "Lab report",
+   "doDate": "2027-01-13"
+  },
+  {
+   "id": "p1",
+   "title": "Data",
+   "parentId": "lab"
+  },
+  {
+   "id": "p2",
+   "title": "Plots",
+   "parentId": "lab",
+   "status": "done",
+   "completedAt": "2027-01-13T09:00"
+  },
+  {
+   "id": "quiz",
+   "title": "Quiz prep",
+   "doDate": "2027-01-15"
+  },
+  {
+   "id": "q1",
+   "title": "Flashcards",
+   "parentId": "quiz"
+  },
+  {
+   "id": "essay",
+   "title": "Essay",
+   "doDate": "2027-01-13"
+  },
+  {
+   "id": "cite",
+   "title": "Citations",
+   "parentId": "essay",
+   "dueAt": "2027-01-14"
+  }
+ ],
+ "blocks": [
+  {
+   "id": "b1",
+   "taskId": "p1",
+   "start": "2027-01-13T10:00",
+   "end": "2027-01-13T11:00"
+  },
+  {
+   "id": "b2",
+   "taskId": "q1",
+   "start": "2027-01-15T09:00",
+   "end": "2027-01-15T10:00"
+  }
+ ],
+ "cases": [
+  {
+   "name": "today: a covered one-day task is Planned; a due-only subtask is under its parent, not in the Inbox; N left is what you see",
+   "day": "2027-01-13",
+   "calendar": [
+    "p1@10:00"
+   ],
+   "todo": [
+    "essay"
+   ],
+   "done": [],
+   "comingUp": [
+    "quiz@01-15"
+   ],
+   "inbox": [],
+   "routines": [],
+   "planned": [
+    "lab"
+   ],
+   "left": 2,
+   "doneCount": 1
+  },
+  {
+   "name": "Friday, seen ahead: the one-day task covered on its day is Planned that day",
+   "day": "2027-01-15",
+   "calendar": [
+    "q1@09:00"
+   ],
+   "todo": [],
+   "done": [],
+   "comingUp": [],
+   "inbox": [],
+   "routines": [],
+   "planned": [
+    "quiz"
+   ],
+   "left": 1,
+   "doneCount": 0
+  }
+ ]
+}

@@ -29,6 +29,21 @@ describe('multi-day parts (shared cases)', () => {
   }
 });
 
+describe('the rules (shared cases)', () => {
+  const rules = JSON.parse(readFileSync('spec/fixtures/rules.json', 'utf8'));
+  for (const c of rules.cases) {
+    it(c.name, () => {
+      const tasks: Task[] = rules.tasks.map((t: Partial<Task>, i: number) => ({ status: 'open', order: i, createdAt: '2027-01-01T00:00', updatedAt: '', ...t }));
+      const blocks = new Map<string, { start: string; doneAt?: string }[]>();
+      for (const b of rules.blocks) blocks.set(b.taskId, [...(blocks.get(b.taskId) ?? []), b]);
+      const L = dayLists(tasks, blocks, c.day, rules.today);
+      expect({ calendar: show(L.calendar), todo: show(L.todo), done: show(L.done), comingUp: show(L.comingUp), inbox: show(L.inbox), routines: show(L.routines), planned: show(L.planned) })
+        .toEqual({ calendar: c.calendar, todo: c.todo, done: c.done, comingUp: c.comingUp, inbox: c.inbox, routines: c.routines, planned: c.planned });
+      expect(leftOn(tasks, blocks, c.day, rules.today)).toEqual({ left: c.left, done: c.doneCount });
+    });
+  }
+});
+
 describe('day model (shared cases)', () => {
   for (const c of fx.cases) {
     it(c.name, () => {

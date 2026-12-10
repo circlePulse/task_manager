@@ -83,8 +83,8 @@ export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today:
   return tasks.filter((t) => {
     if (t.deletedAt || t.status !== 'open' || !t.doDate || (t.doEnd && t.doEnd > t.doDate)) return false;
     if (spaceFilter && t.spaceId !== spaceFilter) return false;
-    // "Only on its day": not shown ahead on a later day.
-    if (t.onlyOnDay && day > today) return false;
+    // A repeating task shows on days after today only if it's set to (Show on days ahead).
+    if (kindOf(t) === 'repeat' && !t.showAhead && day > today) return false;
     // A repeating task on each of its days (still to do); a one-day task on its day, or rolled into today.
     const on = kindOf(t) === 'repeat' ? occursOn(t, day, today) && !isDoneOn(t, day) : t.doDate === day || (day === today && t.doDate < today);
     return on && !firstBlockOn(t.id, day, blocks);

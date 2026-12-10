@@ -187,8 +187,8 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
         {task.status === 'open' && <button type="button" className="linkbtn" title="Moves it to its next day without marking it done" onClick={skip}>Skip this one</button>}
       </div>
       <label className="switch-row">
-        <input type="checkbox" className="switch" checked={!!task.onlyOnDay} onChange={(e) => updateTask(task.id, { onlyOnDay: e.target.checked || undefined })} />
-        Only show it on the day
+        <input type="checkbox" className="switch" checked={!!task.showAhead} onChange={(e) => updateTask(task.id, { showAhead: e.target.checked || undefined })} />
+        Show on days ahead
       </label>
     </div>
   );
