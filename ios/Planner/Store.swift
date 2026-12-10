@@ -220,6 +220,11 @@ struct Toast: Equatable {
     /// Parts of a repeating or multi-day task finished for good by an older app: done on the day
     /// they were finished instead (the day model ticks parts per day). As the web does.
     func normalizeDays() {
+        // A repeating parent's open subtask with a date of its own (no longer allowed): that weekday.
+        for k in tasks where !k.done && k.parentId != nil && k.doDate != nil {
+            guard let p = task(k.parentId), p.isRepeating, let d = k.doDate else { continue }
+            update(k.id) { $0.partWeekdays = Array(Set($0.partWeekdays + [cal.component(.weekday, from: d) - 1])).sorted(); $0.doDate = nil; $0.doEnd = nil; $0.recurrence = nil; $0.repeatAfter = nil }
+        }
         // A multi-day task's part ticked per day (before parts were done once): done for good, on
         // the last day it was ticked. As the web does.
         for k in tasks where k.isPart && !k.done && !k.doneDays.isEmpty {
@@ -347,6 +352,12 @@ struct Toast: Equatable {
         t.recurrence = p.recurrence
         if let s = parent.flatMap(task) { t.spaceId = t.spaceId ?? s.spaceId; t.courseId = t.courseId ?? s.courseId }
         if let e = p.doEnd { t.doEnd = startOfDay(e) }
+        // A repeating parent's subtask can't have a date of its own: a day given becomes that
+        // weekday (spec/RULES.md §4).
+        if let s = parent.flatMap(task), s.isRepeating, let d = t.doDate {
+            t.partWeekdays = [cal.component(.weekday, from: d) - 1]
+            t.doDate = nil; t.doEnd = nil; t.recurrence = nil
+        }
         tasks.append(t)
         if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double((p.estimate ?? 60) * 60)))) }
         return id
@@ -371,6 +382,14 @@ struct Toast: Equatable {
         if finishing { settleWithKids(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
         // The last of the day's parts asks whether the parent is done.
         if finishing, t.isPart, let k = task(id) { askAboutParent(of: k, day: day) }
+    }
+
+    /// The timer's Done (spec/RULES.md §11): ticks what it's on as its checkbox would, except a
+    /// multi-day task with days still to come, which is done for today.
+    func timerDone(_ id: String) {
+        guard let t = task(id) else { return }
+        let today = startOfDay(Date())
+        toggle(id, on: today, forDay: t.hasDayMarks && (t.doEnd.map { startOfDay($0) > today } ?? false))
     }
 
     /// Finish a task as a whole (a repeating or multi-day one ended early, too), with its subtasks.

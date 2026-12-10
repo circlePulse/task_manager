@@ -424,6 +424,17 @@ enum Occur {
     expect(s.task("ess")!.doDate.map { sameDay($0, d5) } == true, "a multi-day task's range doesn't move with a block")
     s.tomorrow("ess")
     expect(s.task("ess")!.doDate.map { sameDay($0, addDays(d5, 1)) } == true && s.task("ess")!.doEnd.map { sameDay($0, addDays(d7, 1)) } == true, "→ Tomorrow pushes a multi-day task not started back a day")
+    // The timer's Done (spec/RULES.md §11): a multi-day task with days to come is done for today.
+    s.tasks.append(PTask(id: "run", title: "Project", doDate: today, doEnd: addDays(today, 2)))
+    s.timerDone("run")
+    expect(!s.task("run")!.done && s.isDone(s.task("run")!, on: today), "Done on a multi-day task's timer: done for today, not finished")
+    s.tasks.append(PTask(id: "last", title: "Wrap-up", doDate: addDays(today, -2), doEnd: today))
+    s.timerDone("last")
+    expect(s.task("last")!.done, "on its last day: finished")
+    // A repeating parent's subtask with a date (older data): that weekday instead.
+    var mulk = PTask(id: "mulk", title: "Mulk", doDate: addDays(today, 3)); mulk.parentId = "q"; s.tasks.append(mulk)
+    s.normalizeDays()
+    expect(s.task("mulk")!.doDate == nil && s.task("mulk")!.partWeekdays == [cal.component(.weekday, from: addDays(today, 3)) - 1], "a repeating task's dated subtask becomes its weekday")
     print(failed == 0 ? "DAY ACTIONS: all passed" : "DAY ACTIONS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

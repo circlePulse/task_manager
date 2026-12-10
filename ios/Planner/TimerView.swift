@@ -85,7 +85,7 @@ struct TimerView: View {
                             Button { store.resume() } label: { Label("Resume", systemImage: "play.fill").frame(height: 30) }.buttonStyle(.glassProminent).tint(Theme.btn)
                         }
                         if let id = store.timerTask {
-                            Button { store.toggle(id); store.stop() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Theme.accentInk).frame(height: 30) }.buttonStyle(.glass)
+                            Button { store.timerDone(id); store.stop() } label: { Label("Done", systemImage: "checkmark").foregroundStyle(Theme.accentInk).frame(height: 30) }.buttonStyle(.glass)
                         }
                         Button(role: .destructive) { store.stop() } label: { Label("Stop", systemImage: "stop.fill").foregroundStyle(Theme.due).frame(height: 30) }.buttonStyle(.glass)
                     }
