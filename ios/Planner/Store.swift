@@ -202,6 +202,8 @@ struct Toast: Equatable {
         dayStartHour = start; dayEndHour = max(start + 1, end)
         records.write("settings", "singleton", ["dayStart": .string(String(format: "%02d:00", dayStartHour)), "dayEnd": .string(String(format: "%02d:00", dayEndHour))])
     }
+    /// The Inbox flags tasks due within this many days (synced as settings.dueSoonDays).
+    var dueSoonDays = 3
     var pomodoroLength: TimeInterval = 25 * 60
     var pomodoroShort = 5
     var pomodoroLong = 15

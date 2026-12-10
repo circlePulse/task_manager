@@ -225,6 +225,8 @@ struct TaskRow: View {
     var on: Date? = nil
     /// The day of the list it's in (the calendar's day); today when not given.
     var listDay: Date? = nil
+    /// In the Inbox, due soon: a red edge.
+    var dueSoon = false
     var body: some View {
         let day = on ?? listDay ?? Date()
         let done = store.isDone(task, on: day)
@@ -275,7 +277,10 @@ struct TaskRow: View {
         }
         .padding(.vertical, 4)
         .padding(.leading, parent != nil ? 8 : 0)
-        .overlay(alignment: .leading) { if let p = parent { RoundedRectangle(cornerRadius: 1.5).fill(store.color(of: p)).frame(width: 3) } }
+        .overlay(alignment: .leading) {
+            if let p = parent { RoundedRectangle(cornerRadius: 1.5).fill(store.color(of: p)).frame(width: 3) }
+            else if dueSoon { RoundedRectangle(cornerRadius: 1.5).fill(Theme.due).frame(width: 3) }
+        }
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = task.id }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {

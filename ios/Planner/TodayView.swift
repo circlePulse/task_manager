@@ -271,7 +271,8 @@ struct TaskLists: View {
                 // A repeating or multi-day task done that day shows here too, on its next day.
                 // Nothing comes up after a day gone by.
                 if listDay >= startOfDay(Date()) { section("later", "Coming up", isToday ? "" : "after \(fmtWeekday(listDay))", g.later, on: g.laterOn) }
-                section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox)
+                // Due soon (Settings → Calendar on the laptop sets how soon): a red edge, and the count in the heading.
+                section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox, flag: { Occur.isDueSoon($0, today: Date(), days: store.dueSoonDays) })
                 // Folded at first: routines that only show on their day, here to plan ahead.
                 section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay, on: g.laterOn)
             }
@@ -284,16 +285,17 @@ struct TaskLists: View {
     /// A group: its heading folds and unfolds it (a chevron before the name, turned down when open).
     /// `empty`: show the group even with nothing in it, with this line (Done: "Nothing done yet today.").
     /// `on`: the day each is next on (Coming up, Routines): its row is that day's.
-    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil, on: [String: Date]? = nil) -> some View {
+    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil, on: [String: Date]? = nil, flag: ((PTask) -> Bool)? = nil) -> some View {
         if !items.isEmpty || empty != nil {
             let folded = store.foldedGroups.contains(id)
+            let flagged = flag.map { f in items.filter(f).count } ?? 0
             Section {
                 if !folded, items.isEmpty, let empty {
                     Text(empty).font(.system(size: 14)).foregroundStyle(Theme.faint).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 if !folded { ForEach(items) { t in
                     let day = on?[t.id]
-                    TaskRow(task: t, on: day, listDay: listDay).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    TaskRow(task: t, on: day, listDay: listDay, dueSoon: flag?(t) ?? false).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
                     // Its parts on that day, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) && !t.isPart {
                         // The day you're looking at (what was ticked and blocked then, as on the
@@ -316,6 +318,10 @@ struct TaskLists: View {
                         Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                             .rotationEffect(.degrees(folded ? 0 : 90))
                         SmallLabel(title)
+                        // Shown folded or not: "2 due soon" on the Inbox.
+                        if flagged > 0 {
+                            Text("\(flagged) due soon".uppercased()).font(.mono(11, .semibold)).foregroundStyle(Theme.due).padding(.leading, 4)
+                        }
                         Spacer()
                         // Folded, it says how many it holds.
                         SmallLabel(folded ? (note.isEmpty ? "\(items.count)" : "\(items.count) · \(note)") : note)

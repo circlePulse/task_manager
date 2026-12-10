@@ -94,6 +94,13 @@ enum Occur {
     }
 
     /// The first of its days on or after `from` that's still to do.
+    /// Due soon, with no day (spec/RULES.md §5): an open Inbox task (no do day) due within `days`
+    /// days of today, or overdue. The Inbox flags these. As the web's isDueSoon.
+    static func isDueSoon(_ t: PTask, today: Date, days: Int) -> Bool {
+        guard !t.done, t.doDate == nil, let d = t.due else { return false }
+        return startOfDay(d) <= addDays(startOfDay(today), days)
+    }
+
     static func nextOpenDay(_ t: PTask, from: Date, today: Date, parent: PTask? = nil) -> Date? {
         if t.done { return nil }
         if t.isPart {
@@ -435,6 +442,11 @@ enum Occur {
     var mulk = PTask(id: "mulk", title: "Mulk", doDate: addDays(today, 3)); mulk.parentId = "q"; s.tasks.append(mulk)
     s.normalizeDays()
     expect(s.task("mulk")!.doDate == nil && s.task("mulk")!.partWeekdays == [cal.component(.weekday, from: addDays(today, 3)) - 1], "a repeating task's dated subtask becomes its weekday")
+    // Due soon, with no day (spec/RULES.md §5).
+    var ps3 = PTask(id: "ps3", title: "PS 3"); ps3.due = at(addDays(today, 3), 1439)
+    expect(Occur.isDueSoon(ps3, today: today, days: 3) && !Occur.isDueSoon(ps3, today: today, days: 2), "an Inbox task due within the window is due soon")
+    ps3.doDate = today
+    expect(!Occur.isDueSoon(ps3, today: today, days: 3), "one with a day isn't flagged")
     print(failed == 0 ? "DAY ACTIONS: all passed" : "DAY ACTIONS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

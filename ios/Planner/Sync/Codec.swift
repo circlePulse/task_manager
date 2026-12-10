@@ -350,6 +350,7 @@ extension Store {
         if let s = r.get("settings", "singleton")?.data {
             if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { dayStartHour = n }
             if let h = s["dayEnd"]?.string?.prefix(2), let n = Int(h) { dayEndHour = max(dayStartHour + 1, n) }
+            dueSoonDays = s["dueSoonDays"]?.int ?? 3
         }
         if let p = r.get("settings", "singleton")?.data["pomodoro"] {
             if let w = p["work"]?.number { pomodoroLength = w * 60 }
