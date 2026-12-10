@@ -5,7 +5,7 @@ import {
   DEFAULT_SETTINGS, EMPTY_FOCUS, SINGLETON,
   type Course, type FocusTemplate, type Settings, type Space, type Tables, type Task, type TimeBlock, type TimeEntry, type TimerState,
 } from './types';
-import { addDays, daysBetween, fromMinutes, localDT, minutesOf, ymd } from '../lib/dates';
+import { addDays, daysBetween, fromMinutes, localDT, minutesOf, weekday, ymd } from '../lib/dates';
 
 import { focusOn } from '../lib/focus';
 import { lastDoDay, moveSpan, onDoDay, startedSpan } from '../lib/span';
@@ -122,9 +122,14 @@ export function addTask(p: Parsed, parentId?: string): string {
     ? Math.max(0, ...subtasksOf(parentId).map((t) => t.order)) + 1
     : Math.min(0, ...store.all('tasks').map((t) => t.order)) - 1;
   const parent = parentId ? store.get('tasks', parentId) : undefined;
+  // A repeating parent's subtask can't have a date of its own: a day given becomes that weekday
+  // (spec/RULES.md §4).
+  const narrowed = !!parent && isRepeating(parent) && !!p.doDate;
   store.write('tasks', id, {
     title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
-    doDate: p.doDate, doEnd: p.doEnd, dueAt: p.dueAt, parentId, recurrence: p.recurrence, estimate: p.estimate,
+    doDate: narrowed ? undefined : p.doDate, doEnd: narrowed ? undefined : p.doEnd, dueAt: p.dueAt, parentId,
+    recurrence: narrowed ? undefined : p.recurrence, estimate: p.estimate,
+    partWeekdays: narrowed ? [weekday(p.doDate!)] : undefined,
     status: 'open', createdAt: localDT(now()), order,
   });
   if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
@@ -389,6 +394,12 @@ export const useTaskEntries = (taskId: string) => useStore((s) => byTask('entrie
  */
 export function normalizeDays() {
   for (const k of store.all('tasks')) {
+    // A repeating parent's open subtask with a date of its own (no longer allowed): that weekday.
+    const rp = k.parentId && k.doDate && k.status === 'open' ? store.get('tasks', k.parentId) : undefined;
+    if (rp && isRepeating(rp)) {
+      store.write('tasks', k.id, { doDate: undefined, doEnd: undefined, recurrence: undefined, repeatAfter: undefined, partWeekdays: [...new Set([...(k.partWeekdays ?? []), weekday(k.doDate!)])].sort() });
+      continue;
+    }
     if (!k.parentId || !isPart(k)) continue;
     // A multi-day task's part ticked per day (before parts were done once): done for good, on
     // the last day it was ticked.

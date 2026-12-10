@@ -151,7 +151,7 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
       <div className="bcard-list">
         {multiDay && <button type="button" onClick={act(() => completeWithUndo(t, { finish: true }))}><Check {...ic} size={13} /> Finish task</button>}
         {movable && t.doDate !== today && !isMultiDay(t) && <button type="button" onClick={act(() => taskToDay(t, today))}><CalendarRange {...ic} size={13} /> Do today</button>}
-        {movable && <button type="button" onClick={act(() => taskToTomorrow(t))}><ArrowRight {...ic} size={13} /> {isMultiDay(t) ? 'Through tomorrow' : 'Move to tomorrow'}</button>}
+        {movable && <button type="button" onClick={act(() => taskToTomorrow(t))}><ArrowRight {...ic} size={13} /> {isMultiDay(t) ? 'Push back a day' : 'Move to tomorrow'}</button>}
         {movable && !isMultiDay(t) && (
           <DateField className="" value={t.doDate} min={today} ariaLabel={`Pick a day for ${t.title}`} onChange={(d) => { close(); taskToDay(t, d); }}>
             <CalendarRange {...ic} size={13} /> Pick a day…

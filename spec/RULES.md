@@ -80,7 +80,7 @@ There is one kind of subtask, with three options for when it happens:
 - A subtask that **follows** or is **narrowed** is listed under its parent (in the dropdown). It also shows by itself on the calendar when it has a block.
 - A subtask with **its own day** behaves like a one-day task for listing. It counts as planned for its parent.
 - A subtask with **only a due date** follows its parent's days; its due date shows as a marker.
-- A repeating parent's subtask can't have a date of its own; its day picker offers weekdays (narrowing). **(step 4)**
+- A repeating parent's subtask can't have a date of its own; its day picker offers weekdays (narrowing), and a day given to it becomes that weekday.
 - Wherever a subtask appears, it shows its parent above it ("↳ Essay") and a bar in the parent's colour.
 - Every task with subtasks has the dropdown under its card. It lists that day's subtasks or, if none are on that day, all of them.
 
@@ -196,7 +196,7 @@ All of these read the lists in section 5:
    - One-day task: finishes it.
    - Subtask: ticks it.
    - Repeating task: done for today.
-   - Multi-day task: done for today while days are left, finished on its last day. **(step 4)**
+   - Multi-day task: done for today while days are left, finished on its last day.
 4. Starting a timer from a **block** times that block's task. Nothing is ticked until you press Done or tick it.
 
 ## 12. Settings that change the rules
@@ -224,7 +224,7 @@ It finishes with: checks, deploy, Mac app rebuilt, phone install.
    - **Show on days ahead** replaces "Only show it on the day" (a synced field: the sync spec changes too).
 2. **Surfaces from the lists.** ✓ Built. The strip and Week view columns take their items from the day's lists.
 3. **Moving.** ✓ Built. One move rule for multi-day tasks; → Tomorrow pushes the rest; Pick a day doesn't squash; the iPhone moves blocks.
-4. **Ticking and subtask days.**
+4. **Ticking and subtask days.** ✓ Built.
    - The timer's Done on a multi-day task means done for today until its last day.
    - A repeating parent's subtasks get weekdays, not dates.
 5. **Due soon.** The Inbox flags due-soon tasks; the window is a setting.

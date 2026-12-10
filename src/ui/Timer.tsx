@@ -3,7 +3,8 @@ import { getTimer, now, normalizeDays, saveSettings, targetOf, useActiveCourses,
 import { checkReminders, devicePrefs, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
 import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
 import type { TimerState } from '../data/types';
-import { fmtClock } from '../lib/dates';
+import { fmtClock, ymd } from '../lib/dates';
+import { hasDayMarks } from '../lib/occur';
 import { completeWithUndo } from './TaskCard';
 import { Pause, Play, SkipForward, Square, Check, Settings as Gear, ic } from './icons';
 import { setUI, toast } from './state';
@@ -95,7 +96,8 @@ export function TimerControls({ big }: { big?: boolean }) {
       {t.pausedAt && <button className={`${cls} primary`} onClick={resumeTimer}><Play {...ic} fill="currentColor" /> {(t.elapsedBeforeMs ?? 0) === 0 && t.mode === 'pomodoro' ? 'Start' : 'Resume'}</button>}
       {onBreak && !t.pausedAt && <button className={`${cls} primary`} onClick={skipBreak}><SkipForward {...ic} /> Skip break</button>}
       {/* Done: stops the timer and ticks the task (that day, for one on several days), as on the phone. */}
-      {task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task); }}><Check {...ic} /> Done</button>}
+      {/* A multi-day task with days still to come: done for today (spec/RULES.md §11); on its last day, finished. */}
+      {task && task.status === 'open' && <button className={cls} onClick={() => { stopTimer(); completeWithUndo(task, { forDay: hasDayMarks(task) && ymd(now()) < task.doEnd! }); }}><Check {...ic} /> Done</button>}
       {big
         ? <button className={cls} onClick={stopTimer}><Square {...ic} size={13} fill="currentColor" /> Stop</button>
         : <button className={`${cls} icon-only stop`} onClick={stopTimer} title="Stop" aria-label="Stop the timer"><Square {...ic} size={12} fill="currentColor" /></button>}

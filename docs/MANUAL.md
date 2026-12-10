@@ -240,7 +240,7 @@ Clicking a task opens its page in a window over everything else, including the R
 **Subtasks** sit under the properties. Type in **Add a subtask…** and press **Enter**; quick-add words work (`find sources do fri`). The count beside the heading shows how many are done, and the task's card in the list shows it too (for example 1/3).
 
 - Each subtask is a task of its own: click it for its page, with its own dates, blocks, timer and notes. Its page links back with **Subtask of …**.
-- A subtask with no dates is a **part**: it stays inside its parent and follows its days (see Task lists). Its **Schedule** starts on **Same as** the parent; **Own schedule** narrows it to some of the parent's days: some weekdays of a repeating parent (Kahf on Fridays under a daily Quran review), or one day of a multi-day parent (it moves with the parent). A one-day parent's parts are on its day. On the parent's page, each part with its own days shows them.
+- A subtask with no day of its own is a **part** (a due date alone doesn't count): it stays inside its parent and follows its days (see Task lists). Its **Schedule** starts on **Same as** the parent; **Own schedule** narrows it to some of the parent's days: some weekdays of a repeating parent (Kahf on Fridays under a daily Quran review), or one day of a multi-day parent (it moves with the parent). A one-day parent's parts are on its day. On the parent's page, each part with its own days shows them. A repeating parent's subtask can't have a date of its own: a day you give it (`kahf fri` in its parent's **Add a subtask…**) becomes that weekday.
 - Give a subtask a do day or due date of its own and it's planned on its own instead, listed with its parent's name.
 - **Completing the main task** completes its open subtasks too; **Undo** reopens them. **Deleting** it deletes them as well (also undoable).
 - Subtasks go one level deep. They start in the parent's space and class.
@@ -386,7 +386,7 @@ Your last choice of kind and class is remembered on that device. Every timed ses
 - **The mini timer** at the foot of the right bar, whenever the Timer panel is closed: a ring with the time left, ❚❚ pause or resume, and ■ stop (the time so far is saved).
 - **On a phone**, the green timer at the top: ❚❚ pauses or resumes, ■ stops, and the time opens the focus screen.
 - **Space bar** pauses or resumes on a laptop.
-- **Done** on the phone's focus screen stops the timer and completes the task.
+- **Done** (beside the timer, on the laptop and the phone) stops the timer and ticks what it's on, as its checkbox would: a one-day task is finished, a subtask ticked, a repeating task done for today. A multi-day task is **done for today** while it has days to come, and finished on its last day.
 
 The timer syncs: start it on your laptop and it's running on your phone.
 

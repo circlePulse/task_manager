@@ -180,3 +180,20 @@ describe('moving (spec/RULES.md §9)', () => {
     expect(store.get('tasks', 'ess')).toMatchObject({ doDate: '2027-02-15', doEnd: '2027-02-17' });
   });
 });
+
+describe("a repeating task's subtasks (spec/RULES.md §4)", () => {
+  it('a day given to a new one becomes that weekday', async () => {
+    const { addTask } = await import('../data/app');
+    store.write('tasks', 'qu', { title: 'Quran', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-01', recurrence: 'FREQ=DAILY' });
+    const k = addTask({ title: 'Kahf', doDate: '2027-01-15' }, 'qu'); // a Friday
+    expect(store.get('tasks', k)).toMatchObject({ parentId: 'qu', partWeekdays: [5] });
+    expect(store.get('tasks', k)?.doDate).toBeUndefined();
+  });
+  it('older data: one with a date of its own becomes that weekday', async () => {
+    const { normalizeDays } = await import('../data/app');
+    store.write('tasks', 'old', { title: 'Mulk', status: 'open', createdAt: 'x', order: 0, parentId: 'qu', doDate: '2027-01-17' }); // a Sunday
+    normalizeDays();
+    expect(store.get('tasks', 'old')).toMatchObject({ partWeekdays: [0] });
+    expect(store.get('tasks', 'old')?.doDate).toBeUndefined();
+  });
+});
