@@ -144,7 +144,8 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
    A past block that was never ticked doesn't count, so the subtask comes back to be placed.
 2. **"To place"** adds up what in D's list still needs time:
    - a task without subtasks: its estimate (or the default block length);
-   - a task with subtasks: the estimates of its subtasks that aren't planned.
+   - a task with subtasks: the estimates of its subtasks that aren't planned;
+   - a multi-day task: only its subtasks not yet planned that day (its own estimate is for the whole range).
 3. **"N left"** is the number of rows in On the calendar plus D's list: exactly what you see. A subtask on the calendar and its parent still in the list are each a row.
 4. **"N scheduled" / "all scheduled"** on a card counts its subtasks planned by a block. A multi-day task's subtask shows its next block, with the weekday if it's on another day.
 
@@ -176,7 +177,7 @@ block: then the task's do day follows it.
 
 ## 10. The calendar surfaces
 
-All of these read the lists in section 5 **(step 2)**:
+All of these read the lists in section 5:
 
 - **The strip above the calendar** (Day view, and each Week view column) shows:
   - multi-day bars across their days, with progress, and missed days marked when you point at them;
@@ -221,7 +222,7 @@ It finishes with: checks, deploy, Mac app rebuilt, phone install.
    - A covered one-day task goes to Planned on its day.
    - "N left" equals the visible rows.
    - **Show on days ahead** replaces "Only show it on the day" (a synced field: the sync spec changes too).
-2. **Surfaces from the lists.** The strip and Week view columns take their items from the day's lists.
+2. **Surfaces from the lists.** ✓ Built. The strip and Week view columns take their items from the day's lists.
 3. **Moving.** One move rule for multi-day tasks; → Tomorrow pushes the rest; Pick a day doesn't squash; the iPhone moves blocks.
 4. **Ticking and subtask days.**
    - The timer's Done on a multi-day task means done for today until its last day.

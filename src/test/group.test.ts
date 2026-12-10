@@ -66,3 +66,25 @@ describe('scheduled tasks', () => {
     expect(unscheduledOn(tasks, blocks, '2027-01-16', today).map((t) => t.id)).toEqual(['sat']);
   });
 });
+
+describe('the strip above the calendar reads the day\'s list (spec/RULES.md §10)', () => {
+  const T = (p: Partial<Task>) => ({ status: 'open', createdAt: '', updatedAt: '', order: 0, title: p.id, ...p }) as Task;
+  const today = '2027-01-13';
+  const tasks = [
+    T({ id: 'call', doDate: today }),
+    T({ id: 'lab', doDate: today }), T({ id: 'p1', parentId: 'lab' }),
+    T({ id: 'paper', doDate: today, doEnd: '2027-01-15' }),
+    T({ id: 'units', parentId: 'paper', doDate: today }),
+    T({ id: 'anki', doDate: '2027-01-01', recurrence: 'FREQ=DAILY' }),
+    T({ id: 'quran', doDate: '2027-01-01', recurrence: 'FREQ=DAILY', showAhead: true }),
+  ];
+  const blocks = new Map([['p1', [{ start: `${today}T10:00` }]]]);
+  const ids = (xs: Task[]) => xs.map((t) => t.id).sort();
+  it('today: what\'s in the day\'s list; not covered tasks, not multi-day ones (bars)', () => {
+    // lab is covered (its part is blocked); paper is a bar; units has its own day.
+    expect(ids(unscheduledOn(tasks, blocks, today, today))).toEqual(['anki', 'call', 'quran', 'units']);
+  });
+  it('a later day: repeats only with Show on days ahead', () => {
+    expect(ids(unscheduledOn(tasks, blocks, '2027-01-14', today))).toEqual(['quran']);
+  });
+});

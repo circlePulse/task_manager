@@ -4,6 +4,7 @@ import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
+import { dayLists } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
@@ -632,15 +633,20 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   const blocksByTask = useStore((s) => byTask('blocks', s));
   const focus = useStore((s) => focusOnDate(date, s));
   const defaultLen = getSettings().defaultBlockMinutes;
-  // A task whose parts are all placed has nothing left to place: it stays in the task list, not here.
-  const todo = unscheduledOn(tasks, blocksByTask, date, today, filter).filter((t) => lengthToPlace(t, date) !== 0);
+  // The day's list (spec/RULES.md §10): what's covered or on the calendar isn't here.
+  const todo = unscheduledOn(tasks, blocksByTask, date, today, filter);
+  // To place: everything in the day's list, multi-day tasks too (by their subtasks not yet planned).
+  const listed = dayLists(tasks, blocksByTask, date, today, { spaceFilter: filter }).todo.map((i) => i.task);
   const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, date) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, date, blocksByTask));
   const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
   // Tasks without an estimate count at the default block length (what dragging one makes).
   // A parent sized by its parts counts only the parts still to place (nothing once all are blocked).
-  const lenOf = (t: Task) => lengthToPlace(t, date);
-  const toPlace = todo.reduce((a, t) => a + (lenOf(t) ?? defaultLen), 0);
-  const unestimated = todo.filter((t) => lenOf(t) === undefined).length;
+  // A multi-day task counts only its subtasks not yet planned that day (its own estimate is for
+  // the whole range).
+  const span = (t: Task) => isMultiDay(t);
+  const lenOf = (t: Task) => (span(t) ? lengthToPlace({ ...t, estimate: undefined }, date) ?? 0 : lengthToPlace(t, date));
+  const toPlace = listed.reduce((a, t) => a + (lenOf(t) ?? defaultLen), 0);
+  const unestimated = listed.filter((t) => lenOf(t) === undefined).length;
   // Free focus time: what's left of today's focus hours (all of them on another day), minus
   // anything already on the calendar.
   const busy: [number, number][] = [

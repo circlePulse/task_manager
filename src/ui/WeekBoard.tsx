@@ -1,5 +1,5 @@
 import type { Task } from '../data/types';
-import { byTask, focusOnDate, lengthToPlace, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
+import { byTask, focusOnDate, now, store, trackedMs, updateTask, useSettings, useStore, blockLength } from '../data/app';
 import { addDays, dayName, fmtDuration, startOfWeek, ymd, parseLocal, dueLabel, toMinutes } from '../lib/dates';
 import { useRef } from 'react';
 import { DayColumn, HourLabels, hoursWindow, spanOf, useDayData, useRange, type Frame } from './Calendar';
@@ -82,7 +82,7 @@ export function WeekBoard() {
             const rows = here.length ? Math.max(...here.map((s) => s.lane)) + 1 : 0;
             const spans = Array.from({ length: rows }, (_, i) => here.find((s) => s.lane === i)?.t);
             // As the Day header: a task whose parts are all placed or done has nothing left to place here.
-            const todo = unscheduledOn(tasks, blocksByTask, d, today, filter).filter((t) => lengthToPlace(t, d) !== 0);
+            const todo = unscheduledOn(tasks, blocksByTask, d, today, filter);
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id')) e.preventDefault(); }}

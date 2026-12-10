@@ -3,7 +3,7 @@ import type { Task } from '../data/types';
 import { addDays, weekday } from './dates';
 import { doneOnDay, isMultiDay } from './span';
 import { nextDate } from './recur';
-import { dayLists, isDoneOn, kindOf, leftOn, occursOn, type DayItem } from './occur';
+import { dayLists, kindOf, leftOn, type DayItem } from './occur';
 
 export interface RailItem {
   task: Task;
@@ -76,19 +76,13 @@ export function splitScheduled(items: RailItem[], blocks: Blocks, today: string)
 }
 
 /**
- * The tasks a week view shows at the top of a day: open one-day tasks planned for it (and, on
- * today, those rolled over from earlier days) that have no time block on it yet.
+ * The tasks at the top of a day (the strip above the calendar, a Week view column): that day's
+ * list from the day model, so the two always agree (spec/RULES.md §10). Multi-day tasks show as
+ * bars instead; a repeating task shows on days after today only with Show on days ahead.
  */
 export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today: string, spaceFilter?: string): Task[] {
-  return tasks.filter((t) => {
-    if (t.deletedAt || t.status !== 'open' || !t.doDate || (t.doEnd && t.doEnd > t.doDate)) return false;
-    if (spaceFilter && t.spaceId !== spaceFilter) return false;
-    // A repeating task shows on days after today only if it's set to (Show on days ahead).
-    if (kindOf(t) === 'repeat' && !t.showAhead && day > today) return false;
-    // A repeating task on each of its days (still to do); a one-day task on its day, or rolled into today.
-    const on = kindOf(t) === 'repeat' ? occursOn(t, day, today) && !isDoneOn(t, day) : t.doDate === day || (day === today && t.doDate < today);
-    return on && !firstBlockOn(t.id, day, blocks);
-  }).sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+  return dayLists(tasks, blocks, day, today, { spaceFilter }).todo.map((i) => i.task)
+    .filter((t) => kindOf(t) !== 'span' && !(kindOf(t) === 'repeat' && !t.showAhead && day > today));
 }
 
 // ---------- parts: subtasks that follow their parent's days ----------
