@@ -9,4 +9,5 @@
 - iPhone drag check (hold a task, drag it onto the calendar, at both card heights): in `ios/`, `xcodebuild test -project Planner.xcodeproj -scheme Planner -destination 'id=<simulator>' -derivedDataPath build-sim -only-testing:PlannerUITests CODE_SIGNING_ALLOWED=NO`.
 - Live sync check against Supabase: `LIVE_EMAIL=... LIVE_PASSWORD=... npx vitest run src/test/live.sync.test.ts` with a throwaway user.
 - The iPhone app's notes editor is the web editor (`src/embed/notes.tsx`, `notes-embed.html`), built into `ios/Planner/NotesEditor/notes-embed.html` (committed) by `npm run build:ios-notes`. Rebuild it after changing `src/ui/Editor.tsx`, `BlockHandle.tsx` or the editor's styles.
+- **The rules** for scheduling, subtasks, the Tasks list, ticking, moving and timers: `spec/RULES.md`. Answer new situations from its principles and add a shared case; never add a one-off rule. Its build plan marks what isn't built yet.
 - Sync protocol for all clients (web now, Apple apps later): `spec/SYNC_PROTOCOL.md`. Keep it in step with `src/data/`. Shared test cases live in `spec/fixtures/`; add cases there when a parsing or scheduling rule changes.
