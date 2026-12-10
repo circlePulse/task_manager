@@ -102,7 +102,7 @@ function TodayGroup({ items, today, title = 'Today', isToday = true }: { items: 
     // Plans it for the list's day: today (unless it's already on an earlier day, rolled in), or the day
     // shown. A repeating task keeps its own days.
     const repeating = !!t && !!t.doDate && !!(t.recurrence || t.repeatAfter);
-    const patch = t && !repeating && (isToday ? !t.doDate || t.doDate > today : t.doDate !== today) ? { doDate: today, doEnd: undefined } : {};
+    const patch = t && !repeating && (isToday ? !t.doDate || t.doDate > today : t.doDate !== today) ? { doDate: today } : {};
     placeTask(id, rest[i - 1], rest[i], patch);
   };
 

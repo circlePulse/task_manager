@@ -147,3 +147,36 @@ describe('the day model in the store', () => {
     expect(store.get('tasks', 'on')?.doDate).toBe('2027-01-20');
   });
 });
+
+describe('moving (spec/RULES.md §9)', () => {
+  it("a repeating task's moved day takes that day's blocks with it, its parts' too; undo puts them back", async () => {
+    const { moveOccurrence } = await import('../data/app');
+    store.write('tasks', 'wk', { title: 'Workout', status: 'open', createdAt: 'x', order: 0, doDate: '2027-02-01', recurrence: 'FREQ=DAILY' });
+    store.write('tasks', 'pu', { title: 'Pull-ups', status: 'open', createdAt: 'x', order: 0, parentId: 'wk' });
+    store.write('blocks', 'bwk', { taskId: 'wk', start: '2027-02-03T17:00', end: '2027-02-03T18:00' });
+    store.write('blocks', 'bpu', { taskId: 'pu', start: '2027-02-03T06:30', end: '2027-02-03T06:45' });
+    store.write('blocks', 'bpu2', { taskId: 'pu', start: '2027-02-04T06:30', end: '2027-02-04T06:45' });
+    const undo = moveOccurrence('wk', '2027-02-03', '2027-02-05')!;
+    expect(store.get('blocks', 'bwk')).toMatchObject({ start: '2027-02-05T17:00', end: '2027-02-05T18:00' });
+    expect(store.get('blocks', 'bpu')?.start).toBe('2027-02-05T06:30');
+    expect(store.get('blocks', 'bpu2')?.start).toBe('2027-02-04T06:30');
+    undo();
+    expect(store.get('blocks', 'bwk')?.start).toBe('2027-02-03T17:00');
+    expect(store.get('blocks', 'bpu')?.start).toBe('2027-02-03T06:30');
+  });
+  it("moving a one-day task moves its parts' blocks on that day too", async () => {
+    const { updateTask } = await import('../data/app');
+    store.write('tasks', 'lab', { title: 'Lab', status: 'open', createdAt: 'x', order: 0, doDate: '2027-02-10' });
+    store.write('tasks', 'data', { title: 'Data', status: 'open', createdAt: 'x', order: 0, parentId: 'lab' });
+    store.write('blocks', 'bd', { taskId: 'data', start: '2027-02-10T10:00', end: '2027-02-10T11:00' });
+    updateTask('lab', { doDate: '2027-02-12' });
+    expect(store.get('blocks', 'bd')?.start).toBe('2027-02-12T10:00');
+  });
+  it("a multi-day task's block dropped outside its range moves only the block", async () => {
+    const { moveBlock } = await import('../data/app');
+    store.write('tasks', 'ess', { title: 'Essay', status: 'open', createdAt: 'x', order: 0, doDate: '2027-02-15', doEnd: '2027-02-17' });
+    store.write('blocks', 'be', { taskId: 'ess', start: '2027-02-16T09:00', end: '2027-02-16T10:00' });
+    moveBlock('be', '2027-02-20T09:00', '2027-02-20T10:00');
+    expect(store.get('tasks', 'ess')).toMatchObject({ doDate: '2027-02-15', doEnd: '2027-02-17' });
+  });
+});

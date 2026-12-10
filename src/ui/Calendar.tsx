@@ -255,7 +255,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // whichever of its days it's on.
       const ahead = t && (t.recurrence || t.repeatAfter);
       // A part follows its parent's days: blocking it never gives it a day of its own.
-      if (t && !isPart(t) && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // A multi-day task's range never moves with a block (spec/RULES.md §9).
+      if (t && !isPart(t) && !isMultiDay(t) && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

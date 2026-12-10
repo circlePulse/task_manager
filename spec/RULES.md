@@ -168,8 +168,8 @@ Moving never changes the history.
 | **Repeating** | Just that day moves (the one dragged, else the next one to do) | Just that day is skipped |
 | **Subtask** | Narrowed: to a different one of its parent's days. Own day: like a one-day task | — |
 
-- → Tomorrow on a multi-day task means "push the rest back a day". **(step 3)**
-- Pick a day never squashes a multi-day task to one day; to shorten or stretch a range, use the Schedule editor. **(step 3)**
+- → Tomorrow on a multi-day task means "push the rest back a day".
+- Pick a day never squashes a multi-day task to one day; to shorten or stretch a range, use the Schedule editor.
 - Blocks on the days that move go with them, on both apps. **(step 3; the iPhone doesn't yet)**
 
 Dropping a **block** on another day moves only the block. The exception is a one-day task's only

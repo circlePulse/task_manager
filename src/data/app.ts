@@ -175,12 +175,25 @@ export function updateTask(id: string, patch: Partial<Task>, { keepBlocks = fals
     const shift = daysBetween(from, target);
     const last = lastDoDay(t)!;
     const move = (at: string) => addDays(at.slice(0, 10), shift) + at.slice(10);
-    for (const b of byTask('blocks').get(id) ?? []) {
+    // Its parts follow its days, so their blocks go with them too.
+    for (const b of blocksOfTaskAndParts(id)) {
       const day = b.start.slice(0, 10);
       if (shift && day >= from && day <= last) store.write('blocks', b.id, { start: move(b.start), end: move(b.end) });
     }
   }
   store.write('tasks', id, patch);
+}
+
+/** A task's blocks and its parts' (they follow its days). */
+function blocksOfTaskAndParts(id: string) {
+  const blocks = byTask('blocks');
+  return [id, ...subtasksOf(id).filter(isPart).map((k) => k.id)].flatMap((k) => blocks.get(k) ?? []);
+}
+
+/** Puts a task's and its parts' blocks back where they are now (for Undo after a move). */
+export function snapshotBlocks(id: string): () => void {
+  const saved = blocksOfTaskAndParts(id).map((b) => ({ id: b.id, start: b.start, end: b.end }));
+  return () => { for (const b of saved) store.write('blocks', b.id, { start: b.start, end: b.end }); };
 }
 
 /** Move a block. If it is the task's only block, the task's do day follows it. */
@@ -190,10 +203,9 @@ export function moveBlock(blockId: string, start: string, end: string) {
   store.write('blocks', blockId, { start, end });
   const t = store.get('tasks', b.taskId);
   const others = store.all('blocks').filter((x) => x.taskId === b.taskId && x.id !== blockId);
-  // A multi-day task keeps its range while the block stays inside it. A part has no days of its
-  // own (it follows its parent), so its blocks just move.
-  // A one-off task's only block moves its do day; a repeating task's days and a part's never move.
-  if (t && !isPart(t) && kindOf(t) !== 'repeat' && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
+  // Only the block moves (spec/RULES.md §9), except a one-day task's only block: its day follows.
+  // A multi-day or repeating task's days and a part's never move with a block.
+  if (t && kindOf(t) === 'oneoff' && !others.length && !onDoDay(t, start.slice(0, 10))) updateTask(t.id, { doDate: start.slice(0, 10) }, { keepBlocks: true });
 }
 
 /** Place a task between two neighbours in a list (either may be missing). */
@@ -320,8 +332,15 @@ export function moveOccurrence(id: string, from: string, to: string): (() => voi
   // Moving a day that was itself moved: from its original day.
   const original = Object.keys(moved).find((k) => moved[k] === from) ?? from;
   if (original === to) delete moved[original]; else moved[original] = to;
+  // That day's blocks (its own and its parts') go with it.
+  const restore = snapshotBlocks(id);
+  const shift = daysBetween(from, to);
+  for (const b of blocksOfTaskAndParts(id)) {
+    if (b.start.slice(0, 10) !== from) continue;
+    store.write('blocks', b.id, { start: addDays(from, shift) + b.start.slice(10), end: addDays(b.end.slice(0, 10), shift) + b.end.slice(10) });
+  }
   store.write('tasks', id, { movedDays: Object.keys(moved).length ? moved : undefined });
-  return () => store.write('tasks', id, { movedDays: before });
+  return () => { store.write('tasks', id, { movedDays: before }); restore(); };
 }
 
 /** Deletes a task and its subtasks. Returns every id deleted, for undo. */

@@ -4,14 +4,14 @@
 // pomodoro. While hovering a card, S starts its timer, P a pomodoro, D ticks it off and Backspace
 // deletes it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { courseById, deleteTask, moveOccurrence, now, skipOccurrence, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
+import { courseById, deleteTask, moveOccurrence, now, skipOccurrence, snapshotBlocks, spaceById, store, trackedMs, updateTask, useStore, useTimer } from '../data/app';
 import { isRunning } from '../data/timer';
 import type { Task } from '../data/types';
 import { addDays, doLabel, dueLabel, fmtDuration, fmtLongDate, ymd } from '../lib/dates';
 import { describeRepeat, isRepeating } from '../lib/repeat';
 import { nextOpenDay } from '../lib/occur';
 import { isPart } from '../lib/group';
-import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
+import { doneOnDay, isMultiDay, onDoDay, spanDay, startedSpan } from '../lib/span';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
 import { sc } from './common';
 import { useDismiss } from './DatePicker';
@@ -43,21 +43,34 @@ export function moveRepeatDay(t: Task, day: string, fromDay?: string): boolean {
   return true;
 }
 
-/** Tomorrow: a one-day task moves there; a multi-day one runs through tomorrow; a repeating one moves its next day. */
+/**
+ * Tomorrow (spec/RULES.md §9): a one-day task moves there; a multi-day one is pushed back a day (under
+ * way, the rest of it; not started, the whole range); a repeating one moves its next day.
+ */
 export function taskToTomorrow(t: Task) {
-  const tomorrow = addDays(ymd(now()), 1);
+  const today = ymd(now()), tomorrow = addDays(today, 1);
   if (moveRepeatDay(t, tomorrow)) return;
-  const before = { doDate: t.doDate, doEnd: t.doEnd };
-  if (isMultiDay(t)) updateTask(t.id, { doEnd: tomorrow > (t.doEnd ?? '') ? tomorrow : t.doEnd });
-  else updateTask(t.id, { doDate: tomorrow, doEnd: undefined });
-  toast(isMultiDay(t) ? `${t.title}: through tomorrow` : `Moved to tomorrow: ${t.title}`, () => updateTask(t.id, before));
+  if (isMultiDay(t) && !startedSpan(t, today)) moveTask(t, addDays(t.doDate!, 1));
+  else moveTask(t, tomorrow);
 }
 
+/** Pick a day: moves it there (a multi-day task keeps its length; under way, only the rest moves). */
 export function taskToDay(t: Task, day: string) {
   if (moveRepeatDay(t, day)) return;
+  moveTask(t, day);
+}
+
+/** Moves a task by the one move rule (data/app.ts updateTask), its blocks with it; Undo puts all back. */
+function moveTask(t: Task, day: string) {
   const before = { doDate: t.doDate, doEnd: t.doEnd };
-  updateTask(t.id, { doDate: day, doEnd: undefined });
-  toast(`Moved to ${fmtLongDate(day)}: ${t.title}`, () => updateTask(t.id, before));
+  const restore = snapshotBlocks(t.id);
+  const started = isMultiDay(t) && startedSpan(t, ymd(now()));
+  updateTask(t.id, { doDate: day });
+  const after = store.get('tasks', t.id);
+  const msg = started ? `${t.title}: the rest moved, now through ${fmtLongDate(after?.doEnd ?? day)}`
+    : isMultiDay(t) ? `${t.title}: now ${fmtLongDate(after?.doDate ?? day)} – ${fmtLongDate(after?.doEnd ?? day)}`
+    : `Moved to ${fmtLongDate(day)}: ${t.title}`;
+  toast(msg, () => { updateTask(t.id, before, { keepBlocks: true }); restore(); });
 }
 
 export function deleteWithUndo(t: Task) {
