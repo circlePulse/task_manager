@@ -21,6 +21,10 @@ export interface Overlay {
   className?: string;
   onClick?: () => void;
   title?: string;
+  /** In edit mode: drag it to move it (to another day, too), its bottom edge to change its end. */
+  movable?: boolean;
+  /** Drawn with a ring: the one open in the side panel. */
+  selected?: boolean;
 }
 
 interface Props {
@@ -33,12 +37,27 @@ interface Props {
   /** Weekdays that can be painted (a short date range covers only some). */
   enabled?: Set<Weekday>;
   title?: string;
+  /**
+   * 'paint' (the default): dragging paints and erases focus hours. 'edit' (My week): dragging an
+   * empty spot makes something new (onCreate), dragging a movable overlay moves or resizes it
+   * (onMove); focus hours stay, unpaintable.
+   */
+  mode?: 'paint' | 'edit';
+  /** The focus layer switched off: painted hours aren't drawn. */
+  hideFocus?: boolean;
+  onCreate?: (day: Weekday, start: number, end: number) => void;
+  onMove?: (o: Overlay, day: Weekday, start: number, end: number) => void;
+  /** Shown beside the grid in place of the Screen Time panel (an editor, in edit mode). */
+  aside?: ReactNode;
 }
 
 const fmtH = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
 
-export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLabel, enabled, title = 'For Screen Time' }: Props) {
+export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLabel, enabled, title = 'For Screen Time', mode = 'paint', hideFocus, onCreate, onMove, aside }: Props) {
   const settings = useSettings();
+  // Edit mode: a new span being dragged out, or an overlay being moved or resized (in slots).
+  const [made, setMade] = useState<{ d: Weekday; a: number; b: number } | null>(null);
+  const [drag, setDrag] = useState<{ o: Overlay; how: 'move' | 'end'; d: Weekday; s0: number; grab: number; start: number; end: number } | null>(null);
   const [draft, setDraft] = useState(ranges);
   const [painting, setPainting] = useState(false);
   const paint = useRef<{ on: boolean } | null>(null);
@@ -85,35 +104,65 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           <div />
           {order.map((d) => <div key={d} className={enabled && !enabled.has(d) ? 'off' : ''}>{dayLabel?.(d) ?? WEEKDAY_SHORT[d]}</div>)}
         </div>
-        <div className="fp-row fp-body"
-          onPointerMove={(e) => { if (!paint.current) return; const c = cellAt(e.clientX, e.clientY); if (c) set(c.d, c.s, paint.current.on); }}
-          onPointerUp={commit} onPointerLeave={commit} onPointerCancel={commit}>
+        <div className={`fp-row fp-body${mode === 'edit' ? ' editing' : ''}`}
+          onPointerMove={(e) => {
+            const c = cellAt(e.clientX, e.clientY);
+            if (made && c && c.d === made.d) { setMade({ ...made, b: c.s }); return; }
+            if (drag && c) {
+              const len = drag.o.end - drag.o.start;
+              if (drag.how === 'move') { const st = (c.s - drag.grab) * SLOT; setDrag({ ...drag, d: c.d, start: st, end: st + len }); }
+              else setDrag({ ...drag, end: Math.max(drag.start + SLOT, (c.s + 1) * SLOT) });
+              return;
+            }
+            if (!paint.current) return; if (c) set(c.d, c.s, paint.current.on);
+          }}
+          onPointerUp={() => {
+            if (made) { const a2 = Math.min(made.a, made.b), b2 = Math.max(made.a, made.b) + 1; setMade(null); onCreate?.(made.d, a2 * SLOT, Math.max(b2, a2 + 2) * SLOT); return; }
+            if (drag) { const x = drag; setDrag(null); if (x.d !== x.o.day || x.start !== x.o.start || x.end !== x.o.end) onMove?.(x.o, x.d, x.start, x.end); else x.o.onClick?.(); return; }
+            commit();
+          }}
+          onPointerLeave={() => { setMade(null); setDrag(null); commit(); }} onPointerCancel={() => { setMade(null); setDrag(null); commit(); }}>
           <div className="fp-times">
             {slots.map((s) => <div key={s} style={{ height: cellH }}>{(s * SLOT) % 60 === 0 ? fmtTime(fromMinutes(s * SLOT)).replace(' AM', 'a').replace(' PM', 'p') : ''}</div>)}
           </div>
           {order.map((d) => (
             <div key={d} className={`fp-col${enabled && !enabled.has(d) ? ' off' : ''}`}>
               {slots.map((s) => (
-                <div key={s} data-d={d} data-s={s} className={`c${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) ? ' on' : ''}`}
+                <div key={s} data-d={d} data-s={s} className={`c${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) && !hideFocus ? ' on' : ''}${made && made.d === d && s >= Math.min(made.a, made.b) && s <= Math.max(made.a, made.b) ? ' making' : ''}`}
                   onPointerDown={(e) => {
                     if (enabled && !enabled.has(d)) return;
                     e.preventDefault();
+                    if (mode === 'edit') { (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); if (onCreate) setMade({ d, a: s, b: s }); return; }
                     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
                     paint.current = { on: !cells[d].has(s) };
                     setPainting(true);
                     set(d, s, paint.current.on);
                   }} />
               ))}
-              {overlays.filter((o) => o.day === d).map((o) => (
-                <div key={o.key} className={`ov ${o.className ?? ''}`} title={o.title}
-                  style={{ ...o.style, top: top(o.start), height: Math.max(cellH, top(o.end) - top(o.start) - 2) }}
-                  onClick={o.onClick}>{o.node}</div>
-              ))}
+              {overlays.filter((o) => (drag?.o.key === o.key ? drag.d === d : o.day === d)).map((o) => {
+                const moving = drag?.o.key === o.key;
+                const st = moving ? drag.start : o.start, en = moving ? drag.end : o.end;
+                const grabbable = mode === 'edit' && o.movable && onMove;
+                return (
+                  <div key={o.key} className={`ov ${o.className ?? ''}${o.selected ? ' sel' : ''}${moving ? ' moving' : ''}${grabbable ? ' grab' : ''}`} title={o.title}
+                    style={{ ...o.style, top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
+                    onPointerDown={grabbable ? (e) => {
+                      e.preventDefault(); e.stopPropagation();
+                      (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+                      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                      const how = e.clientY > r.bottom - 8 ? 'end' : 'move';
+                      const c = cellAt(e.clientX, e.clientY);
+                      const s0 = Math.floor(o.start / SLOT);
+                      setDrag({ o, how, d: o.day, s0, grab: c ? c.s - s0 : 0, start: o.start, end: o.end });
+                    } : undefined}
+                    onClick={grabbable ? undefined : o.onClick}>{o.node}{grabbable && <i className="ov-end" aria-hidden />}</div>
+                );
+              })}
             </div>
           ))}
         </div>
       </div>
-      <div className="fe-out panel" style={{ margin: 0 }}>
+      {aside ?? <div className="fe-out panel" style={{ margin: 0 }}>
         <h3>{title}</h3>
         <div className="muted">Exact hours</div>
         <ul>{exactLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>: {l.text}</li>)}</ul>
@@ -125,7 +174,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           <button className="btn" onClick={async () => { if (await askConfirm({ title: 'Clear these focus hours?', body: 'Every day in this grid is emptied.', ok: 'Clear', danger: true })) { setDraft(EMPTY_FOCUS); onCommit(EMPTY_FOCUS); } }}><RotateCcw {...ic} /> Reset</button>
         </div>
         <ul className="stats" style={{ marginTop: 12 }}><li><span>Focus hours a week</span><b>{fmtH(weeklyMinutes(draft))}</b></li></ul>
-      </div>
+      </div>}
     </div>
   );
 }

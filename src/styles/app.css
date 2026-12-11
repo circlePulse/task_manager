@@ -1486,3 +1486,17 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .date-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 8px 6px; }
 .date-row .dot { vertical-align: 1px; }
 @media (max-width: 640px) { .ev-row { grid-template-columns: 10px minmax(0, 1fr) auto; } .ev-s { display: none; } }
+
+/* My week's grid in edit mode (spec/SCHEDULE.md §4): layers, drag to add, move and resize. */
+.week-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
+.chip.layer[aria-pressed=false] { opacity: .45; text-decoration: line-through; }
+.fp-body.editing .c { cursor: cell; }
+.fp-col .c.making { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.fp-col .ov.grab { cursor: grab; touch-action: none; }
+.fp-col .ov.moving { cursor: grabbing; opacity: .85; z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.fp-col .ov.sel { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
+.fp-col .ov .ov-end { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.grid-side .kind { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.grid-side .subcard { padding: 0; border: 0; background: none; }
+.grid-side .subcard .row { flex-wrap: wrap; }
+.hint-list { margin: 6px 0 10px; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }

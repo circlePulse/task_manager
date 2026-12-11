@@ -4,12 +4,12 @@
 // Events: a compact list to find and tidy. Dates: date-specific hours, skipped and moved meetings.
 import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
-import { WEEKDAY_SHORT, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, fromMinutes, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { sc, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
 import { CalendarRange, ChevronLeft, Plus, Trash2, X, ic } from './icons';
-import { noteDismiss, setUI, useUI } from './state';
+import { noteDismiss, setUI, toast, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
@@ -18,7 +18,7 @@ import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClassesSection } from './ClassesSettings';
-import { EventRow } from './Settings';
+import { EventRow, saveSchedule } from './Settings';
 import { useAllSpaces } from '../data/app';
 import { DateField } from './Pickers';
 
@@ -273,9 +273,49 @@ function DatesTab() {
   );
 }
 
+/** Beside the week grid (not painting): the class or routine clicked, else how the grid works. */
+function GridSide({ id, close }: { id?: string; close: () => void }) {
+  const ev = useStore((s) => (id ? s.get('events', id) : undefined));
+  const course = useStore((s) => (ev?.courseId ? s.get('courses', ev.courseId) : undefined));
+  if (!ev || ev.deletedAt) return (
+    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
+      <h3>Your week</h3>
+      <ul className="hint-list">
+        <li>Click a class or routine to change it here.</li>
+        <li>Drag a routine to move it (to another day too); drag its bottom edge to change when it ends.</li>
+        <li>Drag on an empty spot to add a routine.</li>
+        <li><b>Paint focus</b> switches the grid to painting focus hours.</li>
+      </ul>
+      <p className="hint">One-off events are on the calendar; find any event under <b>Events</b>.</p>
+    </div>
+  );
+  return (
+    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="kind">{ev.courseId ? 'Class' : 'Routine'} · {spaceById(ev.spaceId)?.name ?? ''}</span>
+        <button className="iconbtn" aria-label="Close" onClick={close}><X {...ic} size={14} /></button>
+      </div>
+      {ev.courseId ? (
+        <>
+          <h3 dir="auto">{course?.name ?? ev.title}</h3>
+          <p className="muted">{eventWhen(ev)}</p>
+          <button className="btn" onClick={() => setUI({ routineTab: 'classes', routineFocus: `class:${ev.courseId}` })}>Open in Classes &amp; terms</button>
+          <p className="hint">A class meets during its terms; change its meeting times there.</p>
+        </>
+      ) : <EventRow ev={ev} showTitle />}
+    </div>
+  );
+}
+
 /** The week grid: classes, routines and focus hours on one painted week. */
 function WeekGrid() {
   const { routineSel } = useUI();
+  // Edit (the default): click to open in the side panel, drag routines, drag an empty spot to add
+  // one. Paint focus: dragging paints and erases focus hours. Layers switch kinds off.
+  const [painting, setPainting] = useState(false);
+  const [hidden, setHidden] = useState<Set<'classes' | 'routines' | 'focus'>>(new Set());
+  const [selId, setSelId] = useState<string | undefined>();
+  const toggleLayer = (k: 'classes' | 'routines' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const template = useFocus();
   const overrides = useOverrides();
   const events = useStore((s) => s.all('events'));
@@ -288,12 +328,16 @@ function WeekGrid() {
     ? expandEvents(events, sel.from, daysBetween(sel.from, sel.to) > 6 ? addDays(sel.from, 6) : sel.to)
       .map((o) => ({ ev: o.event, day: weekday(o.date) as Weekday, start: minutesOf(o.start), end: minutesOf(o.end) }))
     : weeklyOverlays(events, today);
-  const overlays: Overlay[] = placed.map(({ ev, day, start, end }) => ({
+  const shown = placed.filter(({ ev }) => !hidden.has(ev.courseId ? 'classes' : 'routines'));
+  const byKey = new Map(shown.map((p) => [`${p.ev.id}-${p.day}`, p.ev]));
+  const overlays: Overlay[] = shown.map(({ ev, day, start, end }) => ({
     key: `${ev.id}-${day}`, day, start, end,
     className: `item ${ev.kind}`,
     style: sc(spaceById(ev.spaceId)?.color),
     title: `${ev.title} · ${fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16))}`,
-    onClick: () => setUI({ eventPop: { id: ev.id } }),
+    onClick: () => (sel ? setUI({ eventPop: { id: ev.id } }) : setSelId(ev.id)),
+    movable: !ev.courseId && !sel,
+    selected: ev.id === selId,
     node: <><b dir="auto">{ev.title}</b>{end - start >= 45 && <small>{fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16)).replace(/ [AP]M$/, '')}</small>}</>,
   }));
 
@@ -324,7 +368,7 @@ function WeekGrid() {
 
   return (
     <div className="week-pane">
-      <p className="muted" style={{ marginTop: 0 }}>Drag on the grid to paint focus hours; click a class or routine to change it.</p>
+      <p className="muted" style={{ marginTop: 0 }}>{sel ? 'Drag on the grid to paint these dates\' focus hours.' : 'Click a class or routine to change it; drag a routine to move it, or an empty spot to add one. Paint focus paints focus hours.'}</p>
       <div className="routine-tabs" role="tablist" aria-label="Which hours">
         <button role="tab" className="chip" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })}>Every week</button>
         {overrides.map((o) => (
@@ -346,6 +390,16 @@ function WeekGrid() {
           <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>These hours replace the weekly focus hours from {fmtMonthDay(sel.from)} to {fmtMonthDay(sel.to)}.</p>
         </div>
       )}
+      {!sel && (
+        <div className="week-tools">
+          <span className="muted">Show</span>
+          {([['classes', 'Classes'], ['routines', 'Routines'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
+            <button key={k} className={`chip layer layer-${k}`} aria-pressed={!hidden.has(k)} onClick={() => toggleLayer(k)}>{l}</button>
+          ))}
+          <span style={{ flex: 1 }} />
+          <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>
+        </div>
+      )}
       <FocusEditor
         key={sel?.id ?? 'weekly'}
         ranges={sel ? sel.ranges : template}
@@ -355,6 +409,25 @@ function WeekGrid() {
         enabled={enabled}
         dayLabel={dayLabel}
         title={sel ? `For Screen Time · ${sel.label}` : 'For Screen Time'}
+        mode={sel || painting ? 'paint' : 'edit'}
+        hideFocus={!sel && hidden.has('focus')}
+        onCreate={sel ? undefined : (day, start, end) => {
+          const space = store.all('spaces').find((s) => /personal/i.test(s.name)) ?? store.all('spaces')[0];
+          if (!space) { setUI({ settings: 'spaces' }); return; }
+          const id = newId();
+          store.write('events', id, { spaceId: space.id, kind: 'recurring', title: 'New routine', start: `${today}T${fromMinutes(start)}`, end: `${today}T${fromMinutes(Math.min(end, 1439))}`, rrule: weeklyRule([day]) });
+          setSelId(id);
+        }}
+        onMove={(o, day, start, end) => {
+          const ev = byKey.get(o.key);
+          if (!ev) return;
+          const before = { start: ev.start, end: ev.end, rrule: ev.rrule };
+          const days = [...new Set([...ruleWeekdays(ev.rrule).filter((x) => x !== o.day), day])].sort();
+          saveSchedule(ev, { days, start: fromMinutes(Math.max(0, start)), end: fromMinutes(Math.min(end, 1439)) });
+          setSelId(ev.id);
+          toast(`${ev.title}: every ${WEEKDAY_SHORT[day]} ${fmtRange(fromMinutes(start), fromMinutes(Math.min(end, 1439)))}`, () => store.write('events', ev.id, before));
+        }}
+        aside={sel || painting ? undefined : <GridSide id={selId} close={() => setSelId(undefined)} />}
       />
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn" onClick={addRoutine}><Plus {...ic} /> Routine</button>

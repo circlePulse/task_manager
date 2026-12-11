@@ -342,9 +342,16 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 One-off events are made on the calendar (drag on an empty slot, then **New event…**). Close it with **✕**, **Esc** or a click outside it; you're back on the day or week you were looking at. On a phone it fills the screen, with a back arrow. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
 
+**Changing your week on the grid** (Week grid, not painting)
+
+- **Click** a class or routine to open it in the panel beside the grid: a routine's title, space, style, days, times, place and dates; a class opens in **Classes & terms**, where its meeting times are kept.
+- **Drag a routine** to move it, to another day too (it keeps its other days); **drag its bottom edge** to change when it ends. **Undo** in the message puts it back.
+- **Drag on an empty spot** to add a routine there.
+- **Show** turns classes, routines or focus hours off, to see the rest.
+
 **Painting focus hours**
 
-- Drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
+- Press **Paint focus** (or choose date-specific hours), then drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
 - Your classes and routines are drawn on top for reference. Click one to edit it.
 - **Weekly event** adds a new routine; **Classes and meeting times** opens class settings.
 

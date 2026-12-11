@@ -48,7 +48,7 @@ build plan at the end.
 
 Opened from the top bar (**My week**, or `r`), over the calendar. It has three tabs:
 
-1. **Week grid** **(step 2)**. One repeating week:
+1. **Week grid**. One repeating week:
    - Classes from the current term (a term picker shows another), routines, timed repeating tasks, and focus hours underneath.
    - **Layers** switch each kind on or off, so you can paint focus hours on an empty grid.
    - **Paint focus** mode paints and erases focus hours, as now. Otherwise, dragging moves things and dragging on an empty spot adds a routine (or, holding ⌥, a repeating task's set time).
@@ -79,7 +79,7 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 > **5. Past one-off events in the Events list.**
 > **Agreed:** shown for a month under **Past**, then only on the calendar.
 
-> **6. Adding a routine. (step 2, step 4)**
+> **6. Adding a routine. (typing it: step 4)**
 > **Agreed:** drag on an empty spot of the week grid (it asks for a title), or **+ Routine** in the Week window. Typing `jiu-jitsu tue thu 6:30-8:30pm` in the add box makes one too, if it reads as an event (7).
 
 > **7. Quick add: event or task? (step 4)** Today `+` always makes a task; events need the calendar or Settings.
@@ -95,6 +95,6 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 ## Build plan (laptop)
 
 1. **The window and its tabs.** ✓ Built. My week with tabs **Week grid**, **Classes & terms** (moved from Settings), **Events** (a compact list: routines, coming up, past for a month; search; click to edit) and **Dates** (date-specific hours; skipped and moved meetings). Settings → Classes and Events go; their links open My week. The Tasks list group Routines becomes Repeating.
-2. **Editing on the week grid.** Layers on and off; **Paint focus** as a mode; otherwise drag routines to move or resize them, drag an empty spot to add one; click anything for its editor in a side panel.
+2. **Editing on the week grid.** ✓ Built. Layers on and off; **Paint focus** as a mode; otherwise drag routines to move or resize them, drag an empty spot to add one; click anything for its editor in a side panel.
 3. **Usual time for repeating tasks** (synced field): drawn on the week grid, and as a block on each of their days on the calendar.
 4. **Converting and adding.** Make it a task / Make it a routine; quick add `@` for events; **New routine** from an empty calendar slot.
