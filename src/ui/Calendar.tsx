@@ -18,6 +18,7 @@ import { setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
 import { useDismiss } from './DatePicker';
 import { parseQuickAdd } from '../lib/parse';
+import { ensureUsualBlocks } from '../data/usual';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
 export interface Frame {
@@ -84,6 +85,11 @@ export function useDayData(from: string, to: string) {
   const entries = useStore((s) => s.all('entries'));
   const occ = useMemo(() => expandEvents(events, from, to), [events, from, to]);
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  // Repeating tasks with a usual time: their blocks for the days ahead and the days on show.
+  useEffect(() => {
+    const id = setTimeout(() => { ensureUsualBlocks(); if (from <= addDays(ymd(now()), 366)) ensureUsualBlocks(from, to); }, 300);
+    return () => clearTimeout(id);
+  }, [from, to, tasks]);
   return { occ, blocks, taskMap, entries };
 }
 type DayData = ReturnType<typeof useDayData>;

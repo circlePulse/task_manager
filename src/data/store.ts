@@ -136,6 +136,12 @@ export class Store {
     return materialize<Tables[K]>(r);
   }
 
+  /** A record as stored, deleted or not (undefined if there's none). */
+  peek<K extends Kind>(kind: K, id: string): (Tables[K] & { deletedAt?: string }) | undefined {
+    const r = this.recs.get(key(kind, id));
+    return r ? materialize<Tables[K] & { deletedAt?: string }>(r) : undefined;
+  }
+
   /** Live (not deleted) records of a kind. The array is stable until the next change. */
   all<K extends Kind>(kind: K): Tables[K][] {
     let arr = this.cache.get(kind) as Tables[K][] | undefined;
@@ -154,8 +160,9 @@ export class Store {
   // ---------- writing ----------
 
   /** Set fields on a record (creating it if needed). `undefined` clears a field. */
-  write<K extends Kind>(kind: K, id: string, patch: Partial<Tables[K]>) {
-    const ts = stamp();
+  write<K extends Kind>(kind: K, id: string, patch: Partial<Tables[K]>, { at }: { at?: string } = {}) {
+    // `at`: an older stamp, so any real change (here or on another device) wins over this write.
+    const ts = at ?? stamp();
     const data: Data = {};
     const clock: Record<string, string> = {};
     for (const [k, v] of Object.entries(patch)) {

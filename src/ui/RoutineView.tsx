@@ -4,7 +4,7 @@
 // Events: a compact list to find and tidy. Dates: date-specific hours, skipped and moved meetings.
 import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
-import { WEEKDAY_SHORT, fromMinutes, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
+import { WEEKDAY_SHORT, fromMinutes, toMinutes, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { sc, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
@@ -13,7 +13,8 @@ import { noteDismiss, setUI, toast, useUI } from './state';
 import { ZoomControl, useZoom } from './zoom';
 import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
-import { nextOpenDay } from '../lib/occur';
+import { nextOpenDay, occursOn } from '../lib/occur';
+import { setUsual } from '../data/usual';
 import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +22,7 @@ import { ClassesSection } from './ClassesSettings';
 import { EventRow, saveSchedule } from './Settings';
 import { useAllSpaces } from '../data/app';
 import { DateField } from './Pickers';
+import { UsualTimeRow } from './UsualTime';
 
 /** Ready-made date ranges for date-specific hours, plus "Pick dates…" to set your own. */
 export function overridePresets(today: string, weekStart: 0 | 1): { label: string; from: string; to: string; hint: string }[] {
@@ -102,7 +104,7 @@ function RepeatingTasks() {
           <button key={t.id} className="rep-row" onClick={() => setUI({ openTask: t.id })} style={sc(spaceById(t.spaceId)?.color)}>
             <i className="dot" />
             <span className="rep-t" dir="auto">{t.title}</span>
-            <span className="rep-m">{describeRepeat(t)}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>
+            <span className="rep-m">{describeRepeat(t)}{t.usualAt ? ` · ${fmtRange(t.usualAt, fromMinutes(Math.min(toMinutes(t.usualAt) + (t.estimate || 60), 1439)))}` : ''}{kids ? ` · ${kids} part${kids > 1 ? 's' : ''}` : ''}</span>
             <span className="rep-next">{((n) => (n ? (n === today ? 'today' : doLabel(n, today)) : ''))(nextOpenDay(t, today, today))}</span>
           </button>
         );
@@ -274,9 +276,32 @@ function DatesTab() {
 }
 
 /** Beside the week grid (not painting): the class or routine clicked, else how the grid works. */
+function TaskSide({ id }: { id: string }) {
+  const t = useStore((s) => s.get('tasks', id));
+  if (!t) return null;
+  return (
+    <>
+      <h3 dir="auto">{t.title}</h3>
+      <p className="muted">{describeRepeat(t)}</p>
+      <UsualTimeRow task={t} />
+      <p className="hint">Each of its days gets a block at this time. Move or tick one on the calendar and only that day changes. Its days are set on its task page.</p>
+      <button className="btn" onClick={() => setUI({ openTask: t.id })}>Open task</button>
+    </>
+  );
+}
+
 function GridSide({ id, close }: { id?: string; close: () => void }) {
-  const ev = useStore((s) => (id ? s.get('events', id) : undefined));
+  const ev = useStore((s) => (id && !id.startsWith('task:') ? s.get('events', id) : undefined));
   const course = useStore((s) => (ev?.courseId ? s.get('courses', ev.courseId) : undefined));
+  if (id?.startsWith('task:')) return (
+    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span className="kind">Repeating task</span>
+        <button className="iconbtn" aria-label="Close" onClick={close}><X {...ic} size={14} /></button>
+      </div>
+      <TaskSide id={id.slice(5)} />
+    </div>
+  );
   if (!ev || ev.deletedAt) return (
     <div className="fe-out panel grid-side" style={{ margin: 0 }}>
       <h3>Your week</h3>
@@ -284,6 +309,7 @@ function GridSide({ id, close }: { id?: string; close: () => void }) {
         <li>Click a class or routine to change it here.</li>
         <li>Drag a routine to move it (to another day too); drag its bottom edge to change when it ends.</li>
         <li>Drag on an empty spot to add a routine.</li>
+        <li>A repeating task with a usual time shows here too: drag it to change its time. Give one a time on its task page (open it from the list below).</li>
         <li><b>Paint focus</b> switches the grid to painting focus hours.</li>
       </ul>
       <p className="hint">One-off events are on the calendar; find any event under <b>Events</b>.</p>
@@ -313,12 +339,13 @@ function WeekGrid() {
   // Edit (the default): click to open in the side panel, drag routines, drag an empty spot to add
   // one. Paint focus: dragging paints and erases focus hours. Layers switch kinds off.
   const [painting, setPainting] = useState(false);
-  const [hidden, setHidden] = useState<Set<'classes' | 'routines' | 'focus'>>(new Set());
+  const [hidden, setHidden] = useState<Set<'classes' | 'routines' | 'tasks' | 'focus'>>(new Set());
   const [selId, setSelId] = useState<string | undefined>();
-  const toggleLayer = (k: 'classes' | 'routines' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const toggleLayer = (k: 'classes' | 'routines' | 'tasks' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const template = useFocus();
   const overrides = useOverrides();
   const events = useStore((s) => s.all('events'));
+  const allTasks = useStore((s) => s.all('tasks'));
   const today = ymd(now());
   const sel = overrides.find((o) => o.id === routineSel);
   const zoom = useZoom();
@@ -340,6 +367,23 @@ function WeekGrid() {
     selected: ev.id === selId,
     node: <><b dir="auto">{ev.title}</b>{end - start >= 45 && <small>{fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16)).replace(/ [AP]M$/, '')}</small>}</>,
   }));
+  // Repeating tasks with a usual time, on their days in the coming week.
+  const timed = sel || hidden.has('tasks') ? [] : allTasks.filter((t) => t.status === 'open' && !t.deletedAt && t.usualAt && isRepeating(t));
+  const taskById = new Map(timed.map((t) => [t.id, t]));
+  for (const t of timed) {
+    const s = toMinutes(t.usualAt!), e = Math.min(s + (t.estimate || 60), 1439);
+    const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => occursOn(t, d, today)).map((d) => weekday(d) as Weekday));
+    for (const day of days) overlays.push({
+      key: `task:${t.id}-${day}`, day, start: s, end: e,
+      className: 'item block',
+      style: sc(spaceById(t.spaceId)?.color),
+      title: `${t.title} · ${describeRepeat(t)} · ${fmtRange(fromMinutes(s), fromMinutes(e))}`,
+      onClick: () => setSelId(`task:${t.id}`),
+      movable: true,
+      selected: selId === `task:${t.id}`,
+      node: <><b dir="auto">{t.title}</b>{e - s >= 45 && <small>{fmtRange(fromMinutes(s), fromMinutes(e)).replace(/ [AP]M$/, '')}</small>}</>,
+    });
+  }
 
   // A short override covers only some weekdays; the rest of its grid can't be painted.
   let enabled: Set<Weekday> | undefined;
@@ -393,7 +437,7 @@ function WeekGrid() {
       {!sel && (
         <div className="week-tools">
           <span className="muted">Show</span>
-          {([['classes', 'Classes'], ['routines', 'Routines'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
+          {([['classes', 'Classes'], ['routines', 'Routines'], ['tasks', 'Repeating tasks'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
             <button key={k} className={`chip layer layer-${k}`} aria-pressed={!hidden.has(k)} onClick={() => toggleLayer(k)}>{l}</button>
           ))}
           <span style={{ flex: 1 }} />
@@ -419,6 +463,16 @@ function WeekGrid() {
           setSelId(id);
         }}
         onMove={(o, day, start, end) => {
+          if (o.key.startsWith('task:')) {
+            // A task's time changes; its days stay as its rule sets them.
+            const t = taskById.get(o.key.slice(5, o.key.lastIndexOf('-')));
+            if (!t) return;
+            const at = fromMinutes(Math.max(0, start)), len = Math.min(end, 1439) - Math.max(0, start);
+            const undo = setUsual(t.id, at, len);
+            setSelId(`task:${t.id}`);
+            toast(`${t.title}: ${fmtRange(at, fromMinutes(Math.min(end, 1439)))}${day !== o.day ? ' (its days are set on its task page)' : ''}`, undo);
+            return;
+          }
           const ev = byKey.get(o.key);
           if (!ev) return;
           const before = { start: ev.start, end: ev.end, rrule: ev.rrule };

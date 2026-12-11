@@ -96,6 +96,11 @@ export interface Task extends Meta {
    * Week view). Off by default: then it shows only on today (spec/RULES.md §10).
    */
   showAhead?: boolean;
+  /**
+   * A repeating task's usual time (HH:MM): each of its days gets a block there, `estimate` long
+   * (src/data/usual.ts). Moving or ticking that block changes that day only.
+   */
+  usualAt?: string;
   /** Days a repeating task was done (YYYY-MM-DD), oldest first. */
   completions?: string[];
   /** Days of a multi-day task marked "done for today" (YYYY-MM-DD), sorted. The task stays open. */

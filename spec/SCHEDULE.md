@@ -41,7 +41,7 @@ build plan at the end.
 | **Routines** | **My week → Week grid**: drag to move or resize; drag on an empty spot to add | Each meeting, dashed | The event editor; moving one meeting asks "Just this one, or all of them" |
 | **Events (one-off)** | The calendar: drag on an empty slot, choose **New event** | Grey with a dot | The event editor |
 | **Focus hours** | **My week → Week grid**, painted (Focus layer); **My week → Dates** for date-specific hours | Faint green background | Not editable on the calendar |
-| **Repeating task, with a set time** | Its task page, or **My week → Week grid** (drag to set its usual time) | As a time block each of its days **(step 3)** | Its task |
+| **Repeating task, with a set time** | Its task page, or **My week → Week grid** (drag to set its usual time) | As a time block each of its days | Its task |
 | **Repeating task, no set time** | Its task page | Not on the calendar; in the Tasks list | Its task |
 
 ## 4. The My week window (the Routine window, rethought)
@@ -70,8 +70,9 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 > **2. Settings → Events and Settings → Classes.**
 > **Agreed:** both leave Settings and move into the Week window. Settings keeps Spaces (with their Terms setting), Focus defaults, Timer, Notifications, Calendar, Appearance and Account.
 
-> **3. A repeating task's set time. (step 3)** Today Workout has a block made by hand on each day.
+> **3. A repeating task's set time.** Today Workout has a block made by hand on each day.
 > **Agreed:** a repeating task can have a **usual time** (Workout: 4:30 PM, 1 hr). Its days on the calendar show a block there without you making one. Moving or ticking that block affects that day only (RULES.md). Changing the usual time changes the days ahead.
+> **Built as:** real blocks, one per day for the next three weeks (and any week on show), with the id `usual-<task>-<day>` and the oldest stamp, so every app (the iPhone with no change) shows, moves and ticks them, and any real edit wins (`src/data/usual.ts`, SYNC_PROTOCOL.md).
 
 > **4. Turning an event into a task and back. (step 4)** Today there's no way.
 > **Agreed:** the event editor has **Make it a task** (keeps title, days, time and space), and a repeating task's page has **Make it a routine** (drops the checkbox).
@@ -96,5 +97,5 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 
 1. **The window and its tabs.** ✓ Built. My week with tabs **Week grid**, **Classes & terms** (moved from Settings), **Events** (a compact list: routines, coming up, past for a month; search; click to edit) and **Dates** (date-specific hours; skipped and moved meetings). Settings → Classes and Events go; their links open My week. The Tasks list group Routines becomes Repeating.
 2. **Editing on the week grid.** ✓ Built. Layers on and off; **Paint focus** as a mode; otherwise drag routines to move or resize them, drag an empty spot to add one; click anything for its editor in a side panel.
-3. **Usual time for repeating tasks** (synced field): drawn on the week grid, and as a block on each of their days on the calendar.
+3. **Usual time for repeating tasks** (synced field) ✓ Built: drawn on the week grid, and as a block on each of their days on the calendar.
 4. **Converting and adding.** Make it a task / Make it a routine; quick add `@` for events; **New routine** from an empty calendar slot.

@@ -1,5 +1,6 @@
 // The task page's Schedule row: when you'll do it. One day, several days, a repeat, or no day
 // yet, set on a month calendar; how long it takes (the estimate); and its time blocks.
+import { UsualTimeRow } from './UsualTime';
 import { useEffect, useState } from 'react';
 import { moveBlock, newId, setDayDone, skipOccurrence, store, updateTask, useSettings, useStore } from '../data/app';
 import type { Task, TimeBlock } from '../data/types';
@@ -31,7 +32,7 @@ export function scheduleSummary(t: Task, blocks: TimeBlock[], today: string, par
   }
   const n = blocks.length ? `${blocks.length} block${blocks.length > 1 ? 's' : ''}` : '';
   const nx = isRepeating(t) ? nextOpenDay(t, today, today) : undefined;
-  if (isRepeating(t)) return [describeRepeat(t), nx ? `next ${nx === today ? 'today' : short(nx)}` : '', est].filter(Boolean).join(' · ');
+  if (isRepeating(t)) return [describeRepeat(t), t.usualAt ? `at ${fmtTime(t.usualAt)}` : '', nx ? `next ${nx === today ? 'today' : short(nx)}` : '', est].filter(Boolean).join(' · ');
   if (isMultiDay(t)) {
     const sd = spanDay(t, today);
     const p = spanProgress(t, today);
@@ -190,6 +191,7 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
         <input type="checkbox" className="switch" checked={!!task.showAhead} onChange={(e) => updateTask(task.id, { showAhead: e.target.checked || undefined })} />
         Show on days ahead
       </label>
+      <UsualTimeRow task={task} />
     </div>
   );
 }
