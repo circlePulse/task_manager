@@ -184,7 +184,7 @@ All of these read the lists in section 5:
   - D's list items without a time (one-day tasks, repeating tasks, subtasks with their own day);
   - due markers.
 
-  Anything covered or on the calendar isn't in the strip. The iPhone's Day view gets the same strip. **(step 6)**
+  Anything covered or on the calendar isn't in the strip. The iPhone's Day view has the same strip; its last line (to place, focus time free) folds it.
 - **Needs a day** (Week view) is the Inbox.
 - **Repeating tasks ahead:** on days after today they appear in the strip only if the task's **Show on days ahead** setting is on. It's off by default, and it replaces "Only show it on the day".
 
@@ -228,6 +228,6 @@ It finishes with: checks, deploy, Mac app rebuilt, phone install.
    - The timer's Done on a multi-day task means done for today until its last day.
    - A repeating parent's subtasks get weekdays, not dates.
 5. **Due soon.** ✓ Built. The Inbox flags due-soon tasks; the window is a setting.
-6. **iPhone Day view.**
+6. **iPhone Day view.** ✓ Built.
    - The strip: mock-up first, then build.
    - With the card halfway up, the calendar scrolls far enough to show its last hour above the card.

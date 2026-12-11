@@ -502,6 +502,8 @@ struct DayCalendar: View {
                 .padding(.top, topPad).padding(.trailing, 10)
             }
             .scrollPosition($position)
+            // The strip above the hours: multi-day bars, the day's tasks without a time, what's due.
+            .safeAreaInset(edge: .top, spacing: 0) { DayStrip(day: day) }
             // With the card halfway up, the calendar scrolls further, so its last hour clears the card.
             .contentMargins(.bottom, store.cardCoverExtra, for: .scrollContent)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
@@ -813,4 +815,159 @@ struct CardDrop: DropDelegate {
     // .move, not .cancel: a drag let go here must reach performDrop to be put away.
     func dropUpdated(info: DropInfo) -> DropProposal? { over(); return DropProposal(operation: .move) }
     func performDrop(info: DropInfo) -> Bool { cancel(); return false }
+}
+
+/// The strip above the Day view's hours (spec/RULES.md §10), as on the laptop: multi-day bars,
+/// the day's tasks without a time (that day's list, the same as the Tasks card), what's due, and
+/// how much is left to place against the focus time still free. The chevron folds it to that
+/// last line (remembered). Tap a task to open it; hold and drag one onto a time to block it.
+struct DayStrip: View {
+    @Environment(Store.self) private var store
+    let day: Date
+    @AppStorage("stripFolded") private var folded = false
+    @State private var showAll = false
+
+    var body: some View {
+        let d = startOfDay(day), today = startOfDay(Date())
+        let inSpace = { (t: PTask) in store.filter == nil || t.spaceId == store.filter }
+        let spans = store.tasks.filter { t in
+            !t.done && t.isMultiDay && inSpace(t) && t.doDate.map { startOfDay($0) <= d } == true && t.doEnd.map { startOfDay($0) >= d } == true
+        }.sorted { ($0.doDate ?? d) < ($1.doDate ?? d) }
+        let listed = store.dayLists(d).todo.map(\.task)
+        // Repeats show on days after today only with Show on days ahead; multi-day ones are bars.
+        let chips = listed.filter { $0.kind != .span && !($0.kind == .repeating && !$0.showAhead && d > today) }
+        let due = store.tasks.filter { t in !t.done && inSpace(t) && t.due.map { sameDay($0, d) } == true }.sorted { ($0.due ?? d) < ($1.due ?? d) }
+        let toPlace = listed.reduce(0) { n, t in
+            var x = t; if t.kind == .span { x.estimate = nil }
+            return n + (store.lengthToPlace(x, on: d) ?? (t.kind == .span ? 0 : 60))
+        }
+        let free = freeFocus(d, today: today)
+        if spans.isEmpty && chips.isEmpty && due.isEmpty && toPlace == 0 {
+            EmptyView()
+        } else {
+            VStack(alignment: .leading, spacing: 5) {
+                if !folded {
+                    ForEach(spans) { t in bar(t, d) }
+                    if !chips.isEmpty {
+                        let shown = showAll ? chips : Array(chips.prefix(3))
+                        Flow(spacing: 6) {
+                            ForEach(shown) { t in chip(t) }
+                            if chips.count > 3 {
+                                Button { withAnimation(.snappy) { showAll.toggle() } } label: {
+                                    Text(showAll ? "Less" : "+\(chips.count - shown.count)").font(.mono(11, .medium)).foregroundStyle(Theme.muted)
+                                        .padding(.horizontal, 8).padding(.vertical, 5).overlay(Capsule().stroke(Theme.lineStrong))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    ForEach(due) { t in
+                        Button { store.openTask = t.id } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "flag.fill").font(.system(size: 9))
+                                Text("Due \(t.due.map { fmtTime($0) } ?? ""): \(t.title)").font(.mono(11, .medium)).lineLimit(1)
+                            }.foregroundStyle(Theme.due)
+                        }.buttonStyle(.plain)
+                    }
+                }
+                Button { withAnimation(.snappy) { folded.toggle() } } label: {
+                    HStack {
+                        Text(planLine(toPlace: toPlace, free: free, past: d < today, spans: spans.count, chips: chips.count, due: due.count))
+                            .font(.mono(10.5)).foregroundStyle(toPlace > free && free > 0 ? Theme.due : Theme.faint).lineLimit(1)
+                        Spacer()
+                        Image(systemName: folded ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.rail)
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+        }
+    }
+
+    private func planLine(toPlace: Int, free: Int, past: Bool, spans: Int, chips: Int, due: Int) -> String {
+        var s = "To place \(fmtMinutes(toPlace))"
+        if !past { s += " · \(fmtMinutes(free)) free in focus" }
+        // Folded, it also says what it's hiding.
+        if folded {
+            let hidden = [spans > 0 ? "\(spans) multi-day" : "", chips > 0 ? "\(chips) without a time" : "", due > 0 ? "\(due) due" : ""].filter { !$0.isEmpty }
+            if !hidden.isEmpty { s = hidden.joined(separator: " · ") + " · " + s }
+        }
+        return s
+    }
+
+    /// Focus minutes still free on the day: its focus hours (from now on, today) minus blocks and events.
+    private func freeFocus(_ d: Date, today: Date) -> Int {
+        if d < today { return 0 }
+        let mins = { (x: Date) in cal.component(.hour, from: x) * 60 + cal.component(.minute, from: x) }
+        let nowMin = sameDay(d, today) ? mins(Date()) : 0
+        let busy = store.blocks(on: d).filter { !$0.done }.map { (mins($0.start), mins($0.end)) } + store.events(on: d).map { (mins($0.start), mins($0.end)) }
+        var free = 0
+        for r in store.focus(on: d) {
+            var m = max(r.start, nowMin)
+            while m < r.end {
+                if !busy.contains(where: { m >= $0.0 && m < $0.1 }) { free += 1 }
+                m += 1
+            }
+        }
+        return free
+    }
+
+    private func bar(_ t: PTask, _ d: Date) -> some View {
+        let c = store.color(of: t)
+        let sd = t.spanDay(d)
+        let last = t.doEnd.map { sameDay($0, d) } ?? false
+        let done = store.isDone(t, on: d)
+        return Button { store.openTask = t.id } label: {
+            HStack(spacing: 6) {
+                if done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+                Text(t.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+                if let sd { Text(last ? "last day · \(sd.n)/\(sd.of)" : "day \(sd.n) of \(sd.of)").font(.mono(10.5)).opacity(0.75) }
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(c).padding(.horizontal, 8).frame(height: 22)
+            .background(c.opacity(0.14), in: UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: last ? 4 : 0, topTrailingRadius: last ? 4 : 0))
+            .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
+            .padding(.trailing, last ? 0 : -12)
+        }.buttonStyle(.plain)
+    }
+
+    private func chip(_ t: PTask) -> some View {
+        let parent = store.task(t.parentId)
+        return HStack(spacing: 5) {
+            Circle().fill(store.color(of: parent ?? t)).frame(width: 6, height: 6)
+            Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+        }
+        .padding(.horizontal, 9).padding(.vertical, 5)
+        .background(Theme.raised, in: Capsule())
+        .overlay(Capsule().stroke(Theme.line))
+        .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
+        .contentShape(Capsule())
+        .onTapGesture { store.openTask = t.id }
+        // Hold and drag onto a time to block it, as from the list.
+        .modifier(TaskDrag(store: store, task: t))
+    }
+}
+
+/// Lays its children out left to right, wrapping onto new lines.
+struct Flow: Layout {
+    var spacing: CGFloat = 6
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let w = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > 0 && x + z.width > w { y += row + spacing; x = 0; row = 0 }
+            x += z.width + spacing; row = max(row, z.height); widest = max(widest, x - spacing)
+        }
+        return CGSize(width: proposal.width ?? widest, height: y + row)
+    }
+    func placeSubviews(in b: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = b.minX, y = b.minY, row: CGFloat = 0
+        for s in subviews {
+            let z = s.sizeThatFits(.unspecified)
+            if x > b.minX && x + z.width > b.maxX { y += row + spacing; x = b.minX; row = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
+            x += z.width + spacing; row = max(row, z.height)
+        }
+    }
 }
