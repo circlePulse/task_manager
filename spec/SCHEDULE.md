@@ -74,16 +74,16 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 > **Agreed:** a repeating task can have a **usual time** (Workout: 4:30 PM, 1 hr). Its days on the calendar show a block there without you making one. Moving or ticking that block affects that day only (RULES.md). Changing the usual time changes the days ahead.
 > **Built as:** real blocks, one per day for the next three weeks (and any week on show), with the id `usual-<task>-<day>` and the oldest stamp, so every app (the iPhone with no change) shows, moves and ticks them, and any real edit wins (`src/data/usual.ts`, SYNC_PROTOCOL.md).
 
-> **4. Turning an event into a task and back. (step 4)** Today there's no way.
+> **4. Turning an event into a task and back.** Today there's no way.
 > **Agreed:** the event editor has **Make it a task** (keeps title, days, time and space), and a repeating task's page has **Make it a routine** (drops the checkbox).
 
 > **5. Past one-off events in the Events list.**
 > **Agreed:** shown for a month under **Past**, then only on the calendar.
 
-> **6. Adding a routine. (typing it: step 4)**
-> **Agreed:** drag on an empty spot of the week grid (it asks for a title), or **+ Routine** in the Week window. Typing `jiu-jitsu tue thu 6:30-8:30pm` in the add box makes one too, if it reads as an event (7).
+> **6. Adding a routine.**
+> **Agreed:** drag on an empty spot of the week grid (it asks for a title), or **+ Routine** in the Week window. Typing `@ jiu-jitsu every tue thu 6:30-8:30pm` in the add box makes one too, if it reads as an event (7).
 
-> **7. Quick add: event or task? (step 4)** Today `+` always makes a task; events need the calendar or Settings.
+> **7. Quick add: event or task?** Today `+` always makes a task; events need the calendar or Settings.
 > **Agreed:** quick add makes a task unless you start with `@` (`@ allergy shot thu 2pm`) or pick **Event** in its preview. One character, no guessing.
 
 ## 6. What stays the same
@@ -98,4 +98,6 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 1. **The window and its tabs.** ✓ Built. My week with tabs **Week grid**, **Classes & terms** (moved from Settings), **Events** (a compact list: routines, coming up, past for a month; search; click to edit) and **Dates** (date-specific hours; skipped and moved meetings). Settings → Classes and Events go; their links open My week. The Tasks list group Routines becomes Repeating.
 2. **Editing on the week grid.** ✓ Built. Layers on and off; **Paint focus** as a mode; otherwise drag routines to move or resize them, drag an empty spot to add one; click anything for its editor in a side panel.
 3. **Usual time for repeating tasks** (synced field) ✓ Built: drawn on the week grid, and as a block on each of their days on the calendar.
-4. **Converting and adding.** Make it a task / Make it a routine; quick add `@` for events; **New routine** from an empty calendar slot.
+4. **Converting and adding.** ✓ Built. Make it a task / Make it a routine; quick add `@` for events; **New routine** from an empty calendar slot. Quick add also reads a time after a repeat as the usual time, and time ranges (`6-8pm`).
+
+**iPhone (later):** My week; `usualAt` on the task page (its blocks already show, as ordinary blocks); `@` and the new quick-add cases in `spec/fixtures/quick-add.json` for `Parse.swift`; Make it a task / routine.

@@ -7,6 +7,7 @@ import { Bell, Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from 
 import { RemindEditor, remindSummary } from './Remind';
 import { setUI, toast, useUI } from './state';
 import { askConfirm } from './dialog';
+import { makeTaskOf } from './convertActions';
 
 /** Details for one calendar event, with the common actions. Full editing lives in Settings. */
 export function EventPopover() {
@@ -65,6 +66,7 @@ function EventPopoverBody() {
             }}><SkipForward {...ic} /> Skip this date</button>
           )}
           <button className="btn" onClick={() => setUI({ eventPop: undefined, settings: `event:${ev.id}${date ? `:${date}` : ''}` })}><Pencil {...ic} /> Edit</button>
+          {!ev.courseId && <button className="btn" title="Something to tick off rather than attend: it becomes a task with the same days and time" onClick={() => { makeTaskOf(ev); close(); }}>Make it a task</button>}
           <button className="btn danger" onClick={async () => {
             if (ev.rrule && !await askConfirm({ title: `Delete every "${ev.title}"?`, body: 'Every date it repeats on is removed. To remove just one, use Skip this date.', ok: 'Delete all', danger: true })) return;
             store.remove('events', ev.id);

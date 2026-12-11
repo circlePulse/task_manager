@@ -33,6 +33,10 @@ export interface Parsed {
   /** Minutes it takes, from "for 2h" (also the block's length when a time is given). */
   estimate?: number;
   block?: { start: string; end: string };
+  /** A repeating task's usual time (HH:MM), from "every day 4:30pm" (src/data/usual.ts). */
+  usualAt?: string;
+  /** Starts with "@": an event (a routine if it repeats), not a task (spec/SCHEDULE.md decision 7). */
+  event?: boolean;
 }
 
 const WEEKDAYS: Record<string, number> = {
@@ -116,6 +120,34 @@ export function readTime(tokens: string[], i: number): { time: string; used: num
   const m24 = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(t);
   if (m24) return { time: fromMinutes(+m24[1] * 60 + +m24[2]), used: 1 };
   return null;
+}
+
+/**
+ * A time or a span of time: "7pm", "6:30-8:30pm", "6:30pm-8:30pm", "6:30 - 8:30pm", "6pm to 8pm".
+ * A start without am/pm takes the end's ("6-8pm" is 6 to 8 PM). Returns HH:MM and minutes long.
+ */
+export function readTimeRange(tokens: string[], i: number): { time: string; minutes?: number; used: number } | null {
+  const span = (a: string, b: string): { s: number; e: number } | null => {
+    const end = readTime([b], 0);
+    if (!end) return null;
+    const suffix = /(am|pm|a|p)$/i.exec(b)?.[1] ?? '';
+    const e = toMinutes(end.time);
+    const bare = !/(am|pm|a|p)$/i.test(a);
+    const withSuffix = bare && suffix ? readTime([a + suffix], 0) : null;
+    const start = withSuffix && toMinutes(withSuffix.time) < e ? withSuffix : readTime([a], 0) ?? withSuffix;
+    if (!start) return null;
+    let s = toMinutes(start.time);
+    // "11-1pm": the start is the morning before.
+    if (s >= e && !/(am|pm|a|p)$/i.test(a) && s - 12 * 60 >= 0 && s - 12 * 60 < e) s -= 12 * 60;
+    return e > s ? { s, e } : null;
+  };
+  const one = /^([\d:]+(?:am|pm|a|p)?)[-–]([\d:]+(?:am|pm|a|p))$/i.exec(tokens[i] ?? '');
+  if (one) { const r = span(one[1], one[2]); if (r) return { time: fromMinutes(r.s), minutes: r.e - r.s, used: 1 }; }
+  if (RANGE_WORDS.has(tokens[i + 1]?.toLowerCase()) && tokens[i + 2] && /^[\d:]+(am|pm|a|p)?$/i.test(tokens[i])) {
+    const r = span(tokens[i], tokens[i + 2]);
+    if (r) return { time: fromMinutes(r.s), minutes: r.e - r.s, used: 3 };
+  }
+  return readTime(tokens, i);
 }
 
 const HOUR_UNITS = new Set(['h', 'hr', 'hrs', 'hour', 'hours']);
@@ -219,6 +251,17 @@ export function parseQuickAdd(input: string, ctx: ParseCtx): Parsed {
 
 /** Parse, and say which characters were read as what (dates, class, space…); the rest is title. */
 export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; marks: Mark[] } {
+  const ev = /^(\s*)@/.exec(input);
+  if (ev) {
+    const r = parseText(input.slice(0, ev[1].length) + ' ' + input.slice(ev[0].length), ctx, true);
+    r.parsed.event = true;
+    r.marks.unshift({ from: ev[1].length, to: ev[1].length + 1, kind: 'key' });
+    return r;
+  }
+  return parseText(input, ctx);
+}
+
+function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Parsed; marks: Mark[] } {
   const { tokens, at } = tokenize(input);
   const marks: Mark[] = [];
   /** Tokens [from, from + n) were read as `kind`. */
@@ -304,6 +347,19 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
       }
     }
 
+    // a time after a repeat: its usual time ("every day 4:30pm", "every tue at 6-8pm")
+    if (out.recurrence && !blockTime) {
+      const lead = low === 'at' ? 1 : 0;
+      const tm = readTimeRange(tokens, i + lead);
+      if (tm) {
+        blockTime = tm.time;
+        if (tm.minutes) blockMinutes = tm.minutes;
+        mark(i, lead + tm.used, 'repeat');
+        i += lead + tm.used;
+        continue;
+      }
+    }
+
     // for 30m | for 1h30m | for 1h 30m | for 90 min
     if (low === 'for') {
       const len = readLength(tokens, i + 1);
@@ -319,14 +375,28 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
     {
       const d = readDate(tokens, i, ctx.today);
       if (d) {
-        const tm = readTime(tokens, i + d.used);
+        const tm = readTimeRange(tokens, i + d.used);
         if (tm) {
           out.doDate = d.date;
           blockTime = tm.time;
+          if (tm.minutes) blockMinutes = tm.minutes;
           mark(i, d.used + tm.used, 'when');
           i += d.used + tm.used;
           continue;
         }
+      }
+    }
+
+    // an event's time with no day: today ("@ team call 3-4pm")
+    if (isEvent && !blockTime && !out.recurrence) {
+      const lead = low === 'at' ? 1 : 0;
+      const tm = readTimeRange(tokens, i + lead);
+      if (tm) {
+        blockTime = tm.time;
+        if (tm.minutes) blockMinutes = tm.minutes;
+        mark(i, lead + tm.used, 'when');
+        i += lead + tm.used;
+        continue;
       }
     }
 
@@ -387,7 +457,9 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
   }
 
   if (blockMinutes !== undefined) out.estimate = blockMinutes;
-  if (blockTime && out.doDate) {
+  if (blockTime && !out.recurrence && !out.doDate) out.doDate = ctx.today;
+  if (blockTime && out.recurrence) out.usualAt = blockTime;
+  else if (blockTime && out.doDate) {
     const mins = blockMinutes ?? ctx.defaultBlockMinutes;
     const startMin = toMinutes(blockTime);
     const endMin = Math.min(startMin + mins, 24 * 60 - 1);

@@ -1,10 +1,11 @@
 import { splitBatch } from '../lib/batch';
 import { useMemo, useState } from 'react';
 import { SmartInput } from './SmartInput';
-import { addTask, now, useActiveCourses, useSettings, useSpaces } from '../data/app';
+import { addEventFromParsed } from '../data/convert';
+import { addTask, store, now, useActiveCourses, useSettings, useSpaces } from '../data/app';
 import { parseQuickAdd, type Parsed } from '../lib/parse';
 import { describeRepeat } from '../lib/repeat';
-import { doLabel, fmtMinutes, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
+import { fromMinutes, toMinutes, doLabel, fmtMinutes, fmtMonthDay, fmtTime, dayName, ymd } from '../lib/dates';
 import { sc } from './common';
 import { toast, useUI } from './state';
 import { Plus, ic } from './icons';
@@ -54,9 +55,12 @@ export function BatchPreview({ items }: { items: { p: Parsed; child: boolean }[]
 /** Adds every task and part in a line at once. Returns the first task's id, if anything was added. */
 export function submitBatch(items: { p: Parsed; child: boolean }[] | null): string | undefined {
   if (!items?.length || items.some((x) => !x.p.title)) return undefined;
-  if (items.length === 1) { const id = addTask(items[0].p); toast(`Added to ${whereItWent(items[0].p)}`); return id; }
+  if (items.length === 1) return items[0].p.event ? addEventAndSay(items[0].p) : (() => { const id = addTask(items[0].p); toast(`Added to ${whereItWent(items[0].p)}`); return id; })();
   let parent: string | undefined, first: string | undefined;
   for (const x of items) {
+    // An event can't hold parts: its parts are skipped.
+    if (x.p.event && !x.child) { parent = undefined; addEventFromParsed(x.p); continue; }
+    if (x.child && !parent) continue;
     const id = addTask(x.p, x.child ? parent : undefined);
     if (!x.child) parent = id;
     first ??= id;
@@ -64,6 +68,15 @@ export function submitBatch(items: { p: Parsed; child: boolean }[] | null): stri
   const tasks = items.filter((x) => !x.child).length, parts = items.length - tasks;
   toast(`Added ${tasks} task${tasks > 1 ? 's' : ''}${parts ? ` and ${parts} part${parts > 1 ? 's' : ''}` : ''}`);
   return first;
+}
+
+/** Adds the event a "@" line describes and says where it went, with Undo. */
+function addEventAndSay(p: Parsed): string | undefined {
+  const r = addEventFromParsed(p);
+  if (!r) { toast('Add a space in Settings first.'); return undefined; }
+  const ev = store.get('events', r.id)!;
+  toast(`Added ${p.recurrence ? 'routine' : 'event'} "${p.title}": ${p.recurrence ? describeRepeat(p).toLowerCase() : dayName(ev.start.slice(0, 10))} ${fmtTime(ev.start.slice(11, 16))}`, r.undo);
+  return r.id;
 }
 
 export function ParseChips({ p }: { p: Parsed | null }) {
@@ -75,12 +88,13 @@ export function ParseChips({ p }: { p: Parsed | null }) {
   const course = courses.find((c) => c.id === p.courseId);
   return (
     <div className="parse-chips" aria-live="polite">
+      {p.event && <span className="pchip ev">{p.recurrence ? 'Routine' : 'Event'}</span>}
       <span className="pchip" dir="auto">{p.title || <em className="muted">Title needed</em>}</span>
       {(course || space) && <span className="pchip space" style={sc(space?.color)}>{course?.name ?? space?.name}</span>}
       {p.dueAt && <span className="pchip due">Due {dayName(p.dueAt)} {+p.dueAt.slice(8, 10)}{p.dueAt.length > 10 ? ` · ${fmtTime(p.dueAt.slice(11))}` : ''}</span>}
       {p.doDate && <span className="pchip do">Do {doLabel(p.doDate, today) === 'Today' ? 'today' : `${dayName(p.doDate)} ${fmtMonthDay(p.doDate).split(' ')[1]}`}{p.doEnd ? ` – ${dayName(p.doEnd)} ${fmtMonthDay(p.doEnd).split(' ')[1]}` : ''}{p.block ? ` · ${fmtTime(p.block.start.slice(11))}–${fmtTime(p.block.end.slice(11))}` : ''}</span>}
-      {p.recurrence && <span className="pchip do">↻ {describeRepeat(p)}</span>}
-      {p.estimate && !p.block && <span className="pchip">~{fmtMinutes(p.estimate)}</span>}
+      {p.recurrence && <span className="pchip do">↻ {describeRepeat(p)}{p.usualAt ? ` · ${fmtTime(p.usualAt)}${p.estimate ? `–${fmtTime(fromMinutes(Math.min(toMinutes(p.usualAt) + p.estimate, 1439)))}` : ''}` : ''}</span>}
+      {p.estimate && !p.block && !p.usualAt && <span className="pchip">~{fmtMinutes(p.estimate)}</span>}
     </div>
   );
 }
@@ -95,6 +109,7 @@ export function whereItWent(p: Parsed) {
 /** Returns true when a task was added. */
 export function submitQuickAdd(p: Parsed | null): boolean {
   if (!p || !p.title) return false;
+  if (p.event) return !!addEventAndSay(p);
   addTask(p);
   toast(`Added to ${whereItWent(p)}`);
   return true;
@@ -115,7 +130,7 @@ export function QuickAdd({ autoFocus }: { autoFocus?: boolean }) {
       />
       {!text && !focused && <span className="kbd" aria-hidden>N</span>}
       <BatchPreview items={items} />
-      {!items && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed.</p>}
+      {!items && focused && <p className="hint">Try <b>read ch 3 due wed</b> or <b>call home fri 7pm</b>. Only the title is needed. Start with <b>@</b> for an event: <b>@ dentist thu 2pm</b>.</p>}
     </div>
   );
 }

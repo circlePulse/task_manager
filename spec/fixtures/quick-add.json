@@ -397,6 +397,62 @@
         "courseId": "wr39b",
         "spaceId": "uci"
       }
+    },
+    {
+      "input": "gym every day 4:30pm",
+      "expect": {
+        "title": "Gym",
+        "recurrence": "FREQ=DAILY",
+        "doDate": "2027-01-15",
+        "usualAt": "16:30"
+      }
+    },
+    {
+      "input": "jiu-jitsu every tue thu 6:30-8:30pm",
+      "expect": {
+        "title": "Jiu-jitsu",
+        "recurrence": "FREQ=WEEKLY;BYDAY=TU,TH",
+        "doDate": "2027-01-19",
+        "estimate": 120,
+        "usualAt": "18:30"
+      }
+    },
+    {
+      "input": "meeting fri 11-1pm",
+      "expect": {
+        "title": "Meeting",
+        "doDate": "2027-01-15",
+        "estimate": 120,
+        "block": {
+          "start": "2027-01-15T11:00",
+          "end": "2027-01-15T13:00"
+        }
+      }
+    },
+    {
+      "input": "@ dentist thu 2pm",
+      "expect": {
+        "title": "Dentist",
+        "doDate": "2027-01-21",
+        "block": {
+          "start": "2027-01-21T14:00",
+          "end": "2027-01-21T15:00"
+        },
+        "event": true
+      }
+    },
+    {
+      "input": "@ team call 3-4pm",
+      "expect": {
+        "title": "Team call",
+        "doDate": "2027-01-15",
+        "estimate": 60,
+        "block": {
+          "start": "2027-01-15T15:00",
+          "end": "2027-01-15T16:00"
+        },
+        "event": true
+      }
     }
   ]
 }

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
-import { expandEvents, type Occurrence } from '../lib/recur';
-import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
+import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
+import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { dayLists } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
@@ -598,14 +598,14 @@ function QuickCreate({ date, start, until: dragged, frame, compact, onClose }: {
     toast(`Added "${p.title}" at ${fmtTime(p.block.start.slice(11))}`);
     onClose();
   };
-  const addEventHere = () => {
+  const addEventHere = (weekly = false) => {
     if (!text.trim()) return;
     const spaces = store.all('spaces');
     const space = (filter && spaces.find((s) => s.id === filter)) ?? spaces.find((s) => /personal/i.test(s.name)) ?? spaces[0];
     if (!space) { toast('Add a space in Settings first.'); return; }
     const id = newId();
-    store.write('events', id, { spaceId: space.id, kind: 'custom', title: text.trim(), start: at, end: until });
-    toast(`Added event "${text.trim()}"`, () => store.remove('events', id));
+    store.write('events', id, { spaceId: space.id, kind: weekly ? 'recurring' : 'custom', title: text.trim(), start: at, end: until, rrule: weekly ? weeklyRule([weekday(date)]) : undefined });
+    toast(weekly ? `Added routine "${text.trim()}": every ${dayName(date)}` : `Added event "${text.trim()}"`, () => store.remove('events', id));
     onClose();
   };
   return (
@@ -621,7 +621,8 @@ function QuickCreate({ date, start, until: dragged, frame, compact, onClose }: {
           onBlur={(e) => { if (!e.currentTarget.form?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120); }} />
         <div className="row">
           <button className="btn small primary" disabled={!text.trim()}>Task</button>
-          <button type="button" className="btn small" disabled={!text.trim()} onClick={addEventHere}>Event</button>
+          <button type="button" className="btn small" disabled={!text.trim()} onClick={() => addEventHere()}>Event</button>
+          <button type="button" className="btn small" disabled={!text.trim()} title={`Every ${dayName(date)} at this time`} onClick={() => addEventHere(true)}>Routine</button>
         </div>
       </form>
     </>

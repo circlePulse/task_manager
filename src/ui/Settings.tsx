@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { makeTaskOf } from './convertActions';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, permission, pushOnHere, pushSupported, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
@@ -153,6 +154,7 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
         {skipDate && days.length > 0 && !ev.exdates?.includes(skipDate) && (
           <button className="btn small" onClick={() => { store.write('events', ev.id, { exdates: [...(ev.exdates ?? []), skipDate] }); toast(`Skipped ${dayName(skipDate)} ${fmtMonthDay(skipDate)}`); }}>Skip {dayName(skipDate)} {fmtMonthDay(skipDate)}</button>
         )}
+        {!ev.courseId && <button className="btn small" title="It becomes a task with the same days and time" onClick={() => makeTaskOf(ev)}>Make it a task</button>}
         <button className="btn small danger" onClick={() => store.remove('events', ev.id)}>Delete</button>
       </div>
       {!!ev.exdates?.length && (

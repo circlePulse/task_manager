@@ -1,5 +1,6 @@
 // The task page's Schedule row: when you'll do it. One day, several days, a repeat, or no day
 // yet, set on a month calendar; how long it takes (the estimate); and its time blocks.
+import { makeRoutineOf } from './convertActions';
 import { UsualTimeRow } from './UsualTime';
 import { useEffect, useState } from 'react';
 import { moveBlock, newId, setDayDone, skipOccurrence, store, updateTask, useSettings, useStore } from '../data/app';
@@ -192,6 +193,9 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
         Show on days ahead
       </label>
       <UsualTimeRow task={task} />
+      {!task.parentId && !task.repeatAfter && (
+        <p className="hint" style={{ margin: 0 }}>Something you attend rather than tick off? <button type="button" className="linkbtn" onClick={() => makeRoutineOf(task)}>Make it a routine</button></p>
+      )}
     </div>
   );
 }

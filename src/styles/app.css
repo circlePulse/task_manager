@@ -192,6 +192,7 @@ select.input { appearance: auto; }
 .pchip { border-radius: var(--radius-btn); padding: 3px 8px; font-size: 12px; font-weight: 500; background: var(--surface); border: 1px solid var(--line); }
 .pchip.due { background: color-mix(in srgb, var(--due) 9%, var(--bg)); color: var(--due-ink); font-family: var(--mono); border-color: transparent; }
 .pchip.do { background: var(--focus); color: var(--accent-ink); font-family: var(--mono); border-color: var(--accent-border); }
+.pchip.ev { background: var(--card); color: var(--ink); font-weight: 600; border: 1px dashed var(--line-strong); }
 .pchip.space { background: var(--sc-bg); color: var(--sc-ink); border-color: transparent; }
 
 .group-h { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 8px 4px; }

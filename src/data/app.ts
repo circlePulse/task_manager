@@ -128,7 +128,7 @@ export function addTask(p: Parsed, parentId?: string): string {
   store.write('tasks', id, {
     title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
     doDate: narrowed ? undefined : p.doDate, doEnd: narrowed ? undefined : p.doEnd, dueAt: p.dueAt, parentId,
-    recurrence: narrowed ? undefined : p.recurrence, estimate: p.estimate,
+    recurrence: narrowed ? undefined : p.recurrence, estimate: p.estimate, usualAt: narrowed ? undefined : p.usualAt,
     partWeekdays: narrowed ? [weekday(p.doDate!)] : undefined,
     status: 'open', createdAt: localDT(now()), order,
   });
