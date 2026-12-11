@@ -257,6 +257,8 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .item b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item small { font: 400 11px/1.4 var(--mono); color: var(--muted); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item small.inline { display: inline; margin-left: 6px; }
+/* An event's dot sits a little apart from its title. */
+.item > b > .dot:first-child { margin-right: 6px; vertical-align: 1px; }
 .item.class { background: var(--sc-bg); color: var(--sc-ink); border-color: transparent; }
 .item.class small { color: inherit; opacity: .85; }
 .item.recurring { background: transparent; border: 1px dashed var(--line-strong); }
