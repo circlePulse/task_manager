@@ -49,7 +49,7 @@ function AddOverrideMenu({ today, weekStart, onAdd }: { today: string; weekStart
   const pick = (label: string, from: string, to: string) => { setOpen(false); onAdd(label, from, to); };
   return (
     <div className="add-override" ref={ref}>
-      <button className="chip" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Plus {...ic} size={14} /> Hours for specific dates</button>
+      <button className="btn ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title="Different focus hours for some dates: Ramadan, finals, travel"><Plus {...ic} size={14} /> Specific dates</button>
       {open && <PresetMenu anchor={ref} close={close} today={today} weekStart={weekStart} pick={pick} />}
     </div>
   );
@@ -145,11 +145,11 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
         {onBack && <button className="iconbtn" onClick={onBack} aria-label="Back"><ChevronLeft {...ic} size={20} /></button>}
         <div>
           <h2>My week</h2>
-          <p className="muted">Everything that repeats: classes, routines and focus hours. One-off events are on the calendar; find any event under Events.</p>
+          <p className="muted">Everything that repeats. One-off events are on the calendar.</p>
         </div>
       </div>
-      <div className="routine-tabs week-tabs" role="tablist" aria-label="My week">
-        {TABS.map(([k, l]) => <button key={k} role="tab" className="chip" aria-selected={routineTab === k} aria-pressed={routineTab === k} onClick={() => setUI({ routineTab: k, routineFocus: undefined })}>{l}</button>)}
+      <div className="tabbar" role="tablist" aria-label="My week">
+        {TABS.map(([k, l]) => <button key={k} role="tab" className="tab" aria-selected={routineTab === k} aria-pressed={routineTab === k} onClick={() => setUI({ routineTab: k, routineFocus: undefined })}>{l}</button>)}
       </div>
       {routineTab === 'grid' && <WeekGrid />}
       {routineTab === 'classes' && <ClassesTab focus={routineFocus} />}
@@ -412,19 +412,29 @@ function WeekGrid() {
 
   return (
     <div className="week-pane">
-      <p className="muted" style={{ marginTop: 0 }}>{sel ? 'Drag on the grid to paint these dates\' focus hours.' : 'Click a class or routine to change it; drag a routine to move it, or an empty spot to add one. Paint focus paints focus hours.'}</p>
-      <div className="routine-tabs" role="tablist" aria-label="Which hours">
-        <button role="tab" className="chip" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })}>Every week</button>
+      <div className="week-tools">
+      <div className="seg" role="tablist" aria-label="Which week">
+        <button role="tab" className="seg-b" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })}>Every week</button>
         {overrides.map((o) => (
-          <button key={o.id} role="tab" className="chip" aria-pressed={sel?.id === o.id} aria-selected={sel?.id === o.id} onClick={() => setUI({ routineSel: o.id })}
+          <button key={o.id} role="tab" className="seg-b" aria-pressed={sel?.id === o.id} aria-selected={sel?.id === o.id} onClick={() => setUI({ routineSel: o.id })}
             style={o.to < today ? { opacity: 0.55 } : undefined} title={o.to < today ? 'Past' : undefined}>
             <CalendarRange {...ic} size={14} /> <span dir="auto">{o.label}</span> <span className="muted">· {fmtSpan(o)}</span>
           </button>
         ))}
+      </div>
         <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} />
         <span style={{ flex: 1 }} />
+        {!sel && (
+          <div className="layers" role="group" aria-label="Show">
+            {([['classes', 'Classes'], ['routines', 'Routines'], ['tasks', 'Repeating tasks'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
+              <label key={k} className={`layer layer-${k}`}><input type="checkbox" checked={!hidden.has(k)} onChange={() => toggleLayer(k)} />{l}</label>
+            ))}
+          </div>
+        )}
         <ZoomControl current={zoom ?? 36} />
+        {!sel && <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>}
       </div>
+      {sel && <p className="muted" style={{ marginTop: 0 }}>Drag on the grid to paint these dates' focus hours.</p>}
       {sel && (
         <div className="subcard row">
           <input className="input" style={{ flex: 1, minWidth: 140 }} value={sel.label} dir="auto" aria-label="Name" onChange={(e) => store.write('overrides', sel.id, { label: e.target.value })} />
@@ -432,16 +442,6 @@ function WeekGrid() {
           <span className="row muted">to <DateField value={sel.to} min={sel.from} ariaLabel="To" onChange={(d) => store.write('overrides', sel.id, { to: d < sel.from ? sel.from : d })} /></span>
           <button className="btn small danger" onClick={async () => { if (await askConfirm({ title: `Delete "${sel.label}"?`, body: 'Your weekly focus hours apply again on these dates.', ok: 'Delete', danger: true })) { store.remove('overrides', sel.id); setUI({ routineSel: 'weekly' }); } }}><Trash2 {...ic} size={14} /> Delete</button>
           <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>These hours replace the weekly focus hours from {fmtMonthDay(sel.from)} to {fmtMonthDay(sel.to)}.</p>
-        </div>
-      )}
-      {!sel && (
-        <div className="week-tools">
-          <span className="muted">Show</span>
-          {([['classes', 'Classes'], ['routines', 'Routines'], ['tasks', 'Repeating tasks'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
-            <button key={k} className={`chip layer layer-${k}`} aria-pressed={!hidden.has(k)} onClick={() => toggleLayer(k)}>{l}</button>
-          ))}
-          <span style={{ flex: 1 }} />
-          <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>
         </div>
       )}
       <FocusEditor

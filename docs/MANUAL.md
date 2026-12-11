@@ -351,7 +351,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 - **Drag a routine** to move it, to another day too (it keeps its other days); **drag its bottom edge** to change when it ends. **Undo** in the message puts it back.
 - **Drag on an empty spot** to add a routine there.
 - A **repeating task with a usual time** shows on its days too, with a coloured edge like a time block. Click it to change its usual time or length; drag it (or its bottom edge) to change them. Its days are set on its task page.
-- **Show** turns classes, routines, repeating tasks or focus hours off, to see the rest.
+- The **Classes**, **Routines**, **Repeating tasks** and **Focus hours** boxes above the grid hide or show each kind.
 
 **Painting focus hours**
 
@@ -368,7 +368,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 **Hours for specific dates.** Finals week, Ramadan or travel can have different focus hours:
 
-1. Tap **Hours for specific dates** and choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
+1. Tap **+ Specific dates** (beside **Every week**, above the grid) and choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
 2. Rename it or change its **From** and **to** dates if you like.
 3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
 

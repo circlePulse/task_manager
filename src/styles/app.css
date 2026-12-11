@@ -1490,7 +1490,6 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 
 /* My week's grid in edit mode (spec/SCHEDULE.md §4): layers, drag to add, move and resize. */
 .week-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
-.chip.layer[aria-pressed=false] { opacity: .45; text-decoration: line-through; }
 .fp-body.editing .c { cursor: cell; }
 .fp-col .c.making { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .fp-col .ov.grab { cursor: grab; touch-action: none; }
@@ -1501,3 +1500,13 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .grid-side .subcard { padding: 0; border: 0; background: none; }
 .grid-side .subcard .row { flex-wrap: wrap; }
 .hint-list { margin: 6px 0 10px; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 4px; }
+
+/* My week: tabs are the top level; one toolbar row under them. */
+.tabbar { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 4px 0 16px; overflow-x: auto; }
+.tabbar .tab { border: none; background: none; padding: 8px 12px 9px; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; cursor: pointer; }
+.tabbar .tab:hover { color: var(--ink); }
+.tabbar .tab[aria-selected="true"] { color: var(--ink); font-weight: 600; border-bottom-color: var(--ink); }
+.week-tools .seg button { display: inline-flex; align-items: center; gap: 5px; }
+.week-tools .layers { display: flex; gap: 12px; align-items: center; font-size: 12.5px; color: var(--muted); margin-right: 6px; }
+.week-tools .layer { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+.week-tools .layer input { accent-color: var(--accent); margin: 0; }
