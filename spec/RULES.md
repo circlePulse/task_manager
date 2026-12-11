@@ -45,8 +45,8 @@ wording is parked.
    - A task with **no day** has no occurrence yet, so it waits in the Inbox.
 2. **Done belongs to the occurrence.** A one-day or multi-day task is done once; a repeating task day by day. Subtasks follow their parent.
 3. **The history never moves.** Done days, missed days and past occurrences stay where they happened. Moving and skipping only change what's ahead.
-4. **Each open thing on a day appears in exactly one group.** It lands in the first that applies: Done, On the calendar, that day's list, Planned, Routines, Coming up, Inbox (section 5).
-5. **A list shows what still needs you.** Something fully planned leaves the day's list, but it never disappears: it waits in Planned or Routines.
+4. **Each open thing on a day appears in exactly one group.** It lands in the first that applies: Done, On the calendar, that day's list, Planned, Repeating, Coming up, Inbox (section 5).
+5. **A list shows what still needs you.** Something fully planned leaves the day's list, but it never disappears: it waits in Planned or Repeating.
 6. **Unfinished one-time work comes back; missed repeats don't.** An open one-day or multi-day task rolls into Today. A repeating task's missed day stays missed.
 7. **Finishing the last piece finishes the whole thing, with Undo.** Nothing asks first: the default happens, and a toast offers Undo.
 8. **Every view reads the same rules.** The lists, the strip above the calendar, the Week view columns and both apps all come from one day model.
@@ -93,11 +93,11 @@ first that applies wins:
 2. **It has its own unticked block on D** → **On the calendar**, by time.
 3. **It's on D:**
    - Not covered → **D's list**: Today, Tomorrow or Friday, or **Not done** for a past day.
-   - Covered, repeating → **Routines**, on its next day.
+   - Covered, repeating → **Repeating**, on its next day.
    - Covered, multi-day → **Planned**.
    - Covered, one-day → **Planned**, on its own day only.
 4. **It's not on D, and has a day after D:**
-   - Repeating → **Routines**.
+   - Repeating → **Repeating**.
    - One-day → **Coming up**.
    - Multi-day → **Planned** if it's covered from its next day on (or has its own block then), otherwise **Coming up**.
 5. **No day** → **Inbox**, due dates first.
@@ -106,7 +106,7 @@ first that applies wins:
 | --- | --- | --- | --- | --- | --- |
 | **One-day** | D's list | Planned | On the calendar | Coming up | Rolls into Today |
 | **Multi-day** | D's list | Planned | On the calendar | Planned if covered, else Coming up | That day is missed; after the range, rolls into Today |
-| **Repeating** | D's list | Routines | On the calendar | Routines | Missed; Routines (next day) |
+| **Repeating** | D's list | Repeating | On the calendar | Repeating | Missed; Repeating (next day) |
 | **Subtask, follows or narrowed** | Under its parent | Under its parent | On the calendar (and under its parent) | Narrowed ones: Coming up on their day | Day N of a multi-day task: carries into Today |
 | **Subtask, own day** | D's list | — | On the calendar | Coming up | Rolls into Today |
 | **No day** | Inbox | — | — | — | — |

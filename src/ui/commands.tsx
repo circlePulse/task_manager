@@ -210,7 +210,7 @@ export function useCommands(): Row[] {
   add({ key: 'go-date', group: 'Go', icon: <ArrowRight {...ic} />, title: 'Go to date…', meta: 'jump the calendar', run: () => ({ flow: goToFlow() }) });
   add({ key: 'go-today', group: 'Go', icon: <ArrowRight {...ic} />, title: 'Today', keys: 't', run: () => setUI({ date: today(), routine: false }) });
   add({ key: 'go-week', group: 'Go', icon: <CalendarDays {...ic} />, title: view === 'week' ? 'Day view' : 'Week view', keys: 'w', run: () => setUI({ view: view === 'week' ? 'day' : 'week', routine: false }) });
-  add({ key: 'go-routine', group: 'Go', icon: <CalendarDays {...ic} />, title: 'Routine', words: 'routine focus hours weekly', keys: 'r', run: () => setUI({ routine: true }) });
+  add({ key: 'go-routine', group: 'Go', icon: <CalendarDays {...ic} />, title: 'My week', words: 'my week routine routines focus hours weekly classes terms events', keys: 'r', run: () => setUI({ routine: true }) });
 
   add({ key: 'new-task', group: 'Create', icon: <SquareCheckBig {...ic} />, title: 'Add task', words: 'add new task', keys: '+', run: () => ({ mode: 'add' }) });
   add({ key: 'new-class', group: 'Create', icon: <BookOpen {...ic} />, title: 'Add class…', words: 'add new class course', meta: 'name, space, alias, times', run: () => ({ flow: addClassFlow() }) });

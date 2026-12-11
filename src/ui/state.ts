@@ -32,6 +32,10 @@ export interface UIState {
   search: boolean;
   /** Routine window: 'weekly' or a date override's id. */
   routineSel: string;
+  /** My week's tab (spec/SCHEDULE.md §4). */
+  routineTab?: 'grid' | 'classes' | 'events' | 'dates';
+  /** What My week opened for: 'class:<id>' or 'event:<id>[:<date>]' (an Edit from the calendar). */
+  routineFocus?: string;
   filter?: string; // space id
   openTask?: string;
   /** A block whose editor opens on its task page ("Edit time…" on the calendar). */

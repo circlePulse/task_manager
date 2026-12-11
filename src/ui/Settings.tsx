@@ -207,7 +207,7 @@ export function FocusSection({ inSetup }: { inSetup?: boolean }) {
             <b>Different hours for some dates?</b><br />
             <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in Routine, beside your classes.</span>
           </span>
-          <button className="btn" onClick={() => setUI({ settings: undefined, routine: true })}>Open Routine</button>
+          <button className="btn" onClick={() => setUI({ settings: undefined, routine: true, routineTab: 'dates' })}>Open My week</button>
         </div>
       )}
     </>
@@ -474,13 +474,21 @@ export function AccountSection() {
 // ---------- modal ----------
 
 const SECTIONS = [
-  ['spaces', 'Spaces'], ['classes', 'Classes'], ['events', 'Events'], ['focus', 'Focus hours'],
+  ['spaces', 'Spaces'], ['focus', 'Focus hours'],
   ['timer', 'Timer'], ['notifications', 'Notifications'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
 ] as const;
 
 export function SettingsModal() {
   const { settings } = useUI();
-  return settings ? <SettingsModalBody /> : null;
+  // Classes and events live in My week now (spec/SCHEDULE.md): links to them open it there.
+  const moved = !!settings && (settings === 'classes' || settings === 'events' || settings.startsWith('class:') || settings.startsWith('event:'));
+  useEffect(() => {
+    if (!moved || !settings) return;
+    const id = settings.startsWith('event:') ? settings.split(':')[1] : undefined;
+    const isClass = settings === 'classes' || settings.startsWith('class:') || (!!id && !!store.get('events', id)?.courseId);
+    setUI({ settings: undefined, routine: true, routineTab: isClass ? 'classes' : 'events', routineFocus: settings.includes(':') ? settings : undefined });
+  }, [moved, settings]);
+  return settings && !moved ? <SettingsModalBody /> : null;
 }
 
 function SettingsModalBody() {
@@ -489,18 +497,7 @@ function SettingsModalBody() {
   const close = useCallback(() => setUI({ settings: undefined }), []);
   useEscape(close);
   if (!settings) return null;
-  let section = settings;
-  let focusEvent: string | undefined;
-  let skipDate: string | undefined;
-  let focusCourse: string | undefined;
-  if (settings.startsWith('class:')) { focusCourse = settings.slice(6); section = 'classes'; }
-  if (settings.startsWith('event:')) {
-    const [, id, date] = settings.split(':');
-    const ev = store.get('events', id);
-    focusEvent = id;
-    skipDate = date;
-    section = ev?.courseId ? 'classes' : 'events';
-  }
+  const section = settings;
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }} >
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Settings">
@@ -512,8 +509,6 @@ function SettingsModalBody() {
         <button className="modal-close" aria-label="Close settings" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <div className="content">
           {section === 'spaces' && <SpacesSection />}
-          {section === 'classes' && <ClassesSection key={focusCourse} focusEvent={focusEvent} focusCourse={focusCourse} skipDate={skipDate} />}
-          {section === 'events' && <EventsSection focusEvent={focusEvent} skipDate={skipDate} />}
           {section === 'focus' && <FocusSection />}
           {section === 'timer' && <TimerSection />}
           {section === 'notifications' && <NotificationsSection />}

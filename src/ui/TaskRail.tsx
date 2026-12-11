@@ -245,7 +245,7 @@ export function TaskGroups({ withDone = true }: { withDone?: boolean }) {
       <Group id="inbox" title="Inbox" note="no day yet" items={[...g.needsDay, ...g.inbox]} today={today} flag={(t) => isDueSoon(t, realToday, dueSoonDays)} />
       {/* Folded at first: routines you don't need reminding of, kept here to plan ahead (drag one
           onto a later day to block time); on their day they're in Today or Scheduled. */}
-      <Group id="everyDay" title="Routines" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />
+      <Group id="everyDay" title="Repeating" note={`${g.everyDay.length} to plan ahead`} items={g.everyDay} today={today} showDoDay />
       {withDone && <DoneHistory tasks={tasks} today={today} filter={filter} />}
     </>
   );

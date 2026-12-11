@@ -1466,3 +1466,23 @@ body.resizing, body.resizing * { cursor: col-resize !important; user-select: non
 
 /* Focused after a swipe (ui/swipe.ts): no outline on the whole calendar. */
 .cal:focus, .week-board:focus { outline: none; }
+
+/* My week (spec/SCHEDULE.md §4): its tabs, the Events list and the Dates tab. */
+.week-tabs { margin-bottom: 14px; }
+.week-pane { display: block; }
+.ev-list .row { margin-bottom: 4px; }
+.ev-h { display: flex; gap: 8px; align-items: baseline; margin: 18px 0 6px; font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); background: none; border: 0; padding: 0; }
+.ev-h span { color: var(--muted); }
+button.ev-h { cursor: pointer; }
+button.ev-h::before { content: '›'; display: inline-block; transition: transform .15s; }
+button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
+.ev-row { width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 6px; color: var(--ink); font: inherit; cursor: pointer; }
+.ev-row:hover { background: var(--surface); }
+.ev-row.on { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
+.ev-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-w { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.ev-s { font-size: 12px; color: var(--faint); white-space: nowrap; }
+.ev-list .subcard { margin: 2px 0 10px; }
+.date-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding: 8px 6px; }
+.date-row .dot { vertical-align: 1px; }
+@media (max-width: 640px) { .ev-row { grid-template-columns: 10px minmax(0, 1fr) auto; } .ev-s { display: none; } }

@@ -1,6 +1,7 @@
-// The Routine window: only the repeating week — classes, routines and focus hours — with tasks
-// left out. Focus hours are painted straight onto the week, and date overrides (finals,
-// Ramadan, travel) get their own painted week that replaces the usual hours on those dates.
+// My week (spec/SCHEDULE.md §4): everything that repeats, in one window with four tabs.
+// Week grid: classes, routines and focus hours, painted straight onto the week (date overrides
+// for finals, Ramadan, travel get their own painted week). Classes & terms: moved from Settings.
+// Events: a compact list to find and tidy. Dates: date-specific hours, skipped and moved meetings.
 import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
 import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
 import { WEEKDAY_SHORT, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
@@ -15,7 +16,10 @@ import { describeRepeat, isRepeating } from '../lib/repeat';
 import { nextOpenDay } from '../lib/occur';
 import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ClassesSection } from './ClassesSettings';
+import { EventRow } from './Settings';
+import { useAllSpaces } from '../data/app';
 import { DateField } from './Pickers';
 
 /** Ready-made date ranges for date-specific hours, plus "Pick dates…" to set your own. */
@@ -121,15 +125,156 @@ export function RoutineModal() {
   useEscape(close, dialog);
   return (
     <div className="scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) { noteDismiss(); close(); } }}>
-      <div ref={dialog} className="modal routine-modal" role="dialog" aria-modal="true" aria-label="Weekly routine">
-        <button className="modal-close" aria-label="Close routine" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
+      <div ref={dialog} className="modal routine-modal" role="dialog" aria-modal="true" aria-label="My week">
+        <button className="modal-close" aria-label="Close My week" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
         <RoutineView />
       </div>
     </div>
   );
 }
 
+const TABS = [['grid', 'Week grid'], ['classes', 'Classes & terms'], ['events', 'Events'], ['dates', 'Dates']] as const;
+
 export function RoutineView({ onBack }: { onBack?: () => void }) {
+  const { routineTab = 'grid', routineFocus } = useUI();
+  return (
+    <section className="routine" aria-label="My week">
+      <div className="routine-head">
+        {onBack && <button className="iconbtn" onClick={onBack} aria-label="Back"><ChevronLeft {...ic} size={20} /></button>}
+        <div>
+          <h2>My week</h2>
+          <p className="muted">Everything that repeats: classes, routines and focus hours. One-off events are on the calendar; find any event under Events.</p>
+        </div>
+      </div>
+      <div className="routine-tabs week-tabs" role="tablist" aria-label="My week">
+        {TABS.map(([k, l]) => <button key={k} role="tab" className="chip" aria-selected={routineTab === k} aria-pressed={routineTab === k} onClick={() => setUI({ routineTab: k, routineFocus: undefined })}>{l}</button>)}
+      </div>
+      {routineTab === 'grid' && <WeekGrid />}
+      {routineTab === 'classes' && <ClassesTab focus={routineFocus} />}
+      {routineTab === 'events' && <EventsList focus={routineFocus} />}
+      {routineTab === 'dates' && <DatesTab />}
+    </section>
+  );
+}
+
+/** Classes & terms: the same view as before, moved from Settings (an Edit from the calendar opens a class here). */
+function ClassesTab({ focus }: { focus?: string }) {
+  let focusCourse: string | undefined, focusEvent: string | undefined, skipDate: string | undefined;
+  if (focus?.startsWith('class:')) focusCourse = focus.slice(6);
+  if (focus?.startsWith('event:')) [, focusEvent, skipDate] = focus.split(':');
+  return <div className="week-pane"><ClassesSection key={focus ?? 'all'} focusCourse={focusCourse} focusEvent={focusEvent} skipDate={skipDate} /></div>;
+}
+
+/** When an event happens, in a few words: its weekdays and time, or its date and time. */
+function eventWhen(ev: CalEvent): string {
+  const time = fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16));
+  if (!ev.rrule) return `${dayNameOf(ev.start.slice(0, 10))} ${fmtMonthDay(ev.start.slice(0, 10))} · ${time}`;
+  const days = /FREQ=DAILY/.test(ev.rrule) ? 'Every day' : ruleWeekdays(ev.rrule).map((d) => WEEKDAY_SHORT[d]).join(', ');
+  return `${days} · ${time}`;
+}
+const dayNameOf = (d: string) => WEEKDAY_SHORT[weekday(d)];
+
+/**
+ * Events: one line each, to find and tidy (spec/SCHEDULE.md §4): routines, coming up, and past
+ * ones for a month (older ones stay on the calendar only). Click a line to edit it there.
+ */
+function EventsList({ focus }: { focus?: string }) {
+  const all = useStore((s) => s.all('events')).filter((e) => !e.courseId && !e.deletedAt);
+  const spaces = useAllSpaces();
+  const { filter } = useUI();
+  const today = ymd(now());
+  const [, focusId, skipDate] = focus?.startsWith('event:') ? focus.split(':') : [];
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<string | undefined>(focusId);
+  const [showPast, setShowPast] = useState(false);
+  useEffect(() => { if (focusId) setOpen(focusId); }, [focusId]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hit = (e: CalEvent) => (!filter || e.spaceId === filter) && words.every((w) => `${e.title} ${e.location ?? ''}`.toLowerCase().includes(w));
+  const ended = (e: CalEvent) => (e.rrule ? (ruleUntil(e.rrule) ?? '9999') < today : e.end.slice(0, 10) < today);
+  const routines = all.filter((e) => e.rrule && !ended(e) && hit(e)).sort((a, b) => a.title.localeCompare(b.title));
+  const coming = all.filter((e) => !e.rrule && !ended(e) && hit(e)).sort((a, b) => a.start.localeCompare(b.start));
+  const monthAgo = addDays(today, -31);
+  const pastAll = all.filter((e) => ended(e) && hit(e));
+  const past = pastAll.filter((e) => (e.rrule ? ruleUntil(e.rrule)! : e.end.slice(0, 10)) >= monthAgo).sort((a, b) => b.start.localeCompare(a.start));
+  const add = (title: string, kind: CalEvent['kind'], days: number[]) => {
+    const personal = spaces.find((s) => /personal/i.test(s.name)) ?? spaces[0];
+    if (!personal) { setUI({ settings: 'spaces' }); return; }
+    const id = newId();
+    store.write('events', id, { spaceId: filter ?? personal.id, kind, title, start: `${today}T12:00`, end: `${today}T13:00`, rrule: days.length ? weeklyRule(days) : undefined });
+    setOpen(id);
+  };
+  const row = (e: CalEvent) => (
+    <div key={e.id}>
+      <button className={`ev-row${open === e.id ? ' on' : ''}`} style={sc(spaceById(e.spaceId)?.color)} aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? undefined : e.id)}>
+        <i className="dot" /><span className="ev-t" dir="auto">{e.title}</span><span className="ev-w">{eventWhen(e)}</span><span className="ev-s">{spaceById(e.spaceId)?.name ?? ''}</span>
+      </button>
+      {open === e.id && <EventRow ev={e} showTitle highlight={e.id === focusId} skipDate={e.id === focusId ? skipDate : undefined} />}
+    </div>
+  );
+  return (
+    <div className="week-pane ev-list">
+      <div className="row">
+        <input className="input" style={{ flex: 1, minWidth: 180 }} value={q} placeholder="Find an event…" aria-label="Find an event" onChange={(e) => setQ(e.target.value)} />
+        <button className="btn" onClick={() => add('New routine', 'recurring', [weekday(today)])}><Plus {...ic} /> Routine</button>
+        <button className="btn" onClick={() => add('New event', 'custom', [])}><Plus {...ic} /> One-off event</button>
+      </div>
+      <h3 className="ev-h">Weekly routines <span>{routines.length}</span></h3>
+      {routines.length ? routines.map(row) : <p className="hint">None{q ? ' match' : ' yet'}.</p>}
+      <h3 className="ev-h">Coming up <span>{coming.length}</span></h3>
+      {coming.length ? coming.map(row) : <p className="hint">Nothing{q ? ' matches' : ' planned'}. Add one-off events on the calendar: drag on an empty slot, then <b>New event…</b></p>}
+      <button className="ev-h fold" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>Past <span>{past.length}</span></button>
+      {showPast && (past.length ? past.map(row) : <p className="hint">Nothing in the last month.</p>)}
+      {showPast && pastAll.length > past.length && <p className="hint">Older ones stay on the calendar.</p>}
+      <p className="hint">Classes are under Classes &amp; terms. Routines can also be changed right on the calendar: drag one, and it asks whether to move just that one or all of them.</p>
+    </div>
+  );
+}
+
+/** Dates: date-specific hours (Ramadan, finals, travel), and meetings skipped or moved on given dates. */
+function DatesTab() {
+  const overrides = useOverrides();
+  const template = useFocus();
+  const events = useStore((s) => s.all('events')).filter((e) => !e.deletedAt);
+  const { weekStart } = useSettings();
+  const today = ymd(now());
+  const addOverride = (label: string, from: string, to: string) => {
+    const id = newId();
+    store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
+    setUI({ routineSel: id, routineTab: 'grid' });
+  };
+  const skipped = events.flatMap((e) => (e.exdates ?? []).map((d) => ({ e, d }))).sort((a, b) => b.d.localeCompare(a.d));
+  const moved = events.flatMap((e) => Object.entries(e.moved ?? {}).map(([d, m]) => ({ e, d, m }))).sort((a, b) => b.d.localeCompare(a.d));
+  return (
+    <div className="week-pane dates">
+      <h3 className="ev-h">Date-specific hours <span>{overrides.length}</span></h3>
+      <p className="hint">These replace your weekly focus hours on their dates.</p>
+      {overrides.map((o) => (
+        <div key={o.id} className="date-row" style={o.to < today ? { opacity: 0.6 } : undefined}>
+          <span><b dir="auto">{o.label}</b><span className="muted"> · {fmtSpan(o)}{o.to < today ? ' · past' : ''}</span></span>
+          <button className="btn small" onClick={() => setUI({ routineSel: o.id, routineTab: 'grid' })}>Paint its hours</button>
+        </div>
+      ))}
+      <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} />
+      <h3 className="ev-h">Skipped <span>{skipped.length}</span></h3>
+      {skipped.length ? skipped.map(({ e, d }) => (
+        <div key={`${e.id}-${d}`} className="date-row" style={sc(spaceById(e.spaceId)?.color)}>
+          <span><i className="dot" /> <b dir="auto">{e.title}</b><span className="muted"> · {dayNameOf(d)} {fmtMonthDay(d)}</span></span>
+          <button className="btn small" onClick={() => store.write('events', e.id, { exdates: e.exdates!.filter((x) => x !== d) })}>Restore</button>
+        </div>
+      )) : <p className="hint">Nothing skipped. Skip a meeting from its card on the calendar.</p>}
+      <h3 className="ev-h">Moved <span>{moved.length}</span></h3>
+      {moved.length ? moved.map(({ e, d, m }) => (
+        <div key={`${e.id}-${d}`} className="date-row" style={sc(spaceById(e.spaceId)?.color)}>
+          <span><i className="dot" /> <b dir="auto">{e.title}</b><span className="muted"> · {dayNameOf(d)} {fmtMonthDay(d)} moved to {dayNameOf(m.start.slice(0, 10))} {fmtMonthDay(m.start.slice(0, 10))} {fmtRange(m.start.slice(11, 16), m.end.slice(11, 16))}</span></span>
+          <button className="btn small" onClick={() => { const x = { ...(e.moved ?? {}) }; delete x[d]; store.write('events', e.id, { moved: Object.keys(x).length ? x : undefined }); }}>Put back</button>
+        </div>
+      )) : <p className="hint">Nothing moved. Drag a meeting on the calendar to move just that one.</p>}
+    </div>
+  );
+}
+
+/** The week grid: classes, routines and focus hours on one painted week. */
+function WeekGrid() {
   const { routineSel } = useUI();
   const template = useFocus();
   const overrides = useOverrides();
@@ -174,18 +319,12 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
     if (!space) { setUI({ settings: 'spaces' }); return; }
     const id = newId();
     store.write('events', id, { spaceId: space.id, kind: 'recurring', title: 'New routine', start: `${today}T12:00`, end: `${today}T13:00`, rrule: weeklyRule([weekday(today)]) });
-    setUI({ settings: `event:${id}` });
+    setUI({ routineTab: 'events', routineFocus: `event:${id}` });
   };
 
   return (
-    <section className="routine" aria-label="Weekly routine">
-      <div className="routine-head">
-        {onBack && <button className="iconbtn" onClick={onBack} aria-label="Back"><ChevronLeft {...ic} size={20} /></button>}
-        <div>
-          <h2>Weekly routine</h2>
-          <p className="muted">Classes, routines and focus hours, without tasks. Drag on the grid to paint focus hours; click an event to change it.</p>
-        </div>
-      </div>
+    <div className="week-pane">
+      <p className="muted" style={{ marginTop: 0 }}>Drag on the grid to paint focus hours; click a class or routine to change it.</p>
       <div className="routine-tabs" role="tablist" aria-label="Which hours">
         <button role="tab" className="chip" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })}>Every week</button>
         {overrides.map((o) => (
@@ -218,10 +357,10 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
         title={sel ? `For Screen Time · ${sel.label}` : 'For Screen Time'}
       />
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn" onClick={addRoutine}><Plus {...ic} /> Weekly event</button>
-        <button className="btn" onClick={() => setUI({ settings: 'classes' })}>Classes and meeting times</button>
+        <button className="btn" onClick={addRoutine}><Plus {...ic} /> Routine</button>
+        <button className="btn" onClick={() => setUI({ routineTab: 'classes' })}>Classes and meeting times</button>
       </div>
       <RepeatingTasks />
-    </section>
+    </div>
   );
 }

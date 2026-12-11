@@ -136,7 +136,7 @@ export function TopBar() {
         <button aria-pressed={view === 'day'} onClick={() => setUI({ view: 'day' })}>Day</button>
         <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>
       </div>
-      <button className="btn routine-btn" onClick={() => setUI({ routine: true })} title="Classes, routines and focus hours (R)"><Repeat {...ic} /> Routine</button>
+      <button className="btn routine-btn" onClick={() => setUI({ routine: true })} title="My week: classes, routines, events and focus hours (R)"><Repeat {...ic} /> My week</button>
     </header>
   );
 }

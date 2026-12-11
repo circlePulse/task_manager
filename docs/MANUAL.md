@@ -116,7 +116,7 @@ Every rule about tasks, subtasks, days, blocks and ticking follows from one ques
 **Placing**
 
 5. **A subtask is placed when it has a block still to do.** A repeating task's subtask must have one that day (it comes back each day). Anyone else's counts on any day from today on. A past block that was never ticked doesn't count, so the subtask comes back to be placed.
-6. **A parent whose subtasks for the day are all covered leaves that day's list** (and the strip above the calendar, and "to place"). Covered means ticked, in a time block, or on a day of its own (a subtask with its own day is listed there itself). You reach it through its subtasks ("↳ Essay"). A repeating one waits in **Routines** for its next day; a multi-day one goes to **Planned**; a one-day one to **Planned** on its own day.
+6. **A parent whose subtasks for the day are all covered leaves that day's list** (and the strip above the calendar, and "to place"). Covered means ticked, in a time block, or on a day of its own (a subtask with its own day is listed there itself). You reach it through its subtasks ("↳ Essay"). A repeating one waits in **Repeating** for its next day; a multi-day one goes to **Planned**; a one-day one to **Planned** on its own day.
 7. **To place** counts the open subtasks not yet placed: for a multi-day task, those set for that day plus any carried over.
 8. **A subtask set to one day of a multi-day task** (Day 2) is under the task on that day. Still open after that day, it carries forward into Today. A subtask with a block shows on the calendar on the block's day, whatever day it's set to.
 
@@ -129,7 +129,7 @@ Every rule about tasks, subtasks, days, blocks and ticking follows from one ques
 - **On the calendar**: open, with a block still to do that day.
 - **That day's list** (Today, Tomorrow, Friday; **Not done** for a past day): on that day, not done, not placed.
 - **Done**: finished that day.
-- **Coming up**: next days (not repeating tasks). **Routines**: repeating tasks waiting for their next day (any day that isn't theirs, or once ticked for the day); A repeating task shows at the top of days after today (the strip above the calendar, Week view) only with **Show on days ahead** on. **Inbox**: no day yet.
+- **Coming up**: next days (not repeating tasks). **Repeating**: repeating tasks waiting for their next day (any day that isn't theirs, or once ticked for the day); A repeating task shows at the top of days after today (the strip above the calendar, Week view) only with **Show on days ahead** on. **Inbox**: no day yet.
 - Only today gets tasks rolled over from earlier days, or subtasks carried forward.
 
 ## Adding tasks
@@ -174,7 +174,7 @@ On a phone, **Add another** keeps the sheet open for the next task.
 
 - **Search** (just type): tasks, classes, events and matching commands, grouped. Every word must appear in a task's title, class, space or notes (including link and file names); accents and transliteration marks are ignored, so `hadith` finds *Ḥadīth* and `aqidah` finds *ʿAqīdah*. Open tasks come first, and a match inside the notes shows the surrounding text. **↑ ↓** and **Enter** open a task, open a class in Settings › Classes, or show an event's details. With nothing typed, it offers **Add a task** and **Run a command**, then the things you opened recently. The last row is always **Add a task:** with what you typed.
 - **+ Add task**: the quick add above, with its colours and suggestions. With nothing typed, it lists everything you can type, with your own class aliases and spaces; click one to put it in the box. **Enter** adds the task, **⌘Enter** adds it and opens it, **⌘/** shows the full list again.
-- **> Command**: go somewhere (**Go to date…**, **Today**, **Week view**, **Routine**), create something (**Add task**, **Add class…**, **Add event…**, **Plan a term…**, **Add space…**), run the timer (**Start pomodoro on…**, a plain timer that isn't tracked, pause, stop, skip a break), change a setting (**Theme**, **Show focus hours in Week view** and **Week starts on Monday** change right in the row; every Settings section opens by name), or open the review and help. Type an event's name for **Edit…** and **Skip today**. Each mode keeps what you typed in it, so switching modes (Tab, or by accident) loses nothing, and a task you were typing in **+** is still there when you reopen it, until you add it.
+- **> Command**: go somewhere (**Go to date…**, **Today**, **Week view**, **My week**), create something (**Add task**, **Add class…**, **Add event…**, **Plan a term…**, **Add space…**), run the timer (**Start pomodoro on…**, a plain timer that isn't tracked, pause, stop, skip a break), change a setting (**Theme**, **Show focus hours in Week view** and **Week starts on Monday** change right in the row; every Settings section opens by name), or open the review and help. Type an event's name for **Edit…** and **Skip today**. Each mode keeps what you typed in it, so switching modes (Tab, or by accident) loses nothing, and a task you were typing in **+** is still there when you reopen it, until you add it.
 
 Commands that end in **…** ask their questions one at a time in the same box, with a preview of what they'll make. **Add class** asks for the name, the space, the quick-add alias (guessed from the name: just press Enter) and meeting times, typed like `mon wed 10am-11:20` or `tue thu 2-3:20pm` (Enter adds each one; Enter on an empty box creates the class, in the space's current term). **Add event** asks for the name, when (`fri 7pm-8pm` once, `every mon 6-7am` weekly, `dec 12 3-5pm`) and the space. **Go to date** takes `fri`, `next mon`, `dec 12` or `3/14`. **Backspace** in an empty box goes back a step, **⌘Enter** finishes early, **Esc** cancels.
 
@@ -191,13 +191,13 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 | **Today** | Tasks planned for today, and open tasks from past do days, that don't have a time yet | Your own order; drag to rearrange |
 | **On the calendar** | Today's tasks that have a time block today. Drag one onto the calendar again to block more time. | By time |
 | **Done** | What you finished today, and multi-day tasks done for today. Says "Nothing done yet today" until you tick something. | Most recent first |
-| **Planned** | Multi-day tasks with nothing left to plan: every subtask covered (ticked, in a time block, or on a day of its own), or, for one ahead, a time block of its own from its next day. A one-day task whose subtasks are all covered is here on its own day (ahead of it, it's in Coming up). Repeating tasks wait in Routines. | Your own order |
-| **Coming up** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. A multi-day task done for today shows here too on its next day (and stays in Done for today), with its parts on their next days. Repeating tasks don't: they wait in **Routines**. | By do day |
+| **Planned** | Multi-day tasks with nothing left to plan: every subtask covered (ticked, in a time block, or on a day of its own), or, for one ahead, a time block of its own from its next day. A one-day task whose subtasks are all covered is here on its own day (ahead of it, it's in Coming up). Repeating tasks wait in Repeating. | Your own order |
+| **Coming up** | Tasks planned for a future day, and parts with days of their own on their next day (Kahf, Fridays under a daily Quran, shows as ↳ Quran · Fri), so you can plan them: drag one onto that day's calendar to block time. On the day it's back under its parent. A multi-day task done for today shows here too on its next day (and stays in Done for today), with its parts on their next days. Repeating tasks don't: they wait in **Repeating**. | By do day |
 | **Inbox** | Tasks not planned on a day yet: those with a due date first (soonest due), then those with no dates. Anything due soon (within 3 days, or overdue; set how soon in **Settings → Calendar**) has a red edge, and the heading says **2 due soon** in red, even folded | Soonest due, then newest |
 
 **Left today.** Beside the Tasks panel's title, a ring and **4 left** say how much of today is still to do; the ring fills as you tick things off, and says **All done** at the end. The same number sits on the Tasks icon in the left bar, on Planner's Dock icon in the Mac app, and on the iPhone app's icon (allow it when asked), and the iPhone app shows the ring under its search bar. The number is exactly the rows you see in **On the calendar** and **Today**: a part at a time today is a row there, and so is its parent while it's still in Today.
 
-- **Fold a group** by clicking (or tapping) its heading: the arrow before its name turns, the group's tasks hide, and the heading says how many it holds. Click it again to open it. Each device remembers which groups you folded; **Routines** and **Earlier** start folded.
+- **Fold a group** by clicking (or tapping) its heading: the arrow before its name turns, the group's tasks hide, and the heading says how many it holds. Click it again to open it. Each device remembers which groups you folded; **Repeating** and **Earlier** start folded.
 - **Complete** a task with its checkbox. An **Undo** appears for a few seconds.
 - **Finished tasks** move to **Done**, struck through and lighter, until the end of the day. Untick one there to put it back.
 - **Multi-day tasks** sit in Today on each of their days, marked "Day 2 of 4" (and how many days are done or missed). Ticking one marks just that day done (see The task page). They only roll over once the last day has passed.
@@ -217,7 +217,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 ## The task page
 
-Clicking a task opens its page in a window over everything else, including the Routine window, so you come back to where you were when you close it (**Close**, **Esc**, or a click outside). **Open as full page** makes the window bigger; **Smaller window** undoes it. On a phone it opens full screen.
+Clicking a task opens its page in a window over everything else, including My week, so you come back to where you were when you close it (**Close**, **Esc**, or a click outside). **Open as full page** makes the window bigger; **Smaller window** undoes it. On a phone it opens full screen.
 
 **At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
 
@@ -233,7 +233,7 @@ Clicking a task opens its page in a window over everything else, including the R
 
 **Multi-day tasks** are one job spread over several days (see [Core logic](#core-logic)). Its checkbox finishes the whole task, on any day; if subtasks are still open you're asked first, since finishing ticks them too. Its subtasks are done once and stay done. When the parts set for a day are all ticked, the task is **done for that day** by itself: it moves to Done, then comes back on the next day that has a part to do. Without parts, **Done for today** (on its page or its menu) marks the day by hand. A day that passes without being done counts as **missed** (on its card, its Schedule, and striped in Week view and the Day header). In **Week** view it's one bar across the tops of all its days, including days it also has a time block.
 
-**Repeating tasks** are one task that comes back. Its checkbox (or **Done for today** on its page) ticks that day: the day is done, so are its subtasks for that day, and it shows in Done, and in **Routines** for its next day. The next day, its subtasks are open again (each day is ticked on its own). Its page always shows today's subtasks, marked **Today · 1 of 8**, even when you open it from another day's list. Its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo**, or ticking it again, unticks the day. A day you don't tick is missed: it doesn't pile up, the task just moves on to its next day (its Schedule shows the days done and missed). **Skip this one** skips its next day (not done, not missed), and **Move to tomorrow** or **Pick a day** moves just that one day, like moving one meeting of a series. Blocks on a later day never move its schedule. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. The Routine window lists them all. Tick **Only show it on the day** under its schedule for a routine you don't need reminding of (Quran, Anki): it stays out of **Coming up** and off the top of the days ahead on the calendar, and shows up on the day it's due. Until then it waits in **Routines**, a folded list under Inbox: open it to plan ahead, and drag a task from it onto a later day's calendar to block time there, or add a block from its Schedule, where a repeating task's block can go on any of its next few days (as many days ahead as you like; its next day stays put, and on each day it shows in Today, or in Scheduled if it has a block). The iPhone app has the same switch and list.
+**Repeating tasks** are one task that comes back. Its checkbox (or **Done for today** on its page) ticks that day: the day is done, so are its subtasks for that day, and it shows in Done, and in **Repeating** for its next day. The next day, its subtasks are open again (each day is ticked on its own). Its page always shows today's subtasks, marked **Today · 1 of 8**, even when you open it from another day's list. Its notes, links and files stay, so a page number or deck list you keep in the notes carries on. **Undo**, or ticking it again, unticks the day. A day you don't tick is missed: it doesn't pile up, the task just moves on to its next day (its Schedule shows the days done and missed). **Skip this one** skips its next day (not done, not missed), and **Move to tomorrow** or **Pick a day** moves just that one day, like moving one meeting of a series. Blocks on a later day never move its schedule. On a fixed schedule, doing it late doesn't make the next one early (a Mon/Wed/Fri task done on Tuesday comes back Wednesday); "counted from when it's done" starts the gap from the day you actually did it, which suits a workout every 3 days. **My week** lists them all, under its Week grid. Tick **Only show it on the day** under its schedule for a routine you don't need reminding of (Quran, Anki): it stays out of **Coming up** and off the top of the days ahead on the calendar, and shows up on the day it's due. Until then it waits in **Repeating**, a folded list under Inbox: open it to plan ahead, and drag a task from it onto a later day's calendar to block time there, or add a block from its Schedule, where a repeating task's block can go on any of its next few days (as many days ahead as you like; its next day stays put, and on each day it shows in Today, or in Scheduled if it has a block). The iPhone app has the same switch and list.
 - **Tracked**: total time logged, pomodoros done, and whether a timer is running.
 - **Status**, with **Mark done** or **Reopen**. A multi-day task shows its day ("Day 2 of 5 · 1 done") with **Done for today** (or **Not done today** to undo it) and **Finish task**; a repeating task has **Done for today**.
 
@@ -293,7 +293,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - **Time blocks** are cards with an edge on the left in the task's space colour (a subtask's: its parent's space), so a block's space shows at a glance. The one whose timer is running is outlined and glows green. **Events** (not classes) are grey cards with a dot in their space's colour; **classes** are filled with their space's colour. A block ticked off is faded and struck through, with a ✓.
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
-- Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** window edits them.
+- Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and **My week**'s window edits them.
 - **The header** above the hours shows the date, then a planning line: how much of the day's untimed work is left **to place**: everything in that day's list, each task's estimate (or the default block length if it has none), and for a task with subtasks or a multi-day task, its subtasks not yet planned against the time still **free in focus hours** (from now on, today, minus anything already on the calendar). The bar turns red when there's more to place than free focus time. Below it: multi-day tasks, the day's tasks without a time, the same as that day's list (drag one onto a time to block it, and it leaves the header), and what's due that day. The zoom buttons sit at the right; hover the date for a count of items and time blocked.
 
 **Working with blocks**
@@ -316,7 +316,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Swiping.** On a trackpad, swipe sideways with two fingers on the calendar to go to the next or previous day (in Week view, week), as the arrows do; the calendar slides in from that side. Scrolling up and down through the hours never changes the day.
 
-**Zooming.** The Day and Week views and the Routine window fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
+**Zooming.** The Day and Week views and My week fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
 
 **Events.** Click an event for its details: time, how it repeats, place and space. From there you can **Skip this date** (one occurrence), **Edit** it in Settings, or **Delete** it.
 
@@ -333,7 +333,14 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 ## Routine view and focus hours
 
-**Routine** (top right, or `r`) opens a window over the calendar with only your repeating week (classes, routines and focus hours) and all tasks left out, so you can plan your week's shape without clutter. Close it with **✕**, **Esc** or a click outside it; you're back on the day or week you were looking at. On a phone it fills the screen, with a back arrow. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
+**My week** (top right, or `r`; it used to be called Routine) opens a window over the calendar for everything that repeats (spec/SCHEDULE.md), with four tabs:
+
+- **Week grid**: your classes, routines and focus hours on one week, with tasks left out, so you can plan your week's shape without clutter (painting focus hours is below).
+- **Classes & terms**: your terms and classes (see Classes and terms under Settings, below); it used to be Settings → Classes. **Edit** on a class meeting opens it here.
+- **Events**: every event on one line each, to find and tidy: **Weekly routines**, **Coming up**, and, folded, **Past** (the last month; older ones stay on the calendar). Type to find one; click a line to change it right there (title, space, style, days, times, location, dates, skipped dates, delete). **+ Routine** and **+ One-off event** add one. It used to be Settings → Events; **Edit** on an event opens it here.
+- **Dates**: date-specific hours (Ramadan, finals, travel; **Paint its hours** opens it on the grid), and the meetings you skipped or moved on given dates, with **Restore** and **Put back**.
+
+One-off events are made on the calendar (drag on an empty slot, then **New event…**). Close it with **✕**, **Esc** or a click outside it; you're back on the day or week you were looking at. On a phone it fills the screen, with a back arrow. Under the grid, **Repeating tasks** lists every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
 
 **Painting focus hours**
 
@@ -482,9 +489,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | Section | What you can do |
 | --- | --- |
 | **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips, and **Terms**: how its classes are grouped in time (No terms, Quarters, Semesters, or Custom with a length in weeks). |
-| **Classes** | Terms and their classes; see **Classes and terms** below. |
-| **Events** | One-off events and weekly routines: days, times, start and end dates, location, style (dashed for routines). Restore skipped dates. |
-| **Focus hours** | The weekly focus grid, and a link to the Routine window for date-specific hours. |
+| **Focus hours** | The weekly focus grid, and a link to My week for date-specific hours. Classes and events are in **My week** (Classes & terms, Events). |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. The same settings are under ⚙ in the Timer panel and the iPhone app's Timer tab. |
 | **Notifications** | This device's own reminders: turn them on, send a test, get them when the app is closed; what to be reminded about and how early (time blocks, events and classes, focus hours, due dates, morning and evening summaries, the timer), which spaces, and quiet hours. |
 | **Calendar** | Day start and end, first day of the week, default block length, how soon a due date gets an Inbox task flagged (**Inbox: flag due within**, 3 days), whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). |
@@ -492,7 +497,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | **Account** | Sign in or out, change your password, sync status, download or restore a backup. **Sign out and clear this device** removes the local copy. |
 
 
-**Classes and terms**
+**Classes and terms** (in **My week → Classes & terms**)
 
 A space's **Terms** setting (in Spaces) decides how its classes are grouped: UCI by quarters, the Institute by semesters, Personal with no terms (its classes are just labels for tasks, with meeting times if you like). Settings → Classes shows, from top to bottom:
 
@@ -519,7 +524,7 @@ On a laptop, when you're not typing in a box:
 | `n` | New task: the Tasks panel's box, or search's **+ Add task** when the panel is closed |
 | `t` | Jump to today |
 | `w` | Switch between Day and Week |
-| `r` | Open or close the Routine window |
+| `r` | Open or close My week |
 | `⌘K` / `Ctrl K` or `/` | Search; type `+` to add a task or `>` for a command |
 | `?` | Open this manual |
 | `+` / `-` | Zoom the calendar in or out |
