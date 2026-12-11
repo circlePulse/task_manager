@@ -290,7 +290,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 - Shows your day's hours (8 AM–10 PM by default). It widens automatically if something is scheduled outside them.
 - **Classes** are tinted in their space's colour. **Routines** (like Jumuʿah) have a dashed outline. Other events are plain.
-- **Time blocks** are cards with an edge on the left in the task's space colour (a subtask's: its parent's space), so a block's space shows at a glance. The one whose timer is running is outlined and glows green. A block ticked off is faded and struck through, with a ✓.
+- **Time blocks** are cards with an edge on the left in the task's space colour (a subtask's: its parent's space), so a block's space shows at a glance. The one whose timer is running is outlined and glows green. **Events** (not classes) are grey cards with a dot in their space's colour; **classes** are filled with their space's colour. A block ticked off is faded and struck through, with a ✓.
 - **Focus hours** are a faint green band with a dashed edge, behind everything.
 - **Tracked time** is a thin green stripe on the right edge. The **red line** is now, with the time beside it.
 - Today's focus hours show as the green band; **Up next** (right bar) says when they start or end, and the **Routine** window edits them.

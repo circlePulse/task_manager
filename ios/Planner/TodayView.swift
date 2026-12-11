@@ -618,6 +618,8 @@ struct ItemView: View {
             let color = store.space(e.spaceId)?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
+                    // An event (not a class): a dot in its space's colour.
+                    if !e.isClass { Dot(color: color, size: 7) }
                     Text(e.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                     if !tall(e.start, e.end) { Text(fmtTime(e.start)).font(.mono(10.5)).opacity(0.85).lineLimit(1).fixedSize().layoutPriority(1) }
                 }

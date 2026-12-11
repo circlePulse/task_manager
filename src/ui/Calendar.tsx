@@ -408,7 +408,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               onClick={() => setUI({ eventPop: { id: ev.id, date: item.occ.date } })}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
-              <b dir="auto">{ev.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+              {/* An event (not a class): a dot in its space's colour. */}
+              <b dir="auto">{ev.kind !== 'class' && <i className="dot" />}{ev.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
               {showTime && <small>{time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
               {!coarse && <div className="resize end" aria-hidden title="Drag to change the end"
                 onPointerEnter={() => setOnEdge(`${ev.id}-${orig}`)} onPointerLeave={() => { if (!resizing.current) setOnEdge(null); }}
