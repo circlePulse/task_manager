@@ -261,7 +261,8 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .item.class small { color: inherit; opacity: .85; }
 .item.recurring { background: transparent; border: 1px dashed var(--line-strong); }
 .item.custom { background: var(--surface); }
-.item.block { background: var(--card); border-color: var(--accent-border); box-shadow: inset 3px 0 0 var(--accent); z-index: 2; }
+/* A block's edge is its space's colour (a subtask's: its parent's space); green is kept for the live one. */
+.item.block { background: var(--card); border-color: color-mix(in srgb, var(--sc) 35%, transparent); box-shadow: inset 3px 0 0 var(--sc); z-index: 2; }
 .item.block b { display: flex; align-items: center; gap: 7px; }
 .item.block.live { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 3px var(--ring); }
 .item.block.done b { text-decoration: line-through; opacity: .7; }

@@ -653,7 +653,7 @@ struct ItemView: View {
             VStack(alignment: .leading, spacing: 1) {
                 if let p = parent, roomy { Text("\(p) ›").font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1) }
                 HStack(spacing: 6) {
-                    if b.done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accentInk) } else { Dot(color: store.color(of: t), size: 7) }
+                    if b.done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.accentInk) }
                     (parent.map { roomy ? Text("") : Text("\($0) › ").foregroundStyle(Theme.muted).fontWeight(.regular) } ?? Text("")) + Text(t.title)
                     if !tall(b.start, b.end) { Text(fmtTime(b.start)).font(.mono(10.5)).foregroundStyle(Theme.muted).strikethrough(false).lineLimit(1).fixedSize().layoutPriority(1) }
                 }
@@ -663,8 +663,9 @@ struct ItemView: View {
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(Theme.accent).frame(width: 3) }
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : Theme.accent.opacity(0.4), lineWidth: live ? 2 : 1))
+            // Its edge is its space's colour (a subtask's: its parent's space); green only while its timer runs.
+            .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(store.color(of: t)).frame(width: 3) }
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : store.color(of: t).opacity(0.4), lineWidth: live ? 2 : 1))
             .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
@@ -733,7 +734,7 @@ struct WeekCalendar: View {
                             mini(e.title, e.start, e.isClass ? (store.space(e.spaceId)?.color ?? Theme.gray).opacity(0.14) : Theme.surface, edge: nil)
                         }
                         ForEach(store.blocks(on: d).sorted { $0.start < $1.start }) { b in
-                            mini(store.task(b.taskId)?.title ?? "", b.start, Theme.card, edge: Theme.accent).opacity(b.done ? 0.5 : 1)
+                            mini(store.task(b.taskId)?.title ?? "", b.start, Theme.card, edge: store.task(b.taskId).map { store.color(of: $0) } ?? Theme.gray).opacity(b.done ? 0.5 : 1)
                                 .onTapGesture { store.openTask = b.taskId }
                         }
                     }
@@ -768,7 +769,7 @@ struct WeekCalendar: View {
         .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 3).padding(.leading, edge == nil ? 4 : 6).padding(.trailing, 3)
         .background(bg, in: RoundedRectangle(cornerRadius: 5))
         .overlay(alignment: .leading) { if let e = edge { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(e).frame(width: 2.5) } }
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(edge == nil ? Color.clear : Theme.accent.opacity(0.35)))
+        .overlay(RoundedRectangle(cornerRadius: 5).stroke(edge.map { $0.opacity(0.35) } ?? Color.clear))
     }
 }
 

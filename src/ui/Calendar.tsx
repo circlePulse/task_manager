@@ -425,7 +425,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const parentTitle = t.parentId && isPart(t) ? store.get('tasks', t.parentId)?.title : undefined;
         const roomy = ((e - s) / 60) * frame.hourH >= 58;
         return (
-          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={base}
+          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
             data-block-id={b.id}
             draggable={!coarse && onEdge !== b.id}
             onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
@@ -444,7 +444,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
             {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
             {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
-            <b dir="auto">{b.doneAt ? <Check {...ic} size={11} className="bdone-ck" /> : <i className="dot" style={sc(space?.color)} />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
+            <b dir="auto">{b.doneAt && <Check {...ic} size={11} className="bdone-ck" />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
             {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
             {!coarse && (['start', 'end'] as const).map((edge) => (
