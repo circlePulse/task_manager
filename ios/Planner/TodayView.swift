@@ -502,6 +502,8 @@ struct DayCalendar: View {
                 .padding(.top, topPad).padding(.trailing, 10)
             }
             .scrollPosition($position)
+            // With the card halfway up, the calendar scrolls further, so its last hour clears the card.
+            .contentMargins(.bottom, store.cardCoverExtra, for: .scrollContent)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
             .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in viewHeight = h }
             // While a dragged task is held near the top or bottom edge, keep scrolling that way.
@@ -752,6 +754,8 @@ struct WeekCalendar: View {
             }
             .padding(.horizontal, 6).padding(.top, 8)
         }
+        // With the card halfway up, the week scrolls further, so its bottom clears the card.
+        .contentMargins(.bottom, store.cardCoverExtra, for: .scrollContent)
         .background(Theme.bg)
     }
     private func mini(_ title: String, _ at: Date, _ bg: Color, edge: Color?) -> some View {
