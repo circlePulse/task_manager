@@ -314,12 +314,128 @@ private struct MoreScreen: View {
     }
 }
 
+// The strip above the Day view's hours (spec/RULES.md §10), as on the laptop: multi-day bars,
+// the day's tasks without a time, and what's due.
+private struct StripMock: View {
+    var lifted = false
+    var body: some View {
+        VStack(spacing: 0) {
+            // The header, as now.
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Today").font(.system(size: 22, weight: .bold)).foregroundStyle(Theme.ink)
+                    Text("Tue, Dec 8").font(.mono(11)).foregroundStyle(Theme.muted)
+                }
+                Spacer()
+                Text("‹  TODAY  ›").font(.mono(11, .medium)).foregroundStyle(Theme.accentInk).padding(.horizontal, 10).padding(.vertical, 7)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.lineStrong))
+                Text("Day  Week").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.ink).padding(.horizontal, 10).padding(.vertical, 7)
+                    .background(Theme.raised, in: RoundedRectangle(cornerRadius: 8))
+            }
+            .padding(.horizontal, 16).padding(.top, 54).padding(.bottom, 8)
+            // The strip.
+            VStack(alignment: .leading, spacing: 5) {
+                bar("Final Paper", "last day · 4/4", Theme.blue, ends: true)
+                bar("Study for ICS H32 Final", "day 1 of 3", Theme.blue, ends: false)
+                bar("ALEKS IO#6", "day 1 of 2", Theme.blue, ends: false)
+                HStack(spacing: 6) {
+                    chip("Anki", Theme.gray, lifted: false)
+                    chip("Dishes", Theme.gray, lifted: lifted)
+                    chip("↳ Read ch. 4", Theme.blue, lifted: false)
+                    Text("+1").font(.mono(11, .medium)).foregroundStyle(Theme.muted).padding(.horizontal, 7).padding(.vertical, 5)
+                        .overlay(Capsule().stroke(Theme.lineStrong))
+                }
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.fill").font(.system(size: 9))
+                    Text("Due 3:00 PM: Final Paper").font(.mono(11, .medium))
+                }
+                .foregroundStyle(Theme.due)
+                HStack {
+                    Text("To place 1h 45m · 3h free in focus").font(.mono(10.5)).foregroundStyle(Theme.faint)
+                    Spacer()
+                    Image(systemName: "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.rail)
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            // The hours.
+            ZStack(alignment: .topLeading) {
+                VStack(spacing: 0) {
+                    ForEach(["1 PM", "2 PM", "3 PM", "4 PM", "5 PM", "6 PM"], id: \.self) { h in
+                        HStack(alignment: .top, spacing: 8) {
+                            Text(h).font(.mono(10)).foregroundStyle(Theme.faint).frame(width: 36, alignment: .trailing)
+                            Rectangle().fill(Theme.grid).frame(height: 1).padding(.top, 6)
+                        }.frame(height: 62, alignment: .top)
+                    }
+                }
+                block("Final Paper ›", "Finish and submit", "1:45–2:45", top: 47, h: 60, Theme.blue)
+                block("ALEKS IO#6 ›", "20 units", "3:00–4:30", top: 124, h: 92, Theme.blue)
+                if lifted {
+                    // Dishes, held and dragged onto 5 PM: its ghost.
+                    RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                        .overlay(alignment: .topLeading) { Text("Dishes · 5:00").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.accentInk).padding(6) }
+                        .frame(height: 60).padding(.leading, 52).padding(.trailing, 12).offset(y: 248)
+                }
+            }
+            .padding(.top, 6)
+            Spacer(minLength: 0)
+            // The card, at its lowest.
+            VStack(spacing: 10) {
+                Capsule().fill(Theme.lineStrong).frame(width: 36, height: 5)
+                HStack { Image(systemName: "plus"); Text("Add a task, or find one"); Spacer() }
+                    .font(.system(size: 15)).foregroundStyle(Theme.muted).padding(.horizontal, 14).frame(height: 40)
+                    .background(Theme.field, in: Capsule())
+            }
+            .padding(.horizontal, 16).padding(.top, 8).frame(height: 120, alignment: .top)
+            .background(Theme.card, in: UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
+        }
+    }
+    private func bar(_ t: String, _ n: String, _ c: Color, ends: Bool) -> some View {
+        HStack(spacing: 6) {
+            Text(t).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+            Text(n).font(.mono(10.5)).opacity(0.75)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(c).padding(.horizontal, 8).frame(height: 22)
+        .background(c.opacity(0.14), in: UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: ends ? 4 : 0, topTrailingRadius: ends ? 4 : 0))
+        .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
+        .padding(.trailing, ends ? 0 : -12)
+    }
+    private func chip(_ t: String, _ c: Color, lifted: Bool) -> some View {
+        HStack(spacing: 5) { Circle().fill(c).frame(width: 6, height: 6); Text(t).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink) }
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(Theme.raised, in: Capsule())
+            .overlay(Capsule().stroke(lifted ? Theme.accent : Theme.line))
+            .opacity(lifted ? 0.35 : 1)
+    }
+    private func block(_ parent: String, _ t: String, _ time: String, top: CGFloat, h: CGFloat, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if !parent.isEmpty { Text(parent).font(.system(size: 10.5)).foregroundStyle(Theme.muted) }
+            Text(t).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink)
+            Text(time).font(.mono(10.5)).foregroundStyle(Theme.muted)
+        }
+        .padding(6).frame(maxWidth: .infinity, alignment: .topLeading).frame(height: h, alignment: .topLeading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent.opacity(0.35)))
+        .padding(.leading, 52).padding(.trailing, 12).offset(y: top)
+    }
+}
+
 private struct Pair<A: View, B: View>: View {
     let a: A, b: B
     var body: some View { HStack(alignment: .top, spacing: 24) { a; b }.padding(24).background(Color(hex: 0x07100C)) }
 }
 
 @MainActor func renderMocks(to folder: String) {
+    if UserDefaults.standard.bool(forKey: "stripOnly") {
+        let v = Pair(a: Phone(caption: "1 · The strip above the hours") { StripMock() }, b: Phone(caption: "2 · Hold a task in it, drag onto a time") { StripMock(lifted: true) })
+        let r = ImageRenderer(content: v.environment(\.colorScheme, .dark)); r.scale = 1.5
+        if let img = r.uiImage, let data = img.pngData() { try? data.write(to: URL(fileURLWithPath: "\(folder)/strip.png")) }
+        print("MOCKS: written"); exit(0)
+    }
     let pages: [AnyView] = [
         AnyView(Pair(a: Phone(caption: "1 · Tap a block") { BlockSheet() }, b: Phone(caption: "2 · Tap an event") { EventSheet() })),
         AnyView(Pair(a: Phone(caption: "3 · Add event") { AddEvent() }, b: Phone(caption: "4 · More → Stats") { StatsScreen() })),
