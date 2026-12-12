@@ -357,11 +357,11 @@ private struct StripMock: View {
                                 .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(t.1).frame(width: 2.5) }
                         }
                     }
-                    .padding(.leading, 12).frame(maxWidth: .infinity, alignment: .leading).clipped()
+                    .padding(.leading, 12).fixedSize().frame(width: phoneW, alignment: .leading).clipped()
                     // The row runs off the right edge: it fades there.
                     .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
                 }
-                .padding(.vertical, 9)
+                .padding(.vertical, 9).frame(width: phoneW)
                 .background(Theme.rail)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             } else if v2 == false {
