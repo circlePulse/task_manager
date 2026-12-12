@@ -893,6 +893,8 @@ struct DayStrip: View {
             }
             .padding(.vertical, 9)
             .background(Theme.rail)
+            // A sideways swipe that starts on the strip scrolls its rows; it never changes the day.
+            .background(PageSwipeGuard())
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             // A drag from the strip starts here as one from the list starts over the card: its first
             // move lowers the card, and bringing it back here cancels it.
@@ -964,5 +966,45 @@ struct DayStrip: View {
             // hold, and the strip is a drop zone like the card (below).
             .modifier(TaskDrag(store: store, task: t))
             .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
+    }
+}
+
+/// Keeps sideways swipes that start on this view from turning the page (the day): the strip's own
+/// rows scroll sideways, and reaching their end shouldn't move to the next day. It adds a pan to
+/// the paging scroll view that begins only for a sideways drag starting here, and the pager's own
+/// pan waits for it to fail.
+struct PageSwipeGuard: UIViewRepresentable {
+    func makeUIView(context: Context) -> GuardView { GuardView() }
+    func updateUIView(_ v: GuardView, context: Context) {}
+
+    final class GuardView: UIView, UIGestureRecognizerDelegate {
+        private weak var pager: UIScrollView?
+        private lazy var pan: UIPanGestureRecognizer = {
+            let p = UIPanGestureRecognizer(target: self, action: #selector(moved))
+            p.cancelsTouchesInView = false; p.delaysTouchesBegan = false; p.delaysTouchesEnded = false; p.delegate = self
+            return p
+        }()
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; backgroundColor = .clear }
+        required init?(coder: NSCoder) { fatalError() }
+        @objc private func moved() {}
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            pan.view?.removeGestureRecognizer(pan); pager = nil
+            guard window != nil else { return }
+            var v = superview
+            while let s = v { if let sc = s as? UIScrollView, sc.isPagingEnabled { pager = sc }; v = s.superview }
+            guard let pager else { return }
+            pager.addGestureRecognizer(pan)
+            pager.panGestureRecognizer.require(toFail: pan)
+        }
+        override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            guard g === pan, window != nil else { return true }
+            let v = pan.velocity(in: self)
+            return bounds.contains(pan.location(in: self)) && abs(v.x) > abs(v.y)
+        }
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            other !== pager?.panGestureRecognizer
+        }
     }
 }
