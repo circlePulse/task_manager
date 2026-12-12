@@ -9,38 +9,45 @@ enum BarStyle: String, CaseIterable { case iconCount, icon, count, next
     var label: String { switch self { case .iconCount: "Icon and count"; case .icon: "Icon only"; case .count: "Count only"; case .next: "What's next" } }
 }
 
-/// In the menu bar itself.
+/// Ticks once a second, for the menu bar's timer and "what's next" (the label itself mustn't hold
+/// a TimelineView: the menu bar re-measures it endlessly).
+@MainActor @Observable final class BarClock {
+    static let shared = BarClock()
+    var now = Date()
+    private init() { Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in BarClock.shared.now = Date() } } }
+}
+
+/// In the menu bar itself: always one Text (the icon is inside it), so its shape never changes
+/// kind; switching between different views here makes macOS lay the status item out in a loop.
 struct EngineLabel: View {
     @Environment(Store.self) private var store
     @AppStorage("barStyle") private var style = BarStyle.iconCount.rawValue
     @AppStorage("barTimer") private var showTimer = true
     @AppStorage("barTimerName") private var timerName = false
-    var body: some View {
+    private let clockTick = BarClock.shared
+
+    var body: some View { title.monospacedDigit() }
+
+    private var title: Text {
+        let now = clockTick.now
+        let icon = Text(Image(systemName: "calendar.badge.checkmark"))
+        let text: Text
         if store.timerPhase != .idle && showTimer {
-            // Updated each second while a timer runs.
-            TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: ctx.date) : store.remaining(at: ctx.date))
-                let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
-                Text("\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)").monospacedDigit()
-            }
+            let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: now) : store.remaining(at: now))
+            let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
+            text = Text("\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)")
         } else {
             let signedIn = SyncService.shared.userId != nil
             let count = store.leftToday == 0 ? "Done" : "\(store.leftToday)"
             switch BarStyle(rawValue: style) ?? .iconCount {
-            case .icon: Image(systemName: "calendar.badge.checkmark")
-            case .count: if signedIn { Text(count) } else { Image(systemName: "calendar.badge.checkmark") }
+            case .icon: text = icon
+            case .count: text = signedIn ? Text(count) : icon
             case .next:
-                TimelineView(.periodic(from: .now, by: 60)) { ctx in
-                    if signedIn, let n = nextUp(store, at: ctx.date) { Text("\(fmtTime(n.start)) \(short(n.title))") }
-                    else { Image(systemName: "calendar.badge.checkmark") }
-                }
-            case .iconCount:
-                HStack(spacing: 4) {
-                    Image(systemName: "calendar.badge.checkmark")
-                    if signedIn { Text(count) }
-                }
+                if signedIn, let n = nextUp(store, at: now) { text = Text("\(fmtTime(n.start)) \(short(n.title))") } else { text = icon }
+            case .iconCount: text = signedIn ? Text("\(icon) \(count)") : icon
             }
         }
+        return text
     }
     private func short(_ s: String) -> String { s.count > 18 ? String(s.prefix(17)) + "…" : s }
 }
