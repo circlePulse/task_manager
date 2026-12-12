@@ -7,8 +7,13 @@ import CoreText
 extension Color {
     /// A colour with a light and a dark value, like the web's tokens.
     init(light: UInt32, dark: UInt32, alpha: CGFloat = 1) {
+        #if os(iOS)
         func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: alpha) }
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? c(dark) : c(light) })
+        #else
+        func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: alpha) }
+        self.init(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? c(dark) : c(light) })
+        #endif
     }
 }
 
@@ -37,7 +42,11 @@ enum Theme {
     /// Laid over the sheet in dark mode only: the sheet's glass is a lighter grey than the laptop's
     /// dark panels, and this brings it down to about their shade (and to the page colour when the
     /// sheet is all the way up). Light mode keeps the glass as it is.
+    #if os(iOS)
     static let sheetShade = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor.black.withAlphaComponent(0.4) : .clear })
+    #else
+    static let sheetShade = Color(light: 0x000000, dark: 0x000000, alpha: 0)
+    #endif
 
     /// Quick add's colours for what it understood (tokens.css --mk-key, --mk-class, --due-ink).
     static let mkKey = Color(light: 0x7C3AED, dark: 0xC792EA)
@@ -107,6 +116,7 @@ extension View {
     func sheetCircle() -> some View { frame(width: 42, height: 42).background(Theme.field, in: Circle()).contentShape(Circle()) }
 }
 
+#if os(iOS)
 /// Put the keyboard away, whichever field has it.
 @MainActor func hideKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
@@ -116,6 +126,8 @@ struct HideKeyboardButton: View {
         Button { hideKeyboard() } label: { Image(systemName: "keyboard.chevron.compact.down") }.accessibilityLabel("Hide keyboard")
     }
 }
+
+#endif
 
 /// Lays chips out in rows, wrapping to the next row when one is full.
 struct Flow: Layout {

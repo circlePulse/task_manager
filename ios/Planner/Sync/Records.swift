@@ -120,7 +120,11 @@ enum Stamp {
     private struct Saved: Codable { var records: [WireRecord]; var outbox: [String]; var cursor: Int; var userId: String? }
     private var saveTask: Task<Void, Never>?
     private let file: URL = {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        #if os(macOS)
+        // The Mac engine isn't sandboxed: Application Support is every app's, so keep to its own folder.
+        dir.appendPathComponent(Bundle.main.bundleIdentifier ?? "io.circlepulse.planner.mac", isDirectory: true)
+        #endif
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("planner-records.json")
     }()

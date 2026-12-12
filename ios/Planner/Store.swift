@@ -207,7 +207,11 @@ struct Toast: Equatable {
     /// its last hour scroll clear of the card. Large covers it all, so nothing's added.
     var cardCoverExtra: CGFloat {
         guard detent == .medium else { return 0 }
+        #if os(iOS)
         let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 850
+        #else
+        let screen: CGFloat = 850
+        #endif
         return max(0, screen * 0.5 - 140)
     }
     /// The Inbox flags tasks due within this many days (synced as settings.dueSoonDays).

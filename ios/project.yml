@@ -5,6 +5,7 @@ options:
   bundleIdPrefix: io.circlepulse
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
 packages:
   # Sign-in, the records table and live updates (Planner/Sync/SyncService.swift).
   Supabase:
@@ -89,6 +90,46 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) WIDGET_EXTENSION"
         TARGETED_DEVICE_FAMILY: "1"
         SKIP_INSTALL: YES
+  # The Mac engine: the iPhone's sync, data and day rules, running in the background on the Mac
+  # with a menu bar icon (Mac/). The Electron app (../desktop) stays the window. Same files as the
+  # iPhone where it can, so a fix lands in both.
+  PlannerMac:
+    type: application
+    platform: macOS
+    scheme: {}
+    sources:
+      - Mac
+      - Planner/Sync
+      - Planner/Store.swift
+      - Planner/Occur.swift
+      - Planner/Parse.swift
+      - Planner/Parts.swift
+      - Planner/Reminders.swift
+      - Planner/AppActions.swift
+      - Planner/Theme.swift
+      - Shared/Glance.swift
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    configFiles:
+      Debug: Config/Supabase.xcconfig
+      Release: Config/Supabase.xcconfig
+    info:
+      path: Generated/PlannerMac-Info.plist
+      properties:
+        SupabaseHost: $(SUPABASE_HOST)
+        SupabaseKey: $(SUPABASE_KEY)
+        # A menu bar app: no Dock icon, no app menu.
+        LSUIElement: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.mac
+        PRODUCT_NAME: Planner Engine
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Planner Engine
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        ENABLE_HARDENED_RUNTIME: NO
   # Drives the app as a finger would (hold, drag), for checks a unit test can't make.
   PlannerUITests:
     type: bundle.ui-testing

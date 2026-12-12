@@ -1,7 +1,9 @@
 // The app's half of the widgets and Live Activity: it writes the lists the widgets show, applies
 // boxes ticked on a widget, starts and updates the timer's Live Activity, and does what its buttons
 // and the widgets' taps ask (see Shared/Intents.swift).
+#if canImport(ActivityKit)
 import ActivityKit
+#endif
 import Foundation
 import WidgetKit
 import UserNotifications
@@ -70,6 +72,7 @@ import UserNotifications
         }
     }
 
+    #if canImport(ActivityKit)
     /// Start, update or end the timer's Live Activity to match the app's timer.
     static func syncActivity(_ s: Store) {
         let current = Activity<TimerAttributes>.activities
@@ -104,6 +107,10 @@ import UserNotifications
         }
         _ = try? Activity.request(attributes: attrs, content: content)
     }
+    #else
+    /// The Mac has no Live Activities: the menu bar shows the timer instead.
+    static func syncActivity(_ s: Store) {}
+    #endif
 }
 
 extension Store {
