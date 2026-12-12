@@ -938,8 +938,10 @@ struct DayStrip: View {
         let parent = store.task(t.parentId)
         return HStack(spacing: 5) {
             Circle().fill(store.color(of: parent ?? t)).frame(width: 6, height: 6)
-            Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1)
+            Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
         }
+        // Long titles end in … rather than running off the screen.
+        .frame(maxWidth: 200, alignment: .leading)
         .padding(.horizontal, 9).padding(.vertical, 5)
         .background(Theme.raised, in: Capsule())
         .overlay(Capsule().stroke(Theme.line))
