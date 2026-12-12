@@ -19,6 +19,26 @@ if (!app.requestSingleInstanceLock()) app.quit();
 
 let win;
 
+// planner:// links from elsewhere (the menu bar engine, ios/Mac): planner://task/<id> opens that
+// task, anything else just brings the window up. One that arrives before the window is ready
+// waits for it.
+let pendingLink;
+function openLink(url) {
+  let u;
+  try { u = new URL(url); } catch { return; }
+  if (!win) { pendingLink = url; if (app.isReady()) createWindow(); return; }
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  if (u.host === 'task' && u.pathname.length > 1) {
+    const id = decodeURIComponent(u.pathname.slice(1));
+    if (win.webContents.isLoading()) { pendingLink = url; return; }
+    win.webContents.send('open-task', id);
+  }
+}
+app.on('will-finish-launching', () => {
+  app.on('open-url', (e, url) => { e.preventDefault(); openLink(url); });
+});
+
 // The window's size and place are kept between launches (the page keeps its own layout: panels,
 // their widths, the view).
 const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
@@ -102,6 +122,7 @@ function createWindow() {
     );
     Menu.buildFromTemplate(items).popup({ window: win });
   });
+  win.webContents.on('did-finish-load', () => { if (pendingLink) { const l = pendingLink; pendingLink = undefined; setTimeout(() => openLink(l), 300); } });
   win.on('closed', () => { win = undefined; });
   win.loadURL(`${ORIGIN}/`);
 }

@@ -108,6 +108,8 @@ targets:
       - Planner/AppActions.swift
       - Planner/Theme.swift
       - Shared/Glance.swift
+      - path: Planner/Fonts/JetBrainsMono.ttf
+        buildPhase: resources
     dependencies:
       - package: Supabase
         product: Supabase

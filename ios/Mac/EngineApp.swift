@@ -1,5 +1,5 @@
 // The Mac engine: the iPhone app's sync, data and day rules, running in the background on the Mac.
-// No window of its own and no Dock icon, just a menu bar icon; the Electron app (../desktop) stays
+// No window of its own and no Dock icon, just the menu bar (EnginePanel.swift); the Electron app (../desktop) stays
 // the window. It signs in once, keeps a live synced copy of everything, and starts at login.
 // The menu bar, notifications and widgets are built on top of it (see EngineMenu.swift).
 import SwiftUI
@@ -13,10 +13,11 @@ struct PlannerEngineApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            EngineMenu().environment(store).environment(sync)
+            EnginePanel().environment(store).environment(sync)
         } label: {
-            Image(systemName: "calendar.badge.checkmark")
+            EngineLabel().environment(store)
         }
+        .menuBarExtraStyle(.window)
         // Sign in: shown by itself on the first launch (nothing synced yet), else from the menu.
         Window("Sign in to Planner", id: "signin") {
             EngineSignIn().environment(sync)
@@ -30,11 +31,30 @@ struct PlannerEngineApp: App {
 /// dropped), registers to open at login, and runs the shared rule checks when asked to.
 final class EngineDelegate: NSObject, NSApplicationDelegate {
     private var timer: Timer?
+    private var tick: Timer?
+
+    /// As the iPhone app does on every change: edits to tasks, blocks, focus hours and the timer's
+    /// settings are written back as records (reconcile), so they sync.
+    @MainActor private func watch() {
+        let s = Store.shared
+        withObservationTracking {
+            _ = (s.tasks, s.blocks, s.focus, s.dateHours, s.pomodoroLength, s.pomodoroShort, s.pomodoroLong, s.pomodoroEvery, s.pomodoroSound)
+        } onChange: {
+            Task { @MainActor in Store.shared.reconcile(); self.watch() }
+        }
+    }
 
     @MainActor func applicationDidFinishLaunching(_ note: Notification) {
         if runChecks() { exit(0) }
         let store = Store.shared, sync = SyncService.shared
+        Theme.registerFonts()
         sync.start(store.records)
+        store.loadTimer()
+        watch()
+        // A pomodoro phase that has run out ends (the same way on every device).
+        tick = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
+            Task { @MainActor in Store.shared.advanceTimer() }
+        }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in await SyncService.shared.sync() }
         }

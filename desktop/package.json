@@ -22,6 +22,7 @@
     "directories": { "output": "release", "buildResources": "build" },
     "files": ["main.cjs", "preload.cjs", "package.json"],
     "extraResources": [{ "from": "../dist", "to": "web" }],
+    "protocols": [{ "name": "Planner", "schemes": ["planner"] }],
     "mac": {
       "icon": "build/icon.png",
       "category": "public.app-category.productivity",
