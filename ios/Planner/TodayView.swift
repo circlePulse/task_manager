@@ -836,6 +836,27 @@ struct DayStrip: View {
     /// More → Look → Task chips: how wide a chip above the calendar can get (0: no limit).
     @AppStorage("stripChipWidth") private var chipWidth = 200.0
     @State private var showAll = false
+    /// Measured chip widths and the strip's width, to fold only what doesn't fit in two rows.
+    @State private var chipWidths: [String: CGFloat] = [:]
+    @State private var rowWidth: CGFloat = 0
+
+    /// How many chips fit in two rows; when not all of them, leave room for the "+N" button.
+    private func fitting(_ ids: [String]) -> Int {
+        guard rowWidth > 0, ids.allSatisfy({ chipWidths[$0] != nil }) else { return min(ids.count, 3) }
+        func fits(_ n: Int, more: Bool) -> Bool {
+            var rows = 1, x: CGFloat = 0
+            let widths = ids.prefix(n).map { chipWidths[$0]! } + (more ? [44] : [])
+            for w in widths {
+                let need = x == 0 ? w : x + 6 + w
+                if need <= rowWidth { x = need } else { rows += 1; x = w; if rows > 2 { return false } }
+            }
+            return true
+        }
+        if fits(ids.count, more: false) { return ids.count }
+        var n = ids.count - 1
+        while n > 0 && !fits(n, more: true) { n -= 1 }
+        return n
+    }
 
     var body: some View {
         let d = startOfDay(day), today = startOfDay(Date())
@@ -859,15 +880,28 @@ struct DayStrip: View {
                 if !folded {
                     ForEach(spans) { t in bar(t, d) }
                     if !chips.isEmpty {
-                        let shown = showAll ? chips : Array(chips.prefix(3))
+                        let fit = fitting(chips.map(\.id))
+                        let shown = showAll ? chips : Array(chips.prefix(fit))
                         Flow(spacing: 6) {
                             ForEach(shown) { t in chip(t) }
-                            if chips.count > 3 {
+                            if fit < chips.count {
                                 Button { withAnimation(.snappy) { showAll.toggle() } } label: {
                                     Text(showAll ? "Less" : "+\(chips.count - shown.count)").font(.mono(11, .medium)).foregroundStyle(Theme.muted)
                                         .padding(.horizontal, 8).padding(.vertical, 5).overlay(Capsule().stroke(Theme.lineStrong))
                                 }.buttonStyle(.plain)
                             }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
+                        // Every chip's width, measured out of sight, so folding knows what fits.
+                        .background(alignment: .topLeading) {
+                            ZStack(alignment: .topLeading) {
+                                ForEach(chips) { t in
+                                    chipLabel(t).fixedSize()
+                                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipWidths[t.id] = $0 }
+                                }
+                            }
+                            .hidden().allowsHitTesting(false).frame(height: 0, alignment: .top).clipped()
                         }
                     }
                     ForEach(due) { t in
@@ -945,6 +979,17 @@ struct DayStrip: View {
     }
 
     private func chip(_ t: PTask) -> some View {
+        chipLabel(t)
+        .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
+        .contentShape(Capsule())
+        .onTapGesture { store.openTask = t.id }
+        // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
+        // hold, and the strip is a drop zone like the card (below).
+        .modifier(TaskDrag(store: store, task: t))
+        .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
+    }
+
+    private func chipLabel(_ t: PTask) -> some View {
         let parent = store.task(t.parentId)
         return HStack(spacing: 5) {
             Circle().fill(store.color(of: parent ?? t)).frame(width: 6, height: 6)
@@ -955,12 +1000,5 @@ struct DayStrip: View {
         .padding(.horizontal, 9).padding(.vertical, 5)
         .background(Theme.raised, in: Capsule())
         .overlay(Capsule().stroke(Theme.line))
-        .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
-        .contentShape(Capsule())
-        .onTapGesture { store.openTask = t.id }
-        // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
-        // hold, and the strip is a drop zone like the card (below).
-        .modifier(TaskDrag(store: store, task: t))
-        .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
     }
 }
