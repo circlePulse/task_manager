@@ -3,23 +3,53 @@
 // time (tick them, or start a pomodoro on one), a quick-add box, and the engine's own settings.
 import SwiftUI
 
+/// What the menu bar shows (gear → Menu Bar): the icon and count, the icon or count alone, or
+/// what's next today; and whether a running timer takes over, with its task's name or without.
+enum BarStyle: String, CaseIterable { case iconCount, icon, count, next
+    var label: String { switch self { case .iconCount: "Icon and count"; case .icon: "Icon only"; case .count: "Count only"; case .next: "What's next" } }
+}
+
 /// In the menu bar itself.
 struct EngineLabel: View {
     @Environment(Store.self) private var store
+    @AppStorage("barStyle") private var style = BarStyle.iconCount.rawValue
+    @AppStorage("barTimer") private var showTimer = true
+    @AppStorage("barTimerName") private var timerName = false
     var body: some View {
-        if store.timerPhase != .idle {
+        if store.timerPhase != .idle && showTimer {
             // Updated each second while a timer runs.
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                Text("\(store.timerPhase == .paused ? "⏸" : "▶") \(clock(store.timerMode == "stopwatch" ? store.elapsed(at: ctx.date) : store.remaining(at: ctx.date)))")
-                    .monospacedDigit()
+                let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: ctx.date) : store.remaining(at: ctx.date))
+                let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
+                Text("\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)").monospacedDigit()
             }
         } else {
-            HStack(spacing: 4) {
-                Image(systemName: "calendar.badge.checkmark")
-                if SyncService.shared.userId != nil { Text(store.leftToday == 0 ? "Done" : "\(store.leftToday)") }
+            let signedIn = SyncService.shared.userId != nil
+            let count = store.leftToday == 0 ? "Done" : "\(store.leftToday)"
+            switch BarStyle(rawValue: style) ?? .iconCount {
+            case .icon: Image(systemName: "calendar.badge.checkmark")
+            case .count: if signedIn { Text(count) } else { Image(systemName: "calendar.badge.checkmark") }
+            case .next:
+                TimelineView(.periodic(from: .now, by: 60)) { ctx in
+                    if signedIn, let n = nextUp(store, at: ctx.date) { Text("\(fmtTime(n.start)) \(short(n.title))") }
+                    else { Image(systemName: "calendar.badge.checkmark") }
+                }
+            case .iconCount:
+                HStack(spacing: 4) {
+                    Image(systemName: "calendar.badge.checkmark")
+                    if signedIn { Text(count) }
+                }
             }
         }
     }
+    private func short(_ s: String) -> String { s.count > 18 ? String(s.prefix(17)) + "…" : s }
+}
+
+/// The next block or event today that hasn't started.
+@MainActor func nextUp(_ store: Store, at now: Date) -> (start: Date, title: String)? {
+    let b = store.blocks(on: now).filter { !$0.done && $0.start > now }.compactMap { b in store.task(b.taskId).map { (b.start, $0.title) } }
+    let e = store.events(on: now).filter { $0.start > now }.map { ($0.start, $0.title) }
+    return (b + e).min { $0.0 < $1.0 }
 }
 
 func clock(_ t: TimeInterval) -> String {
@@ -41,6 +71,9 @@ struct EnginePanel: View {
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
     @Environment(\.openWindow) private var openWindow
+    @AppStorage("barStyle") private var barStyle = BarStyle.iconCount.rawValue
+    @AppStorage("barTimer") private var barTimer = true
+    @AppStorage("barTimerName") private var barTimerName = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -49,7 +82,7 @@ struct EnginePanel: View {
                 Text("This build has no Supabase settings, so it can't sync.").font(.callout).foregroundStyle(.secondary)
             } else if sync.userId == nil {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(sync.ready ? "Sign in with your Planner account to see your day here." : "Starting…").font(.callout).foregroundStyle(.secondary)
+                    Text(sync.ready ? "Sign in with your Planner account to see your day here." : "Starting…").font(.callout).foregroundStyle(Theme.muted)
                     if sync.ready { Button("Sign In…") { openWindow(id: "signin"); NSApp.activate() } }
                 }
             } else {
@@ -61,21 +94,26 @@ struct EnginePanel: View {
             if let t = store.toast { ToastLine(toast: t) }
             Divider()
             HStack {
-                Button { openInPlanner() } label: { Label("Open Planner", systemImage: "macwindow") }
+                Button { openInPlanner() } label: { Label("Open Planner", systemImage: "macwindow").foregroundStyle(Theme.accentInk) }
                 Spacer()
-                Text(syncLine).font(.caption).foregroundStyle(.secondary)
+                Text(syncLine).font(.mono(10)).foregroundStyle(Theme.faint)
             }
             .buttonStyle(.borderless)
         }
         .padding(14)
         .frame(width: 340)
+        // Planner's own colours (Theme.swift): its page colour, ink and green accent, in light and dark.
+        .foregroundStyle(Theme.ink)
+        .tint(Theme.accent)
+        .background(Theme.bg)
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text("Today").font(.headline)
             if sync.userId != nil {
-                Text(store.leftToday == 0 ? "all done" : "\(store.leftToday) left").font(.mono(11, .medium)).foregroundStyle(.secondary)
+                Text(store.leftToday == 0 ? "ALL DONE" : "\(store.leftToday) LEFT").font(.mono(10.5, .semibold)).foregroundStyle(Theme.accentInk)
+                    .padding(.horizontal, 7).padding(.vertical, 2).background(Theme.focus, in: Capsule()).overlay(Capsule().stroke(Theme.focusBorder))
             }
             Spacer()
             Menu {
@@ -90,8 +128,17 @@ struct EnginePanel: View {
                     Button("Sign In…") { openWindow(id: "signin"); NSApp.activate() }
                 }
                 Divider()
+                Menu("Menu Bar") {
+                    Picker("Shows", selection: $barStyle) {
+                        ForEach(BarStyle.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }.pickerStyle(.inline)
+                    Divider()
+                    Toggle("Show the running timer", isOn: $barTimer)
+                    Toggle("With what it's on", isOn: $barTimerName).disabled(!barTimer)
+                }
+                Divider()
                 Button("Quit Planner Engine") { NSApp.terminate(nil) }
-            } label: { Image(systemName: "gearshape") }
+            } label: { Image(systemName: "gearshape").foregroundStyle(Theme.muted) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
     }
@@ -120,13 +167,13 @@ struct TimerCard: View {
                 Circle().fill(target?.color ?? Theme.gray).frame(width: 7, height: 7)
                 Text(target?.title ?? "Free timer").font(.callout.weight(.medium)).lineLimit(1)
                 Spacer()
-                Text(up ? "TIMER" : store.timerPhaseName == "work" ? "FOCUS" : "BREAK").font(.mono(10, .medium)).foregroundStyle(.secondary)
+                Text(up ? "TIMER" : store.timerPhaseName == "work" ? "FOCUS" : "BREAK").font(.mono(10, .semibold)).foregroundStyle(Theme.accentInk)
             }
             HStack(alignment: .center) {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     Text(clock(up ? store.elapsed(at: ctx.date) : store.remaining(at: ctx.date)))
                         .font(.mono(26, .medium)).monospacedDigit()
-                        .foregroundStyle(store.timerPhase == .paused ? .secondary : .primary)
+                        .foregroundStyle(store.timerPhase == .paused ? Theme.muted : Theme.ink)
                 }
                 Spacer()
                 Button { store.timerPhase == .running ? store.pause() : store.resume(); Task { await SyncService.shared.sync() } } label: {
@@ -134,14 +181,15 @@ struct TimerCard: View {
                 }.help(store.timerPhase == .running ? "Pause" : "Resume")
                 if let id = store.timerTask {
                     Button { store.toggle(id); store.stop(); Task { await SyncService.shared.sync() } } label: { Image(systemName: "checkmark") }
-                        .help("Done: stop and tick it off")
+                        .help("Done: stop and tick it off").buttonStyle(.borderedProminent)
                 }
                 Button { store.stop(); Task { await SyncService.shared.sync() } } label: { Image(systemName: "stop.fill") }.help("Stop")
             }
             .buttonStyle(.bordered).controlSize(.small)
         }
         .padding(10)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.focus, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.focusBorder))
     }
 }
 
@@ -162,7 +210,7 @@ struct QuickAddBox: View {
                     Task { await SyncService.shared.sync() }
                 }
             if let p, !p.title.isEmpty, let s = summary(p) {
-                Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(s).font(.mono(10.5)).foregroundStyle(Theme.accentInk).lineLimit(1)
             }
         }
     }
@@ -197,7 +245,7 @@ struct UpNext: View {
                 ForEach(Array(items)) { i in
                     Button { if let id = i.taskId { openInPlanner(task: id) } else { openInPlanner() } } label: {
                         HStack(spacing: 8) {
-                            Text(i.start <= now ? "now" : fmtTime(i.start)).font(.mono(11)).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+                            Text(i.start <= now ? "NOW" : fmtTime(i.start)).font(.mono(11)).foregroundStyle(i.start <= now ? Theme.accentInk : Theme.muted).frame(width: 64, alignment: .leading)
                             RoundedRectangle(cornerRadius: 1).fill(i.color).frame(width: 2.5, height: 14)
                             Text(i.title).lineLimit(1)
                             Spacer(minLength: 0)
@@ -242,7 +290,7 @@ struct TodayList: View {
 struct SectionTitle: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text.uppercased()).font(.mono(10, .medium)).kerning(0.6).foregroundStyle(.secondary) }
+    var body: some View { Text(text.uppercased()).font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.faint) }
 }
 
 /// The store's latest message ("Done: Final Paper"), with its button (Undo) if it has one.
@@ -257,6 +305,6 @@ struct ToastLine: View {
                 Button(action) { store.toastRun?(); store.toast = nil }.buttonStyle(.borderless)
             }
         }
-        .padding(8).background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 6))
+        .padding(8).background(Theme.raised, in: RoundedRectangle(cornerRadius: 6))
     }
 }
