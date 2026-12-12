@@ -318,6 +318,9 @@ private struct MoreScreen: View {
 // the day's tasks without a time, and what's due.
 private struct StripMock: View {
     var lifted = false
+    /// The redesign comparison: false = the strip as it is now, true = as proposed.
+    var v2: Bool? = nil
+    private let waiting: [(String, Color)] = [("Add Swift engine to Planner desktop app", Theme.gray), ("\"Sunday School: figure out accidental learning", Theme.gray), ("Give Ibrahim resume", Theme.gray), ("Quran", Color(hex: 0x8AA83A)), ("Anki", Theme.gray)]
     var body: some View {
         VStack(spacing: 0) {
             // The header, as now.
@@ -334,6 +337,46 @@ private struct StripMock: View {
             }
             .padding(.horizontal, 16).padding(.top, 54).padding(.bottom, 8)
             // The strip.
+            if v2 == true {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text("NO TIME YET · \(waiting.count)").font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.muted)
+                        Spacer()
+                        Text("6h 34m to place · 2h 40m free").font(.mono(10)).foregroundStyle(Theme.due)
+                        Image(systemName: "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                    }
+                    .padding(.horizontal, 12)
+                    // One row that scrolls sideways; each a small block without a time.
+                    HStack(spacing: 6) {
+                        ForEach(waiting, id: \.0) { t in
+                            Text(t.0).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.9)).lineLimit(1)
+                                .frame(maxWidth: 170, alignment: .leading).fixedSize()
+                                .padding(.leading, 9).padding(.trailing, 8).frame(height: 26)
+                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 5))
+                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                                .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(t.1).frame(width: 2.5) }
+                        }
+                    }
+                    .padding(.leading, 12).frame(maxWidth: .infinity, alignment: .leading).clipped()
+                    // The row runs off the right edge: it fades there.
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+                }
+                .padding(.vertical, 9)
+                .background(Theme.rail)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            } else if v2 == false {
+                VStack(alignment: .leading, spacing: 5) {
+                    Flow(spacing: 6) { ForEach(waiting, id: \.0) { t in chip(t.0, t.1, lifted: false).frame(maxWidth: 200) } }
+                    HStack {
+                        Text("To place 6h 34m · 2h 40m free in focus").font(.mono(10.5)).foregroundStyle(Theme.due)
+                        Spacer()
+                        Image(systemName: "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Theme.rail)
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            } else {
             VStack(alignment: .leading, spacing: 5) {
                 bar("Final Paper", "last day · 4/4", Theme.blue, ends: true)
                 bar("Study for ICS H32 Final", "day 1 of 3", Theme.blue, ends: false)
@@ -359,6 +402,7 @@ private struct StripMock: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Theme.rail)
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            }
             // The hours.
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 0) {
@@ -404,7 +448,7 @@ private struct StripMock: View {
         .padding(.trailing, ends ? 0 : -12)
     }
     private func chip(_ t: String, _ c: Color, lifted: Bool) -> some View {
-        HStack(spacing: 5) { Circle().fill(c).frame(width: 6, height: 6); Text(t).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink) }
+        HStack(spacing: 5) { Circle().fill(c).frame(width: 6, height: 6); Text(t).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1) }
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(Theme.raised, in: Capsule())
             .overlay(Capsule().stroke(lifted ? Theme.accent : Theme.line))
@@ -430,6 +474,12 @@ private struct Pair<A: View, B: View>: View {
 }
 
 @MainActor func renderMocks(to folder: String) {
+    if UserDefaults.standard.bool(forKey: "stripV2") {
+        let v = Pair(a: Phone(caption: "Now") { StripMock(v2: false) }, b: Phone(caption: "Proposed") { StripMock(v2: true) })
+        let r = ImageRenderer(content: v.environment(\.colorScheme, .dark)); r.scale = 1.5
+        if let img = r.uiImage, let data = img.pngData() { try? data.write(to: URL(fileURLWithPath: "\(folder)/strip2.png")) }
+        print("MOCKS: written"); exit(0)
+    }
     if UserDefaults.standard.bool(forKey: "stripOnly") {
         let v = Pair(a: Phone(caption: "1 · The strip above the hours") { StripMock() }, b: Phone(caption: "2 · Hold a task in it, drag onto a time") { StripMock(lifted: true) })
         let r = ImageRenderer(content: v.environment(\.colorScheme, .dark)); r.scale = 1.5
