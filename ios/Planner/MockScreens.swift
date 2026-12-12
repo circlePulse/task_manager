@@ -343,9 +343,9 @@ private struct StripMock: View {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Text("NO TIME YET · \(waiting.count)").font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.muted)
-                        if folded { Text("· 2 multi-day · 2 due").font(.mono(10)).foregroundStyle(Theme.faint) }
+                        if folded { Text("· 2 multi-day · 2 due").font(.mono(10)).foregroundStyle(Theme.faint).lineLimit(1).fixedSize() }
                         Spacer()
-                        Text("6h 34m to place · 2h 40m free").font(.mono(10)).foregroundStyle(Theme.due)
+                        Text(folded ? "6h 34m to place" : "6h 34m to place · 2h 40m free").font(.mono(10)).foregroundStyle(Theme.due).lineLimit(1).fixedSize()
                         Image(systemName: folded ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                     }
                     .padding(.horizontal, 12)
