@@ -4,3 +4,5 @@ Generated/
 Config/Supabase.xcconfig
 build-sim/
 build-dev/
+build-mac/
+mock-out/
