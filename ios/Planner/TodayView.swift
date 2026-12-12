@@ -833,6 +833,8 @@ struct DayStrip: View {
     @Environment(Store.self) private var store
     let day: Date
     @AppStorage("stripFolded") private var folded = false
+    /// More → Look → Task chips: how wide a chip above the calendar can get (0: no limit).
+    @AppStorage("stripChipWidth") private var chipWidth = 200.0
     @State private var showAll = false
 
     var body: some View {
@@ -949,7 +951,7 @@ struct DayStrip: View {
             Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
         }
         // Long titles end in … rather than running off the screen.
-        .frame(maxWidth: 200, alignment: .leading)
+        .frame(maxWidth: chipWidth > 0 ? chipWidth : .infinity, alignment: .leading)
         .padding(.horizontal, 9).padding(.vertical, 5)
         .background(Theme.raised, in: Capsule())
         .overlay(Capsule().stroke(Theme.line))

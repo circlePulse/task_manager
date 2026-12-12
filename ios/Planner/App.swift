@@ -438,11 +438,20 @@ struct TaskPreview: View {
 struct LookSettings: View {
     @AppStorage("lookDots") private var dots = false
     @AppStorage("toastPlace") private var toastPlace = "top"
+    @AppStorage("stripChipWidth") private var chipWidth = 200.0
     @Environment(Store.self) private var store
     var body: some View {
         Form {
             Section(footer: Text("Changes the look only, and only on this phone.")) {
                 Toggle("Dotted calendar", isOn: $dots)
+            }
+            Section(footer: Text("How wide a task chip above the calendar can get before its title ends in …")) {
+                Picker("Task chips", selection: $chipWidth) {
+                    Text("Narrow").tag(140.0)
+                    Text("Medium").tag(200.0)
+                    Text("Wide").tag(260.0)
+                    Text("No limit").tag(0.0)
+                }
             }
             Section(footer: Text("Where messages and the Undo box show: at the top of the screen as a dark box, or just above the card as a glass pill.")) {
                 Picker("Messages", selection: $toastPlace) {
