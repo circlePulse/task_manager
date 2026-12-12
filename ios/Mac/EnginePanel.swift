@@ -17,8 +17,9 @@ enum BarStyle: String, CaseIterable { case iconCount, icon, count, next
     private init() { Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in BarClock.shared.now = Date() } } }
 }
 
-/// In the menu bar itself: always one Text (the icon is inside it), so its shape never changes
-/// kind; switching between different views here makes macOS lay the status item out in a loop.
+/// In the menu bar itself: always one image, drawn from the icon and the text (a template image,
+/// so macOS colours it for the menu bar). Switching between different views here makes macOS lay
+/// the status item out in a loop, and an icon inside Text is dropped there.
 struct EngineLabel: View {
     @Environment(Store.self) private var store
     @AppStorage("barStyle") private var style = BarStyle.iconCount.rawValue
@@ -26,30 +27,52 @@ struct EngineLabel: View {
     @AppStorage("barTimerName") private var timerName = false
     private let clockTick = BarClock.shared
 
-    var body: some View { title.monospacedDigit() }
+    var body: some View {
+        let c = content
+        Image(nsImage: barImage(icon: c.icon, text: c.text))
+    }
 
-    private var title: Text {
+    private var content: (icon: Bool, text: String) {
         let now = clockTick.now
-        let icon = Text(Image(systemName: "calendar.badge.checkmark"))
-        let text: Text
         if store.timerPhase != .idle && showTimer {
             let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: now) : store.remaining(at: now))
             let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
-            text = Text("\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)")
-        } else {
-            let signedIn = SyncService.shared.userId != nil
-            let count = store.leftToday == 0 ? "Done" : "\(store.leftToday)"
-            switch BarStyle(rawValue: style) ?? .iconCount {
-            case .icon: text = icon
-            case .count: text = signedIn ? Text(count) : icon
-            case .next:
-                if signedIn, let n = nextUp(store, at: now) { text = Text("\(fmtTime(n.start)) \(short(n.title))") } else { text = icon }
-            case .iconCount: text = signedIn ? Text("\(icon) \(count)") : icon
-            }
+            return (false, "\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)")
         }
-        return text
+        guard SyncService.shared.userId != nil else { return (true, "") }
+        let count = store.leftToday == 0 ? "Done" : "\(store.leftToday)"
+        switch BarStyle(rawValue: style) ?? .iconCount {
+        case .icon: return (true, "")
+        case .count: return (false, count)
+        case .next: return nextUp(store, at: now).map { (false, "\(fmtTime($0.start)) \(short($0.title))") } ?? (true, "")
+        case .iconCount: return (true, count)
+        }
     }
     private func short(_ s: String) -> String { s.count > 18 ? String(s.prefix(17)) + "…" : s }
+}
+
+/// The menu bar item as one template image: the calendar icon, then the text.
+func barImage(icon: Bool, text: String) -> NSImage {
+    let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
+    let symbol = icon ? NSImage(systemSymbolName: "calendar.badge.checkmark", accessibilityDescription: "Planner")?
+        .withSymbolConfiguration(.init(pointSize: 13, weight: .regular)) : nil
+    let textSize = text.isEmpty ? .zero : (text as NSString).size(withAttributes: attrs)
+    let gap: CGFloat = symbol != nil && !text.isEmpty ? 4 : 0
+    let height: CGFloat = 18
+    let width = ceil((symbol?.size.width ?? 0) + gap + textSize.width)
+    let img = NSImage(size: NSSize(width: max(width, 1), height: height), flipped: false) { _ in
+        var x: CGFloat = 0
+        if let symbol {
+            symbol.draw(in: NSRect(x: 0, y: (height - symbol.size.height) / 2, width: symbol.size.width, height: symbol.size.height))
+            x = symbol.size.width + gap
+        }
+        if !text.isEmpty { (text as NSString).draw(at: NSPoint(x: x, y: (height - textSize.height) / 2), withAttributes: attrs) }
+        return true
+    }
+    img.isTemplate = true
+    img.accessibilityDescription = text.isEmpty ? "Planner" : "Planner: \(text)"
+    return img
 }
 
 /// The next block or event today that hasn't started.
