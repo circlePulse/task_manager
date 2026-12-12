@@ -397,6 +397,15 @@ struct LookMock: View {
             }
         }
         .padding(32)
-        .containerBackground(.clear, for: .window)
+        // Something like a desktop picture behind, so the glass has something to show through.
+        .background {
+            MeshGradient(width: 3, height: 3, points: [
+                [0, 0], [0.5, 0], [1, 0], [0, 0.5], [0.4, 0.6], [1, 0.5], [0, 1], [0.5, 1], [1, 1],
+            ], colors: [
+                Color(hex: 0x1D3B6E), Color(hex: 0x3E7CB1), Color(hex: 0xE39B4C),
+                Color(hex: 0x2B6E4F), Color(hex: 0xC4553D), Color(hex: 0x7A4E9C),
+                Color(hex: 0x0F2A2A), Color(hex: 0xD9B44A), Color(hex: 0x23305E),
+            ])
+        }
     }
 }
