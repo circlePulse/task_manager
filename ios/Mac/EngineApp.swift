@@ -24,6 +24,14 @@ struct PlannerEngineApp: App {
         }
         .windowResizability(.contentSize)
         .defaultLaunchBehavior(Store.shared.records.userId == nil && SyncService.shared.configured ? .presented : .suppressed)
+        #if DEBUG
+        // -mockLooks YES: the panel's looks side by side over the desktop (LookMock).
+        Window("Panel looks", id: "looks") { LookMock().environment(store).environment(sync) }
+            .windowStyle(.plain)
+            .windowResizability(.contentSize)
+            .defaultPosition(.center)
+            .defaultLaunchBehavior(UserDefaults.standard.bool(forKey: "mockLooks") ? .presented : .suppressed)
+        #endif
     }
 }
 

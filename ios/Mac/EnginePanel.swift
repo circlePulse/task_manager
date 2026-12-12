@@ -96,8 +96,50 @@ func clock(_ t: TimeInterval) -> String {
     }
 }
 
+/// How the panel is drawn: Planner's solid page colour, Liquid Glass with Planner's colours on it,
+/// or glass darkened toward Planner's page colour.
+enum PanelLook: String, CaseIterable { case solid, glass, smoked
+    var label: String { switch self { case .solid: "Solid"; case .glass: "Glass"; case .smoked: "Smoked glass" } }
+}
+extension EnvironmentValues { @Entry var panelLook: PanelLook = .solid }
+
+/// The panel's own background. `framed`: draw its glass too (the mock-up window); in the menu bar,
+/// macOS draws the panel's glass itself.
+struct PanelBackground: ViewModifier {
+    let look: PanelLook
+    var framed = false
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        switch look {
+        case .solid: if framed { content.background(Theme.bg, in: shape) } else { content.background(Theme.bg) }
+        case .glass: if framed { content.glassEffect(.regular, in: shape) } else { content }
+        case .smoked:
+            if framed { content.background(Theme.bg.opacity(0.5), in: shape).glassEffect(.regular, in: shape) }
+            else { content.background(Theme.bg.opacity(0.5)) }
+        }
+    }
+}
+
+/// A card inside the panel (the timer, a message): tinted solid, or a glass pane tinted the same.
+struct PanelCard: ViewModifier {
+    @Environment(\.panelLook) private var look
+    var tint: Color? = nil
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        if look == .solid {
+            content.background(tint.map { _ in Theme.focus } ?? Theme.raised, in: shape)
+                .overlay(shape.stroke(tint == nil ? Color.clear : Theme.focusBorder))
+        } else {
+            content.glassEffect(tint.map { .regular.tint($0.opacity(0.22)) } ?? .regular, in: shape)
+        }
+    }
+}
+
 /// The panel that opens from the menu bar.
 struct EnginePanel: View {
+    var look: PanelLook? = nil
+    var framed = false
+    @AppStorage("panelLook") private var savedLook = PanelLook.solid.rawValue
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
     @Environment(\.openWindow) private var openWindow
@@ -135,8 +177,11 @@ struct EnginePanel: View {
         // Planner's own colours (Theme.swift): its page colour, ink and green accent, in light and dark.
         .foregroundStyle(Theme.ink)
         .tint(Theme.accent)
-        .background(Theme.bg)
+        .environment(\.panelLook, currentLook)
+        .modifier(PanelBackground(look: currentLook, framed: framed))
     }
+
+    private var currentLook: PanelLook { look ?? PanelLook(rawValue: savedLook) ?? .solid }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -218,8 +263,7 @@ struct TimerCard: View {
             .buttonStyle(.bordered).controlSize(.small)
         }
         .padding(10)
-        .background(Theme.focus, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.focusBorder))
+        .modifier(PanelCard(tint: Theme.accent))
     }
 }
 
@@ -335,6 +379,24 @@ struct ToastLine: View {
                 Button(action) { store.toastRun?(); store.toast = nil }.buttonStyle(.borderless)
             }
         }
-        .padding(8).background(Theme.raised, in: RoundedRectangle(cornerRadius: 6))
+        .padding(8).modifier(PanelCard())
+    }
+}
+
+/// Launch with -mockLooks YES: the panel three ways side by side, for choosing a look.
+struct LookMock: View {
+    @Environment(Store.self) private var store
+    @Environment(SyncService.self) private var sync
+    var body: some View {
+        HStack(alignment: .top, spacing: 28) {
+            ForEach(PanelLook.allCases, id: \.rawValue) { look in
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(look.label).font(.mono(12, .semibold)).foregroundStyle(.white).shadow(radius: 3)
+                    EnginePanel(look: look, framed: true).environment(store).environment(sync)
+                }
+            }
+        }
+        .padding(32)
+        .containerBackground(.clear, for: .window)
     }
 }
