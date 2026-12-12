@@ -375,6 +375,7 @@ struct DayCalendar: View {
     /// height, and which way to keep scrolling (-1 up, 1 down) while it's held near an edge.
     @State private var dropAt: Int?
     @State private var viewHeight: CGFloat = 0
+    @State private var edgeArmed = false
     @State private var scrollDir = 0
 
     /// The block's start for a finger at `yy` (in the hours' space): its top a little above the
@@ -385,9 +386,13 @@ struct DayCalendar: View {
     }
     /// Near the visible top, or just above the small card at the bottom (it covers about 140 pt
     /// while you drag): scroll that way. In the hours' space, from the scroll offset.
+    /// Only once the finger has been away from both edges during this drag: a drag that comes in
+    /// from the strip above (or the card below) starts at an edge and shouldn't scroll at once.
     private func edgeScroll(_ yy: CGFloat) {
         let top = offsetY + insetTop - topPad, onScreen = yy - top
-        scrollDir = onScreen < 70 ? -1 : onScreen > viewHeight - insetTop - 140 - 70 ? 1 : 0
+        let zone = onScreen < 56 ? -1 : onScreen > viewHeight - insetTop - 140 - 56 ? 1 : 0
+        if zone == 0 { edgeArmed = true }
+        scrollDir = edgeArmed ? zone : 0
     }
 
     var body: some View {
@@ -511,7 +516,7 @@ struct DayCalendar: View {
             // While a dragged task is held near the top or bottom edge, keep scrolling that way.
             // However a drag ends (a drop, a cancel over the card, which the calendar may not hear
             // about), the ghost goes and the scrolling stops.
-            .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0 } }
+            .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0; edgeArmed = false } }
             .task(id: scrollDir) {
                 while scrollDir != 0 && store.draggingTask && !Task.isCancelled {
                     position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * 14))
@@ -884,6 +889,9 @@ struct DayStrip: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Theme.rail)
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+            // A drag from the strip starts here as one from the list starts over the card: its first
+            // move lowers the card, and bringing it back here cancels it.
+            .modifier(CardDropZone(store: store))
         }
     }
 
@@ -948,7 +956,9 @@ struct DayStrip: View {
         .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
         .contentShape(Capsule())
         .onTapGesture { store.openTask = t.id }
-        // Hold and drag onto a time to block it, as from the list.
+        // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
+        // hold, and the strip is a drop zone like the card (below).
         .modifier(TaskDrag(store: store, task: t))
+        .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
     }
 }
