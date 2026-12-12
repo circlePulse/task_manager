@@ -835,29 +835,6 @@ struct DayStrip: View {
     @AppStorage("stripFolded") private var folded = false
     /// More → Look → Task chips: how wide a chip above the calendar can get (0: no limit).
     @AppStorage("stripChipWidth") private var chipWidth = 200.0
-    @State private var showAll = false
-    /// Measured chip widths and the strip's width, to fold only what doesn't fit in two rows.
-    @State private var chipWidths: [String: CGFloat] = [:]
-    @State private var rowWidth: CGFloat = 0
-
-    /// How many chips fit in two rows; when not all of them, leave room for the "+N" button.
-    private func fitting(_ ids: [String]) -> Int {
-        guard rowWidth > 0, ids.allSatisfy({ chipWidths[$0] != nil }) else { return min(ids.count, 3) }
-        func fits(_ n: Int, more: Bool) -> Bool {
-            var rows = 1, x: CGFloat = 0
-            let widths = ids.prefix(n).map { chipWidths[$0]! } + (more ? [44] : [])
-            for w in widths {
-                let need = x == 0 ? w : x + 6 + w
-                if need <= rowWidth { x = need } else { rows += 1; x = w; if rows > 2 { return false } }
-            }
-            return true
-        }
-        if fits(ids.count, more: false) { return ids.count }
-        var n = ids.count - 1
-        while n > 0 && !fits(n, more: true) { n -= 1 }
-        return n
-    }
-
     var body: some View {
         let d = startOfDay(day), today = startOfDay(Date())
         let inSpace = { (t: PTask) in store.filter == nil || t.spaceId == store.filter }
@@ -876,53 +853,45 @@ struct DayStrip: View {
         if spans.isEmpty && chips.isEmpty && due.isEmpty && toPlace == 0 {
             EmptyView()
         } else {
-            VStack(alignment: .leading, spacing: 5) {
-                if !folded {
-                    ForEach(spans) { t in bar(t, d) }
-                    if !chips.isEmpty {
-                        let fit = fitting(chips.map(\.id))
-                        let shown = showAll ? chips : Array(chips.prefix(fit))
-                        Flow(spacing: 6) {
-                            ForEach(shown) { t in chip(t) }
-                            if fit < chips.count {
-                                Button { withAnimation(.snappy) { showAll.toggle() } } label: {
-                                    Text(showAll ? "Less" : "+\(chips.count - shown.count)").font(.mono(11, .medium)).foregroundStyle(Theme.muted)
-                                        .padding(.horizontal, 8).padding(.vertical, 5).overlay(Capsule().stroke(Theme.lineStrong))
-                                }.buttonStyle(.plain)
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
-                        // Every chip's width, measured out of sight, so folding knows what fits.
-                        .background(alignment: .topLeading) {
-                            ZStack(alignment: .topLeading) {
-                                ForEach(chips) { t in
-                                    chipLabel(t).fixedSize()
-                                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipWidths[t.id] = $0 }
-                                }
-                            }
-                            .hidden().allowsHitTesting(false).frame(height: 0, alignment: .top).clipped()
-                        }
-                    }
-                    ForEach(due) { t in
-                        Button { store.openTask = t.id } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "flag.fill").font(.system(size: 9))
-                                Text("Due \(t.due.map { fmtTime($0) } ?? ""): \(t.title)").font(.mono(11, .medium)).lineLimit(1)
-                            }.foregroundStyle(Theme.due)
-                        }.buttonStyle(.plain)
-                    }
-                }
+            // A header that says what this is; then multi-day bars, one row of tasks without a
+            // time (it scrolls sideways), and what's due, on one line.
+            VStack(alignment: .leading, spacing: 7) {
                 Button { withAnimation(.snappy) { folded.toggle() } } label: {
-                    HStack {
-                        Text(planLine(toPlace: toPlace, free: free, past: d < today, spans: spans.count, chips: chips.count, due: due.count))
-                            .font(.mono(10.5)).foregroundStyle(toPlace > free && free > 0 ? Theme.due : Theme.faint).lineLimit(1)
-                        Spacer()
+                    HStack(spacing: 6) {
+                        Text(headLine(spans: spans.count, chips: chips.count, due: due.count)).font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.muted).lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(planLine(toPlace: toPlace, free: free, past: d < today))
+                            .font(.mono(10)).foregroundStyle(toPlace > free && free > 0 ? Theme.due : Theme.faint).lineLimit(1).fixedSize()
                         Image(systemName: folded ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).padding(.horizontal, 12)
+                if !folded {
+                    if !spans.isEmpty { VStack(spacing: 4) { ForEach(spans) { t in bar(t, d) } }.padding(.horizontal, 12) }
+                    if !chips.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) { ForEach(chips) { t in chip(t) } }.padding(.horizontal, 12)
+                        }
+                        // More off the right edge: it fades there.
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.93), .init(color: .black.opacity(0.25), location: 1)], startPoint: .leading, endPoint: .trailing))
+                    }
+                    if !due.isEmpty {
+                        // One line, however many are due; it scrolls sideways past the edge.
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "flag.fill").font(.system(size: 9))
+                                Text("Due").font(.mono(10.5, .medium))
+                                ForEach(Array(due.enumerated()), id: \.element.id) { i, t in
+                                    if i > 0 { Text("·").font(.mono(10.5)) }
+                                    Button { store.openTask = t.id } label: {
+                                        Text("\(t.due.map { fmtTime($0) } ?? "") \(t.title)").font(.mono(10.5, .medium)).lineLimit(1).fixedSize()
+                                    }.buttonStyle(.plain)
+                                }
+                            }.foregroundStyle(Theme.due).padding(.horizontal, 12)
+                        }
+                    }
+                }
             }
-            .padding(.horizontal, 12).padding(.vertical, 8)
+            .padding(.vertical, 9)
             .background(Theme.rail)
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             // A drag from the strip starts here as one from the list starts over the card: its first
@@ -931,15 +900,14 @@ struct DayStrip: View {
         }
     }
 
-    private func planLine(toPlace: Int, free: Int, past: Bool, spans: Int, chips: Int, due: Int) -> String {
-        var s = "To place \(fmtMinutes(toPlace))"
-        if !past { s += " · \(fmtMinutes(free)) free in focus" }
-        // Folded, it also says what it's hiding.
-        if folded {
-            let hidden = [spans > 0 ? "\(spans) multi-day" : "", chips > 0 ? "\(chips) without a time" : "", due > 0 ? "\(due) due" : ""].filter { !$0.isEmpty }
-            if !hidden.isEmpty { s = hidden.joined(separator: " · ") + " · " + s }
-        }
-        return s
+    /// The strip's label; folded, it also says what it's hiding.
+    private func headLine(spans: Int, chips: Int, due: Int) -> String {
+        var parts = [chips > 0 ? "NO TIME YET · \(chips)" : "ALL PLACED"]
+        if folded { parts += [spans > 0 ? "\(spans) multi-day" : "", due > 0 ? "\(due) due" : ""].filter { !$0.isEmpty } }
+        return parts.joined(separator: " · ")
+    }
+    private func planLine(toPlace: Int, free: Int, past: Bool) -> String {
+        [toPlace > 0 ? "\(fmtMinutes(toPlace)) to place" : "", past ? "" : "\(fmtMinutes(free)) free"].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// Focus minutes still free on the day: its focus hours (from now on, today) minus blocks and events.
@@ -978,27 +946,23 @@ struct DayStrip: View {
         }.buttonStyle(.plain)
     }
 
+    /// A task without a time: a small block, its space colour down its left edge.
     private func chip(_ t: PTask) -> some View {
-        chipLabel(t)
-        .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
-        .contentShape(Capsule())
-        .onTapGesture { store.openTask = t.id }
-        // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
-        // hold, and the strip is a drop zone like the card (below).
-        .modifier(TaskDrag(store: store, task: t))
-        .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
-    }
-
-    private func chipLabel(_ t: PTask) -> some View {
         let parent = store.task(t.parentId)
-        return HStack(spacing: 5) {
-            Circle().fill(store.color(of: parent ?? t)).frame(width: 6, height: 6)
-            Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.tail)
-        }
-        // Long titles end in … rather than running off the screen.
-        .frame(maxWidth: chipWidth > 0 ? chipWidth : .infinity, alignment: .leading)
-        .padding(.horizontal, 9).padding(.vertical, 5)
-        .background(Theme.raised, in: Capsule())
-        .overlay(Capsule().stroke(Theme.line))
+        let shape = RoundedRectangle(cornerRadius: 5)
+        return Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.9)).lineLimit(1).truncationMode(.tail)
+            // More → Look → Task chips: long titles end in … at that width.
+            .frame(maxWidth: chipWidth > 0 ? chipWidth : nil, alignment: .leading).fixedSize()
+            .padding(.leading, 9).padding(.trailing, 8).frame(height: 26)
+            .background(Theme.card, in: shape)
+            .overlay(shape.stroke(Theme.line))
+            .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(store.color(of: parent ?? t)).frame(width: 2.5) }
+            .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
+            .contentShape(shape)
+            .onTapGesture { store.openTask = t.id }
+            // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
+            // hold, and the strip is a drop zone like the card (below).
+            .modifier(TaskDrag(store: store, task: t))
+            .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
     }
 }
