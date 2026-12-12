@@ -12,6 +12,7 @@ func at(_ day: Date, _ minutes: Int) -> Date { cal.date(byAdding: .minute, value
 func minutesOf(_ d: Date) -> Int { cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d) }
 func daysBetween(_ a: Date, _ b: Date) -> Int { cal.dateComponents([.day], from: startOfDay(a), to: startOfDay(b)).day ?? 0 }
 func sameDay(_ a: Date, _ b: Date) -> Bool { cal.isDate(a, inSameDayAs: b) }
+func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
 
 func fmtTime(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 func fmtDay(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }

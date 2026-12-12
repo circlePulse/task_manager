@@ -1,7 +1,7 @@
 // The app's half of the widgets and Live Activity: it writes the lists the widgets show, applies
 // boxes ticked on a widget, starts and updates the timer's Live Activity, and does what its buttons
 // and the widgets' taps ask (see Shared/Intents.swift).
-#if canImport(ActivityKit)
+#if os(iOS)
 import ActivityKit
 #endif
 import Foundation
@@ -72,7 +72,7 @@ import UserNotifications
         }
     }
 
-    #if canImport(ActivityKit)
+    #if os(iOS)
     /// Start, update or end the timer's Live Activity to match the app's timer.
     static func syncActivity(_ s: Store) {
         let current = Activity<TimerAttributes>.activities

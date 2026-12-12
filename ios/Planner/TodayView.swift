@@ -4,8 +4,6 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
-
 struct TodayView: View {
     @Environment(Store.self) private var store
     /// Pages are counted from today.
