@@ -98,8 +98,10 @@ func clock(_ t: TimeInterval) -> String {
 
 /// How the panel is drawn: Planner's solid page colour, Liquid Glass with Planner's colours on it,
 /// or glass darkened toward Planner's page colour.
-enum PanelLook: String, CaseIterable { case solid, glass, smoked
-    var label: String { switch self { case .solid: "Solid"; case .glass: "Glass"; case .smoked: "Smoked glass" } }
+enum PanelLook: String, CaseIterable { case auto, solid, glass, smoked
+    var label: String { switch self { case .auto: "Glass, smoked in dark mode"; case .solid: "Solid"; case .glass: "Glass"; case .smoked: "Smoked glass" } }
+    /// Automatic: clear glass in light mode, smoked glass in dark mode.
+    func resolved(_ scheme: ColorScheme) -> PanelLook { self == .auto ? (scheme == .dark ? .smoked : .glass) : self }
 }
 extension EnvironmentValues { @Entry var panelLook: PanelLook = .solid }
 
@@ -139,7 +141,8 @@ struct PanelCard: ViewModifier {
 struct EnginePanel: View {
     var look: PanelLook? = nil
     var framed = false
-    @AppStorage("panelLook") private var savedLook = PanelLook.solid.rawValue
+    @AppStorage("panelLook") private var savedLook = PanelLook.auto.rawValue
+    @Environment(\.colorScheme) private var scheme
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
     @Environment(\.openWindow) private var openWindow
@@ -181,7 +184,7 @@ struct EnginePanel: View {
         .modifier(PanelBackground(look: currentLook, framed: framed))
     }
 
-    private var currentLook: PanelLook { look ?? PanelLook(rawValue: savedLook) ?? .solid }
+    private var currentLook: PanelLook { (look ?? PanelLook(rawValue: savedLook) ?? .auto).resolved(scheme) }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -210,6 +213,10 @@ struct EnginePanel: View {
                     Divider()
                     Toggle("Show the running timer", isOn: $barTimer)
                     Toggle("With what it's on", isOn: $barTimerName).disabled(!barTimer)
+                    Divider()
+                    Picker("Panel", selection: $savedLook) {
+                        ForEach(PanelLook.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
+                    }
                 }
                 Divider()
                 Button("Quit Planner Engine") { NSApp.terminate(nil) }
@@ -389,7 +396,7 @@ struct LookMock: View {
     @Environment(SyncService.self) private var sync
     var body: some View {
         HStack(alignment: .top, spacing: 28) {
-            ForEach(PanelLook.allCases, id: \.rawValue) { look in
+            ForEach([PanelLook.solid, .glass, .smoked], id: \.rawValue) { look in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(look.label).font(.mono(12, .semibold)).foregroundStyle(.white).shadow(radius: 3)
                     EnginePanel(look: look, framed: true).environment(store).environment(sync)
