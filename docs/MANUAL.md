@@ -32,6 +32,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 - **iPhone:** open the app's address in Safari, tap **Share**, then **Add to Home Screen**. Always open it from the home screen icon: the installed app keeps its own sign-in, separate from Safari.
 - **Laptop:** open the address in Chrome or Edge and use the install icon in the address bar, or just bookmark it.
 - **Mac app:** Planner also comes as a Mac app, the same app in its own window with the window buttons in its top bar. It reopens at the size and place you left it. Right-click a misspelled word in a task's notes (or any text box) for spelling suggestions, **Learn Spelling** and **Look Up**, with Cut, Copy and Paste.
+- **Planner Engine (Mac, being built):** a small companion app that keeps Planner running in the background on the Mac, for the menu bar, reminders when the window is closed, and Mac widgets. It has no window or Dock icon, just an icon in the menu bar. So far its menu shows who's signed in, when it last synced and how many are left today, with **Sign In…**, **Sync Now**, **Open Planner**, **Open at Login** (on at first) and **Quit**. Sign in once with the same email and password as everywhere else.
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
