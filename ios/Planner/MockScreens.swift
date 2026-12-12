@@ -320,6 +320,8 @@ private struct StripMock: View {
     var lifted = false
     /// The redesign comparison: false = the strip as it is now, true = as proposed.
     var v2: Bool? = nil
+    var folded = false
+    var chipW: CGFloat = 170
     private let waiting: [(String, Color)] = [("Add Swift engine to Planner desktop app", Theme.gray), ("\"Sunday School: figure out accidental learning", Theme.gray), ("Give Ibrahim resume", Theme.gray), ("Quran", Color(hex: 0x8AA83A)), ("Anki", Theme.gray)]
     var body: some View {
         VStack(spacing: 0) {
@@ -341,32 +343,50 @@ private struct StripMock: View {
                 VStack(alignment: .leading, spacing: 7) {
                     HStack {
                         Text("NO TIME YET · \(waiting.count)").font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.muted)
+                        if folded { Text("· 2 multi-day · 2 due").font(.mono(10)).foregroundStyle(Theme.faint) }
                         Spacer()
                         Text("6h 34m to place · 2h 40m free").font(.mono(10)).foregroundStyle(Theme.due)
-                        Image(systemName: "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
+                        Image(systemName: folded ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                     }
                     .padding(.horizontal, 12)
-                    // One row that scrolls sideways; each a small block without a time.
-                    HStack(spacing: 6) {
-                        ForEach(waiting, id: \.0) { t in
-                            Text(t.0).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.9)).lineLimit(1)
-                                .frame(maxWidth: 170, alignment: .leading).fixedSize()
-                                .padding(.leading, 9).padding(.trailing, 8).frame(height: 26)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 5))
-                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
-                                .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(t.1).frame(width: 2.5) }
+                    if !folded {
+                        // Multi-day tasks: bars, as now (one runs on past today).
+                        VStack(spacing: 4) {
+                            bar("Final Paper", "last day · 4/4", Theme.blue, ends: true)
+                            bar("Study for ICS H32 Final", "day 1 of 3", Theme.blue, ends: false)
+                        }.padding(.horizontal, 12)
+                        // One row that scrolls sideways; each a small block without a time.
+                        HStack(spacing: 6) {
+                            ForEach(waiting, id: \.0) { t in
+                                Text(t.0).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.9)).lineLimit(1)
+                                    .frame(maxWidth: chipW, alignment: .leading).fixedSize()
+                                    .padding(.leading, 9).padding(.trailing, 8).frame(height: 26)
+                                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 5))
+                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.line))
+                                    .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(t.1).frame(width: 2.5) }
+                            }
                         }
+                        .padding(.leading, 12).fixedSize().frame(width: phoneW, alignment: .leading).clipped()
+                        .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+                        // What's due today: one quiet line, however many.
+                        HStack(spacing: 6) {
+                            Image(systemName: "flag.fill").font(.system(size: 9))
+                            Text("Due 3:00 PM Final Paper · 11:59 PM Lab 4").font(.mono(10.5, .medium)).lineLimit(1)
+                        }
+                        .foregroundStyle(Theme.due).padding(.horizontal, 12)
                     }
-                    .padding(.leading, 12).fixedSize().frame(width: phoneW, alignment: .leading).clipped()
-                    // The row runs off the right edge: it fades there.
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
                 }
                 .padding(.vertical, 9).frame(width: phoneW)
                 .background(Theme.rail)
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
             } else if v2 == false {
                 VStack(alignment: .leading, spacing: 5) {
+                    bar("Final Paper", "last day · 4/4", Theme.blue, ends: true)
+                    bar("Study for ICS H32 Final", "day 1 of 3", Theme.blue, ends: false)
                     Flow(spacing: 6) { ForEach(waiting, id: \.0) { t in chip(t.0, t.1, lifted: false).frame(maxWidth: 200) } }
+                    ForEach(["Due 3:00 PM: Final Paper", "Due 11:59 PM: Lab 4"], id: \.self) { d in
+                        HStack(spacing: 6) { Image(systemName: "flag.fill").font(.system(size: 9)); Text(d).font(.mono(11, .medium)) }.foregroundStyle(Theme.due)
+                    }
                     HStack {
                         Text("To place 6h 34m · 2h 40m free in focus").font(.mono(10.5)).foregroundStyle(Theme.due)
                         Spacer()
@@ -478,6 +498,9 @@ private struct Pair<A: View, B: View>: View {
         let v = Pair(a: Phone(caption: "Now") { StripMock(v2: false) }, b: Phone(caption: "Proposed") { StripMock(v2: true) })
         let r = ImageRenderer(content: v.environment(\.colorScheme, .dark)); r.scale = 1.5
         if let img = r.uiImage, let data = img.pngData() { try? data.write(to: URL(fileURLWithPath: "\(folder)/strip2.png")) }
+        let v3 = Pair(a: Phone(caption: "Proposed, narrower chips (120)") { StripMock(v2: true, chipW: 120) }, b: Phone(caption: "Proposed, folded") { StripMock(v2: true, folded: true) })
+        let r3 = ImageRenderer(content: v3.environment(\.colorScheme, .dark)); r3.scale = 1.5
+        if let img = r3.uiImage, let data = img.pngData() { try? data.write(to: URL(fileURLWithPath: "\(folder)/strip3.png")) }
         print("MOCKS: written"); exit(0)
     }
     if UserDefaults.standard.bool(forKey: "stripOnly") {
