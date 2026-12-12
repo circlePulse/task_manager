@@ -12,8 +12,8 @@ import { moveRepeatDay } from './TaskTools';
 import { groupTasks, isPart, unscheduledOn } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 
-/** Tasks shown at the top of a day before "+N more". */
-const MAX_TOP = 5;
+/** Tasks shown at the top of a day before "+N more": everything, unless one day would swallow the hours. */
+const MAX_TOP = 8;
 
 export function WeekBoard() {
   const { date, filter, showFocus } = useUI();
@@ -105,13 +105,14 @@ export function WeekBoard() {
                     </span>
                   );
                 })}
+                {todo.length > 0 && <span className="day-cap">No time · {todo.length}</span>}
                 {todo.slice(0, todo.length > MAX_TOP ? MAX_TOP - 1 : MAX_TOP).map((t) => (
                   <span key={t.id} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
                     title={`${t.title}: drag onto a time to block it`}
                     onClick={() => setUI({ openTask: t.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
                     onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.setData('text/from-day', d); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
                     onDragEnd={endDrag}>
-                    <i className="dot" /><span dir="auto">{t.title}</span>
+                    <span dir="auto">{t.title}</span>
                   </span>
                 ))}
                 {todo.length > MAX_TOP && (

@@ -1510,3 +1510,12 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .week-tools .layers { display: flex; gap: 12px; align-items: center; font-size: 12.5px; color: var(--muted); margin-right: 6px; }
 .week-tools .layer { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
 .week-tools .layer input { accent-color: var(--accent); margin: 0; }
+
+/* Tasks without a time, above the calendar (Day header, Week columns): small blocks with the
+   space colour down the left edge, as time blocks have, under a quiet label. Same as the iPhone. */
+.dh-label, .week-head .day-cap { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.week-head .day-cap { display: block; margin-top: 6px; }
+.dh-nums { font: 10.5px var(--mono); color: var(--faint, var(--muted)); white-space: nowrap; }
+.dh-nums.over { color: var(--due-ink); }
+.dh-chip, .week-head .day-chip { background: var(--card); box-shadow: inset 2.5px 0 0 var(--sc, var(--muted)); padding-left: 10px; font-weight: 500; }
+.dh-chip { font-size: 12px; min-height: 24px; }
