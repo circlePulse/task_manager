@@ -869,6 +869,9 @@ struct DayStrip: View {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) { ForEach(chips) { t in chip(t) } }.padding(.horizontal, 12)
                         }
+                        // A sideways ScrollView takes all the height it's offered (a lot, with the card
+                        // halfway up): just the row's.
+                        .frame(height: 26)
                         // More off the right edge: it fades there.
                         .mask(LinearGradient(stops: [.init(color: .black, location: 0.93), .init(color: .black.opacity(0.25), location: 1)], startPoint: .leading, endPoint: .trailing))
                     }
@@ -886,6 +889,7 @@ struct DayStrip: View {
                                 }
                             }.foregroundStyle(Theme.due).padding(.horizontal, 12)
                         }
+                        .frame(height: 16)
                     }
                 }
             }
