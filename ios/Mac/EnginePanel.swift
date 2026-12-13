@@ -115,7 +115,7 @@ struct PanelBackground: ViewModifier {
         switch look {
         case .solid: if framed { content.background(Theme.bg, in: shape) } else { content.background(Theme.bg) }
         case .glass: if framed { content.glassEffect(.regular, in: shape) } else { content }
-        case .smoked:
+        case .smoked, .auto:
             if framed { content.background(Theme.bg.opacity(0.5), in: shape).glassEffect(.regular, in: shape) }
             else { content.background(Theme.bg.opacity(0.5)) }
         }
