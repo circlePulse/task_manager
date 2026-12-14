@@ -57,6 +57,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
                 MainWindow.shared.engineCount(Store.shared.leftToday)
                 AppActions.writeGlance(Store.shared.glance)
                 EngineDelegate.noteWidgets()
+                SpotlightTasks.refreshSoon()
                 self.watch()
             }
         }
@@ -95,6 +96,8 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         }
         LoginItem.registerOnce()
         QuickBox.shared.updateShortcut()
+        SpotlightTasks.refreshSoon()
+        PlannerShortcuts.updateAppShortcutParameters()
         // Opened by you: the window too. Opened at login: just the menu bar.
         NSLog("Planner Native: launched at login: \(launchedAtLogin)")
         if !launchedAtLogin { MainWindow.shared.show() }

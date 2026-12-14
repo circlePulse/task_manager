@@ -134,6 +134,9 @@ targets:
       properties:
         SupabaseHost: $(SUPABASE_HOST)
         SupabaseKey: $(SUPABASE_KEY)
+        # Siri can call it "Planner" ("Add a task in Planner").
+        INAlternativeAppNames:
+          - INAlternativeAppName: Planner
         # Taps on a Mac widget (planner-native://today, ://timer, ://task/<id>).
         CFBundleURLTypes:
           - CFBundleURLName: io.circlepulse.planner.mac
