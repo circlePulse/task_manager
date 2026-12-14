@@ -5,6 +5,14 @@
 import AppIntents
 import Foundation
 
+/// The timer's buttons run in the app: on the iPhone as Live Activity intents; on the Mac (no Live
+/// Activities) the widget leaves a note in the app group and pings the app (GlanceStore.queue).
+#if os(iOS)
+typealias RunInAppIntent = LiveActivityIntent
+#else
+typealias RunInAppIntent = AppIntent
+#endif
+
 struct ToggleTaskIntent: AppIntent {
     static var title: LocalizedStringResource = "Mark done"
     @Parameter(title: "Task") var id: String
@@ -12,6 +20,7 @@ struct ToggleTaskIntent: AppIntent {
     init(id: String) { self.id = id }
     func perform() async throws -> some IntentResult {
         GlanceStore.tick(id)
+        GlanceStore.ping()
         return .result()
     }
 }
@@ -30,7 +39,7 @@ struct OpenTaskIntent: AppIntent {
 
 /// The medium widget's Start: a pomodoro on the next task, run in the app without opening it.
 /// Start: an open-ended timer on a task.
-struct StartTimerIntent: LiveActivityIntent {
+struct StartTimerIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Start a timer"
     @Parameter(title: "Task") var id: String
     init() {}
@@ -42,7 +51,7 @@ struct StartTimerIntent: LiveActivityIntent {
 }
 
 /// The round button beside Start: a pomodoro on a task.
-struct StartPomodoroIntent: LiveActivityIntent {
+struct StartPomodoroIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Start a pomodoro"
     @Parameter(title: "Task") var id: String
     init() {}
@@ -53,7 +62,7 @@ struct StartPomodoroIntent: LiveActivityIntent {
     }
 }
 
-struct PauseTimerIntent: LiveActivityIntent {
+struct PauseTimerIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Pause or resume"
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
@@ -62,7 +71,7 @@ struct PauseTimerIntent: LiveActivityIntent {
     }
 }
 
-struct FinishTimerIntent: LiveActivityIntent {
+struct FinishTimerIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Done"
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
@@ -72,12 +81,13 @@ struct FinishTimerIntent: LiveActivityIntent {
 }
 
 #if WIDGET_EXTENSION
-/// In the widget extension these never run (the system runs them in the app).
+/// In the iPhone's widget extension these never run (the system runs them in the app). On the Mac
+/// they run here, in the widget, so they leave the app a note.
 enum AppActions {
     static func open(_ id: String) {}
-    static func start(_ id: String, mode: String = "stopwatch") {}
-    static func pauseOrResume() {}
-    static func finish() {}
+    static func start(_ id: String, mode: String = "stopwatch") { GlanceStore.queue(["start", id, mode]) }
+    static func pauseOrResume() { GlanceStore.queue(["pause"]) }
+    static func finish() { GlanceStore.queue(["finish"]) }
 }
 #endif
 

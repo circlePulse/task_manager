@@ -72,10 +72,14 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         tick = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
             Task { @MainActor in
                 Store.shared.advanceTimer()
-                // Boxes ticked on a Mac widget since.
-                if !GlanceStore.pending().isEmpty { AppActions.applyWidgetTicks(Store.shared); AppActions.writeGlance(Store.shared.glance) }
+                // Boxes ticked and buttons pressed on a Mac widget (if a ping was missed).
+                EngineDelegate.drainWidgets()
             }
         }
+        // A widget's tick or button: done right away (the widget pings; the 5 s tick is the fallback).
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            Task { @MainActor in EngineDelegate.drainWidgets() }
+        }, GlanceStore.pingName as CFString, nil, .deliverImmediately)
         // The widgets: what they show, now and whenever the lists change (watch()).
         AppActions.writeGlance(store.glance)
         NotificationCenter.default.addObserver(forName: .plannerOpenTask, object: nil, queue: .main) { n in
@@ -118,6 +122,23 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
 
     /// Closing the window keeps the app (and the menu bar) running.
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
+
+    /// What the Mac widgets left: boxes ticked, and Start, Pause or Done pressed.
+    @MainActor static func drainWidgets() {
+        let s = Store.shared
+        var changed = false
+        if !GlanceStore.pending().isEmpty { AppActions.applyWidgetTicks(s); changed = true }
+        for a in GlanceStore.takeActions() {
+            switch a.first {
+            case "start" where a.count >= 2: AppActions.start(a[1], mode: a.count > 2 ? a[2] : "stopwatch")
+            case "pause": AppActions.pauseOrResume()
+            case "finish": AppActions.finish()
+            default: continue
+            }
+            changed = true
+        }
+        if changed { AppActions.writeGlance(s.glance) }
+    }
 
     /// The same checks the iPhone runs against spec/fixtures (launch with -checkDays <path>,
     /// -checkFixtures <path>, -checkReminders <path>): each prints its results and exits.

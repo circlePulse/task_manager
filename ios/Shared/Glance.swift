@@ -118,6 +118,29 @@ enum GlanceStore {
         return ids
     }
 
+    // MARK: The Mac widgets' buttons (Start, Pause, Done), noted for the app
+
+    private static var actionsURL: URL? { folder?.appendingPathComponent("actions.json") }
+    /// Darwin notification the Mac app listens for: a widget left a tick or an action.
+    static let pingName = "io.circlepulse.planner.widget"
+
+    static func queue(_ action: [String]) {
+        var all = (actionsURL.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([[String]].self, from: $0) }) ?? []
+        all.append(action)
+        if let u = actionsURL, let d = try? JSONEncoder().encode(all) { try? d.write(to: u, options: .atomic) }
+        ping()
+    }
+
+    static func takeActions() -> [[String]] {
+        guard let u = actionsURL, let d = try? Data(contentsOf: u), let all = try? JSONDecoder().decode([[String]].self, from: d) else { return [] }
+        try? FileManager.default.removeItem(at: u)
+        return all
+    }
+
+    static func ping() {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(pingName as CFString), nil, nil, true)
+    }
+
     /// The app takes the ticks waiting for it.
     static func takePending() -> [String] {
         let ids = pending()
