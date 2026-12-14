@@ -84,7 +84,7 @@ func barImage(icon: Bool, text: String) -> NSImage {
     static func current() -> [String: Any] {
         ["show": show, "style": d.string(forKey: "barStyle") ?? BarStyle.iconCount.rawValue,
          "timer": d.object(forKey: "barTimer") as? Bool ?? true, "timerName": d.bool(forKey: "barTimerName"),
-         "look": d.string(forKey: "panelLook") ?? PanelLook.auto.rawValue, "login": LoginItem.isOn]
+         "look": d.string(forKey: "panelLook") ?? PanelLook.auto.rawValue, "login": LoginItem.isOn, "quickBox": QuickBox.enabled]
     }
     static func apply(_ p: [String: Any]) {
         if let v = p["show"] as? String, ["always", "timer", "off"].contains(v) { d.set(v, forKey: "barShow") }
@@ -93,6 +93,7 @@ func barImage(icon: Bool, text: String) -> NSImage {
         if let v = p["timerName"] as? Bool { d.set(v, forKey: "barTimerName") }
         if let v = p["look"] as? String, PanelLook(rawValue: v) != nil { d.set(v, forKey: "panelLook") }
         if let v = p["login"] as? Bool { LoginItem.set(v) }
+        if let v = p["quickBox"] as? Bool { d.set(v, forKey: "quickBox"); QuickBox.shared.updateShortcut() }
     }
 }
 
@@ -166,6 +167,7 @@ struct EnginePanel: View {
             Spacer()
             Menu {
                 Button("Sync Now") { Task { await sync.sync() } }.disabled(sync.userId == nil)
+                Button("Quick Box  ⌥Space") { QuickBox.shared.show() }
                 Button("Settings…") { MainWindow.shared.showSettings("menubar") }
                 Divider()
                 if let email = sync.email {

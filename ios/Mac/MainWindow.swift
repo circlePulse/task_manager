@@ -22,8 +22,9 @@ import UserNotifications
     /// Brings the window up (making it first if needed), and opens a task in it if given.
     func show(task: String? = nil) {
         if window == nil { make() }
-        NSLog("Planner Native: show window \(window?.frame ?? .zero)")
         NSApp.setActivationPolicy(.regular)
+        // The Dock icon was away (menu bar only): its number goes with it, so put it back.
+        DispatchQueue.main.async { self.applyBadge() }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
         if let task { open(task) }
@@ -105,6 +106,18 @@ import UserNotifications
     /// opening it again is instant.
     func windowWillClose(_ n: Notification) { NSApp.setActivationPolicy(.accessory) }
 
+    // MARK: The Dock number
+
+    /// The page's count ("N left today"), or the engine's until the page has sent one.
+    private var pageBadge: Int?
+    private var engineBadge = 0
+    func engineCount(_ n: Int) { engineBadge = SyncService.shared.userId == nil ? 0 : n; if pageBadge == nil { applyBadge() } }
+    private func applyBadge() {
+        let n = pageBadge ?? engineBadge
+        NSApp.dockTile.badgeLabel = n > 0 ? String(min(n, 999)) : nil
+        NSApp.dockTile.display()
+    }
+
     // MARK: The page's side (window.plannerApp, as desktop/preload.cjs gives Electron)
 
     private static let bridge = """
@@ -138,8 +151,8 @@ import UserNotifications
         guard let d = m.body as? [String: Any], let type = d["type"] as? String else { return }
         switch type {
         case "badge":
-            let n = d["n"] as? Int ?? 0
-            NSApp.dockTile.badgeLabel = n > 0 ? String(min(n, 999)) : nil
+            pageBadge = (d["n"] as? NSNumber)?.intValue ?? 0
+            applyBadge()
         case "notify":
             MacNotify.show(title: d["title"] as? String ?? "", body: d["body"] as? String ?? "", taskId: d["taskId"] as? String ?? "")
         case "drag":

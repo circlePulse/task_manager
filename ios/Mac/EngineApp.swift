@@ -51,7 +51,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         withObservationTracking {
             _ = (s.tasks, s.blocks, s.focus, s.dateHours, s.pomodoroLength, s.pomodoroShort, s.pomodoroLong, s.pomodoroEvery, s.pomodoroSound)
         } onChange: {
-            Task { @MainActor in Store.shared.reconcile(); self.watch() }
+            Task { @MainActor in Store.shared.reconcile(); MainWindow.shared.engineCount(Store.shared.leftToday); self.watch() }
         }
     }
 
@@ -73,6 +73,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await SyncService.shared.sync() }
         }
         LoginItem.registerOnce()
+        QuickBox.shared.updateShortcut()
         // Opened by you: the window too. Opened at login: just the menu bar.
         NSLog("Planner Native: launched at login: \(launchedAtLogin)")
         if !launchedAtLogin { MainWindow.shared.show() }

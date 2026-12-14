@@ -12,6 +12,8 @@ export interface MenuBarPrefs {
   timerName: boolean;
   look: 'auto' | 'solid' | 'glass' | 'smoked';
   login: boolean;
+  /** ⌥Space opens the quick box from any app. */
+  quickBox: boolean;
 }
 interface NativeMenuBar { get(): Promise<MenuBarPrefs>; set(p: Partial<MenuBarPrefs>): Promise<MenuBarPrefs> }
 
@@ -69,6 +71,9 @@ export function MenuBarSection() {
             <Seg value={p.look} options={LOOK} onChange={(look) => set({ look })} label="Panel look" />
           </Row>
         )}
+        <Row title="Quick box" sub="⌥Space from any app: add a task, or find one">
+          <button type="button" role="switch" aria-checked={p.quickBox} aria-label="Quick box shortcut" className="switch" onClick={() => set({ quickBox: !p.quickBox })} />
+        </Row>
         <Row title="Open at login" sub="Starts in the menu bar, without a window">
           <button type="button" role="switch" aria-checked={p.login} aria-label="Open at login" className="switch" onClick={() => set({ login: !p.login })} />
         </Row>
