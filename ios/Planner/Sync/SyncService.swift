@@ -33,7 +33,13 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
         let info = Bundle.main.infoDictionary ?? [:]
         if let host = info["SupabaseHost"] as? String, let key = info["SupabaseKey"] as? String,
            !host.isEmpty, !key.isEmpty, !host.hasPrefix("$("), let url = URL(string: "https://\(host)") {
+            #if os(macOS)
+            // The Mac keeps its sign-in in a private file, not the Keychain: every rebuild (each one
+            // signed afresh) would otherwise lose it or ask for the Keychain again.
+            client = SupabaseClient(supabaseURL: url, supabaseKey: key, options: SupabaseClientOptions(auth: .init(storage: FileAuthStorage())))
+            #else
             client = SupabaseClient(supabaseURL: url, supabaseKey: key)
+            #endif
         } else {
             client = nil
         }
@@ -213,3 +219,23 @@ enum SyncError: LocalizedError {
         switch self { case .notSetUp: "Sync isn't set up in this build."; case .message(let m): m }
     }
 }
+
+#if os(macOS)
+/// The sign-in session in Application Support, readable by this user only (0600).
+struct FileAuthStorage: AuthLocalStorage {
+    private var dir: URL {
+        let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "io.circlepulse.planner.mac", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return d
+    }
+    private func file(_ key: String) -> URL { dir.appendingPathComponent("auth-" + key.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "." } + ".json") }
+    func store(key: String, value: Data) throws {
+        let u = file(key)
+        try value.write(to: u, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: u.path)
+    }
+    func retrieve(key: String) throws -> Data? { try? Data(contentsOf: file(key)) }
+    func remove(key: String) throws { try? FileManager.default.removeItem(at: file(key)) }
+}
+#endif
