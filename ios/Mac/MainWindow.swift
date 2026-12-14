@@ -8,7 +8,7 @@ import WebKit
 import UniformTypeIdentifiers
 import UserNotifications
 
-@MainActor final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+@MainActor final class MainWindow: NSObject, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply, WKDownloadDelegate {
     static let shared = MainWindow()
 
     private var window: NSWindow?
@@ -42,6 +42,7 @@ import UserNotifications
         config.setURLSchemeHandler(WebFiles(), forURLScheme: "planner")
         let ucc = WKUserContentController()
         ucc.add(self, name: "planner")
+        ucc.addScriptMessageHandler(self, contentWorld: .page, name: "plannerReply")
         ucc.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController = ucc
         config.preferences.isElementFullscreenEnabled = true
@@ -114,6 +115,11 @@ import UserNotifications
         setBadge: (n) => post({ type: 'badge', n: Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0 }),
         notify: (title, body, taskId) => post({ type: 'notify', title: String(title).slice(0, 200), body: String(body ?? '').slice(0, 500), taskId: taskId ? String(taskId) : '' }),
         onOpenTask: (fn) => { openTask = fn; },
+        // Settings → Menu bar: this Mac's menu bar choices (MenuBarPrefs in EnginePanel.swift).
+        menuBar: {
+          get: () => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'menuBarGet' }),
+          set: (patch) => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'menuBarSet', patch }),
+        },
       };
       window.__plannerOpenTask = (id) => { if (openTask) openTask(id); };
       document.documentElement.classList.add('mac-app');
@@ -144,11 +150,32 @@ import UserNotifications
         }
     }
 
+    /// Questions the page waits on (window.plannerApp.menuBar).
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
+        guard let d = m.body as? [String: Any], let type = d["type"] as? String else { return (nil, "bad message") }
+        switch type {
+        case "menuBarGet": return (MenuBarPrefs.current(), nil)
+        case "menuBarSet":
+            MenuBarPrefs.apply(d["patch"] as? [String: Any] ?? [:])
+            return (MenuBarPrefs.current(), nil)
+        default: return (nil, "unknown message")
+        }
+    }
+
+    /// Opens the window on a Settings section (the menu bar panel's Settings…).
+    func showSettings(_ section: String) {
+        show()
+        let js = "window.dispatchEvent(new CustomEvent('planner-open-settings', { detail: \(jsString(section)) }))"
+        if loaded { web?.evaluateJavaScript(js) } else { pendingJS = js }
+    }
+    private var pendingJS: String?
+
     // MARK: Loading, links and downloads
 
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
         loaded = true
         if let id = pendingTask { pendingTask = nil; open(id) }
+        if let js = pendingJS { pendingJS = nil; w.evaluateJavaScript(js) }
     }
 
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {

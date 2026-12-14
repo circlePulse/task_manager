@@ -25,6 +25,7 @@ struct EngineLabel: View {
     @AppStorage("barStyle") private var style = BarStyle.iconCount.rawValue
     @AppStorage("barTimer") private var showTimer = true
     @AppStorage("barTimerName") private var timerName = false
+    @AppStorage("barShow") private var barShow = "always"
     private let clockTick = BarClock.shared
 
     var body: some View {
@@ -34,7 +35,7 @@ struct EngineLabel: View {
 
     private var content: (icon: Bool, text: String) {
         let now = clockTick.now
-        if store.timerPhase != .idle && showTimer {
+        if store.timerPhase != .idle && (showTimer || barShow == "timer") {
             let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: now) : store.remaining(at: now))
             let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
             return (false, "\(store.timerPhase == .paused ? "⏸" : "▶") \(t)\(name)")
@@ -73,6 +74,26 @@ func barImage(icon: Bool, text: String) -> NSImage {
     img.isTemplate = true
     img.accessibilityDescription = text.isEmpty ? "Planner" : "Planner: \(text)"
     return img
+}
+
+/// This Mac's menu bar choices, kept in the app's defaults; changed in the page's Settings → Menu bar.
+@MainActor enum MenuBarPrefs {
+    static var d: UserDefaults { .standard }
+    /// "always", "timer" (only while a timer runs) or "off".
+    static var show: String { d.string(forKey: "barShow") ?? "always" }
+    static func current() -> [String: Any] {
+        ["show": show, "style": d.string(forKey: "barStyle") ?? BarStyle.iconCount.rawValue,
+         "timer": d.object(forKey: "barTimer") as? Bool ?? true, "timerName": d.bool(forKey: "barTimerName"),
+         "look": d.string(forKey: "panelLook") ?? PanelLook.auto.rawValue, "login": LoginItem.isOn]
+    }
+    static func apply(_ p: [String: Any]) {
+        if let v = p["show"] as? String, ["always", "timer", "off"].contains(v) { d.set(v, forKey: "barShow") }
+        if let v = p["style"] as? String, BarStyle(rawValue: v) != nil { d.set(v, forKey: "barStyle") }
+        if let v = p["timer"] as? Bool { d.set(v, forKey: "barTimer") }
+        if let v = p["timerName"] as? Bool { d.set(v, forKey: "barTimerName") }
+        if let v = p["look"] as? String, PanelLook(rawValue: v) != nil { d.set(v, forKey: "panelLook") }
+        if let v = p["login"] as? Bool { LoginItem.set(v) }
+    }
 }
 
 /// The next block or event today that hasn't started.
@@ -140,10 +161,6 @@ struct EnginePanel: View {
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
     @Environment(\.openWindow) private var openWindow
-    @AppStorage("barStyle") private var barStyle = BarStyle.iconCount.rawValue
-    @AppStorage("barTimer") private var barTimer = true
-    @AppStorage("barTimerName") private var barTimerName = false
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
@@ -190,27 +207,13 @@ struct EnginePanel: View {
             Spacer()
             Menu {
                 Button("Sync Now") { Task { await sync.sync() } }.disabled(sync.userId == nil)
-                Toggle("Open at Login", isOn: Binding(get: { LoginItem.isOn }, set: { LoginItem.set($0) }))
-                if LoginItem.needsApproval { Button("Allow in Login Items…") { SMAppServiceSettings.open() } }
+                Button("Settings…") { MainWindow.shared.showSettings("menubar") }
                 Divider()
                 if let email = sync.email {
                     Text("Signed in as \(email)")
                     Button("Sign Out") { Task { await sync.signOut() } }
                 } else if sync.configured {
                     Button("Sign In…") { openWindow(id: "signin"); NSApp.activate() }
-                }
-                Divider()
-                Menu("Menu Bar") {
-                    Picker("Shows", selection: $barStyle) {
-                        ForEach(BarStyle.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
-                    }.pickerStyle(.inline)
-                    Divider()
-                    Toggle("Show the running timer", isOn: $barTimer)
-                    Toggle("With what it's on", isOn: $barTimerName).disabled(!barTimer)
-                    Divider()
-                    Picker("Panel", selection: $savedLook) {
-                        ForEach(PanelLook.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) }
-                    }
                 }
                 Divider()
                 Button("Quit Planner") { NSApp.terminate(nil) }

@@ -59,11 +59,14 @@ export function ReminderTicker() {
     if (q) { openUrl(location.href); history.replaceState(null, '', location.pathname); }
     const onMessage = (e: MessageEvent) => { if (e.data?.type === 'open') openUrl(e.data.url); };
     navigator.serviceWorker?.addEventListener('message', onMessage);
+    // The native Mac app's menu bar asking for a Settings section (its gear → Settings…).
+    const onSettings = (e: Event) => setUI({ settings: String((e as CustomEvent).detail || 'spaces') });
+    window.addEventListener('planner-open-settings', onSettings);
     void refreshPush();
     const tick = () => { checkReminders(); normalizeDays(); };
     tick();
     const id = setInterval(tick, 20000);
-    return () => { clearInterval(id); navigator.serviceWorker?.removeEventListener('message', onMessage); };
+    return () => { clearInterval(id); navigator.serviceWorker?.removeEventListener('message', onMessage); window.removeEventListener('planner-open-settings', onSettings); };
   }, []);
   return null;
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { MenuBarSection, nativeMenuBar } from './MenuBarSettings';
 import { makeTaskOf } from './convertActions';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, permission, pushOnHere, pushSupported, saveDevicePrefs, show } from '../data/notify';
@@ -475,10 +476,14 @@ export function AccountSection() {
 
 // ---------- modal ----------
 
-const SECTIONS = [
+const BASE_SECTIONS: [string, string][] = [
   ['spaces', 'Spaces'], ['focus', 'Focus hours'],
   ['timer', 'Timer'], ['notifications', 'Notifications'], ['calendar', 'Calendar'], ['appearance', 'Appearance'], ['account', 'Account'],
-] as const;
+];
+/** Menu bar only in the native Mac app, after Appearance. */
+const sections = (): [string, string][] => nativeMenuBar()
+  ? [...BASE_SECTIONS.slice(0, 6), ['menubar', 'Menu bar'], ...BASE_SECTIONS.slice(6)]
+  : BASE_SECTIONS;
 
 export function SettingsModal() {
   const { settings } = useUI();
@@ -505,7 +510,7 @@ function SettingsModalBody() {
       <div ref={dialog} className="modal" role="dialog" aria-modal="true" aria-label="Settings">
         <nav aria-label="Settings sections">
           <span className="modal-title">Settings</span>
-          {SECTIONS.map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
+          {sections().map(([id, label]) => <button key={id} aria-current={section === id} onClick={() => setUI({ settings: id })}>{label}</button>)}
           <button className="nav-close" onClick={close}><X {...ic} /> Close</button>
         </nav>
         <button className="modal-close" aria-label="Close settings" title="Close (Esc)" onClick={close}><X {...ic} size={18} /></button>
@@ -516,6 +521,7 @@ function SettingsModalBody() {
           {section === 'notifications' && <NotificationsSection />}
           {section === 'calendar' && <CalendarSection />}
           {section === 'appearance' && <AppearanceSection />}
+          {section === 'menubar' && <MenuBarSection />}
           {section === 'account' && <AccountSection />}
         </div>
       </div>

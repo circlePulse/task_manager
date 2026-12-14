@@ -11,9 +11,11 @@ struct PlannerEngineApp: App {
     @NSApplicationDelegateAdaptor(EngineDelegate.self) private var delegate
     @State private var store = Store.shared
     @State private var sync = SyncService.shared
+    /// Settings → Menu bar: always, only while a timer runs, or never.
+    @AppStorage("barShow") private var barShow = "always"
 
     var body: some Scene {
-        MenuBarExtra {
+        MenuBarExtra(isInserted: Binding(get: { barShow == "always" || (barShow == "timer" && store.timerPhase != .idle) }, set: { _ in })) {
             EnginePanel().environment(store).environment(sync)
         } label: {
             EngineLabel().environment(store)
