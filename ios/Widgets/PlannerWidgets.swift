@@ -52,6 +52,7 @@ struct ListProvider: AppIntentTimelineProvider {
         // so "Up next" drops blocks that have ended.
         // Before the app has written anything, show sample tasks.
         let g = GlanceStore.read()
+        GlanceStore.noteSeen(g)
         return Timeline(entries: [ListEntry(date: .now, glance: g.tasks.isEmpty ? .sample : g, config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
     }
 }

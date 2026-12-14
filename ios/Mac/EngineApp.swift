@@ -146,7 +146,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
     @MainActor static func noteWidgets() {
         let g = Store.shared.glance
         let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
-        let line = "\(Date()) folder: \(folder?.path ?? "none (no app group)") · tasks \(g.tasks.count) · read back \(GlanceStore.read().tasks.count)\n"
+        let line = "\(Date()) folder: \(folder?.path ?? "none (no app group)") · tasks \(g.tasks.count) · read back \(GlanceStore.read().tasks.count)\n\(GlanceStore.seen())"
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier ?? "io.circlepulse.planner.mac")
         try? line.data(using: .utf8)?.write(to: dir.appendingPathComponent("widgets-status.txt"))
     }

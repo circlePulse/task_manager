@@ -147,6 +147,16 @@ enum GlanceStore {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(pingName as CFString), nil, nil, true)
     }
 
+    /// The widget's own note of what it found (the Mac app reads it back, to check widgets work).
+    static func noteSeen(_ g: Glance) {
+        guard let u = folder?.appendingPathComponent("widget-seen.txt") else { return }
+        try? "\(Date()) widget read \(g.tasks.count) tasks\n".data(using: .utf8)?.write(to: u)
+    }
+    static func seen() -> String {
+        guard let u = folder?.appendingPathComponent("widget-seen.txt"), let s = try? String(contentsOf: u, encoding: .utf8) else { return "the widget hasn't run" }
+        return s
+    }
+
     /// The app takes the ticks waiting for it.
     static func takePending() -> [String] {
         let ids = pending()
