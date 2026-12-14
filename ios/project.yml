@@ -139,6 +139,37 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         ENABLE_HARDENED_RUNTIME: NO
+  # Quick Box Lab: the quick box alone, with sample tasks, to try its look (MacLab/).
+  QuickBoxLab:
+    type: application
+    platform: macOS
+    scheme: {}
+    sources:
+      - MacLab
+      - Mac/QuickBox
+      - Mac/PanelLook.swift
+      - Mac/Colors.swift
+      - Planner/Sync
+      - Planner/Store.swift
+      - Planner/Occur.swift
+      - Planner/Parse.swift
+      - Planner/Parts.swift
+      - Planner/Reminders.swift
+      - Planner/AppActions.swift
+      - Planner/Theme.swift
+      - Shared/Glance.swift
+      - path: Planner/Fonts/JetBrainsMono.ttf
+        buildPhase: resources
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.quickboxlab
+        PRODUCT_NAME: Quick Box Lab
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: NO
   # Drives the app as a finger would (hold, drag), for checks a unit test can't make.
   PlannerUITests:
     type: bundle.ui-testing
