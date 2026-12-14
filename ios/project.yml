@@ -103,6 +103,7 @@ targets:
       - Planner/Store.swift
       - Planner/Occur.swift
       - Planner/Parse.swift
+      - Planner/Batch.swift
       - Planner/Parts.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift
@@ -153,6 +154,7 @@ targets:
       - Planner/Store.swift
       - Planner/Occur.swift
       - Planner/Parse.swift
+      - Planner/Batch.swift
       - Planner/Parts.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift
