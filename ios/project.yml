@@ -165,6 +165,8 @@ targets:
       path: Generated/PlannerMacWidgets-Info.plist
       properties:
         CFBundleDisplayName: Planner
+        # Fonts bundled in Resources (JetBrains Mono), the Mac's way.
+        ATSApplicationFontsPath: "."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

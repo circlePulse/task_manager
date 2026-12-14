@@ -3,9 +3,18 @@
 import SwiftUI
 import WidgetKit
 import AppIntents
+import CoreText
 
 @main
 struct PlannerWidgets: WidgetBundle {
+    init() {
+        #if os(macOS)
+        // The Mac doesn't read UIAppFonts: register JetBrains Mono (the small labels and times) here.
+        if let url = Bundle.main.url(forResource: "JetBrainsMono", withExtension: "ttf") {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+        #endif
+    }
     var body: some Widget {
         ListWidget()
         #if os(iOS)
