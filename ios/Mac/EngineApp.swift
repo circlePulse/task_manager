@@ -72,6 +72,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         }
         LoginItem.registerOnce()
         // Opened by you: the window too. Opened at login: just the menu bar.
+        NSLog("Planner Native: launched at login: \(launchedAtLogin)")
         if !launchedAtLogin { MainWindow.shared.show() }
     }
 

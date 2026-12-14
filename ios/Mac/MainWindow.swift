@@ -22,6 +22,7 @@ import UserNotifications
     /// Brings the window up (making it first if needed), and opens a task in it if given.
     func show(task: String? = nil) {
         if window == nil { make() }
+        NSLog("Planner Native: show window \(window?.frame ?? .zero)")
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
