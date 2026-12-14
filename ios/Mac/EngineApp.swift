@@ -79,6 +79,8 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
     @MainActor func applicationWillFinishLaunching(_ n: Notification) {
         let e = NSAppleEventManager.shared().currentAppleEvent
         launchedAtLogin = e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        // At login: just the menu bar, no Dock icon.
+        if launchedAtLogin { NSApp.setActivationPolicy(.accessory) }
     }
     private var launchedAtLogin = false
 

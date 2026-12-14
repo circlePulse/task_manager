@@ -72,6 +72,7 @@ import UserNotifications
         w.setFrameAutosaveName("PlannerMain")
         window = w
         placeButtons()
+        Self.checkSpellingWhileTyping(web)
         web.load(URLRequest(url: URL(string: "planner://app/")!))
     }
 
@@ -210,6 +211,22 @@ import UserNotifications
     }
 
     func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { downloads.removeValue(forKey: ObjectIdentifier(d)) }
+}
+
+/// WebKit's own Edit → Spelling choices, which WKWebView has but doesn't declare.
+@objc private protocol SpellChecking {
+    var isContinuousSpellCheckingEnabled: Bool { get }
+    func toggleContinuousSpellChecking(_ sender: Any?)
+}
+
+extension MainWindow {
+    /// Red underlines under misspelled words, as in Safari and the Electron app (off by default in
+    /// an app's web view; right-click suggestions work either way).
+    static func checkSpellingWhileTyping(_ web: WKWebView) {
+        let o = web as AnyObject
+        guard o.responds(to: #selector(SpellChecking.toggleContinuousSpellChecking(_:))) else { return }
+        if o.isContinuousSpellCheckingEnabled != true { o.toggleContinuousSpellChecking(nil) }
+    }
 }
 
 /// Remembers the mouse-down that a top-bar drag starts from (the page asks for the drag a moment later).

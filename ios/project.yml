@@ -126,8 +126,9 @@ targets:
       properties:
         SupabaseHost: $(SUPABASE_HOST)
         SupabaseKey: $(SUPABASE_KEY)
-        # Starts as a menu bar app; the Dock icon and menus come while its window is open.
-        LSUIElement: true
+        # A normal app when you open it (so it comes to the front); menu bar only at login and
+        # while its window is closed (EngineApp.swift).
+        LSUIElement: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.mac
