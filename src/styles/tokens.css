@@ -51,6 +51,7 @@
   --faint: #6e6e6e;
   --line: #e4e4e4;
   --line-strong: #d0d0d0;
+  --check-line: #858585;    /* empty checkbox outline: 3.3:1 or better (controls need 3:1) */
   --grid: #ececec;
   --dot: #dcdcdc;
   --accent: #1c9a62;        /* deeper than the dark-mode green: 3.5:1 on white for marks */
@@ -85,6 +86,7 @@
   --faint: #8f8f8f;         /* small labels (4.7:1 or better) */
   --line: #2e2e2e;          /* hairline borders */
   --line-strong: #3a3a3a;
+  --check-line: #6e6e6e;    /* empty checkbox outline: 3.2:1 or better */
   --grid: #242424;          /* calendar hour lines */
   --dot: #2a2a2a;           /* dotted canvas */
   --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */
@@ -120,6 +122,8 @@
     --faint: #8f8f8f;         /* small labels (4.7:1 or better) */
     --line: #2e2e2e;          /* hairline borders */
     --line-strong: #3a3a3a;
+    --check-line: #6e6e6e;
+  --check-line: #6e6e6e;    /* empty checkbox outline: 3.2:1 or better */
     --grid: #242424;          /* calendar hour lines */
     --dot: #2a2a2a;           /* dotted canvas */
     --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */

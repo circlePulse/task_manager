@@ -28,6 +28,8 @@ enum Theme {
     static let faint = Color(light: 0x6E6E6E, dark: 0x8F8F8F)
     static let line = Color(light: 0xE4E4E4, dark: 0x2E2E2E)
     static let lineStrong = Color(light: 0xD0D0D0, dark: 0x3A3A3A)
+    /// An empty checkbox's outline: 3:1 or better against the page and panels (tokens.css --check-line).
+    static let checkLine = Color(light: 0x858585, dark: 0x6E6E6E)
     static let grid = Color(light: 0xECECEC, dark: 0x242424)
     static let accent = Color(light: 0x1C9A62, dark: 0x3ECF8E)
     static let accentInk = Color(light: 0x0B7A4B, dark: 0x3ECF8E)
@@ -95,7 +97,7 @@ struct CheckBox: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 5)
             .fill(checked ? Theme.accent : Color.clear)
-            .overlay(RoundedRectangle(cornerRadius: 5).stroke(checked ? Theme.accent : Theme.lineStrong, lineWidth: 1.5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(checked ? Theme.accent : Theme.checkLine, lineWidth: 1.5))
             .overlay { if checked { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onAccent) } }
             .frame(width: 20, height: 20)
             .contentShape(Rectangle().inset(by: -8))
