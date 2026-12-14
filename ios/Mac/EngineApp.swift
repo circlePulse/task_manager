@@ -115,7 +115,9 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
 
     /// On by default: turned on at the first launch; after that it's whatever you chose.
     static func registerOnce() {
-        guard !UserDefaults.standard.bool(forKey: "loginItemSet") else { return }
+        // Already on: registered again, so it points at this copy of the app (it may have moved or
+        // been renamed since).
+        if UserDefaults.standard.bool(forKey: "loginItemSet") { if isOn { set(true) }; return }
         UserDefaults.standard.set(true, forKey: "loginItemSet")
         set(true)
     }
