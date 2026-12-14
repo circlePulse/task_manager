@@ -10,8 +10,13 @@ import AppIntents
 extension Color {
     init(hex: UInt32) { self.init(red: Double((hex >> 16) & 255) / 255, green: Double((hex >> 8) & 255) / 255, blue: Double(hex & 255) / 255) }
     init(lightHex light: UInt32, darkHex dark: UInt32) {
+        #if os(iOS)
         func c(_ v: UInt32) -> UIColor { UIColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
         self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? c(dark) : c(light) })
+        #else
+        func c(_ v: UInt32) -> NSColor { NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1) }
+        self.init(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? c(dark) : c(light) })
+        #endif
     }
 }
 
@@ -62,13 +67,21 @@ struct ListWidgetView: View {
     let entry: ListEntry
     /// Passed in (not read from the environment) so the app's debug gallery can draw both.
     var family: WidgetFamily = .systemSmall
-    private var items: [GlanceTask] { entry.glance.items(entry.config.list.kind, room: family == .accessoryRectangular ? 2 : 3) }
+    /// The Lock Screen's wide widget (iPhone only).
+    private var isLock: Bool {
+        #if os(iOS)
+        family == .accessoryRectangular
+        #else
+        false
+        #endif
+    }
+    private var items: [GlanceTask] { entry.glance.items(entry.config.list.kind, room: isLock ? 2 : 3) }
 
     var body: some View {
         Group {
-            if family == .accessoryRectangular { lock } else if family == .systemMedium { MediumWidgetView(entry: entry) } else { small }
+            if isLock { lock } else if family == .systemMedium { MediumWidgetView(entry: entry) } else { small }
         }
-        .widgetURL(URL(string: "planner://today"))
+        .widgetURL(URL(string: "\(plannerScheme)://today"))
         .containerBackground(for: .widget) { W.bg }
     }
 
@@ -523,6 +536,7 @@ extension Glance {
     }
 }
 
+#if os(iOS)
 /// Lock Screen: the class and POMODORO, the task and the time left, a bar, then Pause, Done and
 /// what's next.
 struct TimerLockView: View {
@@ -634,3 +648,4 @@ struct TimerButtons: View {
         .foregroundStyle(.white)
     }
 }
+#endif

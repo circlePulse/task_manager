@@ -9,7 +9,13 @@ import WidgetKit
 import UserNotifications
 
 @MainActor enum AppActions {
-    static func open(_ id: String) { let s = Store.shared; s.tab = 0; s.openTask = id }
+    static func open(_ id: String) {
+        #if os(macOS)
+        NotificationCenter.default.post(name: .plannerOpenTask, object: id)
+        #else
+        let s = Store.shared; s.tab = 0; s.openTask = id
+        #endif
+    }
 
     /// Start on the medium widget: an open-ended timer on that task; its round button, a pomodoro.
     /// Either one switches over from a timer running on another task.
@@ -54,6 +60,10 @@ import UserNotifications
     /// it's allowed, so the app asks (for the badge alone) the first time there's a count.
     private static var shownBadge: Int?
     static func setIconBadge(_ count: Int) {
+        #if os(macOS)
+        // The Mac's Dock number is the window's (MainWindow.swift).
+        return
+        #endif
         // Off in More → Notifications: no number.
         let n = NotifyPrefs.load().badge ? count : 0
         guard n != shownBadge else { return }
@@ -189,4 +199,9 @@ extension Store {
         return GlanceTimer(taskId: id, countsUp: up, ends: timerEnds, started: timerStarted, paused: timerPhase == .paused,
                            left: up ? timerElapsed : timerLeft, minutes: Int(phaseLength / 60), onBreak: timerPhaseName != "work")
     }
+}
+
+extension Notification.Name {
+    /// The Mac: open a task in the window (a widget's or a shortcut's Open).
+    static let plannerOpenTask = Notification.Name("plannerOpenTask")
 }

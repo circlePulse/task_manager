@@ -50,8 +50,14 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         let s = Store.shared
         withObservationTracking {
             _ = (s.tasks, s.blocks, s.focus, s.dateHours, s.pomodoroLength, s.pomodoroShort, s.pomodoroLong, s.pomodoroEvery, s.pomodoroSound)
+            _ = (s.timerPhase, s.timerEnds, s.timerTask, s.events)
         } onChange: {
-            Task { @MainActor in Store.shared.reconcile(); MainWindow.shared.engineCount(Store.shared.leftToday); self.watch() }
+            Task { @MainActor in
+                Store.shared.reconcile()
+                MainWindow.shared.engineCount(Store.shared.leftToday)
+                AppActions.writeGlance(Store.shared.glance)
+                self.watch()
+            }
         }
     }
 
@@ -64,7 +70,17 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         watch()
         // A pomodoro phase that has run out ends (the same way on every device).
         tick = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in
-            Task { @MainActor in Store.shared.advanceTimer() }
+            Task { @MainActor in
+                Store.shared.advanceTimer()
+                // Boxes ticked on a Mac widget since.
+                if !GlanceStore.pending().isEmpty { AppActions.applyWidgetTicks(Store.shared); AppActions.writeGlance(Store.shared.glance) }
+            }
+        }
+        // The widgets: what they show, now and whenever the lists change (watch()).
+        AppActions.writeGlance(store.glance)
+        NotificationCenter.default.addObserver(forName: .plannerOpenTask, object: nil, queue: .main) { n in
+            let id = n.object as? String
+            Task { @MainActor in MainWindow.shared.show(task: id) }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in await SyncService.shared.sync() }
@@ -91,6 +107,13 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
     @MainActor func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
         MainWindow.shared.show()
         return false
+    }
+
+    /// A Mac widget tapped: planner-native://today or ://timer opens the window, ://task/<id> that task.
+    @MainActor func application(_ app: NSApplication, open urls: [URL]) {
+        for u in urls where u.scheme == plannerScheme {
+            MainWindow.shared.show(task: u.host == "task" && u.pathComponents.count > 1 ? u.lastPathComponent : nil)
+        }
     }
 
     /// Closing the window keeps the app (and the menu bar) running.

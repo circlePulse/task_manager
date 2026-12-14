@@ -8,7 +8,9 @@ import AppIntents
 struct PlannerWidgets: WidgetBundle {
     var body: some Widget {
         ListWidget()
+        #if os(iOS)
         TimerLiveActivity()
+        #endif
     }
 }
 
@@ -19,8 +21,17 @@ struct ListWidget: Widget {
         }
         .configurationDisplayName("Planner")
         .description("Today's tasks, or another list. Tick to mark done; tap to open.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+        .supportedFamilies(families)
     }
+}
+
+/// Small and medium on both; the Lock Screen's wide one on the iPhone.
+private var families: [WidgetFamily] {
+    #if os(iOS)
+    [.systemSmall, .systemMedium, .accessoryRectangular]
+    #else
+    [.systemSmall, .systemMedium]
+    #endif
 }
 
 /// Hands the widget's size to its view.
@@ -45,6 +56,7 @@ struct ListProvider: AppIntentTimelineProvider {
     }
 }
 
+#if os(iOS)
 // MARK: - Live Activity (version A: the timer)
 
 struct TimerLiveActivity: Widget {
@@ -92,8 +104,8 @@ struct TimerLiveActivity: Widget {
             } minimal: {
                 TimerRing(s: s).frame(width: 22, height: 22)
             }
-            .widgetURL(URL(string: "planner://timer"))
+            .widgetURL(URL(string: "\(plannerScheme)://timer"))
         }
     }
 }
-
+#endif

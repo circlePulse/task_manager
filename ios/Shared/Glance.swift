@@ -5,6 +5,13 @@ import Foundation
 import WidgetKit
 
 let appGroup = "group.io.circlepulse.planner"
+/// Links from the widgets into the app. The Mac's own, so the Electron app (which takes planner://)
+/// doesn't answer them.
+#if os(macOS)
+let plannerScheme = "planner-native"
+#else
+let plannerScheme = "planner"
+#endif
 
 struct GlanceTask: Codable, Hashable, Identifiable {
     var id: String
