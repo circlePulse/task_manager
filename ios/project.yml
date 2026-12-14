@@ -128,7 +128,7 @@ targets:
     entitlements:
       path: Generated/PlannerMac.entitlements
       properties:
-        com.apple.security.application-groups: [group.io.circlepulse.planner]
+        com.apple.security.application-groups: [VAUQP3M94C.io.circlepulse.planner]
     info:
       path: Generated/PlannerMac-Info.plist
       properties:
@@ -171,7 +171,7 @@ targets:
       path: Generated/PlannerMacWidgets.entitlements
       properties:
         com.apple.security.app-sandbox: true
-        com.apple.security.application-groups: [group.io.circlepulse.planner]
+        com.apple.security.application-groups: [VAUQP3M94C.io.circlepulse.planner]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.planner.mac.widgets

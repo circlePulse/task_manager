@@ -4,7 +4,13 @@
 import Foundation
 import WidgetKit
 
+/// The folder the app and its widgets share. The Mac's is named the Mac way (team ID first): macOS
+/// guards iPhone-style "group." folders from a Mac app outside the App Store.
+#if os(macOS)
+let appGroup = "VAUQP3M94C.io.circlepulse.planner"
+#else
 let appGroup = "group.io.circlepulse.planner"
+#endif
 /// Links from the widgets into the app. The Mac's own, so the Electron app (which takes planner://)
 /// doesn't answer them.
 #if os(macOS)
