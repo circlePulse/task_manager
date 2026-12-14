@@ -257,5 +257,24 @@ final class QuickBoxPanel: NSPanel {
             setFrameOrigin(NSPoint(x: s.midX - frame.width / 2, y: s.maxY - frame.height - s.height * 0.12))
         }
         makeKeyAndOrderFront(nil)
+        // The field can be made before the box is key (or SwiftUI lays it out a beat later): put the
+        // caret in it now, and again once the box has settled, so typing goes straight in.
+        focusField()
+        for ms in [30, 120, 300] { DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.focusField() } }
+    }
+
+    override func becomeKey() { super.becomeKey(); focusField() }
+
+    private func focusField() {
+        guard isVisible, let field = Self.textField(in: contentView) else { return }
+        if !isKeyWindow { makeKey() }
+        if field.currentEditor() == nil { makeFirstResponder(field) }
+    }
+
+    private static func textField(in v: NSView?) -> NSTextField? {
+        guard let v else { return nil }
+        if let f = v as? NSTextField, f.isEditable { return f }
+        for s in v.subviews { if let f = textField(in: s) { return f } }
+        return nil
     }
 }
