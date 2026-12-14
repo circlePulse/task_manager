@@ -1,4 +1,5 @@
-// The Mac engine: the iPhone app's sync, data and day rules, running in the background on the Mac.
+// Planner for the Mac, native: the web app in its own window (MainWindow.swift), and the engine,
+// the iPhone app's sync, data and day rules running in the background on the Mac.
 // No window of its own and no Dock icon, just the menu bar (EnginePanel.swift); the Electron app (../desktop) stays
 // the window. It signs in once, keeps a live synced copy of everything, and starts at login.
 // The menu bar, notifications and widgets are built on top of it (see EngineMenu.swift).
@@ -70,7 +71,24 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in await SyncService.shared.sync() }
         }
         LoginItem.registerOnce()
+        // Opened by you: the window too. Opened at login: just the menu bar.
+        if !launchedAtLogin { MainWindow.shared.show() }
     }
+
+    @MainActor func applicationWillFinishLaunching(_ n: Notification) {
+        let e = NSAppleEventManager.shared().currentAppleEvent
+        launchedAtLogin = e?.eventID == kAEOpenApplication && e?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+    }
+    private var launchedAtLogin = false
+
+    /// Opened again from Finder or the Dock while it's running: the window.
+    @MainActor func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        MainWindow.shared.show()
+        return false
+    }
+
+    /// Closing the window keeps the app (and the menu bar) running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { false }
 
     /// The same checks the iPhone runs against spec/fixtures (launch with -checkDays <path>,
     /// -checkFixtures <path>, -checkReminders <path>): each prints its results and exits.
@@ -91,7 +109,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
 
     static func set(_ on: Bool) {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-        catch { NSLog("Planner Engine: login item: \(error)") }
+        catch { NSLog("Planner Native: login item: \(error)") }
     }
 
     /// On by default: turned on at the first launch; after that it's whatever you chose.

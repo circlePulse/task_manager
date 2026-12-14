@@ -87,14 +87,8 @@ func clock(_ t: TimeInterval) -> String {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-/// Opens a task, or just the app, in the Mac app (desktop/), which handles planner:// links.
-@MainActor func openInPlanner(task id: String? = nil) {
-    if let id, let url = URL(string: "planner://task/\(id)") {
-        NSWorkspace.shared.open(url)
-    } else if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "io.circlepulse.planner.desktop") {
-        NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
-    }
-}
+/// Opens this app's window, on a task if given.
+@MainActor func openInPlanner(task id: String? = nil) { MainWindow.shared.show(task: id) }
 
 /// How the panel is drawn: Planner's solid page colour, Liquid Glass with Planner's colours on it,
 /// or glass darkened toward Planner's page colour.
@@ -219,7 +213,7 @@ struct EnginePanel: View {
                     }
                 }
                 Divider()
-                Button("Quit Planner Engine") { NSApp.terminate(nil) }
+                Button("Quit Planner") { NSApp.terminate(nil) }
             } label: { Image(systemName: "gearshape").foregroundStyle(Theme.muted) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
         }
