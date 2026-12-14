@@ -56,6 +56,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
                 Store.shared.reconcile()
                 MainWindow.shared.engineCount(Store.shared.leftToday)
                 AppActions.writeGlance(Store.shared.glance)
+                EngineDelegate.noteWidgets()
                 self.watch()
             }
         }
@@ -138,6 +139,16 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
             changed = true
         }
         if changed { AppActions.writeGlance(s.glance) }
+    }
+
+    /// A line in the app's own folder saying where the widgets' data went (macOS keeps the shared
+    /// folder private, so this is how to check it from outside).
+    @MainActor static func noteWidgets() {
+        let g = Store.shared.glance
+        let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        let line = "\(Date()) folder: \(folder?.path ?? "none (no app group)") · tasks \(g.tasks.count) · read back \(GlanceStore.read().tasks.count)\n"
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Bundle.main.bundleIdentifier ?? "io.circlepulse.planner.mac")
+        try? line.data(using: .utf8)?.write(to: dir.appendingPathComponent("widgets-status.txt"))
     }
 
     /// The same checks the iPhone runs against spec/fixtures (launch with -checkDays <path>,
