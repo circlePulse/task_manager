@@ -19,6 +19,19 @@ struct EngineSignIn: View {
     @State private var busy = false
 
     var body: some View {
+        if let email = sync.email {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Signed in").font(.title2.bold())
+                Text("The menu bar, quick box and widgets use \(email).").font(.callout).foregroundStyle(.secondary)
+                HStack { Spacer(); Button("Close") { dismiss() }.keyboardShortcut(.defaultAction) }
+            }
+            .padding(20).frame(width: 360)
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Sign in to Planner").font(.title2.bold())
             Text("Use the same account as on the laptop and phone. The engine keeps your tasks synced in the background, for the menu bar, notifications and widgets.")
@@ -45,8 +58,10 @@ struct EngineSignIn: View {
         guard !email.isEmpty, !password.isEmpty, !busy else { return }
         busy = true; error = nil
         Task {
-            do { try await sync.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password) }
-            catch { self.error = error.localizedDescription }
+            do {
+                try await sync.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
+                dismiss()
+            } catch { self.error = error.localizedDescription }
             busy = false
         }
     }
