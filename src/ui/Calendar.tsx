@@ -142,6 +142,13 @@ const SNAP = 15;
 
 /** While a ⇧-click selection is dragged: how far it's moved (ms), for every column to draw its
  * items' outlines where they'd land, whichever day that is. */
+/** Dragging a selection: no picture of the item follows the pointer; only the outlines move. */
+const blank = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }) : null;
+function hideIfGroup(e: React.DragEvent, key: string) {
+  const sel = getUI().calSel ?? [];
+  if (blank && sel.length > 1 && sel.includes(key)) e.dataTransfer.setDragImage(blank, 0, 0);
+}
+
 const groupMove = { delta: null as number | null, subs: new Set<() => void>() };
 function setGroupDelta(d: number | null) {
   if (groupMove.delta === d) return;
@@ -482,6 +489,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               onDragStart={(d) => {
                 const rect = d.currentTarget.getBoundingClientRect();
                 d.dataTransfer.setData('text/event-id', ev.id);
+                hideIfGroup(d, evKey);
                 startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
               onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
@@ -519,6 +527,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               if (resizing.current) { ev.preventDefault(); return; }
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
+              hideIfGroup(ev, `b|${b.id}`);
               startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
             }}
             onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
