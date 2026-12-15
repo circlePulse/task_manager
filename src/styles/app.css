@@ -216,7 +216,9 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .card.open { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
 .card .body { min-width: 0; flex: 1; }
 .card .title { overflow-wrap: anywhere; line-height: 1.35; font-size: 13.5px; }
-.card.running .title { color: var(--accent-ink); font-weight: 500; }
+.card.running { background: color-mix(in srgb, var(--sc) 6%, transparent); box-shadow: inset 3px 0 0 var(--sc); }
+.card.running .title { font-weight: 500; }
+.card .meta .run-tag { background: color-mix(in srgb, var(--sc) 18%, transparent); color: var(--sc); border-radius: 4px; padding: 0 5px; }
 .card .meta { display: flex; flex-wrap: wrap; gap: 3px 8px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .card .meta span { display: inline-flex; align-items: center; gap: 5px; }
 .card .meta .num { font-family: var(--mono); font-size: var(--text-xs); }
@@ -267,7 +269,7 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 /* A block's edge is its space's colour (a subtask's: its parent's space); green is kept for the live one. */
 .item.block { background: var(--card); border-color: color-mix(in srgb, var(--sc) 35%, transparent); box-shadow: inset 3px 0 0 var(--sc); z-index: 2; }
 .item.block b { display: flex; align-items: center; gap: 7px; }
-.item.block.live { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent), 0 0 0 3px var(--ring); }
+.item.block.live { border-color: var(--sc); box-shadow: inset 3px 0 0 var(--sc), 0 0 0 3px color-mix(in srgb, var(--sc) 25%, transparent); }
 .item.block.done b { text-decoration: line-through; opacity: .7; }
 .item.dim { opacity: .35; }
 .item .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; z-index: 1; }

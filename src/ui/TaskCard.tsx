@@ -15,6 +15,14 @@ import { firstBlockOn, isPart, partsOn } from '../lib/group';
 import { hasDayMarks, isCyclic, isDoneOn, kindOf, occursOn } from '../lib/occur';
 import { WEEKDAY_SHORT } from '../lib/dates';
 import { useState } from 'react';
+import { elapsedMs } from '../data/timer';
+import { getTimer, useNow } from '../data/app';
+
+/** On the running task's row: ▶ and how long this timer has run, ticking. */
+function RunTag() {
+  const at = useNow(1000);
+  return <span className="run-tag num">▶ {fmtDuration(elapsedMs(getTimer(), at))}</span>;
+}
 
 /** Finishing a multi-day task with subtasks still open asks first: finishing ticks them too. */
 export async function okToFinish(t: Task): Promise<boolean> {
@@ -215,7 +223,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
     <div
       data-task-id={task.id}
       className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}${dueSoon ? ' due-soon' : ''}`}
-      style={part ? sc(spaceById(parent.spaceId)?.color) : undefined}
+      style={part ? sc(spaceById(parent.spaceId)?.color) : running ? sc(space?.color) : undefined}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
       onDragStart={(e) => { e.dataTransfer.setData('text/task-id', task.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: task.id, minutes: blockLength(task.id) }); }}
@@ -247,6 +255,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
           {!showDoDay && (course || space) && (
             <span style={sc(space?.color)}><i className="dot" />{course?.name ?? space?.name}</span>
           )}
+          {running && <RunTag />}
           {task.dueAt && !done && <span className="due">{dueLabel(task.dueAt, today)}</span>}
           {rolledFrom && (daysBetween(rolledFrom, today) >= 3
             ? <span className="due" title="Rolled over for several days: reschedule it or let it go">from {dayName(rolledFrom)} · {daysBetween(rolledFrom, today)} days</span>

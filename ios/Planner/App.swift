@@ -258,7 +258,7 @@ struct TaskRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if store.timerTask == task.id { Image(systemName: "timer").foregroundStyle(Theme.accentInk) }
+            if store.timerTask == task.id && store.timerPhase != .idle { RunTag(color: store.color(of: task)) }
             // A parent's parts today: how many are done; tap to show them under it.
             if !parts.isEmpty {
                 let open = store.openParts.contains(task.id)
@@ -589,6 +589,35 @@ struct ToastView: View {
             .shadow(color: .black.opacity(0.3), radius: 12, y: 4)
             .padding(.horizontal, 12).frame(maxWidth: 444)
             .id(toast.id)
+        }
+    }
+}
+
+/// The running task's row in a list: a bar down its left edge and a faint tint, in its space's colour.
+struct RunningRowBG: View {
+    @Environment(Store.self) private var store
+    let task: PTask
+    var body: some View {
+        if store.timerTask == task.id && store.timerPhase != .idle {
+            let c = store.color(of: task)
+            HStack(spacing: 0) { c.frame(width: 3); c.opacity(0.06) }
+        } else {
+            Color.clear
+        }
+    }
+}
+
+/// On the running task's row: ▶ and how long this timer has run, ticking.
+struct RunTag: View {
+    @Environment(Store.self) private var store
+    let color: Color
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let s = Int(store.elapsed(at: ctx.date))
+            Text("▶ " + (s < 60 ? "\(s)s" : fmtMinutes(s / 60)))
+                .font(.mono(11.5, .medium)).foregroundStyle(color)
+                .padding(.horizontal, 5).padding(.vertical, 1)
+                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
         }
     }
 }

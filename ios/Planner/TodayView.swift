@@ -294,7 +294,7 @@ struct TaskLists: View {
                 }
                 if !folded { ForEach(items) { t in
                     let day = on?[t.id]
-                    TaskRow(task: t, on: day, listDay: listDay, dueSoon: flag?(t) ?? false).listRowBackground(Color.clear).listRowSeparatorTint(Theme.line)
+                    TaskRow(task: t, on: day, listDay: listDay, dueSoon: flag?(t) ?? false).listRowBackground(RunningRowBG(task: t)).listRowSeparatorTint(Theme.line)
                     // Its parts on that day, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) && !t.isPart {
                         // The day you're looking at (what was ticked and blocked then, as on the
@@ -682,10 +682,11 @@ struct ItemView: View {
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
             .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
-            // Its edge is its space's colour (a subtask's: its parent's space); green only while its timer runs.
+            // Its edge is its space's colour (a subtask's: its parent's space); while its timer runs, a
+            // border and glow in that colour too.
             .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(store.color(of: t)).frame(width: 3) }
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? Theme.accent : store.color(of: t).opacity(0.4), lineWidth: live ? 2 : 1))
-            .shadow(color: live ? Theme.accent.opacity(0.35) : .clear, radius: 6)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? store.color(of: t) : store.color(of: t).opacity(0.4), lineWidth: live ? 2 : 1))
+            .shadow(color: live ? store.color(of: t).opacity(0.35) : .clear, radius: 6)
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
