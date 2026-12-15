@@ -334,6 +334,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 ---
 
+- **Moving several at once.** **⇧-click** blocks and events to select them (an outline marks each; ⇧-click again to take one out). Drag any of them and they all move by the same amount, to another day too. A repeating event moves just that time. **Undo** in the message puts them all back. A plain click still opens what you click (and lets go of the selection), as do **Esc** and a click on an empty spot.
 - **Quarter hours.** Nothing on the calendar is shorter than 15 minutes. Dragging snaps to quarter hours; hold **⌥** while moving a block or event to keep its own odd minutes (1:32 moved an hour later lands at 2:32). Times you type keep their minutes (1:32–1:57). A task dragged onto a day gets a block as long as what's left of it that day, rounded up to the next quarter (2h 06m becomes 2h 15m), and the outline you drag changes size from day to day to show it.
 
 ## Routine view and focus hours

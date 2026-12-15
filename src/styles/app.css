@@ -1519,3 +1519,6 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .dh-nums.over { color: var(--due-ink); }
 .dh-chip, .week-head .day-chip { background: var(--card); box-shadow: inset 2.5px 0 0 var(--sc, var(--muted)); padding-left: 10px; font-weight: 500; }
 .dh-chip { font-size: 12px; min-height: 24px; }
+
+/* ⇧-clicked calendar items, moved together. */
+.item.picked { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 4; }

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { MIN_BLOCK, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
-import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
+import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { dayLists } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
@@ -14,7 +14,7 @@ import { removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } 
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { drag, endDrag, startDrag } from './drag';
-import { setUI, toast, useUI, justDismissed } from './state';
+import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
 import { useDismiss } from './DatePicker';
 import { parseQuickAdd } from '../lib/parse';
@@ -141,7 +141,13 @@ type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlo
 const SNAP = 15;
 
 export function DayColumn({ date, frame, compact, data, showFocus = true }: { date: string; frame: Frame; compact?: boolean; data: DayData; showFocus?: boolean }) {
-  const { filter } = useUI();
+  const { filter, calSel } = useUI();
+  // Esc lets go of a ⇧-click selection.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && getUI().calSel?.length) setUI({ calSel: undefined }); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
   const focusRanges = useStore((s) => focusOnDate(date, s));
   const timer = useTimer();
   const at = useNow(30000);
@@ -234,6 +240,41 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const orig = drag.blockId ? store.get('blocks', drag.blockId)?.start : drag.eventId ? store.get('events', drag.eventId)?.start : undefined;
     return orig ? Math.min(m + (minutesOf(orig) % SNAP), 1439 - MIN_BLOCK) : m;
   };
+  /** ⇧-click: add an item to the selection (or take it out) instead of opening it. A plain click
+   * opens it as ever and clears the selection. */
+  const pick = (e: React.MouseEvent, key: string): boolean => {
+    const sel = getUI().calSel ?? [];
+    if (e.shiftKey) { e.preventDefault(); setUI({ calSel: sel.includes(key) ? sel.filter((k) => k !== key) : [...sel, key] }); return true; }
+    if (sel.length) setUI({ calSel: undefined });
+    return false;
+  };
+  /** A selected item dropped: every selected one moves by the same amount (days too). A repeating
+   * event moves just that time. One Undo for all. */
+  const moveGroup = (newStart: string): boolean => {
+    const sel = getUI().calSel ?? [];
+    if (!drag.key || !drag.from || sel.length < 2 || !sel.includes(drag.key)) return false;
+    const delta = parseLocal(newStart).getTime() - parseLocal(drag.from.slice(0, 16)).getTime();
+    const shift = (dt: string) => localDT(new Date(parseLocal(dt.slice(0, 16)).getTime() + delta));
+    const undos: (() => void)[] = [];
+    for (const k of sel) {
+      const [kind, id, orig, s0, e0] = k.split('|');
+      if (kind === 'b') {
+        const b = store.get('blocks', id);
+        if (!b) continue;
+        const before = { start: b.start, end: b.end };
+        moveBlock(id, shift(b.start), shift(b.end));
+        undos.push(() => store.write('blocks', id, before));
+      } else if (kind === 'e') {
+        const ev = store.get('events', id);
+        if (!ev) continue;
+        undos.push(ev.rrule ? moveEventOccurrence(id, orig, shift(s0), shift(e0)) : moveEventSeries(id, orig, shift(s0), shift(e0)));
+      }
+    }
+    setUI({ calSel: undefined });
+    toast(`Moved ${undos.length} items`, () => undos.forEach((u) => u()));
+    return true;
+  };
+
   /** The block a task dragged here would make: its length on this day (what's left of it that day). */
   const dragLen = () => (drag.taskId && !drag.blockId ? blockLength(drag.taskId, date) : drag.minutes ?? getSettings().defaultBlockMinutes);
   const dragging = (e: React.DragEvent) => e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id') || e.dataTransfer.types.includes('text/event-id');
@@ -256,6 +297,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const eventId = e.dataTransfer.getData('text/event-id');
     const m = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
     const moving = { orig: drag.orig, minutes: drag.minutes ?? 60 };
+    if (moveGroup(`${date}T${fromMinutes(m)}`)) { endDrag(); return; }
     endDrag();
     if (eventId && moving.orig) {
       // An event: one-off moves; a class meeting, just that one; a repeating one asks (ui/eventMove.ts).
@@ -376,6 +418,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const t = e.target as HTMLElement;
         if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
         if (Date.now() - lastDrag.current < 400 || justDismissed()) return;
+        // A selection: a click on an empty spot just clears it.
+        if (getUI().calSel?.length) { setUI({ calSel: undefined }); return; }
         // With the add box open, a click elsewhere just closes it.
         if (create !== null) { setCreate(null); setSpan(null); return; }
         // The 15-minute slot under the pointer.
@@ -410,18 +454,19 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           const dim = filter && ev.spaceId !== filter;
           const time = fmtRange(item.occ.start.slice(11), item.occ.end.slice(11));
           const orig = item.occ.orig ?? item.occ.date;
+          const evKey = `e|${ev.id}|${orig}|${item.occ.start.slice(0, 16)}|${item.occ.end.slice(0, 16)}`;
           return (
-            <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}${eResize?.key === `${ev.id}-${orig}` ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color), ...(eResize?.key === `${ev.id}-${orig}` ? posStyle(s, eResize.e) : {}) }}
+            <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}${calSel?.includes(evKey) ? ' picked' : ''}${eResize?.key === `${ev.id}-${orig}` ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color), ...(eResize?.key === `${ev.id}-${orig}` ? posStyle(s, eResize.e) : {}) }}
               role="button" tabIndex={0}
               // Drag to move it (with a mouse or trackpad); its bottom edge changes when it ends.
               draggable={!coarse && onEdge !== `${ev.id}-${orig}`}
               onDragStart={(d) => {
                 const rect = d.currentTarget.getBoundingClientRect();
                 d.dataTransfer.setData('text/event-id', ev.id);
-                startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top });
+                startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
               onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
-              onClick={() => setUI({ eventPop: { id: ev.id, date: item.occ.date } })}
+              onClick={(c) => { if (pick(c, evKey)) return; setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
               {/* An event (not a class): a dot in its space's colour. */}
@@ -442,7 +487,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const parentTitle = t.parentId && isPart(t) ? store.get('tasks', t.parentId)?.title : undefined;
         const roomy = ((e - s) / 60) * frame.hourH >= 58;
         return (
-          <div key={b.id} className={`item block${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
+          <div key={b.id} className={`item block${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
             data-block-id={b.id}
             draggable={!coarse && onEdge !== b.id}
             onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
@@ -455,10 +500,10 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               if (resizing.current) { ev.preventDefault(); return; }
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
-              startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top });
+              startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
             }}
             onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
-            onClick={() => setUI({ openTask: t.id })} title={`${t.title} ${time}`}>
+            onClick={(c) => { if (pick(c, `b|${b.id}`)) return; setUI({ openTask: t.id }); }} title={`${t.title} ${time}`}>
             {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
             {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
             <b dir="auto">{b.doneAt && <Check {...ic} size={11} className="bdone-ck" />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>

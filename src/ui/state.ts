@@ -36,6 +36,8 @@ export interface UIState {
   routineTab?: 'grid' | 'classes' | 'events' | 'dates';
   /** What My week opened for: 'class:<id>' or 'event:<id>[:<date>]' (an Edit from the calendar). */
   routineFocus?: string;
+  /** Calendar items picked with ⇧-click, moved together: 'b|<block id>' or 'e|<event id>|<orig date>|<start>|<end>'. */
+  calSel?: string[];
   filter?: string; // space id
   openTask?: string;
   /** A block whose editor opens on its task page ("Edit time…" on the calendar). */
