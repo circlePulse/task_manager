@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
@@ -140,8 +140,19 @@ type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlo
 
 const SNAP = 15;
 
+/** While a ⇧-click selection is dragged: how far it's moved (ms), for every column to draw its
+ * items' outlines where they'd land, whichever day that is. */
+const groupMove = { delta: null as number | null, subs: new Set<() => void>() };
+function setGroupDelta(d: number | null) {
+  if (groupMove.delta === d) return;
+  groupMove.delta = d;
+  groupMove.subs.forEach((f) => f());
+}
+const useGroupDelta = () => useSyncExternalStore((f) => { groupMove.subs.add(f); return () => groupMove.subs.delete(f); }, () => groupMove.delta);
+
 export function DayColumn({ date, frame, compact, data, showFocus = true }: { date: string; frame: Frame; compact?: boolean; data: DayData; showFocus?: boolean }) {
   const { filter, calSel } = useUI();
+  const groupDelta = useGroupDelta();
   // Esc lets go of a ⇧-click selection.
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && getUI().calSel?.length) setUI({ calSel: undefined }); };
@@ -285,12 +296,20 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const len = dragLen();
     const s = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
     const end = Math.min(s + len, 24 * 60 - 1);
+    // A selection being dragged: every item's outline, in whichever column it lands.
+    const sel = getUI().calSel ?? [];
+    if (drag.key && drag.from && sel.length > 1 && sel.includes(drag.key)) {
+      setGroupDelta(parseLocal(`${date}T${fromMinutes(s)}`).getTime() - parseLocal(drag.from.slice(0, 16)).getTime());
+      if (ghost) setGhost(null);
+      return;
+    }
     if (!ghost || ghost.s !== s || ghost.e !== end) setGhost({ s, e: end });
   };
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setGhost(null);
+    setGroupDelta(null);
     lastDrag.current = Date.now();
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
@@ -465,7 +484,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
                 d.dataTransfer.setData('text/event-id', ev.id);
                 startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
-              onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
+              onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
               onClick={(c) => { if (pick(c, evKey)) return; setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
@@ -502,7 +521,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               ev.dataTransfer.setData('text/block-id', b.id);
               startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
             }}
-            onDragEnd={() => { endDrag(); setGhost(null); lastDrag.current = Date.now(); }}
+            onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
             onClick={(c) => { if (pick(c, `b|${b.id}`)) return; setUI({ openTask: t.id }); }} title={`${t.title} ${time}`}>
             {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
             {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
@@ -539,6 +558,23 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       {create !== null && (
         <QuickCreate date={date} start={create} until={span?.b} frame={frame} compact={compact} onClose={() => { setCreate(null); setSpan(null); }} />
       )}
+      {groupDelta !== null && (calSel ?? []).map((k) => {
+        // Each selected item where it would land, if that's this day.
+        const [kind, id, , s0, e0] = k.split('|');
+        const b = kind === 'b' ? store.get('blocks', id) : undefined;
+        const from = b?.start ?? s0, to = b?.end ?? e0;
+        if (!from || !to) return null;
+        const ns = localDT(new Date(parseLocal(from.slice(0, 16)).getTime() + groupDelta));
+        const ne = localDT(new Date(parseLocal(to.slice(0, 16)).getTime() + groupDelta));
+        if (ns.slice(0, 10) !== date) return null;
+        const title = b ? store.get('tasks', b.taskId)?.title : store.get('events', id)?.title;
+        return (
+          <div key={`g-${k}`} className="item block ghost" style={{ ...posStyle(minutesOf(ns), minutesOf(ne)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+            <b dir="auto">{title}</b>
+            <small>{fmtRange(ns.slice(11, 16), ne.slice(11, 16))}</small>
+          </div>
+        );
+      })}
       {ghost && (
         <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
           <b>{fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
