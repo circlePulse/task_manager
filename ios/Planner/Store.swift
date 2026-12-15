@@ -203,17 +203,17 @@ struct Toast: Equatable {
         dayStartHour = start; dayEndHour = max(start + 1, end)
         records.write("settings", "singleton", ["dayStart": .string(String(format: "%02d:00", dayStartHour)), "dayEnd": .string(String(format: "%02d:00", dayEndHour))])
     }
-    /// How much more of the calendar the card covers than at its lowest height: halfway up (the
-    /// medium height, about half the screen), that much extra room at the calendar's bottom lets
-    /// its last hour scroll clear of the card. Large covers it all, so nothing's added.
+    /// How much of the calendar the card covers: the calendar runs on under the card (so its glass
+    /// shows it), and this much room at its bottom lets the last hour scroll clear of the card.
+    /// Low, the card's 140 pt; halfway up, about half the screen. Large covers it all anyway.
     var cardCoverExtra: CGFloat {
-        guard detent == .medium else { return 0 }
+        guard detent == .medium else { return 140 }
         #if os(iOS)
         let screen = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 850
         #else
         let screen: CGFloat = 850
         #endif
-        return max(0, screen * 0.5 - 140)
+        return max(140, screen * 0.5)
     }
     /// The Inbox flags tasks due within this many days (synced as settings.dueSoonDays).
     var dueSoonDays = 3

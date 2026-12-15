@@ -25,7 +25,8 @@ struct TodayView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
-        .padding(.bottom, 140)
+        // The calendar runs on under the card, so the card's glass shows it (blurred, and dimmed in
+        // dark mode); Store.cardCoverExtra lets its last hour scroll clear of the card.
         .background(Theme.bg)
         .safeAreaInset(edge: .top, spacing: 0) { header }
         .sensoryFeedback(.selection, trigger: store.day)
@@ -520,7 +521,7 @@ struct DayCalendar: View {
             .scrollPosition($position)
             // The strip above the hours: multi-day bars, the day's tasks without a time, what's due.
             .safeAreaInset(edge: .top, spacing: 0) { DayStrip(day: day) }
-            // With the card halfway up, the calendar scrolls further, so its last hour clears the card.
+            // The calendar scrolls past its last hour by as much as the card covers, so it clears the card.
             .contentMargins(.bottom, store.cardCoverExtra, for: .scrollContent)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offsetY = y }
             .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, h in viewHeight = h }
@@ -775,7 +776,7 @@ struct WeekCalendar: View {
             }
             .padding(.horizontal, 6).padding(.top, 8)
         }
-        // With the card halfway up, the week scrolls further, so its bottom clears the card.
+        // The week scrolls past its bottom by as much as the card covers, so it clears the card.
         .contentMargins(.bottom, store.cardCoverExtra, for: .scrollContent)
         .background(Theme.bg)
     }
