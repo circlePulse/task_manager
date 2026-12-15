@@ -90,7 +90,7 @@ struct EventDetail: View {
                 Section(footer: Text(series.rrule == nil ? "" : occ.isClass ? "A new time moves just this meeting; the class's schedule is set up on the laptop." : "A new time asks: just this one, or all of them.")) {
                     DatePicker("Starts", selection: $start, displayedComponents: .hourAndMinute)
                         .onChange(of: start) { old, new in if ready { end = end.addingTimeInterval(new.timeIntervalSince(old)) } }
-                    DatePicker("Ends", selection: $end, in: start.addingTimeInterval(300)..., displayedComponents: .hourAndMinute)
+                    DatePicker("Ends", selection: $end, in: start.addingTimeInterval(900)..., displayedComponents: .hourAndMinute)
                     if !occ.isClass { TextField("Place", text: $place) } else if let l = occ.location { LabeledContent("Place", value: l) }
                     if !occ.isClass {
                         Picker("Space", selection: $spaceId) { ForEach(store.spaces.filter { !$0.archived }) { s in Text(s.name).tag(s.id) } }
@@ -152,7 +152,7 @@ struct NewEventForm: View {
                     DatePicker("Day", selection: $day, displayedComponents: .date)
                     DatePicker("Starts", selection: $start, displayedComponents: .hourAndMinute)
                         .onChange(of: start) { old, new in if ready { end = end.addingTimeInterval(new.timeIntervalSince(old)) } }
-                    DatePicker("Ends", selection: $end, in: start.addingTimeInterval(300)..., displayedComponents: .hourAndMinute)
+                    DatePicker("Ends", selection: $end, in: start.addingTimeInterval(900)..., displayedComponents: .hourAndMinute)
                     Picker("Repeats", selection: $repeats) {
                         Text("Doesn't repeat").tag("never")
                         Text("Every day").tag("daily")

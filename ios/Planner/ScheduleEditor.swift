@@ -251,7 +251,7 @@ struct ScheduleEditor: View {
             HStack {
                 Text("Ends").font(.system(size: 15)).foregroundStyle(Theme.muted)
                 Spacer()
-                DatePicker("Ends", selection: Binding(get: { b.end }, set: { e in store.setBlock(b.id, start: b.start, end: max(e, b.start.addingTimeInterval(300))) }), displayedComponents: .hourAndMinute).labelsHidden()
+                DatePicker("Ends", selection: Binding(get: { b.end }, set: { e in store.setBlock(b.id, start: b.start, end: max(e, b.start.addingTimeInterval(900))) }), displayedComponents: .hourAndMinute).labelsHidden()
             }
             HStack(spacing: 6) {
                 ForEach([30, 45, 60, 90, 120], id: \.self) { m in

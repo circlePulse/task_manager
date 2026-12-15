@@ -437,7 +437,7 @@ struct DayCalendar: View {
                             let moving = store.blocks.first { $0.id == store.draggedBlockId }
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
                             let ev = store.draggedEvent
-                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? ev.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t?.estimate ?? 60
+                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? ev.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t.map { store.blockLength($0, on: day) } ?? 60
                             RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                                 .overlay(alignment: .topLeading) {

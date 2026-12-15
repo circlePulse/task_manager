@@ -154,7 +154,7 @@ struct TaskPage: View {
             Divider()
             // How long: its own row. A parent with parts can take its length from them (Auto).
             let hasParts = !store.tasks.filter { $0.parentId == id && $0.isPart }.isEmpty
-            let auto = t.estimate == nil && hasParts ? store.lengthToPlace(t) : nil
+            let auto = t.estimate == nil && hasParts ? store.lengthToPlace(t, on: Occur.nextOpenDay(t, from: startOfDay(Date()), today: startOfDay(Date()), parent: nil) ?? Date()) : nil
             row(.length, "How long", Text(t.estimate.map { fmtMinutes($0) } ?? (hasParts ? "Auto · " + (auto.map { $0 == 0 ? "parts placed" : "\(fmtMinutes($0)) from its parts" } ?? "from its parts") : "Not set")).foregroundStyle(t.estimate == nil && !hasParts ? Theme.muted : Theme.ink)) {
                 HowLongEditor(id: id, hasParts: hasParts, fromParts: auto)
             }

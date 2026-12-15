@@ -374,7 +374,8 @@ struct Toast: Equatable {
             t.doDate = nil; t.doEnd = nil; t.recurrence = nil
         }
         tasks.append(t)
-        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double((p.estimate ?? 60) * 60)))) }
+        // At least 15 minutes ("call 7pm for 10m" gets a quarter hour; its estimate stays 10).
+        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double(max(15, p.estimate ?? 60) * 60)))) }
         return id
     }
 
@@ -701,7 +702,7 @@ struct Toast: Equatable {
     }
 
     func addBlock(_ taskId: String, start: Date) {
-        let len = Double((task(taskId)?.estimate ?? 60) * 60)
+        let len = Double((task(taskId).map { blockLength($0, on: start) } ?? 60) * 60)
         blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: taskId, start: start, end: start.addingTimeInterval(len)))
         // The first block plans a task for that day; a part follows its parent's days instead.
         if let t = task(taskId), t.doDate == nil, !t.isPart { update(taskId) { $0.doDate = startOfDay(start) } }

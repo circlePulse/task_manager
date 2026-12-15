@@ -42,6 +42,14 @@ extension Store {
     /// How much of a task is still to place on `day`, in minutes: its own length; for a parent with
     /// parts and no length, its open parts not yet blocked that day, added up (0 when all are
     /// placed); nil with neither.
+    /// Minutes for a new block of `t` on `day` (spec/RULES.md §13): what's left of it that day, in
+    /// quarter hours (2h 06m is 2h 15m); nothing left, 15; no length at all, an hour.
+    func blockLength(_ t: PTask, on day: Date) -> Int {
+        let len = lengthToPlace(t, on: day)
+        if len == 0 { return 15 }
+        return roundUpQuarter(len ?? 60)
+    }
+
     func lengthToPlace(_ t: PTask, on day: Date = Date()) -> Int? {
         if let e = t.estimate { return e }
         let ps = parts(of: t, on: day)
@@ -85,3 +93,6 @@ extension Store {
         rollUp(p.isRepeating ? "\(p.title) done for \(when)" : "Finished \(p.title)", "\(n) ticked") { toggle(p.id, on: day) }
     }
 }
+
+/// Lengths the app works out round up to the next quarter hour, never under 15 (spec/RULES.md §13).
+func roundUpQuarter(_ m: Int) -> Int { max(15, Int((Double(m) / 15).rounded(.up)) * 15) }
