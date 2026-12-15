@@ -136,6 +136,14 @@ import UserNotifications
       };
       window.__plannerOpenTask = (id) => { if (openTask) openTask(id); };
       document.documentElement.classList.add('mac-app');
+      // Like a Mac app (and the Electron app): UI text isn't selectable, only what you type in or
+      // read (fields, notes); and a scroll that reaches its end stops there, without the whole
+      // page bouncing.
+      const st = document.createElement('style');
+      st.textContent = `html, body { overscroll-behavior: none; }
+        * { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+        input, textarea, select, [contenteditable], [contenteditable] *, .ProseMirror, .ProseMirror *, .selectable, .selectable * { -webkit-user-select: text; user-select: text; }`;
+      document.documentElement.appendChild(st);
       // Electron's drag areas: the top bar moves the window (double-click zooms it); its controls don't.
       const noDrag = 'button, a, input, select, textarea, [role="button"], [contenteditable], .menu, .crumb-pop, .date-pop';
       document.addEventListener('mousedown', (e) => {
