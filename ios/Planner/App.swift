@@ -613,11 +613,13 @@ struct RunTag: View {
     let color: Color
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            let s = Int(store.elapsed(at: ctx.date))
-            Text("▶ " + (s < 60 ? "\(s)s" : fmtMinutes(s / 60)))
+            Text("▶ " + runText(store.elapsed(at: ctx.date)))
                 .font(.mono(11.5, .medium)).foregroundStyle(color)
                 .padding(.horizontal, 5).padding(.vertical, 1)
                 .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
         }
     }
 }
+
+/// How long a timer has run, for its ▶ tag: seconds under a minute, then minutes.
+func runText(_ t: TimeInterval) -> String { let s = Int(t); return s < 60 ? "\(s)s" : fmtMinutes(s / 60) }

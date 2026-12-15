@@ -677,16 +677,23 @@ struct ItemView: View {
                     if !tall(b.start, b.end) { Text(fmtTime(b.start)).font(.mono(10.5)).foregroundStyle(Theme.muted).strikethrough(false).lineLimit(1).fixedSize().layoutPriority(1) }
                 }
                 .font(.system(size: 13, weight: .medium)).strikethrough(b.done).lineLimit(1)
-                if tall(b.start, b.end) { Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1) }
+                if tall(b.start, b.end) {
+                    if live {
+                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                            Text("▶ \(runText(store.elapsed(at: ctx.date))) · \(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(store.color(of: t)).lineLimit(1)
+                        }
+                    } else {
+                        Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1)
+                    }
+                }
             }
             .foregroundStyle(Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.leading, 10).padding(.trailing, 6).padding(.vertical, 4)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 6))
-            // Its edge is its space's colour (a subtask's: its parent's space); while its timer runs, a
-            // border and glow in that colour too.
+            // While its timer runs, a tint of its space's colour fills it.
+            .background(RoundedRectangle(cornerRadius: 6).fill(Theme.card).overlay(RoundedRectangle(cornerRadius: 6).fill(live ? store.color(of: t).opacity(0.14) : .clear)))
+            // Its edge is its space's colour (a subtask's: its parent's space).
             .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 6, bottomLeadingRadius: 6).fill(store.color(of: t)).frame(width: 3) }
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(live ? store.color(of: t) : store.color(of: t).opacity(0.4), lineWidth: live ? 2 : 1))
-            .shadow(color: live ? store.color(of: t).opacity(0.35) : .clear, radius: 6)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(store.color(of: t).opacity(live ? 0.55 : 0.4), lineWidth: 1))
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).

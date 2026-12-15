@@ -15,14 +15,7 @@ import { firstBlockOn, isPart, partsOn } from '../lib/group';
 import { hasDayMarks, isCyclic, isDoneOn, kindOf, occursOn } from '../lib/occur';
 import { WEEKDAY_SHORT } from '../lib/dates';
 import { useState } from 'react';
-import { elapsedMs } from '../data/timer';
-import { getTimer, useNow } from '../data/app';
-
-/** On the running task's row: ▶ and how long this timer has run, ticking. */
-function RunTag() {
-  const at = useNow(1000);
-  return <span className="run-tag num">▶ {fmtDuration(elapsedMs(getTimer(), at))}</span>;
-}
+import { RunTag } from './RunTag';
 
 /** Finishing a multi-day task with subtasks still open asks first: finishing ticks them too. */
 export async function okToFinish(t: Task): Promise<boolean> {

@@ -14,6 +14,7 @@ import { removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } 
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { trackSegments } from '../lib/track';
+import { RunTag } from './RunTag';
 import { drag, endDrag, startDrag } from './drag';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
@@ -542,7 +543,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
             {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
             {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
             <b dir="auto">{b.doneAt && <Check {...ic} size={11} className="bdone-ck" />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
-            {showTime && <small>{time.replace(/ [AP]M$/, '')}</small>}
+            {showTime && <small>{live && <RunTag className="run-time" />}{live && ' · '}{time.replace(/ [AP]M$/, '')}</small>}
             {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
             {!coarse && (['start', 'end'] as const).map((edge) => (
               <div key={edge} className={`resize ${edge}`} aria-hidden title={edge === 'start' ? 'Drag to change the start' : 'Drag to change the end'}

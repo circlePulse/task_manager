@@ -269,7 +269,8 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 /* A block's edge is its space's colour (a subtask's: its parent's space); green is kept for the live one. */
 .item.block { background: var(--card); border-color: color-mix(in srgb, var(--sc) 35%, transparent); box-shadow: inset 3px 0 0 var(--sc); z-index: 2; }
 .item.block b { display: flex; align-items: center; gap: 7px; }
-.item.block.live { border-color: var(--sc); box-shadow: inset 3px 0 0 var(--sc), 0 0 0 3px color-mix(in srgb, var(--sc) 25%, transparent); }
+.item.block.live { background: color-mix(in srgb, var(--sc) 14%, var(--card)); border-color: color-mix(in srgb, var(--sc) 55%, transparent); box-shadow: inset 3px 0 0 var(--sc); }
+.item.block.live small { color: var(--sc); }
 .item.block.done b { text-decoration: line-through; opacity: .7; }
 .item.dim { opacity: .35; }
 .item .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; z-index: 1; }
