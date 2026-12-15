@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
-import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
+import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
 import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
@@ -13,6 +13,7 @@ import { BlockCard, BlockToolbar, useLongPress } from './BlockTools';
 import { removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
+import { trackSegments } from '../lib/track';
 import { drag, endDrag, startDrag } from './drag';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
@@ -396,6 +397,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const todayStr = ymd(at);
   const nowMin = at.getHours() * 60 + at.getMinutes();
   const dayEntries = data.entries.filter((e) => e.start.slice(0, 10) === date);
+  /** The space a session counts toward: its task's, its class's, or its own. */
+  const entrySpace = (en: TimeEntry) => {
+    const id = en.taskId ? data.taskMap.get(en.taskId)?.spaceId ?? store.get('tasks', en.taskId)?.spaceId
+      : en.courseId ? store.get('courses', en.courseId)?.spaceId : en.spaceId;
+    return id ? store.get('spaces', id) : undefined;
+  };
 
   const posStyle = (s: number, e: number): CSSProperties => {
     const top = y(frame, Math.max(s, frame.startMin));
@@ -590,11 +597,15 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           {ghostNote && <small>{ghostNote}</small>}
         </div>
       )}
-      {dayEntries.map((en) => {
-        const s = minutesOf(en.start);
-        const e = en.end ? minutesOf(en.end) : date === todayStr ? nowMin : s;
-        if (e <= frame.startMin || s >= frame.endMin || e - s < 1) return null;
-        return <div key={en.id} className="stripe" style={{ top: y(frame, Math.max(s, frame.startMin)), height: Math.max(3, y(frame, Math.min(e, frame.endMin)) - y(frame, Math.max(s, frame.startMin)) - 2) }} aria-hidden />;
+      {/* Tracked time: a bar per session in its space's colour; close sessions join (lib/track). */}
+      {trackSegments(dayEntries.map((en) => {
+        const sp = entrySpace(en);
+        return { id: en.id, s: minutesOf(en.start), e: en.end ? minutesOf(en.end) : date === todayStr ? nowMin : minutesOf(en.start), key: sp?.id ?? '', color: sp?.color };
+      })).map((g) => {
+        if (g.e <= frame.startMin || g.s >= frame.endMin) return null;
+        const top = y(frame, Math.max(g.s, frame.startMin));
+        const h = y(frame, Math.min(g.e, frame.endMin)) - top - (g.flatBottom ? 0 : 2);
+        return <div key={g.id} className={`stripe${g.flatTop ? ' ft' : ''}${g.flatBottom ? ' fb' : ''}`} style={{ top, height: Math.max(3, h), ...sc(g.color) }} aria-hidden />;
       })}
       <DueMarks date={date} frame={frame} compact={compact} placed={placed} nowMin={date === todayStr && nowMin >= frame.startMin && nowMin <= frame.endMin ? nowMin : undefined} />
       {date === todayStr && nowMin >= frame.startMin && nowMin <= frame.endMin && (

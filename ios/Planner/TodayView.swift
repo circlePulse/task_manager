@@ -429,6 +429,19 @@ struct DayCalendar: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
+                        // Tracked time: a bar per session in its space's colour; close sessions join (Track.swift).
+                        ForEach(store.trackBars(on: day)) { g in
+                            let s = max(g.s, Double(firstHour * 60)), e = min(g.e, Double((lastHour + 1) * 60))
+                            if e > s {
+                                let top = CGFloat(s - Double(firstHour * 60)) / 60 * hourH
+                                let h = max(3, CGFloat(e - s) / 60 * hourH - (g.flatBottom ? 0 : 2))
+                                UnevenRoundedRectangle(topLeadingRadius: g.flatTop ? 0 : 2, bottomLeadingRadius: g.flatBottom ? 0 : 2,
+                                                       bottomTrailingRadius: g.flatBottom ? 0 : 2, topTrailingRadius: g.flatTop ? 0 : 2)
+                                    .fill(g.color).frame(width: 4, height: h)
+                                    .offset(x: geo.size.width - 4, y: top)
+                                    .allowsHitTesting(false)
+                            }
+                        }
                         // Tasks due at a time: a dashed line with a label clear of block words.
                         DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
                         // Where a dragged task would land: a ghost block with its times, as on the laptop.

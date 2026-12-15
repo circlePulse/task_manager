@@ -275,7 +275,9 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .item.ghost { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); pointer-events: none; z-index: 5; box-shadow: none; }
 .item.ghost small { color: var(--accent-ink); }
 .item.moving { opacity: .35; }
-.stripe { position: absolute; right: 0; width: 4px; border-radius: 2px; background: var(--accent); z-index: 3; pointer-events: none; }
+.stripe { position: absolute; right: 0; width: 4px; border-radius: 2px; background: var(--sc); z-index: 3; pointer-events: none; }
+.stripe.ft { border-top-left-radius: 0; border-top-right-radius: 0; }
+.stripe.fb { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .nowline { position: absolute; left: 0; right: 0; height: 1px; background: var(--due); z-index: 4; pointer-events: none; }
 .nowline::before { content: ''; position: absolute; left: -4px; top: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--due); }
 .nowline span { position: absolute; right: 0; top: -17px; font: 500 10.5px/1 var(--mono); color: var(--due); background: var(--bg); padding: 2px 4px; border-radius: 3px; }
