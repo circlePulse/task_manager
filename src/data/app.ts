@@ -132,7 +132,11 @@ export function addTask(p: Parsed, parentId?: string): string {
     partWeekdays: narrowed ? [weekday(p.doDate!)] : undefined,
     status: 'open', createdAt: localDT(now()), order,
   });
-  if (p.block) store.write('blocks', newId(), { taskId: id, start: p.block.start, end: p.block.end });
+  if (p.block) {
+    // At least 15 minutes ("call 7pm for 10m" gets a quarter hour; its estimate stays 10).
+    const day = p.block.start.slice(0, 10), s = minutesOf(p.block.start);
+    store.write('blocks', newId(), { taskId: id, start: p.block.start, end: `${day}T${fromMinutes(atLeastQuarter(s, minutesOf(p.block.end)))}` });
+  }
   return id;
 }
 
@@ -144,10 +148,23 @@ export function addTask(p: Parsed, parentId?: string): string {
  * Minutes for a new block of this task: its estimate; for a parent without one, its open parts'
  * estimates added up (today's); else the default block length.
  */
-export function blockLength(taskId?: string): number {
+export function blockLength(taskId?: string, day: string = ymd(now())): number {
   const t = taskId ? store.get('tasks', taskId) : undefined;
-  return (t && lengthToPlace(t, ymd(now()))) || getSettings().defaultBlockMinutes;
+  const len = t ? lengthToPlace(t, day) : undefined;
+  // Nothing left to place that day (its parts placed or ticked): the shortest block, not the default.
+  if (len === 0) return MIN_BLOCK;
+  return roundUpQuarter(len ?? getSettings().defaultBlockMinutes);
 }
+
+/**
+ * Calendar time comes in quarter hours (spec/RULES.md §13): nothing is shorter than 15 minutes,
+ * and a length the app works out (an estimate, its parts' sum) rounds up to the next quarter.
+ * Times typed by hand keep their minutes (1:32–1:57).
+ */
+export const MIN_BLOCK = 15;
+export const roundUpQuarter = (m: number) => Math.max(MIN_BLOCK, Math.ceil(m / 15) * 15);
+/** An end at least 15 minutes after the start (minutes since midnight). */
+export const atLeastQuarter = (s: number, e: number) => Math.min(Math.max(e, s + MIN_BLOCK), 1439);
 
 /**
  * How much of a task is still to place on `day`, in minutes: its own length if it has one; for a

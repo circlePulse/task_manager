@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { MIN_BLOCK, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock } from '../data/types';
 import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
 import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
@@ -226,13 +226,23 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const m = frame.startMin + ((clientY - r.top) / frame.hourH) * 60;
     return Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.round(m / SNAP) * SNAP));
   };
+  /** Where a dragged block or event lands: on a quarter hour, or with ⌥ held, at its own odd
+   * minutes (1:32 stays :32 past a quarter, so 1:32 moved an hour on is 2:32). */
+  const dropAt = (clientY: number, alt: boolean) => {
+    const m = minAt(clientY);
+    if (!alt) return m;
+    const orig = drag.blockId ? store.get('blocks', drag.blockId)?.start : drag.eventId ? store.get('events', drag.eventId)?.start : undefined;
+    return orig ? Math.min(m + (minutesOf(orig) % SNAP), 1439 - MIN_BLOCK) : m;
+  };
+  /** The block a task dragged here would make: its length on this day (what's left of it that day). */
+  const dragLen = () => (drag.taskId && !drag.blockId ? blockLength(drag.taskId, date) : drag.minutes ?? getSettings().defaultBlockMinutes);
   const dragging = (e: React.DragEvent) => e.dataTransfer.types.includes('text/task-id') || e.dataTransfer.types.includes('text/block-id') || e.dataTransfer.types.includes('text/event-id');
 
   const onDragOver = (e: React.DragEvent) => {
     if (!dragging(e)) return;
     e.preventDefault();
-    const len = drag.minutes ?? getSettings().defaultBlockMinutes;
-    const s = minAt(e.clientY - (drag.grabOffset ?? 0));
+    const len = dragLen();
+    const s = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
     const end = Math.min(s + len, 24 * 60 - 1);
     if (!ghost || ghost.s !== s || ghost.e !== end) setGhost({ s, e: end });
   };
@@ -244,14 +254,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
     const eventId = e.dataTransfer.getData('text/event-id');
-    const m = minAt(e.clientY - (drag.grabOffset ?? 0));
+    const m = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
     const moving = { orig: drag.orig, minutes: drag.minutes ?? 60 };
     endDrag();
     if (eventId && moving.orig) {
       // An event: one-off moves; a class meeting, just that one; a repeating one asks (ui/eventMove.ts).
       dropEvent(eventId, moving.orig, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + moving.minutes, 1439))}`);
     } else if (taskId) {
-      const len = blockLength(taskId);
+      const len = blockLength(taskId, date);
       store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
       // The first block plans the task for that day. If it already has a block on its do day,

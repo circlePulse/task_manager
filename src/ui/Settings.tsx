@@ -109,6 +109,8 @@ export function saveSchedule(ev: CalEvent, p: { date?: string; start?: string; e
   const start = p.start ?? ev.start.slice(11, 16);
   let end = p.end ?? ev.end.slice(11, 16);
   if (toMinutes(end) <= toMinutes(start)) end = fromMinutes(Math.min(toMinutes(start) + 60, 1439));
+  // Events are 15 minutes at least (spec/RULES.md §13); typed minutes are kept otherwise.
+  else if (toMinutes(end) - toMinutes(start) < 15) { end = fromMinutes(Math.min(toMinutes(start) + 15, 1439)); toast('Events are 15 minutes at least'); }
   const days = p.days ?? ruleWeekdays(ev.rrule);
   const until = p.until === null ? undefined : p.until ?? ruleUntil(ev.rrule);
   store.write('events', ev.id, {

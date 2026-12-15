@@ -6,7 +6,7 @@ import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, fmtMinutes, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
 import { doneOnDay, isMultiDay, spanDay, spanProgress } from '../lib/span';
 import { isRepeating } from '../lib/repeat';
-import { isCyclic, isDoneOn } from '../lib/occur';
+import { isCyclic, isDoneOn, nextOpenDay } from '../lib/occur';
 import { Check, isTopDialog, sc } from './common';
 import { Check as CheckIcon } from './icons';
 import { DocEditor } from './Editor';
@@ -243,8 +243,13 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const courses = useCourses();
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === id).sort((a, b) => a.start.localeCompare(b.start));
   const hasParts = useStore((s) => s.all('tasks').some((k) => k.parentId === id && !k.deletedAt && isPart(k)));
-  // A parent with no length of its own: its parts still to place today (undefined if it has no parts).
-  const fromParts = useStore((s) => { const t = s.get('tasks', id); return t && !t.estimate ? lengthToPlace(t, ymd(now()), s) : undefined; });
+  // A parent with no length of its own: its parts still to place on its next day (undefined if it has no parts).
+  const fromParts = useStore((s) => {
+    const t = s.get('tasks', id);
+    if (!t || t.estimate) return undefined;
+    const today = ymd(now());
+    return lengthToPlace(t, nextOpenDay(t, today, today) ?? today, s);
+  });
   const entries = useStore((s) => s.all('entries'));
   const timer = useTimer();
   const { fullPage } = useUI();

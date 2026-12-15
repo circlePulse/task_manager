@@ -1,5 +1,6 @@
 // The task page's Schedule row: when you'll do it. One day, several days, a repeat, or no day
 // yet, set on a month calendar; how long it takes (the estimate); and its time blocks.
+import { atLeastQuarter, blockLength, roundUpQuarter } from '../data/app';
 import { makeRoutineOf } from './convertActions';
 import { UsualTimeRow } from './UsualTime';
 import { useEffect, useState } from 'react';
@@ -211,12 +212,14 @@ function upcomingDays(task: Task, today: string): string[] {
   return out;
 }
 
-function Blocks({ task, today, blocks, len, onDays }: { task: Task; today: string; blocks: TimeBlock[]; len: number; onDays?: string[] }) {
+function Blocks({ task, today, blocks, len: given, onDays }: { task: Task; today: string; blocks: TimeBlock[]; len: number; onDays?: string[] }) {
   // A repeating task can be blocked on any of its next few days (to plan several days ahead).
   // A part can go on its parent's days (`onDays`), and blocking it doesn't give it a day.
   const days = onDays?.length ? onDays : isMultiDay(task) ? spanDays(task) : upcomingDays(task, today);
   const [day, setDay] = useState(days.includes(today) ? today : days[0]);
   const [time, setTime] = useState('');
+  // A new block is the task's length on the chosen day, in quarter hours (spec/RULES.md §13).
+  const len = task.estimate ? roundUpQuarter(given) : blockLength(task.id, day);
   useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (d: string) => `${dayName(d)} ${+d.slice(8)}${d === today ? ' · today' : ''}`;
   // The block whose editor is open: one at a time; "Edit time…" on the calendar opens one here.
@@ -266,7 +269,12 @@ function Blocks({ task, today, blocks, len, onDays }: { task: Task; today: strin
               onChange={(t) => change(b, `${d}T${t}`, `${d}T${fromMinutes(Math.min(toMinutes(t) + (e - s), 1439))}`)} />
             <span className="muted">Ends</span>
             <TimeField value={b.end.slice(11, 16)} ariaLabel="Block end" style={{ width: 120 }}
-              onChange={(t) => { if (toMinutes(t) > s) change(b, b.start, `${d}T${t}`); }} />
+              onChange={(t) => {
+                // At least 15 minutes after the start (spec/RULES.md §13).
+                const e2 = atLeastQuarter(s, toMinutes(t));
+                if (e2 !== toMinutes(t)) toast('Blocks are 15 minutes at least');
+                change(b, b.start, `${d}T${fromMinutes(e2)}`);
+              }} />
             <span className="muted">Length</span>
             <span className="sch-chips">{[30, 45, 60, 90, 120].map((m) => (
               <button key={m} type="button" className="chip" aria-pressed={e - s === m} onClick={() => change(b, b.start, `${d}T${fromMinutes(Math.min(s + m, 1439))}`)}>{fmtMinutes(m)}</button>

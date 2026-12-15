@@ -212,6 +212,14 @@ Each is a different input to the rules above, never a rule of its own:
 
 ---
 
+## 13. Time on the calendar: quarter hours
+
+1. **Nothing on the calendar is shorter than 15 minutes**, blocks and events alike. A typed end closer than that is pushed to 15 minutes after the start (with a message); resizing stops at 15.
+2. **Dragging snaps to quarter hours** (starts, ends, moves). Holding ⌥ while moving a block or event keeps its own minutes past the quarter (1:32 moved an hour on is 2:32).
+3. **Typed times keep their minutes**: 1:32–1:57 stays 1:32–1:57.
+4. **A length the app works out rounds up to the next quarter**: an estimate, or a parent's parts still to place (2h 06m places a 2h 15m block). Estimates themselves stay as typed.
+5. **A task dragged onto a day is as long as what's left of it on that day** (its parts not yet ticked or placed that day), not today's; nothing left is a 15-minute block. The drop ghost changes size from day to day as you drag.
+
 ## Build plan
 
 Each step writes its rules into the shared cases first, then changes both apps, then the manual.

@@ -334,6 +334,8 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 ---
 
+- **Quarter hours.** Nothing on the calendar is shorter than 15 minutes. Dragging snaps to quarter hours; hold **⌥** while moving a block or event to keep its own odd minutes (1:32 moved an hour later lands at 2:32). Times you type keep their minutes (1:32–1:57). A task dragged onto a day gets a block as long as what's left of it that day, rounded up to the next quarter (2h 06m becomes 2h 15m), and the outline you drag changes size from day to day to show it.
+
 ## Routine view and focus hours
 
 **My week** (top right, or `r`; it used to be called Routine) opens a window over the calendar for everything that repeats (spec/SCHEDULE.md), with four tabs:
