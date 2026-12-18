@@ -200,6 +200,11 @@ enum Occur {
             let on = occursOn(t, day, today: today) || rolled
             // Settled: its parts that day are all placed or ticked; it moves on to its next day.
             var settled = false
+            // A one-day task's own unticked block on a later day (from today on) plans it: the day
+            // of the first one (spec/RULES.md §5, §7).
+            let ownAhead: Date? = kind == .oneoff && !t.done
+                ? (blocks[t.id] ?? []).filter { !$0.done && startOfDay($0.start) > day && startOfDay($0.start) >= today }.map { startOfDay($0.start) }.min()
+                : nil
             let ps = on ? (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) } : []
             // A multi-day task is done for the day once that day's parts are all ticked; its
             // checkbox itself finishes it.
@@ -217,11 +222,15 @@ enum Occur {
                     // are on the calendar (and lead to it), or there's nothing left of it that day.
                     // A subtask with a day of its own is covered by that day (it's listed there itself).
                     let own = kind == .repeating ? [] : others[t.id] ?? []
-                    settled = !(ps.isEmpty && own.isEmpty) && own.allSatisfy { $0.doDate != nil } && ps.allSatisfy { isDoneOn($0, day, parent: t) || isPlaced($0, parent: t, day, today: today, blocks) }
+                    settled = (!(ps.isEmpty && own.isEmpty) && own.allSatisfy { $0.doDate != nil } && ps.allSatisfy { isDoneOn($0, day, parent: t) || isPlaced($0, parent: t, day, today: today, blocks) })
+                        || ownAhead != nil
                     if settled { L.settled.append(Item(task: t)) } else { L.todo.append(Item(task: t, rolledFrom: rolled ? last : nil)) }
                 }
             } else if t.done && doneDay == day {
                 L.done.append(Item(task: t))
+            } else if kind == .oneoff && !t.done && day >= today, let at = firstOpenBlock(t.id, day, blocks) {
+                // A one-day task's own block on another day: on the calendar there, like any block.
+                L.calendar.append(Item(task: t, at: at)); onDayIds.insert(t.id); continue
             }
             // Coming up after the day (or Routines), unless it's still to do on the day.
             if !t.done && !(on && !dayDone && !settled) {
@@ -238,7 +247,7 @@ enum Occur {
                 if kind == .repeating { if let next { L.routines.append(Item(task: t, on: next)) } }
                 else if kind == .span && (settled || (next.map { coveredAhead(t, $0) } ?? false)) { L.planned.append(Item(task: t, on: next)) }
                 // A one-day task covered on its own day: Planned, that day only (ahead: Coming up).
-                else if kind == .oneoff && settled { L.planned.append(Item(task: t)) }
+                else if kind == .oneoff && settled { L.planned.append(Item(task: t, on: ownAhead)) }
                 else if let next { L.comingUp.append(Item(task: t, on: next)) }
             }
         }

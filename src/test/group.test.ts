@@ -60,9 +60,9 @@ describe('scheduled tasks', () => {
     expect(s.today.map((i) => i.task.id)).toEqual(['c', 'd']);
     expect(s.scheduled.map((i) => i.task.id)).toEqual(['b', 'a']);
   });
-  it('the top of a day in the week shows its unblocked one-day tasks, plus rolled-over ones on today', () => {
+  it('the top of a day in the week shows its unblocked one-day tasks, plus rolled-over ones on today; a block on a later day plans it', () => {
     const tasks = [T('a', { doDate: today }), T('c', { doDate: today }), T('old', { doDate: '2027-01-12' }), T('sat', { doDate: '2027-01-16' }), T('multi', { doDate: today, doEnd: '2027-01-17' })];
-    expect(unscheduledOn(tasks, blocks, today, today).map((t) => t.id)).toEqual(['c', 'old']);
+    expect(unscheduledOn(tasks, blocks, today, today).map((t) => t.id)).toEqual(['old']);
     expect(unscheduledOn(tasks, blocks, '2027-01-16', today).map((t) => t.id)).toEqual(['sat']);
   });
 });

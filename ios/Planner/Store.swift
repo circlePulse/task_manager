@@ -652,7 +652,23 @@ struct Toast: Equatable {
         let first = blocks(of: id).isEmpty
         addBlock(id, start: start)
         if first, !t.isPart, t.kind == .oneoff, let d = t.doDate, !sameDay(d, start) { update(id) { $0.doDate = startOfDay(start) } }
-        say("Blocked \(t.title) at \(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtTime(start))")
+        let msg = "Blocked \(t.title) at \(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtTime(start))"
+        // Time added on the day after a one-day task's blocks (no gap): offer to make it span those
+        // days. Nothing changes unless you tap it (spec/RULES.md §9).
+        let day = startOfDay(start)
+        if !first, !t.isPart, t.kind == .oneoff, let d0 = t.doDate.map(startOfDay), day > d0,
+           blocks(of: id).contains(where: { sameDay($0.start, d0) }) {
+            let has = Set(blocks(of: id).map { startOfDay($0.start) })
+            var d = addDays(d0, 1), gap = false
+            while d < day { if !has.contains(d) { gap = true }; d = addDays(d, 1) }
+            if !gap {
+                show(Toast(text: msg, action: "Make it \(fmtWeekday(d0))–\(fmtWeekday(day))", seconds: 5)) { [weak self] in
+                    self?.update(id) { $0.doDate = d0; $0.doEnd = day }
+                }
+                return
+            }
+        }
+        say(msg)
     }
     /// A task dropped on a day in Week view: planned for that day (a repeating one moves its next
     /// day there; a part follows its parent's days, so it's blocked in Day view instead).

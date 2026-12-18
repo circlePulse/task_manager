@@ -4,7 +4,7 @@ import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types'
 import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
 import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
-import { dayLists } from '../lib/occur';
+import { dayLists, kindOf } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
 import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
@@ -343,6 +343,17 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // A part follows its parent's days: blocking it never gives it a day of its own.
       // A multi-day task's range never moves with a block (spec/RULES.md §9).
       if (t && !isPart(t) && !isMultiDay(t) && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // Time added on the day after a one-day task's blocks (no gap): offer to make it span those
+      // days. Nothing changes unless you press it (spec/RULES.md §9).
+      else if (t && planned && kindOf(t) === 'oneoff' && !isPart(t) && t.doDate && date > t.doDate) {
+        const has = new Set((byTask('blocks').get(taskId) ?? []).map((b) => b.start.slice(0, 10)));
+        let d = addDays(t.doDate, 1), gap = false;
+        for (; d < date; d = addDays(d, 1)) if (!has.has(d)) gap = true;
+        if (!gap) {
+          const from = t.doDate;
+          toast(`Added a block on ${dayName(date)}`, () => updateTask(taskId, { doDate: from, doEnd: date }, { keepBlocks: true }), `Make it ${dayName(from)}–${dayName(date)}`, { sticky: false });
+        }
+      }
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;

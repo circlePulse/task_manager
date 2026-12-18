@@ -260,6 +260,11 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     const on = occursOn(t, day, today) || rolled;
     // Settled: its parts that day are all placed or ticked (see below); it moves on to its next day.
     let settled = false;
+    // A one-day task's own unticked block on a later day (from today on) plans it: the day of the
+    // first one (spec/RULES.md §5, §7).
+    const ownAhead = kind === 'oneoff' && t.status === 'open'
+      ? (blocks.get(t.id) ?? []).filter((b) => !b.doneAt && b.start.slice(0, 10) > day && b.start.slice(0, 10) >= today).map((b) => b.start.slice(0, 10)).sort()[0]
+      : undefined;
     const ps = on ? (kids.get(t.id) ?? []).filter((k) => occursOn(k, day, today, t)) : [];
     // A multi-day task is done for the day once that day's parts are all ticked (its share of
     // the work); the checkbox itself finishes it.
@@ -277,13 +282,18 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
         // the calendar (and lead to it), or there's nothing left of it that day.
         // A subtask with a day of its own is covered by that day (it's listed there itself).
         const own = kind === 'repeat' ? [] : others.get(t.id) ?? [];
-        settled = ps.length + own.length > 0 && own.every((k) => !!k.doDate) && ps.every((k) => isDoneOn(k, day, t) || isPlaced(k, t, day, today, blocks));
+        settled = (ps.length + own.length > 0 && own.every((k) => !!k.doDate) && ps.every((k) => isDoneOn(k, day, t) || isPlaced(k, t, day, today, blocks)))
+          || !!ownAhead;
         if (at) L.calendar.push({ task: t, at, rolledFrom: rolled ? last : undefined });
         else if (!settled) L.todo.push({ task: t, rolledFrom: rolled ? last : undefined });
         else L.settled.push({ task: t });
       }
     } else if (t.status === 'done' && doneDay === day) {
       L.done.push({ task: t });
+    } else if (kind === 'oneoff' && t.status === 'open' && day >= today) {
+      // A one-day task's own block on another day: on the calendar there, like any block.
+      const at = firstOpenBlockOn(t.id, day, blocks);
+      if (at) { L.calendar.push({ task: t, at }); onDayIds.add(t.id); continue; }
     }
 
     // Coming up after the day (or Routines), unless it's still to do on the day.
@@ -302,7 +312,7 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
       if (kind === 'repeat') { if (next) L.routines.push({ task: t, on: next }); }
       else if (kind === 'span' && (settled || (next && coveredAhead(t, next)))) L.planned.push({ task: t, on: next });
       // A one-day task covered on its own day: Planned, that day only (ahead it's in Coming up).
-      else if (kind === 'oneoff' && settled) L.planned.push({ task: t });
+      else if (kind === 'oneoff' && settled) L.planned.push({ task: t, on: ownAhead });
       else if (next) L.comingUp.push({ task: t, on: next });
     }
   }

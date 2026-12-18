@@ -31,7 +31,7 @@ wording is parked.
 | **Occurrence** | One time a task happens. A one-day task has one; a multi-day task has one, spread over its days; a repeating task has one per scheduled day. |
 | **Subtask** | A piece of a task's work, listed under it. One level deep. |
 | **Block** | A time on the calendar set aside for a task or a subtask. |
-| **Planned** (for a piece of work) | Ticked, or with an unticked block on a day that still counts (section 7), or with a day of its own. |
+| **Planned** (for a piece of work) | Ticked, or with an unticked block on a day that still counts (section 7), or with a day of its own. This goes for a task's own blocks as well as its subtasks'. |
 | **Covered** (for an occurrence) | It has subtasks, and every one of them is planned. |
 | **Rolled** | Still open after its day, so it moves into Today. |
 | **Missed** | A day that passed without being ticked. It stays in the history as missed. |
@@ -96,6 +96,7 @@ first that applies wins:
    - Covered, repeating → **Repeating**, on its next day.
    - Covered, multi-day → **Planned**.
    - Covered, one-day → **Planned**, on its own day only.
+   - One-day, with its own unticked block on a later day (from today on) → **Planned**, showing that block's day. On that day it's **On the calendar**.
 4. **It's not on D, and has a day after D:**
    - Repeating → **Repeating**.
    - One-day → **Coming up**.
@@ -142,6 +143,8 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
    - having an unticked block. For a repeating parent's subtask, the block must be on that day. For anyone else's, a block on any day from today on counts.
 
    A past block that was never ticked doesn't count, so the subtask comes back to be placed.
+
+   A **one-day task's own blocks** count the same way: an unticked block on a later day, from today on, plans it. If that day passes with the block unticked, it no longer counts, and the task rolls into Today.
 2. **"To place"** adds up what in D's list still needs time:
    - a task without subtasks: its estimate (or the default block length);
    - a task with subtasks: the estimates of its subtasks that aren't planned;
@@ -174,6 +177,11 @@ Moving never changes the history.
 
 Dropping a **block** on another day moves only the block. The exception is a one-day task's only
 block: then the task's do day follows it.
+
+Dropping a one-day task that already has a block on its day onto **another day** adds a block there
+and keeps its day. When the new block's day follows on from its blocks with no gap, the message
+offers **Make it Thu–Fri**, which turns it into a multi-day task over those days. Nothing changes
+unless you press it.
 
 ## 10. The calendar surfaces
 
