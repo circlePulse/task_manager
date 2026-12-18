@@ -585,6 +585,69 @@ struct Countdown: View {
     }
 }
 
+/// The collapsed island's time: always "x:xx". Under 10 minutes it's minutes:seconds; from 10
+/// minutes on, hours:minutes ("0:25", "1:30"). iOS ticks it by itself: the switch at 10 minutes
+/// comes from the activity's stale date (AppActions.syncActivity), when iOS draws it again.
+/// - Counting down: the ticking time with its ":ss" cut off. Under an hour it reads "25:00", so a
+///   fixed "0:" goes before its first two digits; from an hour it reads "1:30:00", cut to "1:30".
+///   (A countdown that starts above an hour keeps that form down to 10 minutes: under an hour it
+///   shows just the minutes, until Planner next updates it.)
+/// - Counting up: a clock shifted so it reads the time so far, as hours:minutes.
+struct CompactTime: View {
+    let s: TimerAttributes.ContentState
+    var body: some View {
+        let now = Date()
+        let secs = s.paused ? s.left : s.countsUp ? now.timeIntervalSince(s.started) : s.ends.timeIntervalSince(now)
+        if secs < 600 {
+            Countdown(s: s).multilineTextAlignment(.trailing)
+        } else if s.paused {
+            let m = Int(secs) / 60
+            Text(String(format: "%d:%02d", m / 60, m % 60))
+        } else if s.countsUp {
+            Text(.currentDate, format: Self.clock(from: s.started))
+        } else if secs < 3600 {
+            HStack(spacing: 0) {
+                Text("0:")
+                cut(Self.ticking(to: s.ends), shown: "00", whole: "00:00")
+            }
+        } else {
+            cut(Self.ticking(to: s.ends), shown: "0:00", whole: "0:00:00")
+        }
+    }
+
+    /// `text`, right-aligned in the room `whole` takes, with only its first part (as wide as
+    /// `shown`) visible: the ":ss" at its end is cut off. The font is monospaced, so the room
+    /// matches the digits exactly.
+    private func cut(_ text: some View, shown: String, whole: String) -> some View {
+        Text(shown).hidden()
+            .overlay(alignment: .leading) {
+                ZStack(alignment: .trailing) {
+                    Text(whole).hidden()
+                    text.multilineTextAlignment(.trailing)
+                }
+                .fixedSize()
+            }
+            .clipped()
+    }
+
+    private static func ticking(to end: Date) -> Text {
+        Text(timerInterval: Date.now...max(Date.now, end), countsDown: true)
+    }
+
+    /// A clock that reads the time since `start` as "h:mm": the time of day in a time zone whose
+    /// midnight is `start`. Time zones only shift by whole minutes, so it's rounded to run up to a
+    /// minute ahead (never behind: at the 10-minute switch it already reads "0:10").
+    static func clock(from start: Date) -> Date.VerbatimFormatStyle {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let t0 = Int(start.timeIntervalSince1970.rounded(.down)) % 86400
+        let exact = t0 <= 43200 ? -t0 : 86400 - t0
+        var tz = TimeZone(secondsFromGMT: exact)!
+        if tz.secondsFromGMT() < exact { tz = TimeZone(secondsFromGMT: tz.secondsFromGMT() + 60)! }
+        return Date.VerbatimFormatStyle(format: "\(hour: .defaultDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: tz, calendar: cal)
+    }
+}
+
 struct TimerBar: View {
     let s: TimerAttributes.ContentState
     var body: some View {

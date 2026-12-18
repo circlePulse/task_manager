@@ -100,7 +100,13 @@ import UserNotifications
             ends: s.timerEnds, paused: s.timerPhase == .paused, left: up ? s.elapsed() : s.timerLeft, length: s.phaseLength,
             next: nextBlock.flatMap { b in s.task(b.taskId).map { "\(b.start.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())) \($0.title)" } },
             countsUp: up, started: s.timerStarted, phase: s.timerPhaseName)
-        let content = ActivityContent(state: state, staleDate: state.paused || up ? nil : state.ends)
+        // The collapsed island switches between hours:minutes and minutes:seconds at 10 minutes
+        // (CompactTime): iOS draws it again at the stale date, so that's set to the switch.
+        let left = s.timerEnds.timeIntervalSinceNow
+        let stale: Date? = state.paused ? nil
+            : up ? (s.elapsed() < 600 ? s.timerStarted.addingTimeInterval(600) : nil)
+            : left > 600 ? s.timerEnds.addingTimeInterval(-599) : state.ends
+        let content = ActivityContent(state: state, staleDate: stale)
         if let a = current.first(where: { $0.attributes.taskId == id }) {
             Task { await a.update(content) }
             return
