@@ -12,7 +12,8 @@ final class AddTests: XCTestCase {
 
     func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-shotSample", "YES"]
+        // Starts on Task whatever was used last (the app remembers it).
+        app.launchArguments = ["-shotSample", "YES", "-addKind", "task"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Call home"].firstMatch.waitForExistence(timeout: 8) || app.wait(for: .runningForeground, timeout: 8))
         sleep(2)
@@ -33,7 +34,7 @@ final class AddTests: XCTestCase {
         let kb = app.keyboards.firstMatch
         XCTAssertTrue(kb.waitForExistence(timeout: 3), "with the keyboard up")
         XCTAssertLessThanOrEqual(title(app).frame.maxY, kb.frame.minY + 1, "the title sits above the keyboard")
-        XCTAssertTrue(app.otherElements["draft-block"].exists || app.staticTexts["New task"].exists, "a draft shows on the calendar")
+        XCTAssertTrue(app.staticTexts["New task"].exists, "a draft shows on the calendar")
         shot("1-tap")
         title(app).typeText("Dentist")
         XCTAssertTrue(app.staticTexts["Dentist"].waitForExistence(timeout: 2), "the draft shows the title")
@@ -88,13 +89,15 @@ final class AddTests: XCTestCase {
         let app = launch()
         spot(app, 0.32).tap()
         XCTAssertTrue(title(app).waitForExistence(timeout: 3))
+        sleep(1)
         let first = timeLabel(app)
-        spot(app, 0.2).tap()
+        // With the keyboard up, the hours still show between the strip and the composer.
+        spot(app, 0.42).tap()
         sleep(1)
         XCTAssertNotEqual(timeLabel(app), first, "an empty draft moves with the next tap (\(first) → \(timeLabel(app)))")
         title(app).typeText("Read")
         let second = timeLabel(app)
-        spot(app, 0.25).tap()
+        spot(app, 0.32).tap()
         sleep(1)
         XCTAssertEqual(timeLabel(app), second, "a draft with a title stays put")
         app.buttons["Drop it"].tap()
