@@ -37,10 +37,10 @@ struct RootView: View {
                     .tint(Theme.accent)
                     // While a held task has the card down, only the low height is allowed, so the finger
                     // moving off the menu into a drag can't pull the card back up.
-                    .presentationDetents(store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
+                    .presentationDetents(store.calDraft != nil ? [.height(draftDetent)] : store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
                     // Down for a drag, the calendar must still take it: 140 is then the only height, and a
                     // height not on the list would dim (and lock) the calendar.
-                    .presentationBackgroundInteraction(.enabled(upThrough: store.peeking ? .height(140) : .medium))
+                    .presentationBackgroundInteraction(.enabled(upThrough: store.calDraft != nil ? .height(draftDetent) : store.peeking ? .height(140) : .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
@@ -141,16 +141,19 @@ struct RootView: View {
 struct SheetRoot: View {
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
-    @State private var newTitle = ""
 
     /// Signed out and not chosen to stay on this phone: ask to sign in first.
     private var needsSignIn: Bool { sync.configured && sync.ready && sync.userId == nil && !sync.localOnly && !store.sampleMode }
 
     var body: some View {
         Group {
-            switch store.tab {
-            case 1: TimerView()
-            default: TodayPanel()
+            // A draft on the calendar: the card is its composer (CalDraft.swift).
+            if store.calDraft != nil { DraftComposer() }
+            else {
+                switch store.tab {
+                case 1: TimerView()
+                default: TodayPanel()
+                }
             }
         }
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
@@ -173,16 +176,6 @@ struct SheetRoot: View {
         }
         .sheet(item: Binding(get: { store.openEvent }, set: { store.openEvent = $0 })) { e in EventDetail(occ: e).environment(store).presentationDetents([.medium, .large]) }
         .sheet(isPresented: Binding(get: { store.showNewEvent }, set: { store.showNewEvent = $0 })) { NewEventForm(startAt: store.newEventAt).environment(store) }
-        .alert("New at \(store.createAt.map(fmtTime) ?? "")", isPresented: Binding(get: { store.createAt != nil }, set: { if !$0 { store.createAt = nil } })) {
-            TextField("Task title", text: $newTitle).autocorrectionDisabled()
-            Button("Add task") {
-                if let a = store.createAt, !newTitle.isEmpty { let id = store.add(parseQuickAdd(newTitle, store: store)); store.addBlock(id, start: a) }
-                newTitle = ""; store.createAt = nil
-            }
-            // An event there instead: the Add event form, starting at that time.
-            Button("New event…") { store.newEventAt = store.createAt; newTitle = ""; store.createAt = nil; store.showNewEvent = true }
-            Button("Cancel", role: .cancel) { newTitle = ""; store.createAt = nil }
-        }
         #if DEBUG
         // Presented from the sheet: the screen under it already has the sheet up.
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }

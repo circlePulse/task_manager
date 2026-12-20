@@ -373,6 +373,10 @@ struct DayCalendar: View {
     /// A task being dragged over the calendar: where its block would start (minutes), the visible
     /// height, and which way to keep scrolling (-1 up, 1 down) while it's held near an edge.
     @State private var dropAt: Int?
+    /// Hold and drag on empty time: the range dragged out (minutes), until letting go opens a draft.
+    @State private var span: (a: Int, b: Int)?
+    /// Dragging the draft (or its top or bottom edge): where it was when the drag began.
+    @State private var draftGrab: (s: Int, e: Int)?
     @State private var viewHeight: CGFloat = 0
     @State private var edgeArmed = false
     @State private var scrollDir = 0
@@ -443,6 +447,19 @@ struct DayCalendar: View {
                                     .allowsHitTesting(false)
                             }
                         }
+                        // Holding and dragging on empty time: the range, with its times and length.
+                        if let r = span {
+                            RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.16))
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, lineWidth: 1.5))
+                                .overlay(alignment: .topLeading) {
+                                    Text("\(fmtTime(at(day, r.a)))–\(fmtTime(at(day, r.b))) · \(fmtMinutes(r.b - r.a))").font(.mono(10.5, .semibold)).foregroundStyle(Theme.accentInk).padding(.horizontal, 8).padding(.vertical, 5)
+                                }
+                                .frame(width: geo.size.width - 54, height: max(22, y(r.b) - y(r.a) - 2))
+                                .offset(x: 50, y: y(r.a))
+                                .allowsHitTesting(false)
+                        }
+                        // The draft being added (CalDraft.swift): drag it, or its top or bottom edge.
+                        if let d = store.calDraft, sameDay(d.day, day) { draftBlock(d, width: geo.size.width - 54) }
                         // Tasks due at a time: a dashed line with a label clear of block words.
                         DueMarks(day: day, left: 50, width: geo.size.width - 54, y: { y($0) }, avoid: dueAvoid(width: geo.size.width - 54))
                         // Where a dragged task would land: a ghost block with its times, as on the laptop.
@@ -480,8 +497,27 @@ struct DayCalendar: View {
                     // A drag let go off both the calendar and the card leaves no word: a tap clears it.
                     if store.draggingTask { store.restorePeek(); return }
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
-                    store.createAt = at(day, m / 15 * 15)
+                    // A draft with a title stays (a haptic says so); an empty one gives way to this one.
+                    if store.draftMayGiveWay() { store.openDraft(day: day, s: max(firstHour * 60, m / 15 * 15)) }
                 }
+                // Hold an empty spot, then drag down: the range to add (letting go opens the draft).
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
+                        .onChanged { v in
+                            guard case .second(true, let drag?) = v, !store.draggingTask else { return }
+                            let a = minuteAt(drag.startLocation.y)
+                            // Not over a block or event: holding one moves it instead.
+                            if span == nil, layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) { return }
+                            let b = minuteAt(drag.location.y)
+                            span = (min(a, b), max(max(a, b), min(a, b) + 15))
+                        }
+                        .onEnded { _ in
+                            guard let r = span else { return }
+                            span = nil
+                            if store.draftMayGiveWay() { store.openDraft(day: day, s: r.a, e: r.b) }
+                        }
+                )
+                .sensoryFeedback(.selection, trigger: span == nil)
                 // A task dragged from the list, anywhere in the day (over blocks and events too): a
                 // ghost block follows the finger in quarter hours, holding near an edge scrolls, and
                 // letting go makes the block where the ghost is.
@@ -544,6 +580,11 @@ struct DayCalendar: View {
                     .onEnded { _ in pinch = nil; store.saveZoom() }
             )
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
+            // A draft opened low on the screen would be under the keyboard: bring it up.
+            .onChange(of: store.calDraft == nil) { _, none in
+                guard !none, let d = store.calDraft, sameDay(d.day, day) else { return }
+                if y(d.s) + topPad - offsetY > viewHeight * 0.4 { withAnimation(.snappy) { proxy.scrollTo(d.s / 60, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
+            }
             #if DEBUG
             // Screenshots: `-shotPinch 2` pinches (by 2x, around 300 points down the calendar) after
             // launch, since the simulator can't be pinched from a script.
@@ -573,6 +614,60 @@ struct DayCalendar: View {
 
     private func hourLabel(_ h: Int) -> String { h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM" }
     private func y(_ m: Int) -> CGFloat { CGFloat(m - firstHour * 60) / 60 * hourH }
+    /// The draft on the calendar: its title and times, in its space's colour, with edges to drag.
+    @ViewBuilder private func draftBlock(_ d: CalDraft, width: CGFloat) -> some View {
+        let (p, _) = store.draftParse(d.text)
+        let c = store.space(store.draftSpace(d, p))?.color ?? Theme.accent
+        let snap = { (m: Int) in Int((Double(m) / 15).rounded()) * 15 }
+        let minutes = { (h: CGFloat) in Int((h / hourH) * 60) }
+        let edge = { (top: Bool) in
+            DragGesture(minimumDistance: 1)
+                .onChanged { v in
+                    if draftGrab == nil { draftGrab = (d.s, d.e) }
+                    guard let g = draftGrab else { return }
+                    if top { store.calDraft?.s = max(0, min(g.e - draftMinLen, snap(g.s + minutes(v.translation.height)))) }
+                    else { store.calDraft?.e = min(24 * 60 - 1, max(g.s + draftMinLen, snap(g.e + minutes(v.translation.height)))) }
+                }
+                .onEnded { _ in draftGrab = nil }
+        }
+        RoundedRectangle(cornerRadius: 6).fill(Theme.card)
+            .overlay(RoundedRectangle(cornerRadius: 6).fill(c.opacity(0.2)))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(c, lineWidth: 1.5))
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.title.isEmpty ? "New \(d.kind.rawValue)" : p.title).font(.system(size: 13, weight: .medium)).foregroundStyle(p.title.isEmpty ? Theme.faint : Theme.ink).lineLimit(1)
+                    if y(d.e) - y(d.s) >= 34 { Text("\(fmtTime(at(day, d.s)))–\(fmtTime(at(day, d.e)))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1) }
+                }
+                .padding(.horizontal, 9).padding(.vertical, 4)
+            }
+            .shadow(color: .black.opacity(0.3), radius: 8, y: 4)
+            .frame(width: width, height: max(24, y(d.e) - y(d.s) - 2))
+            .contentShape(Rectangle())
+            // Drag the draft to move it.
+            .gesture(DragGesture(minimumDistance: 4)
+                .onChanged { v in
+                    if draftGrab == nil { draftGrab = (d.s, d.e) }
+                    guard let g = draftGrab else { return }
+                    let r = clampDraft(snap(g.s + minutes(v.translation.height)), snap(g.s + minutes(v.translation.height)) + (g.e - g.s))
+                    store.calDraft?.s = r.s; store.calDraft?.e = r.e
+                }
+                .onEnded { _ in draftGrab = nil })
+            // Its top and bottom edges: a handle each, with room for a finger.
+            .overlay(alignment: .top) {
+                Capsule().fill(c).frame(width: 26, height: 4).frame(width: 60, height: 22).contentShape(Rectangle()).offset(y: -11).gesture(edge(true))
+            }
+            .overlay(alignment: .bottom) {
+                Capsule().fill(c).frame(width: 26, height: 4).frame(width: 60, height: 22).contentShape(Rectangle()).offset(y: 11).gesture(edge(false))
+            }
+            .offset(x: 50, y: y(d.s))
+            .accessibilityIdentifier("draft-block")
+    }
+
+    /// The quarter hour at a height in the hours.
+    private func minuteAt(_ yy: CGFloat) -> Int {
+        let m = Int((yy / hourH) * 60) + firstHour * 60
+        return min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), (lastHour + 1) * 60 - 15)
+    }
 
     /// What a due label mustn't cover, in the items' area: each block's and event's words (title
     /// and time) and the now line with its time.

@@ -152,6 +152,10 @@ struct Toast: Equatable {
     var openTask: String?
     /// The calendar asked to add a task at this time (the sheet shows the question).
     var createAt: Date?
+    /// Adding on the calendar: the draft being typed (CalDraft.swift), and a counter bumped when a
+    /// tap or Add is turned away (a haptic).
+    var calDraft: CalDraft?
+    var draftNudge = 0
     /// How far up the sheet is.
     var detent: PresentationDetent = .height(140)
     /// The message at the top of the screen (Toast).
