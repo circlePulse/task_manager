@@ -25,6 +25,9 @@ export interface Overlay {
   movable?: boolean;
   /** Drawn with a ring: the one open in the side panel. */
   selected?: boolean;
+  /** No time of its own (a repeating task without a usual time): a chip in the Any time row on
+   * its day; dragged into the hours, it gets that time (onMove). `end - start` is its length. */
+  anytime?: boolean;
 }
 
 interface Props {
@@ -67,7 +70,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
 
   // Show the whole day range, widened to include any overlay outside it.
   let a = toMinutes(settings.dayStart), b = toMinutes(settings.dayEnd);
-  for (const o of overlays) { a = Math.min(a, Math.floor(o.start / 60) * 60); b = Math.max(b, Math.ceil(o.end / 60) * 60); }
+  for (const o of overlays) if (!o.anytime) { a = Math.min(a, Math.floor(o.start / 60) * 60); b = Math.max(b, Math.ceil(o.end / 60) * 60); }
   const startSlot = Math.floor(a / SLOT), endSlot = Math.ceil(b / SLOT);
   const slots = Array.from({ length: endSlot - startSlot }, (_, i) => startSlot + i);
   const order = (settings.weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6]) as Weekday[];
@@ -104,6 +107,27 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           <div />
           {order.map((d) => <div key={d} className={enabled && !enabled.has(d) ? 'off' : ''}>{dayLabel?.(d) ?? WEEKDAY_SHORT[d]}</div>)}
         </div>
+        {overlays.some((o) => o.anytime) && (
+          <div className="fp-row fp-any">
+            <div className="fp-any-k">Any<br />time</div>
+            {order.map((d) => (
+              <div key={d} className="fp-any-col">
+                {overlays.filter((o) => o.anytime && o.day === d && !(drag?.o.key === o.key && !Number.isNaN(drag.start))).map((o) => (
+                  <button key={o.key} type="button" className={`any-chip ${o.className ?? ''}${o.selected ? ' sel' : ''}`} style={o.style} title={o.title}
+                    onClick={o.onClick}
+                    onPointerDown={mode === 'edit' && onMove ? (e) => {
+                      if (e.button !== 0) return;
+                      (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
+                      // Picked up: it shows in the hours once the pointer is over them.
+                      setDrag({ o, how: 'move', d: o.day, s0: 0, grab: 0, start: NaN, end: NaN });
+                      const up = () => { removeEventListener('pointerup', up); setTimeout(() => setDrag((x) => (x?.o.key === o.key ? null : x)), 0); };
+                      addEventListener('pointerup', up);
+                    } : undefined}>{o.node}</button>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         <div className={`fp-row fp-body${mode === 'edit' ? ' editing' : ''}`}
           onPointerMove={(e) => {
             const c = cellAt(e.clientX, e.clientY);
@@ -118,7 +142,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           }}
           onPointerUp={() => {
             if (made) { const a2 = Math.min(made.a, made.b), b2 = Math.max(made.a, made.b) + 1; setMade(null); onCreate?.(made.d, a2 * SLOT, Math.max(b2, a2 + 2) * SLOT); return; }
-            if (drag) { const x = drag; setDrag(null); if (x.d !== x.o.day || x.start !== x.o.start || x.end !== x.o.end) onMove?.(x.o, x.d, x.start, x.end); else x.o.onClick?.(); return; }
+            if (drag) {
+              const x = drag; setDrag(null);
+              if (Number.isNaN(x.start)) return; // an Any time chip let go before it reached the hours
+              if (x.o.anytime || x.d !== x.o.day || x.start !== x.o.start || x.end !== x.o.end) onMove?.(x.o, x.d, x.start, x.end); else x.o.onClick?.();
+              return;
+            }
             commit();
           }}
           onPointerLeave={() => { setMade(null); setDrag(null); commit(); }} onPointerCancel={() => { setMade(null); setDrag(null); commit(); }}>
@@ -139,7 +168,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                     set(d, s, paint.current.on);
                   }} />
               ))}
-              {overlays.filter((o) => (drag?.o.key === o.key ? drag.d === d : o.day === d)).map((o) => {
+              {overlays.filter((o) => (drag?.o.key === o.key ? drag.d === d && !Number.isNaN(drag.start) : !o.anytime && o.day === d)).map((o) => {
                 const moving = drag?.o.key === o.key;
                 const st = moving ? drag.start : o.start, en = moving ? drag.end : o.end;
                 const grabbable = mode === 'edit' && o.movable && onMove;

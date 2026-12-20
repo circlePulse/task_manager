@@ -295,7 +295,7 @@ function TaskSide({ id }: { id: string }) {
   if (!t) return null;
   return (
     <>
-      <h3 dir="auto">{t.title}</h3>
+      <h3 className="gs-title" dir="auto">{t.title}</h3>
       <p className="muted">{describeRepeat(t)}</p>
       <UsualTimeRow task={t} />
       <p className="hint">Each of its days gets a block at this time. Move or tick one on the calendar and only that day changes. Its days are set on its task page.</p>
@@ -337,7 +337,7 @@ function GridSide({ id, close }: { id?: string; close: () => void }) {
       </div>
       {ev.courseId ? (
         <>
-          <h3 dir="auto">{course?.name ?? ev.title}</h3>
+          <h3 className="gs-title" dir="auto">{course?.name ?? ev.title}</h3>
           <p className="muted">{eventWhen(ev)}</p>
           <button className="btn" onClick={() => setUI({ routineTab: 'classes', routineFocus: `class:${ev.courseId}` })}>Open in Classes &amp; terms</button>
           <p className="hint">A class meets during its terms; change its meeting times there.</p>
@@ -387,7 +387,24 @@ function WeekGrid() {
   }));
   // Repeating tasks with a usual time, on their days in the coming week.
   const timed = sel || hidden.has('tasks') ? [] : allTasks.filter((t) => t.status === 'open' && !t.deletedAt && t.usualAt && isRepeating(t));
-  const taskById = new Map(timed.map((t) => [t.id, t]));
+  // Repeating tasks without a usual time: in the Any time row on their days; drag one into the
+  // hours to give it that time.
+  const untimed = sel || hidden.has('tasks') ? [] : allTasks.filter((t) => t.status === 'open' && !t.deletedAt && !t.usualAt && !t.parentId && isRepeating(t));
+  const taskById = new Map([...timed, ...untimed].map((t) => [t.id, t]));
+  for (const t of untimed) {
+    const len = t.estimate || 60;
+    const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => occursOn(t, d, today)).map((d) => weekday(d) as Weekday));
+    for (const day of days) overlays.push({
+      key: `task:${t.id}-${day}`, day, start: 0, end: len, anytime: true,
+      className: 'item block',
+      style: sc(spaceById(t.spaceId)?.color),
+      title: `${t.title} · ${describeRepeat(t)} · no usual time: drag it into the hours to give it one`,
+      onClick: () => setSelId(`task:${t.id}`),
+      movable: true,
+      selected: selId === `task:${t.id}`,
+      node: <b dir="auto">{t.title}</b>,
+    });
+  }
   for (const t of timed) {
     const s = toMinutes(t.usualAt!), e = Math.min(s + (t.estimate || 60), 1439);
     const days = new Set(Array.from({ length: 7 }, (_, i) => addDays(today, i)).filter((d) => occursOn(t, d, today)).map((d) => weekday(d) as Weekday));
