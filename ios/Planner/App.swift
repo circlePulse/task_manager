@@ -40,7 +40,9 @@ struct RootView: View {
                     .presentationDetents(store.calDraft != nil ? [.height(draftDetent)] : store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
                     // Down for a drag, the calendar must still take it: 140 is then the only height, and a
                     // height not on the list would dim (and lock) the calendar.
-                    .presentationBackgroundInteraction(.enabled(upThrough: store.calDraft != nil ? .height(draftDetent) : store.peeking ? .height(140) : .medium))
+                    // While a draft is open the calendar always takes taps: with the keyboard up the card counts
+                    // as taller than its height, which would otherwise shut the calendar off.
+                    .presentationBackgroundInteraction(store.calDraft != nil ? .enabled : .enabled(upThrough: store.peeking ? .height(140) : .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
