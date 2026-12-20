@@ -105,4 +105,21 @@ final class AddTests: XCTestCase {
         app.buttons["Drop it"].tap()
         XCTAssertFalse(title(app).waitForExistence(timeout: 1), "✕ drops it")
     }
+
+    /// Holding to add must not take over the calendar: a swipe up still scrolls the hours, and a
+    /// swipe sideways still turns the day.
+    func testScrollAndSwipeStillWork() {
+        let app = launch()
+        let nine = app.staticTexts["9 AM"].firstMatch
+        XCTAssertTrue(nine.waitForExistence(timeout: 3))
+        let before = nine.frame.minY
+        spot(app, 0.5).press(forDuration: 0.05, thenDragTo: spot(app, 0.3), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(1)
+        XCTAssertNotEqual(nine.frame.minY, before, "a swipe up scrolls the hours (\(before) → \(nine.frame.minY))")
+        XCTAssertFalse(app.textFields["draft-title"].exists, "and opens no draft")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.45)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.45)), withVelocity: .fast, thenHoldForDuration: 0)
+        let tomorrow = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Tomorrow'")).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 3), "a swipe left turns to the next day")
+        shot("9-swiped")
+    }
 }

@@ -377,6 +377,7 @@ struct DayCalendar: View {
     @State private var dropAt: Int?
     /// Hold and drag on empty time: the range dragged out (minutes), until letting go opens a draft.
     @State private var span: (a: Int, b: Int)?
+    @State private var holdFrom: Int?
     /// Dragging the draft (or its top or bottom edge): where it was when the drag began.
     @State private var draftGrab: (s: Int, e: Int)?
     @State private var viewHeight: CGFloat = 0
@@ -503,22 +504,27 @@ struct DayCalendar: View {
                     if store.draftMayGiveWay() { store.openDraft(day: day, s: max(firstHour * 60, m / 15 * 15)) }
                 }
                 // Hold an empty spot, then drag down: the range to add (letting go opens the draft).
-                .simultaneousGesture(
-                    LongPressGesture(minimumDuration: 0.35).sequenced(before: DragGesture(minimumDistance: 0))
-                        .onChanged { v in
-                            guard case .second(true, let drag?) = v, !store.draggingTask else { return }
-                            let a = minuteAt(drag.startLocation.y)
-                            // Not over a block or event: holding one moves it instead.
-                            if span == nil, layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) { return }
-                            let b = minuteAt(drag.location.y)
-                            span = (min(a, b), max(max(a, b), min(a, b) + 15))
-                        }
-                        .onEnded { _ in
-                            guard let r = span else { return }
-                            span = nil
-                            if store.draftMayGiveWay() { store.openDraft(day: day, s: r.a, e: r.b) }
-                        }
-                )
+                // UIKit's long press: it only takes the finger once held still, so a swipe still
+                // scrolls the hours or turns the day (a SwiftUI drag here would take every swipe).
+                .gesture(HoldToAdd(
+                    began: { p in
+                        let a = minuteAt(p.y)
+                        // Not over a block or event (holding one moves it), nor during a task's drag.
+                        guard !store.draggingTask, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
+                        holdFrom = a
+                        span = (a, a + 15)
+                        return true
+                    },
+                    moved: { p in
+                        guard let a = holdFrom else { return }
+                        let b = minuteAt(p.y)
+                        span = (min(a, b), max(max(a, b), min(a, b) + 15))
+                    },
+                    ended: { ok in
+                        let r = span
+                        span = nil; holdFrom = nil
+                        if ok, let r, store.draftMayGiveWay() { store.openDraft(day: day, s: r.a, e: r.b) }
+                    }))
                 .sensoryFeedback(.selection, trigger: span == nil)
                 // A task dragged from the list, anywhere in the day (over blocks and events too): a
                 // ghost block follows the finger in quarter hours, holding near an edge scrolls, and
@@ -1128,6 +1134,36 @@ struct PageSwipeGuard: UIViewRepresentable {
         }
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             other !== pager?.panGestureRecognizer
+        }
+    }
+}
+
+/// A long press that then follows the finger (UIKit's), for holding an empty spot on the calendar
+/// and dragging out a range. It begins only once the finger has been held still, so a swipe that
+/// starts at once still scrolls the hours or turns the day. `began` returns false to let it go.
+struct HoldToAdd: UIGestureRecognizerRepresentable {
+    var began: (CGPoint) -> Bool
+    var moved: (CGPoint) -> Void
+    var ended: (Bool) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let g = UILongPressGestureRecognizer()
+        g.minimumPressDuration = 0.35
+        g.allowableMovement = 10
+        g.cancelsTouchesInView = false
+        return g
+    }
+
+    func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
+        let p = context.converter.localLocation
+        switch g.state {
+        case .began:
+            // Not wanted here (over a block, say): cancel it, so nothing else is held up.
+            if !began(p) { g.isEnabled = false; g.isEnabled = true }
+        case .changed: moved(p)
+        case .ended: ended(true)
+        case .cancelled, .failed: ended(false)
+        default: break
         }
     }
 }
