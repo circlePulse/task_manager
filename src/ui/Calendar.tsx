@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, addTask, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
-import { expandEvents, weeklyRule, type Occurrence } from '../lib/recur';
-import { weekday, addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
+import { expandEvents, type Occurrence } from '../lib/recur';
+import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { dayLists, kindOf } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
@@ -15,11 +15,10 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { trackSegments } from '../lib/track';
 import { RunTag } from './RunTag';
+import { CARD_W, DraftBlock, mayStartNew, openDraft, useDraft } from './AddDraft';
 import { drag, endDrag, startDrag } from './drag';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
-import { useDismiss } from './DatePicker';
-import { parseQuickAdd } from '../lib/parse';
 import { ensureUsualBlocks } from '../data/usual';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
@@ -174,11 +173,13 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const ref = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ s: number; e: number } | null>(null);
   const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
-  /** Clicking an empty slot opens a small box to add a task or event there. */
-  const [create, setCreate] = useState<number | null>(null);
-  /** Drag to make a block: the dragged range (minutes), while dragging and then for the add box. */
+  /** Click or drag on empty time to add something there: the dragged range (minutes) while
+   * dragging; then a draft (ui/AddDraft.tsx). */
   const [span, setSpan] = useState<{ a: number; b: number } | null>(null);
   const press = useRef<{ y: number; m: number } | null>(null);
+  /** The quarter hour under the pointer on empty time, shown faintly with its time. */
+  const [hover, setHover] = useState<number | null>(null);
+  const draft = useDraft();
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
@@ -437,41 +438,50 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setGhost(null); }}
       onDrop={onDrop}
+      data-date={date}
       onPointerDown={(e) => {
         const t = e.target as HTMLElement;
-        if (e.button !== 0 || (t !== e.currentTarget && !t.classList.contains('gridline')) || create !== null) return;
+        if (e.button !== 0 || (t !== e.currentTarget && !t.classList.contains('gridline'))) return;
+        // A ⇧-click selection: a press on an empty spot just lets go of it.
+        if (getUI().calSel?.length) { setUI({ calSel: undefined }); return; }
+        // A draft with a title stays (its card shakes); an empty one gives way to this one.
+        if (!mayStartNew()) return;
         const r = e.currentTarget.getBoundingClientRect();
         press.current = { y: e.clientY, m: frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60 };
+        setHover(null);
       }}
       onPointerMove={(e) => {
         const p0 = press.current;
-        if (!p0 || (!span && Math.abs(e.clientY - p0.y) < 6)) return;
-        if (!span) e.currentTarget.setPointerCapture(e.pointerId);
         const r = e.currentTarget.getBoundingClientRect();
         const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
+        if (!p0) {
+          // Over empty time (not a block, an event or the draft): the slot it would start at.
+          const t = e.target as HTMLElement;
+          const empty = (t === e.currentTarget || t.classList.contains('gridline')) && !drag.blockId && !drag.taskId && !drag.eventId;
+          const slot = Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(m / SNAP) * SNAP));
+          setHover(empty ? slot : null);
+          return;
+        }
+        if (!span && Math.abs(e.clientY - p0.y) < 6) return;
+        if (!span) e.currentTarget.setPointerCapture(e.pointerId);
         const snap = (x: number) => Math.max(frame.startMin, Math.min(frame.endMin, Math.round(x / SNAP) * SNAP));
         const a = snap(Math.min(p0.m, m)), b = snap(Math.max(p0.m, m));
         setSpan({ a, b: Math.max(b, a + SNAP) });
       }}
+      onPointerLeave={() => setHover(null)}
       onPointerUp={() => {
+        const p0 = press.current;
         press.current = null;
-        if (!span) return;
+        if (!p0) return;
+        const range = span;
+        setSpan(null);
+        // The press that closed a popup (a block's card, a menu) does only that.
+        if (justDismissed()) return;
         lastDrag.current = Date.now();
-        setCreate(span.a);
+        if (range) openDraft(date, range.a, range.b);
+        else openDraft(date, Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(p0.m / SNAP) * SNAP)));
       }}
-      onClick={(e) => {
-        const t = e.target as HTMLElement;
-        if (t !== e.currentTarget && !t.classList.contains('gridline')) return;
-        if (Date.now() - lastDrag.current < 400 || justDismissed()) return;
-        // A selection: a click on an empty spot just clears it.
-        if (getUI().calSel?.length) { setUI({ calSel: undefined }); return; }
-        // With the add box open, a click elsewhere just closes it.
-        if (create !== null) { setCreate(null); setSpan(null); return; }
-        // The 15-minute slot under the pointer.
-        const r = e.currentTarget.getBoundingClientRect();
-        const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
-        setCreate(Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(m / SNAP) * SNAP)));
-      }}
+      onPointerCancel={() => { press.current = null; setSpan(null); }}
       aria-label={`Calendar for ${date}`}
     >
       {Array.from({ length: Math.floor((frame.endMin - frame.startMin) / 60) + 1 }, (_, i) => (
@@ -578,13 +588,27 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
       })()}
       {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
-      {span && create === null && (
-        <div className="item block ghost" style={{ top: y(frame, span.a), height: Math.max(20, y(frame, span.b) - y(frame, span.a) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
-          <b>{fmtRange(fromMinutes(span.a), fromMinutes(span.b))}</b> · {fmtMinutes(span.b - span.a)}
+      {hover !== null && !span && (
+        <div className="slot-hint" style={{ top: y(frame, hover), height: Math.max(12, y(frame, hover + SNAP) - y(frame, hover)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+          <i>{fmtTimeFull(fromMinutes(hover)).replace(/ [AP]M$/, '')}</i>
         </div>
       )}
-      {create !== null && (
-        <QuickCreate date={date} start={create} until={span?.b} frame={frame} compact={compact} onClose={() => { setCreate(null); setSpan(null); }} />
+      {span && (() => {
+        // While dragging: the range, its length, and how it sits in focus hours.
+        const busy = dayBlocks.map((b) => [minutesOf(b.start), minutesOf(b.end)] as [number, number]);
+        const left = focusLeft(focusRanges, busy, span.a, span.b);
+        const note = left === null ? '' : left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
+        return (
+          <div className="item span-ghost" style={{ top: y(frame, span.a), height: Math.max(20, y(frame, span.b) - y(frame, span.a) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+            <b>{fmtRange(fromMinutes(span.a), fromMinutes(span.b)).replace(/ [AP]M$/, '')} · {fmtMinutes(span.b - span.a)}</b>
+            {note && !compact && <small>{note}</small>}
+          </div>
+        );
+      })()}
+      {draft?.date === date && (
+        <DraftBlock draft={draft} y={(m) => y(frame, m)} startMin={frame.startMin} endMin={frame.endMin} compact={compact}
+          minuteAt={(cy, col) => frame.startMin + ((cy - col.getBoundingClientRect().top) / frame.hourH) * 60}
+          roomRight={!compact && (ref.current?.offsetWidth ?? 0) > CARD_W + 220 ? CARD_W + 16 : 0} />
       )}
       {groupDelta !== null && (calSel ?? []).map((k) => {
         // Each selected item where it would land, if that's this day.
@@ -694,61 +718,6 @@ function DueMarks({ date, frame, compact, placed, nowMin }: {
         </div>
       ))}
     </div>
-  );
-}
-
-/** Add a task (with a block) or a one-off event at a clicked time. */
-function QuickCreate({ date, start, until: dragged, frame, compact, onClose }: { date: string; start: number; until?: number; frame: Frame; compact?: boolean; onClose: () => void }) {
-  const [text, setText] = useState('');
-  // A click anywhere outside closes it (and that click does nothing else).
-  const box = useRef<HTMLFormElement>(null);
-  useDismiss(box, onClose);
-  const { filter } = useUI();
-  const len = getSettings().defaultBlockMinutes;
-  const end = dragged ?? Math.min(start + len, 24 * 60 - 1);
-  const at = `${date}T${fromMinutes(start)}`;
-  const until = `${date}T${fromMinutes(end)}`;
-  const addTaskHere = () => {
-    if (!text.trim()) return;
-    const courses = store.all('courses').filter((c) => !c.archived);
-    const spaces = store.all('spaces');
-    const p = parseQuickAdd(text, { today: date, courses, spaces, defaultBlockMinutes: len });
-    if (!p.title) return;
-    if (!p.spaceId && filter) p.spaceId = filter;
-    // The clicked slot is the block unless the text gave its own time ("for 2h" sets its length).
-    if (!p.block) { p.doDate = date; p.block = { start: at, end: p.estimate && dragged === undefined ? `${date}T${fromMinutes(Math.min(start + p.estimate, 24 * 60 - 1))}` : until }; }
-    addTask(p);
-    toast(`Added "${p.title}" at ${fmtTime(p.block.start.slice(11))}`);
-    onClose();
-  };
-  const addEventHere = (weekly = false) => {
-    if (!text.trim()) return;
-    const spaces = store.all('spaces');
-    const space = (filter && spaces.find((s) => s.id === filter)) ?? spaces.find((s) => /personal/i.test(s.name)) ?? spaces[0];
-    if (!space) { toast('Add a space in Settings first.'); return; }
-    const id = newId();
-    store.write('events', id, { spaceId: space.id, kind: weekly ? 'recurring' : 'custom', title: text.trim(), start: at, end: until, rrule: weekly ? weeklyRule([weekday(date)]) : undefined });
-    toast(weekly ? `Added routine "${text.trim()}": every ${dayName(date)}` : `Added event "${text.trim()}"`, () => store.remove('events', id));
-    onClose();
-  };
-  return (
-    <>
-      <div className="item block ghost" style={{ top: y(frame, start), height: Math.max(20, y(frame, end) - y(frame, start) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
-        <b>{fmtRange(fromMinutes(start), fromMinutes(end))}</b>
-      </div>
-      <form ref={box} className="quick-create" style={{ top: y(frame, end) + 4 }} onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => { e.preventDefault(); addTaskHere(); }}>
-        <input autoFocus dir="auto" value={text} placeholder={`New at ${fmtTime(fromMinutes(start))}…`} aria-label="Title"
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}
-          onBlur={(e) => { if (!e.currentTarget.form?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120); }} />
-        <div className="row">
-          <button className="btn small primary" disabled={!text.trim()}>Task</button>
-          <button type="button" className="btn small" disabled={!text.trim()} onClick={() => addEventHere()}>Event</button>
-          <button type="button" className="btn small" disabled={!text.trim()} title={`Every ${dayName(date)} at this time`} onClick={() => addEventHere(true)}>Routine</button>
-        </div>
-      </form>
-    </>
   );
 }
 

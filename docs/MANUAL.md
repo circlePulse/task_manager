@@ -301,7 +301,12 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Working with blocks**
 
-- **Click an empty slot** (or **drag down across empty time** to choose how long, in 15-minute steps) to add something at that time: type a title and press **Enter** (or **Task**) for a task with a block there, choose **Event** for a one-off event, or **Routine** for an event every week on that weekday at that time. Quick-add words work too (`ics33`, `due fri`). **Esc** cancels. A click that only closes something (a menu, the month calendar, the add box itself) doesn't open it.
+- **Adding at a time.** Over empty time (focus hours too), a faint slot follows the pointer with its time. **Click** for a block of the default length there, or **drag down** across empty time to choose how long (the range shows its times, its length and how it sits in your focus hours). Either way a **draft** appears right there with the cursor in its title, and a card beside it:
+  - **Task, Event or Routine** at the top (**Tab** switches, **Shift+Tab** goes back). A task gets a block there; an event happens once; a routine repeats every week on that weekday at that time. It starts on the kind you used last (Task or Event).
+  - **When** and **Time**: change the start (it keeps its length) or the end. **↑ ↓** in the title move the draft 15 minutes; **Shift+↑ ↓** make it 15 minutes longer or shorter. You can also drag the draft, or its top or bottom edge; in Week view, drag it sideways onto another day.
+  - **Space**: picked here, or taken from a class or space in the title. Quick-add words work in the title and are coloured as you type (`ics33`, `due fri`, `for 90m`); a time in it (`2pm`, `2-3pm`) moves the draft there. The day stays the one you clicked.
+  - **Enter** (or **Add**) adds it, with Undo in the message; **Esc** drops it.
+  - Clicking somewhere else with an **empty** draft starts a new one there at once; a draft with a **title** stays put and its card shakes, so nothing is lost or added by accident. A click that only closes something (a menu, a block's card) doesn't start one.
 - **Drag a task** from the list onto the calendar to block time for it; the block is as long as its estimate, or the default length if it has none. The task moves from Today to **On the calendar**. Its first block also sets its do day; dragging it again to add time on another day leaves the do day where it is.
 - **While dragging**, a preview shows the exact time and how much focus time is left in that stretch ("1h focus left here" or "Fills this focus stretch").
 - **Move a block** by dragging it. Only the block moves, except a one-day task's only block: then the task's do day moves with it. A multi-day or repeating task's days never move with a block.
@@ -550,7 +555,7 @@ On a laptop, when you're not typing in a box:
 | `s` / `p` / `d` / `Backspace` | While hovering a task in a list: start a plain timer, start a pomodoro, tick it off, delete it |
 | `Esc` | Close the open task, popup or panel |
 
-**⌘,** (Ctrl+, on Windows) opens Settings from anywhere. In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
+**⌘,** (Ctrl+, on Windows) opens Settings from anywhere. While adding on the calendar (a draft), **Enter** adds it, **Esc** drops it, **Tab** / **Shift+Tab** switch Task, Event and Routine, **↑ ↓** move it 15 minutes and **Shift+↑ ↓** change its length. In the quick-add box, **Enter** adds the task and **Esc** clears it; while suggestions are showing, **↑ ↓** choose, **Tab** takes one and **Esc** hides them. In task notes, **/** opens the block menu, and the arrow keys and **Enter** choose an item.
 
 ---
 
