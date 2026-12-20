@@ -67,13 +67,16 @@ function PresetMenu({ anchor, close, today, weekStart, pick }: { anchor: React.R
   );
 }
 
-/** Weekly and daily events that are still running, placed on their weekdays. */
-function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day: Weekday; start: number; end: number }[] {
+/** Weekly and daily events running this week, placed on their weekdays: "Every week" is the
+ * week as it is now. Ones that start later (a class in next term, whose meetings start with the
+ * term) or have ended aren't shown. */
+export function weeklyOverlays(events: CalEvent[], today: string): { ev: CalEvent; day: Weekday; start: number; end: number }[] {
   const out: { ev: CalEvent; day: Weekday; start: number; end: number }[] = [];
   for (const ev of events) {
-    if (!ev.rrule) continue;
+    if (!ev.rrule || ev.deletedAt) continue;
     const until = ruleUntil(ev.rrule);
     if (until && until < today) continue;
+    if (ev.start.slice(0, 10) > addDays(today, 6)) continue;
     const days = /FREQ=DAILY/.test(ev.rrule) ? [0, 1, 2, 3, 4, 5, 6] : ruleWeekdays(ev.rrule);
     for (const d of days) out.push({ ev, day: d as Weekday, start: minutesOf(ev.start), end: minutesOf(ev.end) });
   }
@@ -135,7 +138,8 @@ export function RoutineModal() {
   );
 }
 
-const TABS = [['grid', 'Week grid'], ['classes', 'Classes & terms'], ['events', 'Events'], ['dates', 'Dates']] as const;
+// "Exceptions" (id 'dates'): focus hours for specific dates, and skipped or moved routines.
+const TABS = [['grid', 'Week grid'], ['classes', 'Classes & terms'], ['events', 'Events'], ['tasks', 'Repeating tasks'], ['dates', 'Exceptions']] as const;
 
 export function RoutineView({ onBack }: { onBack?: () => void }) {
   const { routineTab = 'grid', routineFocus } = useUI();
@@ -154,6 +158,7 @@ export function RoutineView({ onBack }: { onBack?: () => void }) {
       {routineTab === 'grid' && <WeekGrid />}
       {routineTab === 'classes' && <ClassesTab focus={routineFocus} />}
       {routineTab === 'events' && <EventsList focus={routineFocus} />}
+      {routineTab === 'tasks' && <div className="week-pane"><RepeatingTasks /></div>}
       {routineTab === 'dates' && <DatesTab />}
     </section>
   );
@@ -309,7 +314,7 @@ function GridSide({ id, close }: { id?: string; close: () => void }) {
         <li>Click a class or routine to change it here.</li>
         <li>Drag a routine to move it (to another day too); drag its bottom edge to change when it ends.</li>
         <li>Drag on an empty spot to add a routine.</li>
-        <li>A repeating task with a usual time shows here too: drag it to change its time. Give one a time on its task page (open it from the list below).</li>
+        <li>A repeating task with a usual time shows here too: drag it to change its time. Give one a time on its task page (open it from <b>Repeating tasks</b>).</li>
         <li><b>Paint focus</b> switches the grid to painting focus hours.</li>
       </ul>
       <p className="hint">One-off events are on the calendar; find any event under <b>Events</b>.</p>
@@ -339,7 +344,11 @@ function WeekGrid() {
   // Edit (the default): click to open in the side panel, drag routines, drag an empty spot to add
   // one. Paint focus: dragging paints and erases focus hours. Layers switch kinds off.
   const [painting, setPainting] = useState(false);
-  const [hidden, setHidden] = useState<Set<'classes' | 'routines' | 'tasks' | 'focus'>>(new Set());
+  // What's switched off under Show, kept between openings (on this device).
+  const [hidden, setHidden] = useState<Set<'classes' | 'routines' | 'tasks' | 'focus'>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem('planner.weekLayers') ?? '[]')); } catch { return new Set(); }
+  });
+  useEffect(() => { try { localStorage.setItem('planner.weekLayers', JSON.stringify([...hidden])); } catch { /* private window */ } }, [hidden]);
   const [selId, setSelId] = useState<string | undefined>();
   const toggleLayer = (k: 'classes' | 'routines' | 'tasks' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const template = useFocus();
@@ -487,7 +496,6 @@ function WeekGrid() {
         <button className="btn" onClick={addRoutine}><Plus {...ic} /> Routine</button>
         <button className="btn" onClick={() => setUI({ routineTab: 'classes' })}>Classes and meeting times</button>
       </div>
-      <RepeatingTasks />
     </div>
   );
 }

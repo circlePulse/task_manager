@@ -551,7 +551,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .fp-col .ov b { font-size: 11px; }
 .fp.painting .ov { pointer-events: none; opacity: .5; }
 .fe-out { padding: 0 !important; }
-.fe-out > h3 { margin: 0; }
+.fe-out > h3, .routine-modal .fe-out > h3 { margin: 0; }
 .fe-out > :not(h3) { margin-left: 12px; margin-right: 12px; }
 .fe-out > .muted { display: block; margin-top: 12px; font: 500 11px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .fe-out ul:not(.stats) { padding-left: 18px; margin-top: 6px; margin-bottom: 12px; font-size: 13px; }

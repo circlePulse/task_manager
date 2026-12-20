@@ -4,7 +4,7 @@ import { makeTaskOf } from './convertActions';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, permission, pushOnHere, pushSupported, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
-import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName } from '../lib/dates';
+import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName, weekday } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
@@ -141,7 +141,14 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
         </div>
       )}
       <div className="row">
-        <DayPick days={days} onChange={(d) => saveSchedule(ev, { days: d })} />
+        {/* Once or weekly, said plainly: a one-off event shows no weekdays (a class always repeats). */}
+        {!ev.courseId && (
+          <div className="seg" role="group" aria-label="Repeats">
+            <button type="button" aria-pressed={!days.length} onClick={() => saveSchedule(ev, { days: [] })}>Once</button>
+            <button type="button" aria-pressed={days.length > 0} onClick={() => { if (!days.length) saveSchedule(ev, { days: [weekday(ev.start.slice(0, 10))] }); }}>Weekly</button>
+          </div>
+        )}
+        {(days.length > 0 || ev.courseId) && <DayPick days={days} onChange={(d) => saveSchedule(ev, { days: d })} />}
         <TimeField value={ev.start.slice(11, 16)} ariaLabel="Start" onChange={(t) => saveSchedule(ev, { start: t })} />
         <span>–</span>
         <TimeField value={ev.end.slice(11, 16)} ariaLabel="End" onChange={(t) => saveSchedule(ev, { end: t })} />

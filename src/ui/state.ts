@@ -33,7 +33,7 @@ export interface UIState {
   /** Routine window: 'weekly' or a date override's id. */
   routineSel: string;
   /** My week's tab (spec/SCHEDULE.md §4). */
-  routineTab?: 'grid' | 'classes' | 'events' | 'dates';
+  routineTab?: 'grid' | 'classes' | 'events' | 'tasks' | 'dates';
   /** What My week opened for: 'class:<id>' or 'event:<id>[:<date>]' (an Edit from the calendar). */
   routineFocus?: string;
   /** Calendar items picked with ⇧-click, moved together: 'b|<block id>' or 'e|<event id>|<orig date>|<start>|<end>'. */
