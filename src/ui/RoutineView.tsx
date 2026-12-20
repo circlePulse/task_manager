@@ -57,8 +57,15 @@ function AddOverrideMenu({ today, weekStart, onAdd }: { today: string; weekStart
 function PresetMenu({ anchor, close, today, weekStart, pick }: { anchor: React.RefObject<HTMLDivElement | null>; close: () => void; today: string; weekStart: 0 | 1; pick: (label: string, from: string, to: string) => void }) {
   useDismiss(anchor, close);
   const custom = addDays(today, 1);
+  // Terms first (the one running and those to come): a term's week, with its classes and focus hours.
+  const terms = useStore((s) => s.all('terms')).filter((t) => !t.deletedAt && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
   return (
     <div className="menu preset-menu" role="menu">
+      {terms.length > 0 && <div className="menu-h">Terms</div>}
+      {terms.map((t) => (
+        <button key={t.id} role="menuitem" onClick={() => pick(t.name, t.start, t.end)}>{t.name}<small>{fmtMonthDay(t.start)} – {fmtMonthDay(t.end)}</small></button>
+      ))}
+      {terms.length > 0 && <div className="menu-h">Dates</div>}
       {overridePresets(today, weekStart).map((p) => (
         <button key={p.label} role="menuitem" onClick={() => pick(p.label, p.from, p.to)}>{p.label}<small>{p.hint}</small></button>
       ))}
@@ -144,7 +151,7 @@ const TABS = [['grid', 'Week grid'], ['classes', 'Classes & terms'], ['events', 
 export function RoutineView({ onBack }: { onBack?: () => void }) {
   const { routineTab = 'grid', routineFocus } = useUI();
   return (
-    <section className="routine" aria-label="My week">
+    <section className={`routine${routineTab === 'grid' ? ' grid-tab' : ''}`} aria-label="My week">
       <div className="routine-head">
         {onBack && <button className="iconbtn" onClick={onBack} aria-label="Back"><ChevronLeft {...ic} size={20} /></button>}
         <div>
@@ -245,6 +252,8 @@ function DatesTab() {
   const { weekStart } = useSettings();
   const today = ymd(now());
   const addOverride = (label: string, from: string, to: string) => {
+    const same = store.all('overrides').find((o) => !o.deletedAt && o.label === label && o.from === from && o.to === to);
+    if (same) { setUI({ routineSel: same.id }); return; }
     const id = newId();
     store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
     setUI({ routineSel: id, routineTab: 'grid' });
@@ -406,24 +415,21 @@ function WeekGrid() {
     };
   }
 
+  // A term (or dates) picked again opens the one already there rather than a copy.
   const addOverride = (label: string, from: string, to: string) => {
+    const same = store.all('overrides').find((o) => !o.deletedAt && o.label === label && o.from === from && o.to === to);
+    if (same) { setUI({ routineSel: same.id }); return; }
     const id = newId();
     store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
     setUI({ routineSel: id });
   };
-  const addRoutine = () => {
-    const space = store.all('spaces').find((s) => /personal/i.test(s.name)) ?? store.all('spaces')[0];
-    if (!space) { setUI({ settings: 'spaces' }); return; }
-    const id = newId();
-    store.write('events', id, { spaceId: space.id, kind: 'recurring', title: 'New routine', start: `${today}T12:00`, end: `${today}T13:00`, rrule: weeklyRule([weekday(today)]) });
-    setUI({ routineTab: 'events', routineFocus: `event:${id}` });
-  };
+
 
   return (
-    <div className="week-pane">
+    <div className="week-pane grid-pane">
       <div className="week-tools">
       <div className="seg" role="tablist" aria-label="Which week">
-        <button role="tab" className="seg-b" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })}>Every week</button>
+        <button role="tab" className="seg-b" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })} title="Your week as it is now">Every week <span className="muted">· now</span></button>
         {overrides.map((o) => (
           <button key={o.id} role="tab" className="seg-b" aria-pressed={sel?.id === o.id} aria-selected={sel?.id === o.id} onClick={() => setUI({ routineSel: o.id })}
             style={o.to < today ? { opacity: 0.55 } : undefined} title={o.to < today ? 'Past' : undefined}>
@@ -492,10 +498,6 @@ function WeekGrid() {
         }}
         aside={sel || painting ? undefined : <GridSide id={selId} close={() => setSelId(undefined)} />}
       />
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn" onClick={addRoutine}><Plus {...ic} /> Routine</button>
-        <button className="btn" onClick={() => setUI({ routineTab: 'classes' })}>Classes and meeting times</button>
-      </div>
     </div>
   );
 }

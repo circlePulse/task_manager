@@ -367,7 +367,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 - Press **Paint focus** (or choose date-specific hours), then drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
 - Your classes and routines are drawn on top for reference. Click one to edit it.
-- **Weekly event** adds a new routine; **Classes and meeting times** opens class settings.
+- To add a routine, drag on an empty spot of the grid (or use **+ Routine** under **Events**); classes and their meeting times are under **Classes & terms**.
 
 **For Screen Time.** The panel beside the grid gives your hours in two forms:
 
@@ -376,11 +376,13 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 **Copy hours** copies both. **Reset** clears the grid.
 
-**Hours for specific dates.** Finals week, Ramadan or travel can have different focus hours:
+**A term's week, and hours for specific dates.** A coming term, finals week, Ramadan or travel can have its own week and focus hours:
 
-1. Tap **+ Specific dates** (beside **Every week**, above the grid) and choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
+1. Tap **+ Specific dates** (beside **Every week**, above the grid). Your terms come first (the one running and those to come): choose one to see that term's week, its classes included, and give it its own focus hours from its first day to its last. Choosing a term (or the same dates) again opens the one you made. Or choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
 2. Rename it or change its **From** and **to** dates if you like.
 3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
+
+The grid fits the window and scrolls inside it, its day names staying in view.
 
 On those dates these hours replace your weekly ones everywhere: calendar, phone agenda, stats and the Screen Time text. If two overlap, the one that starts later wins. **Delete** brings back the weekly hours.
 

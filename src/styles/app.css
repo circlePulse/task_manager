@@ -1194,6 +1194,15 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .routine-modal { display: flex; flex-direction: column; width: min(1180px, calc(100vw - 32px)); height: calc(100vh - 32px); }
 .routine-modal .routine { flex: 1; min-height: 0; }
 .routine-modal .routine-head { padding-right: 44px; }
+/* Week grid tab: the window keeps its size (the same space above and below it) and the grid scrolls
+   inside it, its day names staying in view; the side panel scrolls on its own. */
+.routine-modal .routine.grid-tab { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 22px; }
+.routine-modal .grid-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.routine-modal .grid-pane > .fe { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: start; }
+.routine-modal .grid-pane .fp { max-height: 100%; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-card); }
+.routine-modal .grid-pane .fp-head { position: sticky; top: 0; z-index: 4; background: var(--bg); }
+.routine-modal .grid-pane > .fe > :last-child { align-self: start; max-height: 100%; overflow-y: auto; }
+.preset-menu .menu-h { padding: 6px 10px 3px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .topbar .routine-btn { flex: none; }
 
 /* Quick add: the coloured copy of what's typed sits under a see-through box (ui/SmartInput.tsx). */
