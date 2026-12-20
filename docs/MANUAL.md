@@ -347,7 +347,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **My week** (top right, or `r`; it used to be called Routine) opens a window over the calendar for everything that repeats (spec/SCHEDULE.md), with five tabs:
 
-- **Week grid**: your classes, routines, repeating tasks and focus hours on one week, so you can plan your week's shape. A repeating task with a usual time is drawn at that time; one without is in the **Any time** row at the top of each of its days: click it to open it beside the grid, or drag it down into the hours to give it a usual time there. **Every week** shows the week as it is now: a class whose term hasn't started yet, or has ended, isn't on it. **Show** switches each kind on or off (remembered on this device).
+- **Week grid**: your classes, routines, repeating tasks and focus hours on one week, so you can plan your week's shape. A repeating task with a usual time is drawn at that time; one without is in the **Any time** row at the top of each of its days: click it to open it in a card beside it, or drag it down into the hours to give it a usual time there. **Every week** shows the week as it is now: a class whose term hasn't started yet, or has ended, isn't on it. **Show** switches each kind on or off (remembered on this device).
 - **Classes & terms**: your terms and classes (see Classes and terms under Settings, below); it used to be Settings → Classes. **Edit** on a class meeting opens it here.
 - **Events**: every event on one line each, to find and tidy: **Weekly routines**, **Coming up**, and, folded, **Past** (the last month; older ones stay on the calendar). Type to find one; click a line to change it right there (title, space, style, **Once** or **Weekly** and its days, times, location, dates, skipped dates, delete). **+ Routine** and **+ One-off event** add one. It used to be Settings → Events; **Edit** on an event opens it here.
 - **Repeating tasks**: every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
@@ -357,7 +357,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 **Changing your week on the grid** (Week grid, not painting)
 
-- **Click** a class or routine to open it in the panel beside the grid: a routine's title, space, style, days, times, place and dates; a class opens in **Classes & terms**, where its meeting times are kept.
+- **Click** a class, routine or repeating task to open it in a card floating beside it (Esc, ✕ or a click elsewhere closes it): a routine's title, space, style, days, times, place and dates; a class opens in **Classes & terms**, where its meeting times are kept.
 - **Drag a routine** to move it, to another day too (it keeps its other days); **drag its bottom edge** to change when it ends. **Undo** in the message puts it back.
 - **Drag on an empty spot** to add a routine there.
 - A **repeating task with a usual time** shows on its days too, with a coloured edge like a time block. Click it to change its usual time or length; drag it (or its bottom edge) to change them. Its days are set on its task page.
@@ -369,7 +369,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 - Your classes and routines are drawn on top for reference. Click one to edit it.
 - To add a routine, drag on an empty spot of the grid (or use **+ Routine** under **Events**); classes and their meeting times are under **Classes & terms**.
 
-**For Screen Time.** The panel beside the grid gives your hours in two forms:
+**For Screen Time.** While you paint, the panel beside the grid gives your hours in two forms:
 
 - **Exact hours**, grouping days with the same hours, such as "Mon, Wed: 3:00 PM–5:30 PM, 7:30 PM–9:30 PM".
 - **As one downtime window per day** (earliest start to latest end), because Screen Time's Downtime allows only one window per day.
@@ -378,11 +378,11 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 **A term's week, and hours for specific dates.** A coming term, finals week, Ramadan or travel can have its own week and focus hours:
 
-1. Tap **+ Specific dates** (beside **Every week**, above the grid). Your terms come first (the one running and those to come): choose one to see that term's week, its classes included, and give it its own focus hours from its first day to its last. Choosing a term (or the same dates) again opens the one you made. Or choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
+1. Tap **+ Specific dates** (beside **Every week**, above the grid). Your terms come first (the one running and those to come, each with its space): choose one to see that term's week, its classes included, and give it its own focus hours from its first day to its last. Choosing a term (or the same dates) again opens the one you made. Or choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours.
 2. Rename it or change its **From** and **to** dates if you like.
 3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
 
-The grid fits the window and scrolls inside it, its day names staying in view.
+The grid fits the window and scrolls inside it, its day names staying in view. Its zoom is its own: zooming here doesn't change the calendar's.
 
 On those dates these hours replace your weekly ones everywhere: calendar, phone agenda, stats and the Screen Time text. If two overlap, the one that starts later wins. **Delete** brings back the weekly hours.
 

@@ -10,14 +10,16 @@ import { sc, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
 import { CalendarRange, ChevronLeft, Plus, Trash2, X, ic } from './icons';
 import { noteDismiss, setUI, toast, useUI } from './state';
-import { ZoomControl, useZoom } from './zoom';
+import { ZoomControl, weekZoom } from './zoom';
 import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
 import { nextOpenDay, occursOn } from '../lib/occur';
 import { setUsual } from '../data/usual';
 import { ParseChips, useParse } from './QuickAdd';
 import { useDismiss } from './DatePicker';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { placeCard } from '../lib/draft';
 import { ClassesSection } from './ClassesSettings';
 import { EventRow, saveSchedule } from './Settings';
 import { useAllSpaces } from '../data/app';
@@ -63,7 +65,9 @@ function PresetMenu({ anchor, close, today, weekStart, pick }: { anchor: React.R
     <div className="menu preset-menu" role="menu">
       {terms.length > 0 && <div className="menu-h">Terms</div>}
       {terms.map((t) => (
-        <button key={t.id} role="menuitem" onClick={() => pick(t.name, t.start, t.end)}>{t.name}<small>{fmtMonthDay(t.start)} – {fmtMonthDay(t.end)}</small></button>
+        <button key={t.id} role="menuitem" className="term-item" style={sc(spaceById(t.spaceId)?.color)} onClick={() => pick(t.name, t.start, t.end)}>
+          <span><i className="dot" />{t.name} <span className="term-space">{spaceById(t.spaceId)?.name}</span></span><small>{fmtMonthDay(t.start)} – {fmtMonthDay(t.end)}</small>
+        </button>
       ))}
       {terms.length > 0 && <div className="menu-h">Dates</div>}
       {overridePresets(today, weekStart).map((p) => (
@@ -289,61 +293,82 @@ function DatesTab() {
   );
 }
 
-/** Beside the week grid (not painting): the class or routine clicked, else how the grid works. */
+/** A repeating task's details in the floating card: its rule, its usual time, and a way to open it. */
 function TaskSide({ id }: { id: string }) {
   const t = useStore((s) => s.get('tasks', id));
   if (!t) return null;
   return (
     <>
-      <h3 className="gs-title" dir="auto">{t.title}</h3>
-      <p className="muted">{describeRepeat(t)}</p>
+      <h3 className="gc-title" dir="auto">{t.title}</h3>
+      <p className="gc-sub">{describeRepeat(t)}</p>
       <UsualTimeRow task={t} />
       <p className="hint">Each of its days gets a block at this time. Move or tick one on the calendar and only that day changes. Its days are set on its task page.</p>
-      <button className="btn" onClick={() => setUI({ openTask: t.id })}>Open task</button>
+      <div className="gc-actions"><button className="btn" onClick={() => setUI({ openTask: t.id })}>Open task</button></div>
     </>
   );
 }
 
-function GridSide({ id, close }: { id?: string; close: () => void }) {
-  const ev = useStore((s) => (id && !id.startsWith('task:') ? s.get('events', id) : undefined));
+/**
+ * The class, routine or repeating task clicked on the grid, in a card floating beside it (inside
+ * the window). Esc, ✕ or a click elsewhere closes it; clicking another item moves it there.
+ */
+function GridCard({ id, anchorKey, close }: { id: string; anchorKey?: string; close: () => void }) {
+  const ev = useStore((s) => (!id.startsWith('task:') ? s.get('events', id) : undefined));
   const course = useStore((s) => (ev?.courseId ? s.get('courses', ev.courseId) : undefined));
-  if (id?.startsWith('task:')) return (
-    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="kind">Repeating task</span>
+  const isTask = id.startsWith('task:');
+  const card = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const c = card.current;
+      if (!c) return;
+      const modal = c.ownerDocument.querySelector('.routine-modal')?.getBoundingClientRect();
+      const bounds = modal ? { left: modal.left + 8, top: modal.top + 8, right: modal.right - 8, bottom: modal.bottom - 8 } : { left: 8, top: 8, right: innerWidth - 8, bottom: innerHeight - 8 };
+      const a = anchorKey ? document.querySelector(`[data-key="${CSS.escape(anchorKey)}"]`)?.getBoundingClientRect() : undefined;
+      const r = a ?? { left: bounds.right - c.offsetWidth - 16, right: bounds.right - 16, top: bounds.top + 80, bottom: bounds.top + 100 };
+      const at = placeCard(r, { w: c.offsetWidth, h: c.offsetHeight }, bounds);
+      setPos((o) => (o && o.left === at.left && o.top === at.top ? o : { left: at.left, top: at.top }));
+    };
+    place();
+    const raf = requestAnimationFrame(place);
+    addEventListener('scroll', place, true);
+    addEventListener('resize', place);
+    return () => { cancelAnimationFrame(raf); removeEventListener('scroll', place, true); removeEventListener('resize', place); };
+  });
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      // Its own popups (time and date pickers) and the grid's items (they move the card) aren't "elsewhere".
+      if (t.closest('.grid-card, .ov, .any-chip, .time-list, .datepick, .menu, .scrim.ask-scrim')) return;
+      close();
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey); };
+  }, [close]);
+
+  if (!isTask && (!ev || ev.deletedAt)) return null;
+  const kind = isTask ? 'Repeating task' : `${ev!.courseId ? 'Class' : 'Routine'} · ${spaceById(ev!.spaceId)?.name ?? ''}`;
+  return createPortal(
+    <div ref={card} className={`grid-card${ev && !ev.courseId ? ' wide' : ''}`} role="dialog" aria-label={kind} style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }}>
+      <div className="gc-head">
+        <span className="kind">{kind}</span>
         <button className="iconbtn" aria-label="Close" onClick={close}><X {...ic} size={14} /></button>
       </div>
-      <TaskSide id={id.slice(5)} />
-    </div>
-  );
-  if (!ev || ev.deletedAt) return (
-    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
-      <h3>Your week</h3>
-      <ul className="hint-list">
-        <li>Click a class or routine to change it here.</li>
-        <li>Drag a routine to move it (to another day too); drag its bottom edge to change when it ends.</li>
-        <li>Drag on an empty spot to add a routine.</li>
-        <li>A repeating task with a usual time shows here too: drag it to change its time. Give one a time on its task page (open it from <b>Repeating tasks</b>).</li>
-        <li><b>Paint focus</b> switches the grid to painting focus hours.</li>
-      </ul>
-      <p className="hint">One-off events are on the calendar; find any event under <b>Events</b>.</p>
-    </div>
-  );
-  return (
-    <div className="fe-out panel grid-side" style={{ margin: 0 }}>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span className="kind">{ev.courseId ? 'Class' : 'Routine'} · {spaceById(ev.spaceId)?.name ?? ''}</span>
-        <button className="iconbtn" aria-label="Close" onClick={close}><X {...ic} size={14} /></button>
+      <div className="gc-body">
+        {isTask ? <TaskSide id={id.slice(5)} /> : ev!.courseId ? (
+          <>
+            <h3 className="gc-title" dir="auto">{course?.name ?? ev!.title}</h3>
+            <p className="gc-sub">{eventWhen(ev!)}</p>
+            <p className="hint">A class meets during its terms; change its meeting times there.</p>
+            <div className="gc-actions"><button className="btn" onClick={() => setUI({ routineTab: 'classes', routineFocus: `class:${ev!.courseId}` })}>Open in Classes &amp; terms</button></div>
+          </>
+        ) : <EventRow ev={ev!} showTitle />}
       </div>
-      {ev.courseId ? (
-        <>
-          <h3 className="gs-title" dir="auto">{course?.name ?? ev.title}</h3>
-          <p className="muted">{eventWhen(ev)}</p>
-          <button className="btn" onClick={() => setUI({ routineTab: 'classes', routineFocus: `class:${ev.courseId}` })}>Open in Classes &amp; terms</button>
-          <p className="hint">A class meets during its terms; change its meeting times there.</p>
-        </>
-      ) : <EventRow ev={ev} showTitle />}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -358,15 +383,20 @@ function WeekGrid() {
     try { return new Set(JSON.parse(localStorage.getItem('planner.weekLayers') ?? '[]')); } catch { return new Set(); }
   });
   useEffect(() => { try { localStorage.setItem('planner.weekLayers', JSON.stringify([...hidden])); } catch { /* private window */ } }, [hidden]);
+  // The item open in the floating card, and the one clicked (the card sits beside it).
   const [selId, setSelId] = useState<string | undefined>();
+  const [anchor, setAnchor] = useState<string | undefined>();
+  const pick = (id: string, key: string) => { setSelId(id); setAnchor(key); };
+  const closeCard = useCallback(() => setSelId(undefined), []);
   const toggleLayer = (k: 'classes' | 'routines' | 'tasks' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const template = useFocus();
   const overrides = useOverrides();
+  const terms = useStore((s) => s.all('terms')).filter((t) => !t.deletedAt);
   const events = useStore((s) => s.all('events'));
   const allTasks = useStore((s) => s.all('tasks'));
   const today = ymd(now());
   const sel = overrides.find((o) => o.id === routineSel);
-  const zoom = useZoom();
+  const zoom = weekZoom.use();
   const { weekStart } = useSettings();
 
   const placed = sel
@@ -380,7 +410,7 @@ function WeekGrid() {
     className: `item ${ev.kind}`,
     style: sc(spaceById(ev.spaceId)?.color),
     title: `${ev.title} · ${fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16))}`,
-    onClick: () => (sel ? setUI({ eventPop: { id: ev.id } }) : setSelId(ev.id)),
+    onClick: () => (sel ? setUI({ eventPop: { id: ev.id } }) : pick(ev.id, `${ev.id}-${day}`)),
     movable: !ev.courseId && !sel,
     selected: ev.id === selId,
     node: <><b dir="auto">{ev.title}</b>{end - start >= 45 && <small>{fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16)).replace(/ [AP]M$/, '')}</small>}</>,
@@ -399,7 +429,7 @@ function WeekGrid() {
       className: 'item block',
       style: sc(spaceById(t.spaceId)?.color),
       title: `${t.title} · ${describeRepeat(t)} · no usual time: drag it into the hours to give it one`,
-      onClick: () => setSelId(`task:${t.id}`),
+      onClick: () => pick(`task:${t.id}`, `task:${t.id}-${day}`),
       movable: true,
       selected: selId === `task:${t.id}`,
       node: <b dir="auto">{t.title}</b>,
@@ -413,7 +443,7 @@ function WeekGrid() {
       className: 'item block',
       style: sc(spaceById(t.spaceId)?.color),
       title: `${t.title} · ${describeRepeat(t)} · ${fmtRange(fromMinutes(s), fromMinutes(e))}`,
-      onClick: () => setSelId(`task:${t.id}`),
+      onClick: () => pick(`task:${t.id}`, `task:${t.id}-${day}`),
       movable: true,
       selected: selId === `task:${t.id}`,
       node: <><b dir="auto">{t.title}</b>{e - s >= 45 && <small>{fmtRange(fromMinutes(s), fromMinutes(e)).replace(/ [AP]M$/, '')}</small>}</>,
@@ -447,12 +477,17 @@ function WeekGrid() {
       <div className="week-tools">
       <div className="seg" role="tablist" aria-label="Which week">
         <button role="tab" className="seg-b" aria-pressed={!sel} aria-selected={!sel} onClick={() => setUI({ routineSel: 'weekly' })} title="Your week as it is now">Every week <span className="muted">· now</span></button>
-        {overrides.map((o) => (
-          <button key={o.id} role="tab" className="seg-b" aria-pressed={sel?.id === o.id} aria-selected={sel?.id === o.id} onClick={() => setUI({ routineSel: o.id })}
-            style={o.to < today ? { opacity: 0.55 } : undefined} title={o.to < today ? 'Past' : undefined}>
-            <CalendarRange {...ic} size={14} /> <span dir="auto">{o.label}</span> <span className="muted">· {fmtSpan(o)}</span>
-          </button>
-        ))}
+        {overrides.map((o) => {
+          // A term's week: its space's dot and name; other dates: a calendar icon.
+          const term = terms.find((t) => t.name === o.label && t.start === o.from && t.end === o.to);
+          const space = term ? spaceById(term.spaceId) : undefined;
+          return (
+            <button key={o.id} role="tab" className="seg-b" aria-pressed={sel?.id === o.id} aria-selected={sel?.id === o.id} onClick={() => setUI({ routineSel: o.id })}
+              style={{ ...sc(space?.color), ...(o.to < today ? { opacity: 0.55 } : {}) }} title={o.to < today ? 'Past' : space ? `${space.name} term` : undefined}>
+              {term ? <i className="dot" /> : <CalendarRange {...ic} size={14} />} <span dir="auto">{o.label}</span>{space && <span className="muted"> {space.name}</span>} <span className="muted">· {fmtSpan(o)}</span>
+            </button>
+          );
+        })}
       </div>
         <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} />
         <span style={{ flex: 1 }} />
@@ -463,7 +498,7 @@ function WeekGrid() {
             ))}
           </div>
         )}
-        <ZoomControl current={zoom ?? 36} />
+        <ZoomControl current={zoom ?? 36} store={weekZoom} />
         {!sel && <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>}
       </div>
       {sel && <p className="muted" style={{ marginTop: 0 }}>Drag on the grid to paint these dates' focus hours.</p>}
@@ -492,7 +527,7 @@ function WeekGrid() {
           if (!space) { setUI({ settings: 'spaces' }); return; }
           const id = newId();
           store.write('events', id, { spaceId: space.id, kind: 'recurring', title: 'New routine', start: `${today}T${fromMinutes(start)}`, end: `${today}T${fromMinutes(Math.min(end, 1439))}`, rrule: weeklyRule([day]) });
-          setSelId(id);
+          pick(id, `${id}-${day}`);
         }}
         onMove={(o, day, start, end) => {
           if (o.key.startsWith('task:')) {
@@ -501,7 +536,7 @@ function WeekGrid() {
             if (!t) return;
             const at = fromMinutes(Math.max(0, start)), len = Math.min(end, 1439) - Math.max(0, start);
             const undo = setUsual(t.id, at, len);
-            setSelId(`task:${t.id}`);
+            pick(`task:${t.id}`, `task:${t.id}-${o.day}`);
             toast(`${t.title}: ${fmtRange(at, fromMinutes(Math.min(end, 1439)))}${day !== o.day ? ' (its days are set on its task page)' : ''}`, undo);
             return;
           }
@@ -510,11 +545,12 @@ function WeekGrid() {
           const before = { start: ev.start, end: ev.end, rrule: ev.rrule };
           const days = [...new Set([...ruleWeekdays(ev.rrule).filter((x) => x !== o.day), day])].sort();
           saveSchedule(ev, { days, start: fromMinutes(Math.max(0, start)), end: fromMinutes(Math.min(end, 1439)) });
-          setSelId(ev.id);
+          pick(ev.id, `${ev.id}-${day}`);
           toast(`${ev.title}: every ${WEEKDAY_SHORT[day]} ${fmtRange(fromMinutes(start), fromMinutes(Math.min(end, 1439)))}`, () => store.write('events', ev.id, before));
         }}
-        aside={sel || painting ? undefined : <GridSide id={selId} close={() => setSelId(undefined)} />}
+        aside={sel || painting ? undefined : null}
       />
+      {selId && !sel && !painting && <GridCard key={selId} id={selId} anchorKey={anchor} close={closeCard} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
-// Calendar zoom, shared by the Day and Week views and the Routine window. "Fit" (the default) stretches the
-// day's hours to fill the available height; zooming sets a fixed height per hour. The choice is
-// remembered on this device.
+// Calendar zoom, shared by the Day and Week views; My week's grid has its own (weekZoom). "Fit" (the
+// default) stretches the day's hours to fill the available height; zooming sets a fixed height per
+// hour. Each choice is remembered on this device.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { ic } from './icons';
@@ -8,20 +8,31 @@ import { ic } from './icons';
 export const MIN_HOUR = 20;
 export const MAX_HOUR = 200;
 const STEPS = [24, 32, 40, 52, 64, 80, 100, 128, 160, 200];
-const KEY = 'cal-zoom';
+export interface ZoomStore { get: () => number | null; set: (px: number | null) => void; use: () => number | null }
 
-let hourPx: number | null = (() => {
-  try { const v = Number(localStorage.getItem(KEY)); return v >= MIN_HOUR && v <= MAX_HOUR ? v : null; } catch { return null; }
-})();
-const subs = new Set<() => void>();
-
-/** Set pixels per hour, or null to fit the screen. */
-export function setZoom(px: number | null) {
-  hourPx = px === null ? null : Math.round(Math.min(MAX_HOUR, Math.max(MIN_HOUR, px)));
-  try { if (hourPx === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, String(hourPx)); } catch { /* ignore */ }
-  subs.forEach((f) => f());
+/** A zoom setting kept under its own key: pixels per hour, or null to fit the screen. */
+function zoomStore(key: string): ZoomStore {
+  let hourPx: number | null = (() => {
+    try { const v = Number(localStorage.getItem(key)); return v >= MIN_HOUR && v <= MAX_HOUR ? v : null; } catch { return null; }
+  })();
+  const subs = new Set<() => void>();
+  return {
+    get: () => hourPx,
+    set: (px) => {
+      hourPx = px === null ? null : Math.round(Math.min(MAX_HOUR, Math.max(MIN_HOUR, px)));
+      try { if (hourPx === null) localStorage.removeItem(key); else localStorage.setItem(key, String(hourPx)); } catch { /* ignore */ }
+      subs.forEach((f) => f());
+    },
+    use: () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => hourPx),
+  };
 }
-export const useZoom = () => useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => hourPx);
+
+/** The calendar's zoom (Day and Week views). */
+const calZoom = zoomStore('cal-zoom');
+export const setZoom = calZoom.set;
+export const useZoom = calZoom.use;
+/** My week's grid: zoomed on its own, so it never changes the calendar's. */
+export const weekZoom = zoomStore('week-zoom');
 
 /** The next zoom step in a direction from the current size. */
 export function zoomStep(current: number, dir: 1 | -1): number {
@@ -92,10 +103,11 @@ export function useWheelZoom(scroller: RefObject<HTMLElement | null>, hourH: num
 }
 
 /** − / Fit / + buttons. */
-export function ZoomControl({ current, className = '' }: { current: number; className?: string }) {
-  const zoom = useZoom();
-  const out = useCallback(() => setZoom(zoomStep(current, -1)), [current]);
-  const inn = useCallback(() => setZoom(zoomStep(current, 1)), [current]);
+export function ZoomControl({ current, className = '', store = calZoom }: { current: number; className?: string; store?: ZoomStore }) {
+  const zoom = store.use();
+  const setZoom = store.set;
+  const out = useCallback(() => setZoom(zoomStep(current, -1)), [current, setZoom]);
+  const inn = useCallback(() => setZoom(zoomStep(current, 1)), [current, setZoom]);
   return (
     <div className={`zoom ${className}`} role="group" aria-label="Zoom">
       <button onClick={out} disabled={current <= MIN_HOUR} aria-label="Zoom out" title="Zoom out (−)"><Minus {...ic} size={14} /></button>

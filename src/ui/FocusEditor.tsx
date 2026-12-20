@@ -51,7 +51,8 @@ interface Props {
   onCreate?: (day: Weekday, start: number, end: number) => void;
   onMove?: (o: Overlay, day: Weekday, start: number, end: number) => void;
   /** Shown beside the grid in place of the Screen Time panel (an editor, in edit mode). */
-  aside?: ReactNode;
+  /** Beside the grid instead of the Screen Time panel; null: nothing beside it (the grid takes the width). */
+  aside?: ReactNode | null;
 }
 
 const fmtH = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
@@ -101,7 +102,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
   const top = (min: number) => ((min - startSlot * SLOT) / SLOT) * cellH;
 
   return (
-    <div className="fe">
+    <div className={`fe${aside === null ? ' solo' : ''}`}>
       <div className={`fp${painting ? ' painting' : ''}`} style={{ '--cell': `${cellH}px` } as CSSProperties}>
         <div className="fp-row fp-head">
           <div />
@@ -113,7 +114,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
             {order.map((d) => (
               <div key={d} className="fp-any-col">
                 {overlays.filter((o) => o.anytime && o.day === d && !(drag?.o.key === o.key && !Number.isNaN(drag.start))).map((o) => (
-                  <button key={o.key} type="button" className={`any-chip ${o.className ?? ''}${o.selected ? ' sel' : ''}`} style={o.style} title={o.title}
+                  <button key={o.key} type="button" data-key={o.key} className={`any-chip ${o.className ?? ''}${o.selected ? ' sel' : ''}`} style={o.style} title={o.title}
                     onClick={o.onClick}
                     onPointerDown={mode === 'edit' && onMove ? (e) => {
                       if (e.button !== 0) return;
@@ -173,7 +174,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                 const st = moving ? drag.start : o.start, en = moving ? drag.end : o.end;
                 const grabbable = mode === 'edit' && o.movable && onMove;
                 return (
-                  <div key={o.key} className={`ov ${o.className ?? ''}${o.selected ? ' sel' : ''}${moving ? ' moving' : ''}${grabbable ? ' grab' : ''}`} title={o.title}
+                  <div key={o.key} data-key={o.key} className={`ov ${o.className ?? ''}${o.selected ? ' sel' : ''}${moving ? ' moving' : ''}${grabbable ? ' grab' : ''}`} title={o.title}
                     style={{ ...o.style, top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
                     onPointerDown={grabbable ? (e) => {
                       e.preventDefault(); e.stopPropagation();
@@ -191,12 +192,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           ))}
         </div>
       </div>
-      {aside ?? <div className="fe-out panel" style={{ margin: 0 }}>
+      {aside === null ? null : aside ?? <div className="fe-out panel screen-time" style={{ margin: 0 }}>
         <h3>{title}</h3>
         <div className="muted">Exact hours</div>
-        <ul>{exactLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>: {l.text}</li>)}</ul>
+        <ul>{exactLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>{l.text}</li>)}</ul>
         <div className="muted">As one downtime window per day</div>
-        <ul>{downtimeLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>: {l.text}</li>)}</ul>
+        <ul>{downtimeLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>{l.text}</li>)}</ul>
         {!weeklyMinutes(draft) && <p className="empty">Nothing painted yet. Drag across the grid to paint, and over painted cells to erase.</p>}
         <div className="row">
           <button className="btn primary" onClick={() => navigator.clipboard.writeText(text).then(() => toast('Focus hours copied'), () => toast("Couldn't copy"))}><Copy {...ic} /> Copy hours</button>

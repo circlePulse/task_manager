@@ -1,4 +1,5 @@
-// Browser check for My week's Any time row (repeating tasks without a usual time).
+// Browser check for My week's grid: the Any time row (repeating tasks without a usual time) and the
+// floating card for what's clicked.
 // Start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite`, then `BASE=http://localhost:5173/ node scripts/my-week.cjs`.
 const { chromium } = require('playwright');
 const OUT = process.env.OUT;
@@ -22,7 +23,9 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   if (OUT) await p.screenshot({ path: `${OUT}/any.png` });
   // Click opens it in the side panel.
   await quranChips.first().click(); await p.waitForTimeout(200);
-  check(/quran/i.test(await p.locator('.grid-side').innerText()), 'clicking a chip opens the task beside the grid');
+  check(/quran/i.test(await p.locator('.grid-card').innerText()), 'clicking a chip opens the task in a card beside it');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  check(await p.locator('.grid-card').count() === 0 && await p.locator('.routine-modal').count() === 1, 'Esc closes the card, not the window');
   // Drag Anki (Wednesday's chip) to 9 AM.
   const chip = row.locator('.fp-any-col').nth(2).locator('.any-chip', { hasText: 'Anki' });
   const cb = await chip.boundingBox();

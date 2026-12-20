@@ -1209,6 +1209,29 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .routine-modal .grid-pane .fp { max-height: 100%; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--radius-card); }
 .routine-modal .grid-pane .fp-head { position: sticky; top: 0; z-index: 4; background: var(--bg); }
 .routine-modal .grid-pane > .fe > :last-child { align-self: start; max-height: 100%; overflow-y: auto; }
+.fe.solo { grid-template-columns: minmax(0, 1fr); }
+/* The class, routine or repeating task clicked on the grid: a card floating beside it. */
+.grid-card { position: fixed; z-index: 70; width: 320px; max-height: min(520px, calc(100vh - 48px)); overflow-y: auto; background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow-window); }
+.grid-card.wide { width: 440px; }
+.gc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--line); }
+.gc-head .kind { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.gc-body { padding: 12px 14px 14px; display: grid; gap: 10px; }
+.gc-body > * { margin: 0; }
+.gc-title { font: 600 15px/1.3 var(--font); color: var(--ink); }
+.gc-sub { color: var(--muted); font-size: 12.5px; margin-top: -6px !important; }
+.gc-body .hint { font-size: 12px; color: var(--muted); }
+.gc-actions { display: flex; gap: 8px; }
+.gc-body .subcard { padding: 0; border: 0; background: none; margin: 0; }
+.gc-body .subcard .row { flex-wrap: wrap; }
+/* The Screen Time panel beside the grid while painting: one line per group of days. */
+.screen-time > :not(h3) { margin-left: 14px !important; margin-right: 14px !important; }
+.screen-time ul:not(.stats) { list-style: none; padding-left: 0 !important; display: grid; gap: 6px; }
+.screen-time ul:not(.stats) li { margin: 0; font: 12px/1.45 var(--mono); color: var(--muted); }
+.screen-time ul:not(.stats) li b { display: block; font: 500 12.5px/1.4 var(--font); color: var(--ink); }
+.screen-time > .muted { margin-top: 14px !important; }
+.screen-time > .row { margin-top: 4px; margin-bottom: 14px !important; }
+.preset-menu .term-item > span { display: inline-flex; align-items: center; gap: 7px; }
+.preset-menu .term-space { color: var(--faint); font-size: 11.5px; }
 .preset-menu .menu-h { padding: 6px 10px 3px; font: 500 10px var(--mono); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .topbar .routine-btn { flex: none; }
 
