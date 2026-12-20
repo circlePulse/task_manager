@@ -89,13 +89,9 @@ extension Store {
         let r = clampDraft(s, e ?? s + 60)
         let kind: DraftKind = UserDefaults.standard.string(forKey: Self.kindKey) == "event" ? .event : .task
         calDraft = CalDraft(day: startOfDay(day), s: r.s, e: r.e, kind: kind)
-        detent = .height(draftDetent)
     }
 
-    func closeDraft() {
-        calDraft = nil
-        detent = .height(140)
-    }
+    func closeDraft() { calDraft = nil }
 
     /// A tap on empty time with a draft open: an empty draft gives way (true: start the new one);
     /// one with a title stays, with a tap of the haptic engine to say so.
@@ -148,11 +144,8 @@ extension Store {
     }
 }
 
-/// The composer's height: the card's height while a draft is open (above the keyboard).
-let draftDetent: CGFloat = 118
-
-/// The card while a draft is open: the title above the keyboard, then the kind, the times, the
-/// space and Add.
+/// While a draft is open, at the bottom of the calendar (on the keyboard while typing): the title,
+/// then the kind, the times, the space and Add.
 struct DraftComposer: View {
     @Environment(Store.self) private var store
     @FocusState private var focused: Bool
@@ -210,8 +203,10 @@ struct DraftComposer: View {
                     .buttonStyle(.plain).accessibilityIdentifier("draft-add")
                 }
             }
-            .padding(.horizontal, 14).padding(.top, 14)
-            .frame(maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 10)
+            .background(Theme.card.ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
             .onAppear { focused = true }
             .sensoryFeedback(.warning, trigger: store.draftNudge)
             // A time typed in the title moves the draft there (once, when those words change).

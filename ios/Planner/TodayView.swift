@@ -29,6 +29,8 @@ struct TodayView: View {
         // dark mode); Store.cardCoverExtra lets its last hour scroll clear of the card.
         .background(Theme.bg)
         .safeAreaInset(edge: .top, spacing: 0) { header }
+        // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
+        .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }
         .sensoryFeedback(.selection, trigger: store.day)
     }
 

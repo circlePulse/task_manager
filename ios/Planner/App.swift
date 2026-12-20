@@ -30,20 +30,19 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         TodayView()
-            .sheet(isPresented: .constant(true)) {
+            // The card steps aside while a draft is added on the calendar: the composer sits on the
+            // keyboard instead (CalDraft.swift), and the calendar stays live and undimmed.
+            .sheet(isPresented: Binding(get: { store.calDraft == nil }, set: { _ in })) {
                 SheetRoot()
                     .environment(store)
                     .environment(sync)
                     .tint(Theme.accent)
                     // While a held task has the card down, only the low height is allowed, so the finger
                     // moving off the menu into a drag can't pull the card back up.
-                    .presentationDetents(store.calDraft != nil ? [.height(draftDetent), .large] : store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
+                    .presentationDetents(store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
                     // Down for a drag, the calendar must still take it: 140 is then the only height, and a
                     // height not on the list would dim (and lock) the calendar.
-                    // While a draft is open the calendar always takes taps: with the keyboard up the card counts
-                    // as taller than its height, which would otherwise shut the calendar off.
-                    // (.large is on the list then only so the calendar stays undimmed up to it.)
-                    .presentationBackgroundInteraction(.enabled(upThrough: store.calDraft != nil ? .large : store.peeking ? .height(140) : .medium))
+                    .presentationBackgroundInteraction(.enabled(upThrough: store.peeking ? .height(140) : .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
@@ -150,13 +149,9 @@ struct SheetRoot: View {
 
     var body: some View {
         Group {
-            // A draft on the calendar: the card is its composer (CalDraft.swift).
-            if store.calDraft != nil { DraftComposer() }
-            else {
-                switch store.tab {
-                case 1: TimerView()
-                default: TodayPanel()
-                }
+            switch store.tab {
+            case 1: TimerView()
+            default: TodayPanel()
             }
         }
         .fullScreenCover(isPresented: .constant(needsSignIn)) { SignInView().environment(sync) }
