@@ -25,6 +25,8 @@ final class IslandTests: XCTestCase {
     func testTimerUnderTenMinutes() { island(["-shotTimerFree", "YES", "-shotTimerAgo", "180"], "timer-3m") }
     /// A pomodoro 5 minutes in (20 left): "0:20".
     func testPomodoro() { island(["-shotTimer", "t1", "-shotTimerAgo", "300"], "pomodoro-20m-left") }
+    /// A pomodoro just started (25:00 → "0:24").
+    func testPomodoroFresh() { island(["-shotTimer", "t1"], "pomodoro-fresh") }
     /// A pomodoro 22 minutes in (3 left): minutes:seconds, "2:59".
     func testPomodoroLastMinutes() { island(["-shotTimer", "t1", "-shotTimerAgo", "1320"], "pomodoro-3m-left") }
 }
