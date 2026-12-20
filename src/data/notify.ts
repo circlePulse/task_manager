@@ -35,7 +35,31 @@ export function saveDevicePrefs(patch: Partial<DevicePrefs>) {
 }
 export const onDevicePrefs = (f: () => void) => { prefsSubs.add(f); return () => { prefsSubs.delete(f); }; };
 export const notificationsSupported = () => typeof Notification !== 'undefined';
-export const permission = (): NotificationPermission | 'unsupported' => (notificationsSupported() ? Notification.permission : 'unsupported');
+
+/** The Mac app (Planner Native): macOS's own notifications, asked for and checked through it. */
+interface MacNotifyBridge { notify?: (t: string, b: string, id?: string) => void; notifyPermission?: () => Promise<string>; requestNotify?: () => Promise<string>; openNotifySettings?: () => void }
+const macApp = (): MacNotifyBridge | undefined => (typeof window === 'undefined' ? undefined : (window as Window & { plannerApp?: MacNotifyBridge }).plannerApp);
+export const isMacApp = () => !!macApp()?.notifyPermission;
+let macPerm: NotificationPermission | undefined;
+const asPerm = (s: string): NotificationPermission => (s === 'granted' || s === 'denied' ? s : 'default');
+
+/** Notification permission here: the Mac app's from macOS (see refreshPermission), else the browser's. */
+export const permission = (): NotificationPermission | 'unsupported' =>
+  isMacApp() ? macPerm ?? 'default' : notificationsSupported() ? Notification.permission : 'unsupported';
+/** Ask the Mac app what macOS allows now (it can change in System Settings). */
+export async function refreshPermission(): Promise<NotificationPermission | 'unsupported'> {
+  const m = macApp();
+  if (m?.notifyPermission) macPerm = asPerm(await m.notifyPermission());
+  return permission();
+}
+/** Ask for permission: macOS in the Mac app (which then lists Planner in its settings), else the browser. */
+export async function requestPermission(): Promise<NotificationPermission | 'unsupported'> {
+  const m = macApp();
+  if (m?.requestNotify) { macPerm = asPerm(await m.requestNotify()); return macPerm; }
+  return notificationsSupported() ? Notification.requestPermission() : 'unsupported';
+}
+export const openSystemNotificationSettings = () => macApp()?.openNotifySettings?.();
+if (typeof window !== 'undefined') void refreshPermission();
 export const pushSupported = () => !!VAPID_KEY && !!supabase && 'serviceWorker' in navigator && 'PushManager' in window;
 
 function readFlag(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
@@ -68,7 +92,7 @@ export function reminderData(date = ymd(now())): ReminderData {
 
 export async function show(r: Reminder) {
   // The Mac app: macOS shows it (a service worker can't there).
-  const mac = (window as Window & { plannerApp?: { notify?: (t: string, b: string, id?: string) => void } }).plannerApp;
+  const mac = macApp();
   if (mac?.notify) { mac.notify(r.title, r.body, r.taskId); return; }
   if (permission() !== 'granted') return;
   const opts: NotificationOptions = { body: r.body, tag: r.key, icon: '/icon-192.png', data: { url: r.url ?? '/' } };

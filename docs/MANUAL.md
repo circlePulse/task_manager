@@ -440,7 +440,7 @@ What each device can remind you about, each switched on and off on its own:
 
 **Remind me, on a task or event.** A task's page has a **Remind me** row, and an event's details have **Change reminder**: **Default** (each device's choices), **None** (never remind about it), a time before (at start, 5 to 30 minutes, 1 hour, 1 day; for a task, before each of its time blocks), or, for a task, **At a time…** on a date and time you pick. This one is saved with the task or event, so it applies on every device (each still only rings if its notifications are on).
 
-**Turn them on** with **Turn on notifications**, then allow them when asked. **Send a test** checks a device.
+**Turn them on** with **Turn on notifications**, then allow them when asked. **Send a test** checks a device. In Planner Native, **Turn on notifications** asks macOS; only after that does Planner Native appear in System Settings → Notifications, and if they're blocked there, **Open Notification Settings** goes straight to it.
 
 **While Planner is open** (a tab or window, even in the background), the app sends the reminders itself.
 

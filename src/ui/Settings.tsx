@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { MenuBarSection, nativeMenuBar } from './MenuBarSettings';
 import { makeTaskOf } from './convertActions';
 import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
-import { devicePrefs, disablePush, enablePush, onDevicePrefs, permission, pushOnHere, pushSupported, saveDevicePrefs, show } from '../data/notify';
+import { devicePrefs, disablePush, enablePush, onDevicePrefs, openSystemNotificationSettings, permission, pushOnHere, pushSupported, refreshPermission, requestPermission, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName, weekday } from '../lib/dates';
 import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
@@ -266,6 +266,13 @@ export function NotificationsSection() {
   const spaces = useStore((st) => st.all('spaces')).filter((x) => !x.archived);
   const set = saveDevicePrefs;
   const [perm, setPerm] = useState(permission());
+  // The Mac app asks macOS (it can change in System Settings while Planner is open).
+  useEffect(() => {
+    void refreshPermission().then(setPerm);
+    const again = () => { if (document.visibilityState === 'visible') void refreshPermission().then(setPerm); };
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, []);
   const [push, setPush] = useState(pushOnHere());
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -290,8 +297,11 @@ export function NotificationsSection() {
       <h3>{mac ? 'This Mac' : 'This browser'}</h3>
       <div className="nbox">
         {perm === 'unsupported' && <p className="muted nnote">{ios && !standalone ? 'On iPhone and iPad, notifications work once Planner is on your Home Screen: Share → Add to Home Screen, then open it from there.' : "This browser can't show notifications."}</p>}
-        {perm === 'denied' && <p className="muted nnote">Notifications are blocked here. Allow them in {mac ? 'System Settings → Notifications → Planner' : "your browser's site settings (or System Settings → Notifications)"}, then come back.</p>}
-        {perm === 'default' && <NRow title="Notifications" sub={`Planner needs your permission to remind you on ${device}`}><button className="btn primary" onClick={() => void Notification.requestPermission().then(setPerm)}>Turn on notifications</button></NRow>}
+        {perm === 'denied' && (
+          <p className="muted nnote">Notifications are blocked here. Allow them in {mac ? 'System Settings → Notifications → Planner Native' : "your browser's site settings (or System Settings → Notifications)"}, then come back.
+            {mac && <> <button className="btn small" onClick={openSystemNotificationSettings}>Open Notification Settings</button></>}</p>
+        )}
+        {perm === 'default' && <NRow title="Notifications" sub={`Planner needs your permission to remind you on ${device}`}><button className="btn primary" onClick={() => void requestPermission().then(setPerm)}>Turn on notifications</button></NRow>}
         {perm === 'granted' && (
           <NRow title="Notifications" sub={p.on ? (push ? 'On, including when Planner is closed' : 'On while Planner is open') : 'Off on ' + device}>
             <button className="btn" onClick={() => void show({ kind: 'custom', key: `test:${Date.now()}`, title: 'Planner', body: `Notifications work on ${device}.` })}>Send a test</button>

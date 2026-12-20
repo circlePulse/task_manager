@@ -129,6 +129,10 @@ import UserNotifications
         notify: (title, body, taskId) => post({ type: 'notify', title: String(title).slice(0, 200), body: String(body ?? '').slice(0, 500), taskId: taskId ? String(taskId) : '' }),
         onOpenTask: (fn) => { openTask = fn; },
         // Settings → Menu bar: this Mac's menu bar choices (MenuBarPrefs in EnginePanel.swift).
+        // macOS's permission for notifications: 'granted', 'denied' or 'default' (not asked yet).
+        notifyPermission: () => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'notifyPermission' }),
+        requestNotify: () => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'notifyRequest' }),
+        openNotifySettings: () => post({ type: 'notifySettings' }),
         menuBar: {
           get: () => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'menuBarGet' }),
           set: (patch) => window.webkit.messageHandlers.plannerReply.postMessage({ type: 'menuBarSet', patch }),
@@ -161,6 +165,7 @@ import UserNotifications
         case "badge":
             pageBadge = (d["n"] as? NSNumber)?.intValue ?? 0
             applyBadge()
+        case "notifySettings": MacNotify.openSettings()
         case "notify":
             MacNotify.show(title: d["title"] as? String ?? "", body: d["body"] as? String ?? "", taskId: d["taskId"] as? String ?? "")
         case "drag":
@@ -175,6 +180,8 @@ import UserNotifications
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) async -> (Any?, String?) {
         guard let d = m.body as? [String: Any], let type = d["type"] as? String else { return (nil, "bad message") }
         switch type {
+        case "notifyPermission": return (await MacNotify.permission(), nil)
+        case "notifyRequest": return (await MacNotify.request(), nil)
         case "menuBarGet": return (MenuBarPrefs.current(), nil)
         case "menuBarSet":
             MenuBarPrefs.apply(d["patch"] as? [String: Any] ?? [:])
@@ -324,6 +331,27 @@ final class WebFiles: NSObject, WKURLSchemeHandler {
             try? await c.add(UNNotificationRequest(identifier: "web.\(UUID().uuidString)", content: content, trigger: nil))
         }
     }
+    /// macOS's answer so far, as the web's Notification.permission says it.
+    static func permission() async -> String {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .authorized, .provisional, .ephemeral: return "granted"
+        case .denied: return "denied"
+        default: return "default"
+        }
+    }
+    /// Ask macOS (it asks once; after that it answers as it was told). Until an app has asked, it
+    /// isn't listed in System Settings → Notifications at all.
+    static func request() async -> String {
+        UNUserNotificationCenter.current().delegate = delegate
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+        return await permission()
+    }
+    /// System Settings at this app's notifications.
+    static func openSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        if let u = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") { NSWorkspace.shared.open(u) }
+    }
+
     final class Delegate: NSObject, UNUserNotificationCenterDelegate {
         func userNotificationCenter(_ c: UNUserNotificationCenter, willPresent n: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .sound, .list] }
         func userNotificationCenter(_ c: UNUserNotificationCenter, didReceive r: UNNotificationResponse) async {
