@@ -92,8 +92,10 @@ final class AddTests: XCTestCase {
         sleep(1)
         let first = timeLabel(app)
         // With the keyboard up, the hours still show between the strip and the composer.
+        shot("7-before-second-tap")
         spot(app, 0.42).tap()
         sleep(1)
+        shot("8-after-second-tap")
         XCTAssertNotEqual(timeLabel(app), first, "an empty draft moves with the next tap (\(first) → \(timeLabel(app)))")
         title(app).typeText("Read")
         let second = timeLabel(app)
