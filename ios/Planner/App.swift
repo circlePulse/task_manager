@@ -37,12 +37,13 @@ struct RootView: View {
                     .tint(Theme.accent)
                     // While a held task has the card down, only the low height is allowed, so the finger
                     // moving off the menu into a drag can't pull the card back up.
-                    .presentationDetents(store.calDraft != nil ? [.height(draftDetent)] : store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
+                    .presentationDetents(store.calDraft != nil ? [.height(draftDetent), .large] : store.peeking ? [.height(140)] : [.height(140), .medium, .large], selection: $store.detent)
                     // Down for a drag, the calendar must still take it: 140 is then the only height, and a
                     // height not on the list would dim (and lock) the calendar.
                     // While a draft is open the calendar always takes taps: with the keyboard up the card counts
                     // as taller than its height, which would otherwise shut the calendar off.
-                    .presentationBackgroundInteraction(store.calDraft != nil ? .enabled : .enabled(upThrough: store.peeking ? .height(140) : .medium))
+                    // (.large is on the list then only so the calendar stays undimmed up to it.)
+                    .presentationBackgroundInteraction(.enabled(upThrough: store.calDraft != nil ? .large : store.peeking ? .height(140) : .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()
             }
