@@ -203,7 +203,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
   const running = timer.mode !== 'idle' && timer.taskId === task.id;
   // A multi-day task ticked for today shows as done here; it's back tomorrow.
   // Listed ahead (Later, on a coming day): not done there, even if done for today.
-  const dayDone = !on && (doneOnDay(task, today) || !!doneToday);
+  // Finished altogether, it's just done (it isn't back tomorrow).
+  const dayDone = !on && task.status === 'open' && (doneOnDay(task, today) || !!doneToday);
   const done = task.status === 'done' || dayDone;
   const prog = span ? spanProgress(task, today) : undefined;
   // On today (its own day, or a day of its series or range); a card listed ahead (on) isn't.
@@ -232,7 +233,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
     >
       {/* A repeating task ticked today (in Done): already moved on, so ticking again would skip a cycle. */}
       <Check checked={done} onChange={() => completeWithUndo(task, { day: today })}
-        label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : span && span.n < span.of ? `Done for today: ${task.title}` : `Complete ${task.title}`} />
+        label={dayDone ? `Not done today: ${task.title}` : done ? `Reopen ${task.title}` : `Complete ${task.title}`} />
       <div className="body">
         {part && <div className="part-of" dir="auto"><CornerDownRight {...ic} size={11} /> {parent.title}</div>}
         <div className="title" dir="auto">{task.title}</div>

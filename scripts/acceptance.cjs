@@ -34,8 +34,9 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.locator('#quick-add').fill('draft intro wr39b due mon');
   await p.keyboard.press('Enter');
   await p.waitForTimeout(300);
-  const needs = p.locator('section[aria-label="Needs a day"]');
-  assert(await needs.getByText('Draft intro').isVisible(), 'task appears under Needs a day');
+  // A task with only a due date has no day yet: it waits in the Inbox (spec/RULES.md §5), due dates first.
+  const needs = p.locator('section[aria-label="Inbox"]');
+  assert(await needs.getByText('Draft intro').isVisible(), 'task with only a due date appears in the Inbox');
   assert(await needs.getByText('Writing 39B').isVisible(), 'class set from alias');
   assert(await needs.locator('.due').isVisible(), `due chip shows (${await needs.locator('.due').innerText()})`);
 
@@ -101,7 +102,7 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.waitForTimeout(300);
   assert(await p.locator('.item.block', { hasText: 'Call home' }).count() === 1, 'dragging a task onto the day creates a block');
 
-  assert(await p.locator('section[aria-label="Scheduled"]').getByText('Call home').count() === 1, 'a task with a block today moves from Today to Scheduled');
+  assert(await p.locator('section[aria-label="On the calendar"]').getByText('Call home').count() === 1, 'a task with a block today moves from Today to On the calendar');
 
   // Reorder Today: drag the second task above the first.
   for (const t of ['first to reorder do today', 'second to reorder do today']) { await p.locator('#quick-add').fill(t); await p.keyboard.press('Enter'); }
@@ -124,12 +125,20 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.waitForTimeout(300);
   await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
   await p.waitForTimeout(200);
-  assert(!(await p.locator('section[aria-label="Today"]').getByText('Call home').count()), 'moving the only block to another day moves the do day');
+  // Forward (tomorrow): it leaves Today for Coming up. On the last day of the week the only day to
+  // drag to is yesterday: then its do day is yesterday, so it rolls back into Today ("from …").
+  if (target > todayIdx) {
+    assert(!(await p.locator('section[aria-label="Today"]').getByText('Call home').count()) && await p.locator('section[aria-label="Coming up"]').getByText('Call home').count() === 1,
+      'moving the only block to another day moves the do day (tomorrow: Coming up)');
+  } else {
+    const card = p.locator('section[aria-label="Today"] .card', { hasText: 'Call home' });
+    assert(await card.count() === 1 && /from /.test(await card.innerText()), `moving the only block to another day moves the do day (yesterday: rolled into Today, ${JSON.stringify((await card.innerText().catch(() => '')).replace(/\n/g, ' '))})`);
+  }
 
   // Focus hours for specific dates replace the weekly hours on those dates.
   await p.locator('.topbar .routine-btn').click();
-  assert(await p.locator('.routine-modal').waitFor({ timeout: 3000 }).then(() => true, () => false), 'Routine opens as a window over the calendar');
-  await p.getByRole('button', { name: 'Hours for specific dates' }).click();
+  assert(await p.locator('.routine-modal').waitFor({ timeout: 3000 }).then(() => true, () => false), 'My week opens as a window over the calendar');
+  await p.getByRole('button', { name: 'Specific dates' }).click();
   await p.locator('.preset-menu').getByRole('menuitem', { name: /^Today/ }).click(); // ready-made range: today only
   const now = await p.evaluate(() => { const d = new Date(); return { ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, wd: d.getDay() }; });
   if ((await p.getByRole('button', { name: 'From', exact: true }).getAttribute('data-value')) !== now.ymd || (await p.getByRole('button', { name: 'To', exact: true }).getAttribute('data-value')) !== now.ymd) throw new Error('FAIL: the Today preset should cover today only');
@@ -140,27 +149,39 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.waitForTimeout(200);
   await p.keyboard.press('Escape');
   await p.waitForTimeout(100);
-  assert(await p.locator('.routine-modal').count() === 0, 'Esc closes the Routine window');
+  assert(await p.locator('.routine-modal').count() === 0, 'Esc closes the My week window');
   await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
   await p.getByRole('button', { name: 'Today', exact: true }).first().click();
   await p.waitForTimeout(300);
   const focusStat = await p.locator('.dpanel-today .stats li', { hasText: 'Focus hours' }).innerText().catch(() => 'none');
   assert(await p.locator('.cal .focus-band').count() === 1 && focusStat.includes('2h 00m'), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
 
-  // A multi-day task: ticking it means done for today; it stays open for its other days.
+  // A multi-day task (spec/RULES.md §3): "Done for today" on its page marks today only, and it stays
+  // open for its other days; its checkbox finishes it outright.
   const later = await p.evaluate(() => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(Date.now() + 3 * 864e5).getDay()]);
   await p.locator('#quick-add').fill(`Long essay do today to ${later}`);
   await p.keyboard.press('Enter');
   await p.waitForTimeout(300);
-  await p.locator('.rail .card', { hasText: 'Long essay' }).getByRole('checkbox').click();
+  // Open it by its title (the middle of the card can be its checkbox on a narrow rail).
+  await p.locator('.rail .card .title', { hasText: 'Long essay' }).click();
+  const sched = p.locator('.propval', { hasText: 'day 1 of' });
+  await sched.click();
+  await p.getByRole('button', { name: 'Done for today' }).click();
   await p.waitForTimeout(300);
-  assert(await p.locator('.rail .card', { hasText: 'Long essay' }).getByText(/Done for today/).count() === 1, 'ticking a multi-day task marks it done for today only');
-  await p.locator('.rail .card', { hasText: 'Long essay' }).click();
-  await p.locator('.propval', { hasText: '1 done' }).click();
-  assert(await p.locator('.sch-day.ok').count() === 1 && await p.getByRole('button', { name: 'Not done today' }).count() === 1, 'its Schedule shows today ticked, and the task is still open');
+  assert(await p.locator('.rail .card', { hasText: 'Long essay' }).getByText(/Done for today/).count() === 1, '"Done for today" marks a multi-day task done for today only');
+  assert((await sched.innerText()).includes('1 done') && await p.locator('.sch-day.ok').count() === 1 && await p.getByRole('button', { name: 'Not done today' }).count() === 1,
+    `its Schedule shows today ticked, and the task is still open (${(await sched.innerText().catch(() => '-')).split('\n')[0]})`);
+  // Its checkbox finishes it: then it's simply done, not "back tomorrow".
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  await p.waitForTimeout(150);
+  // Its card for the coming days (the one for today is in Done).
+  await p.locator('.rail .card', { hasText: 'Long essay' }).getByRole('checkbox', { name: 'Complete Long essay' }).click();
+  await p.waitForTimeout(300);
+  const fin = p.locator('.rail .card', { hasText: 'Long essay' });
+  assert(await fin.getByText(/back tomorrow/).count() === 0, `a finished multi-day task isn't "back tomorrow" (${JSON.stringify((await fin.allInnerTexts()).join(' / ').replace(/\n/g, ' '))})`);
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
-  // Hovering a block shows its toolbar; D ticks it off, and its last block asks before finishing.
+  // Hovering a block shows its toolbar; D ticks it off, and its last block finishes the task.
   await p.locator('.seg').getByRole('button', { name: 'Day', exact: true }).click();
   await p.getByRole('button', { name: 'Today', exact: true }).first().click();
   await p.locator('#quick-add').fill('Hover test today 9pm for 30m');
@@ -173,10 +194,13 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   assert(await p.locator('.btools-bar').getByRole('button', { name: 'Done' }).count() === 1, 'hovering a block shows Start, Done, Remove');
   await p.keyboard.press('d');
   await p.waitForTimeout(300);
-  assert(await p.locator('.ask', { hasText: 'Finish Hover test?' }).count() === 1, 'ticking a task\'s last block asks before finishing it');
-  await p.getByRole('button', { name: 'Keep open' }).click();
+  // Its last block ticked finishes it at once, with Undo (spec/RULES.md §6.3: nothing asks first).
+  const toast = p.locator('.toast', { hasText: 'Hover test' });
+  assert(await toast.count() === 1 && await p.locator('.rail .card', { hasText: 'Hover test' }).getByRole('checkbox', { checked: true }).count() === 1,
+    `ticking a task's last block finishes it, with Undo (${(await toast.innerText().catch(() => 'no message')).replace(/\n/g, ' ')})`);
+  await toast.getByRole('button', { name: 'Undo' }).click();
   await p.waitForTimeout(200);
-  assert(await hb.evaluate((el) => el.classList.contains('bdone')), 'the block shows as done and the task stays open');
+  assert(await p.locator('.rail .card', { hasText: 'Hover test' }).getByRole('checkbox', { checked: false }).count() === 1, 'Undo keeps the task open');
   await p.mouse.move(5, 5);
 
   // Search window: "+" adds a task with suggestions as you type, search finds classes, ">" runs commands.
