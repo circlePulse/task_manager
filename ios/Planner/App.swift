@@ -115,6 +115,13 @@ struct RootView: View {
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
     if let c = d.string(forKey: "shotTimerClass") { store.start(courseId: c) }
     if d.bool(forKey: "shotTimerFree") { store.start(mode: "stopwatch") }
+    // -shotTimerAgo <seconds>: the timer started that long ago (to see the Dynamic Island past 10 minutes).
+    if d.double(forKey: "shotTimerAgo") > 0, store.timerPhase != .idle {
+        let ago = d.double(forKey: "shotTimerAgo")
+        store.timerStarted = Date().addingTimeInterval(-ago)
+        if store.timerMode != "stopwatch" { store.timerEnds = store.timerStarted.addingTimeInterval(store.pomodoroLength) }
+        AppActions.syncActivity(store)
+    }
     if d.object(forKey: "shotTab") != nil { let t = d.integer(forKey: "shotTab"); if t == 2 { store.showMore = true } else { store.tab = t } }
     switch d.string(forKey: "shotDetent") {
     case "small": store.detent = .height(140)

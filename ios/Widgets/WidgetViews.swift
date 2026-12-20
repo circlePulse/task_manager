@@ -604,7 +604,9 @@ struct CompactTime: View {
             let m = Int(secs) / 60
             Text(String(format: "%d:%02d", m / 60, m % 60))
         } else if s.countsUp {
-            Text(.currentDate, format: Self.clock(from: s.started))
+            // The island formats dates in the phone's own time zone unless told otherwise, which
+            // would show the time of day: the shifted zone is set on the text as well.
+            Text(.currentDate, format: Self.clock(from: s.started)).environment(\.timeZone, Self.clockZone(from: s.started))
         } else if secs < 3600 {
             HStack(spacing: 0) {
                 Text("0:")
@@ -639,12 +641,18 @@ struct CompactTime: View {
     /// minute ahead (never behind: at the 10-minute switch it already reads "0:10").
     static func clock(from start: Date) -> Date.VerbatimFormatStyle {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let tz = clockZone(from: start)
+        cal.timeZone = tz
+        return Date.VerbatimFormatStyle(format: "\(hour: .defaultDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: tz, calendar: cal)
+    }
+
+    /// The time zone whose midnight is `start` (to the minute, rounded so the clock runs ahead).
+    static func clockZone(from start: Date) -> TimeZone {
         let t0 = Int(start.timeIntervalSince1970.rounded(.down)) % 86400
         let exact = t0 <= 43200 ? -t0 : 86400 - t0
         var tz = TimeZone(secondsFromGMT: exact)!
         if tz.secondsFromGMT() < exact { tz = TimeZone(secondsFromGMT: tz.secondsFromGMT() + 60)! }
-        return Date.VerbatimFormatStyle(format: "\(hour: .defaultDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: tz, calendar: cal)
+        return tz
     }
 }
 

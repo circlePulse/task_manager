@@ -50,8 +50,10 @@ extension Store {
         return roundUpQuarter(len ?? 60)
     }
 
-    func lengthToPlace(_ t: PTask, on day: Date = Date()) -> Int? {
+    func lengthToPlace(_ t: PTask, on when: Date = Date()) -> Int? {
         if let e = t.estimate { return e }
+        // The day, whatever the time given: a drop at 2:15 PM and its ghost on that day agree.
+        let day = startOfDay(when)
         let ps = parts(of: t, on: day)
         if ps.isEmpty { return nil }
         // Placed already (a repeating task's part that day; anyone else's on any day still to come): not counted.
