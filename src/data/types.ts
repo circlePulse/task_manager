@@ -28,6 +28,8 @@ export interface Term extends Meta {
   name: string;
   start: string; // YYYY-MM-DD
   end: string; // YYYY-MM-DD, inclusive
+  /** The first day of finals (YYYY-MM-DD), if given: the Year view marks from here to the end. */
+  finals?: string;
 }
 
 export interface Course extends Meta {

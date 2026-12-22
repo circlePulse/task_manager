@@ -1,14 +1,29 @@
 // View state that isn't synced: which day, which view, which task is open.
 import { useSyncExternalStore } from 'react';
+import { schoolYearOf } from '../lib/month';
 
 /** Panels in the bars on either side of the desktop layout (see Panels.tsx). */
 export type PanelId = 'tasks' | 'deadlines' | 'classes' | 'done' | 'timer' | 'upnext' | 'today' | 'timelog' | 'week';
 export interface Docked { left: PanelId[]; right: PanelId[] }
 export const DEFAULT_DOCK: Docked = { left: ['tasks'], right: ['timer', 'today'] };
 
+export const VIEWS = ['day', 'week', 'month', 'year'] as const;
+export type View = (typeof VIEWS)[number];
+
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
-  view: 'day' | 'week';
+  view: View;
+  /** Month view: the month on screen (YYYY-MM); it follows the scroll. The day in focus stays `date`. */
+  monthAt: string;
+  /** Year view: the school year on screen, by the year it starts (August to July). */
+  yearAt: number;
+  /** Where Month view should scroll to, and a count that goes up with each request (Today, again). */
+  goTo: string;
+  goN: number;
+  /** Month view: classes, routines and repeating tasks. */
+  showRepeats: boolean;
+  /** Month view: Islamic dates. */
+  showHijri: boolean;
   /** The Routine window (classes, routines and focus hours) over the calendar. */
   routine: boolean;
   /** Week board: paint focus hours behind the calendar. */
@@ -50,25 +65,41 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
+let state: UIState = { date: '', view: 'day', monthAt: '', yearAt: 0, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
   const num = (x: unknown) => (typeof x === 'number' && x > 0 ? x : undefined);
   const widths = { left: num(saved.widths?.left), right: num(saved.widths?.right) };
-  state = { ...state, view: saved.view === 'week' ? 'week' : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, dock, widths };
+  state = { ...state, view: VIEWS.includes(saved.view) ? saved.view : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, showRepeats: saved.showRepeats ?? true, showHijri: saved.showHijri ?? true, dock, widths };
 } catch { /* storage unavailable */ }
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
   state = { ...state, ...patch };
-  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
+  // Any jump to a day (Today, the date picker, search) takes Month and Year there too.
+  const go = patch.goTo ?? patch.date;
+  if (go) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, showRepeats: state.showRepeats, showHijri: state.showHijri, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
 export function useUI(): UIState {
   return useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
 }
 export const getUI = () => state;
+
+/**
+ * Switch view. Day and Week open on the day in focus; coming from a month or year that doesn't
+ * hold it, on today if that does, else on its first day. `today`: YYYY-MM-DD.
+ */
+export function setView(view: View, today: string) {
+  const { view: from, date, monthAt, yearAt } = state;
+  if (view === from) return;
+  const holds = (d: string) => (from === 'month' ? d.slice(0, 7) === monthAt : from === 'year' ? schoolYearOf(d) === yearAt : true);
+  const first = from === 'month' ? `${monthAt}-01` : `${yearAt}-08-01`;
+  const at = holds(date) ? date : holds(today) ? today : first;
+  setUI(view === 'day' || view === 'week' ? { view, date: at } : { view, goTo: at });
+}
 
 /**
  * Show a short message. `undo` adds a button (labelled `action`, default Undo); `sub` is a

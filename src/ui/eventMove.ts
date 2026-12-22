@@ -2,7 +2,7 @@
 // a class meeting moves just that meeting (a class's schedule changes in Settings → Classes); a
 // repeating event always asks whether it's just this one or all of them. Undo in the toast.
 import { moveEventOccurrence, moveEventSeries, store } from '../data/app';
-import { fmtTime } from '../lib/dates';
+import { fmtLongDate, fmtTime } from '../lib/dates';
 import { askChoice } from './dialog';
 import { toast } from './state';
 
@@ -10,6 +10,7 @@ import { toast } from './state';
 export async function dropEvent(id: string, orig: string, start: string, end: string) {
   const ev = store.get('events', id);
   if (!ev) return;
+  const from = (ev.moved?.[orig]?.start ?? orig).slice(0, 10);
   let undo: () => void;
   if (!ev.rrule) undo = moveEventSeries(id, orig, start, end);
   else if (ev.kind === 'class') undo = moveEventOccurrence(id, orig, start, end);
@@ -18,5 +19,6 @@ export async function dropEvent(id: string, orig: string, start: string, end: st
     if (pick === null) return;
     undo = pick === 0 ? moveEventOccurrence(id, orig, start, end) : moveEventSeries(id, orig, start, end);
   }
-  toast(`Moved ${ev.title} to ${fmtTime(start.slice(11, 16))}`, undo);
+  const day = start.slice(0, 10);
+  toast(`Moved ${ev.title} to ${day === from ? '' : `${fmtLongDate(day)}, `}${fmtTime(start.slice(11, 16))}`, undo);
 }

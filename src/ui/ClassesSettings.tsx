@@ -163,9 +163,12 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
       <div className="cz-term-edit">
         <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => store.write('terms', term.id, { name: e.target.value })} /></label>
         <div className="field"><span>Starts</span><DateField value={term.start} ariaLabel="Term starts"
-          onChange={(d) => { if (d <= term.end) { store.write('terms', term.id, { start: d }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d <= term.end) { store.write('terms', term.id, { start: d, ...(term.finals && term.finals < d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
         <div className="field"><span>Ends</span><DateField value={term.end} min={term.start} ariaLabel="Term ends"
-          onChange={(d) => { if (d >= term.start) { store.write('terms', term.id, { end: d }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d >= term.start) { store.write('terms', term.id, { end: d, ...(term.finals && term.finals > d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
+        <div className="field"><span>Finals start (optional)</span><span className="cz-finals"><DateField value={term.finals ?? ''} min={term.start} ariaLabel="Finals start"
+          onChange={(d) => { if (d >= term.start && d <= term.end) store.write('terms', term.id, { finals: d }); else toast(`Finals start inside the term, by ${fmtMonthDay(term.end)}.`); }} />
+          {term.finals && <button type="button" className="iconbtn" aria-label="Clear the finals date" title="Clear" onClick={() => store.write('terms', term.id, { finals: undefined })}><X {...ic} size={13} /></button>}</span></div>
         <button className="btn small primary" onClick={() => setEditing(false)}>Done</button>
         <button className="btn small danger" onClick={async () => {
           if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.', ok: 'Delete term', danger: true })) deleteTerm(term.id);
@@ -176,7 +179,7 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
   return (
     <div className="cz-term-h">
       <b dir="auto">{term.name}</b>
-      <span className="mono muted">{fmtSpan(term.start, term.end)}{w ? ` · week ${w.n} of ${w.of}` : ''}</span>
+      <span className="mono muted">{fmtSpan(term.start, term.end)}{w ? ` · week ${w.n} of ${w.of}` : ''}{term.finals ? ` · finals from ${fmtMonthDay(term.finals)}` : ''}</span>
       <button className="iconbtn" aria-label={`Edit ${term.name}`} title="Rename, change dates or delete" onClick={() => setEditing(true)}><Pencil {...ic} size={13} /></button>
     </div>
   );

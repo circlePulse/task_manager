@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { now, useSettings, useSpaces, useStore } from '../data/app';
 import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
-import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, stepWeek, ymd } from '../lib/dates';
+import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
+import { monthTitle, schoolYearOf, schoolYearTitle } from '../lib/month';
 import { Logo, sc, shortSpace } from './common';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Repeat, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
-import { setUI, useUI } from './state';
+import { VIEWS, setUI, setView, useUI } from './state';
+import { stepCalendar } from './swipe';
 import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
@@ -71,13 +73,13 @@ function ScopeList({ spaces, filter, pick, anchor, close }: { spaces: ReturnType
 }
 
 /** The date (or week) in the title: click for a month calendar. */
-function DateTitle({ children, title, value, today, week, weekStart }: { children: React.ReactNode; title: string; value: string; today: string; week: boolean; weekStart: 0 | 1 }) {
+function DateTitle({ children, title, value, today, week, weekStart, size }: { children: React.ReactNode; title: string; value: string; today: string; week: boolean; weekStart: 0 | 1; size: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   const close = useCallback(() => setOpen(false), []);
   return (
     <span className="crumb-pop" ref={ref}>
-      <button className={`crumb-btn date-btn${week ? ' is-week' : ''}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} title={`${title} · choose a date`}>
+      <button className={`crumb-btn date-btn is-${size}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} title={`${title} · choose a date`}>
         {children}
       </button>
       {open && <DatePop anchor={ref} close={close} value={value} today={today} week={week} weekStart={weekStart} />}
@@ -90,21 +92,22 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
 }
 
 export function TopBar() {
-  const { date, view, filter, dock } = useUI();
+  const { date, view, filter, dock, monthAt, yearAt } = useUI();
   const settings = useSettings();
   const today = ymd(now());
   const ws = startOfWeek(date, settings.weekStart);
   const we = addDays(ws, 6);
   const weekTitle = ws.slice(5, 7) === we.slice(5, 7) ? `${fmtMonthDay(ws)} – ${+we.slice(8)}` : `${fmtMonthDay(ws)} – ${fmtMonthDay(we)}`;
-  const title = view === 'week' ? weekTitle : fmtLongDate(date);
+  const month = monthAt || (date || today).slice(0, 7), year = yearAt || schoolYearOf(date || today);
+  const title = view === 'week' ? weekTitle : view === 'month' ? monthTitle(month) : view === 'year' ? schoolYearTitle(year) : fmtLongDate(date);
   // Narrow screens get "Wed, Jan 13" instead of "Wednesday, Jan 13".
-  const shortTitle = view === 'day' ? title.replace(/^(\w{3})\w*/, '$1') : title;
+  const shortTitle = view === 'day' || view === 'month' ? title.replace(/^(\w{3})\w*/, '$1') : title;
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
-  // Green while today is the day shown (in Week view, the day in focus).
-  const isCurrent = (date || today) === today;
-  // Week view without the Tasks panel: the title's space is the only space filter on screen, so it stays on narrow windows.
-  const boardOnly = view === 'week' && !dock.left.includes('tasks');
+  // Green while today is the day shown (in Week view, the day in focus; in Month and Year, on screen).
+  const isCurrent = view === 'month' ? month === today.slice(0, 7) : view === 'year' ? year === schoolYearOf(today) : (date || today) === today;
+  // Without the Tasks panel, the title's space is the only space filter on screen, so it stays on narrow windows.
+  const boardOnly = view === 'year' || (view !== 'day' && !dock.left.includes('tasks'));
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));
   const scope = filterSpace ? shortSpace(filterSpace) : 'All spaces';
   return (
@@ -114,7 +117,7 @@ export function TopBar() {
         <b>Planner</b><span className="sep">/</span>
         <ScopeMenu label={scope} /><span className="sep">/</span>
         <h1>
-          <DateTitle title={title} value={date} today={today} week={view === 'week'} weekStart={settings.weekStart}>
+          <DateTitle title={title} value={view === 'month' && date.slice(0, 7) !== month ? `${month}-01` : date} today={today} week={view === 'week'} size={view} weekStart={settings.weekStart}>
             {relative ? (
               <><span className="rel">{relative}</span><span className="date-sub">{shortTitle}</span></>
             ) : (
@@ -125,16 +128,17 @@ export function TopBar() {
       </div>
       {/* The title keeps a minimum width, so these stay put while you click through days. */}
       <div className="nav">
-        <button aria-label={view === 'week' ? 'Previous week' : 'Previous day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, -1, today, settings.weekStart) : addDays(date, -1) })}><ChevronLeft {...ic} /></button>
+        <button aria-label={`Previous ${view}`} onClick={() => stepCalendar(-1)}><ChevronLeft {...ic} /></button>
         <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>Today</button>
-        <button aria-label={view === 'week' ? 'Next week' : 'Next day'} onClick={() => setUI({ date: view === 'week' ? stepWeek(date || today, 1, today, settings.weekStart) : addDays(date, 1) })}><ChevronRight {...ic} /></button>
+        <button aria-label={`Next ${view}`} onClick={() => stepCalendar(1)}><ChevronRight {...ic} /></button>
       </div>
       <span className="spacer" />
       <SyncBadge />
       <SearchButton />
       <div className="seg" role="group" aria-label="View">
-        <button aria-pressed={view === 'day'} onClick={() => setUI({ view: 'day' })}>Day</button>
-        <button aria-pressed={view === 'week'} onClick={() => setUI({ view: 'week' })}>Week</button>
+        {VIEWS.map((v, i) => (
+          <button key={v} aria-pressed={view === v} title={`${v[0].toUpperCase()}${v.slice(1)} view (${i + 1})`} onClick={() => setView(v, today)}>{v[0].toUpperCase()}{v.slice(1)}</button>
+        ))}
       </div>
       <button className="btn routine-btn" onClick={() => setUI({ routine: true })} title="My week: classes, routines, events and focus hours (R)"><Repeat {...ic} /> My week</button>
     </header>

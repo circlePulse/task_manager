@@ -72,15 +72,25 @@ export function expandEvents(events: CalEvent[], from: string, to: string): Occu
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
 
+// The same few rules are asked about the same days over and over (every list, every day on
+// show), and an answer never changes: keep them.
+const nextCache = new Map<string, string | undefined>();
+
 /** The next date (YYYY-MM-DD) strictly after `after` that the rule produces, anchored at `anchor`. */
 export function nextDate(rule: string, anchor: string, after: string): string | undefined {
+  const key = `${rule}|${anchor.slice(0, 10)}|${after}`;
+  if (nextCache.has(key)) return nextCache.get(key);
+  let out: string | undefined;
   try {
     const r = makeRule(rule, `${anchor.slice(0, 10)}T00:00`);
     const d = r.after(toFloating(`${after}T23:59`), false);
-    return d ? fromFloating(d).slice(0, 10) : undefined;
+    out = d ? fromFloating(d).slice(0, 10) : undefined;
   } catch {
-    return undefined;
+    out = undefined;
   }
+  if (nextCache.size > 20000) nextCache.clear();
+  nextCache.set(key, out);
+  return out;
 }
 
 /** Build an rrule string for weekly repeats on the given weekdays (0 = Sunday). */

@@ -207,7 +207,12 @@ export interface DayLists {
   planned: DayItem[];
 }
 
-export interface DayOpts { spaceFilter?: string }
+export interface DayOpts {
+  spaceFilter?: string;
+  /** Only the day's own lists (calendar, to do, done): skips working out what comes up next, for
+   *  views that ask about many days at once (Month). */
+  dayOnly?: boolean;
+}
 
 /** The earliest start of a task's open blocks on a day. */
 export function firstOpenBlockOn(taskId: string, day: string, blocks: Blocks): string | undefined {
@@ -297,6 +302,7 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     }
 
     // Coming up after the day (or Routines), unless it's still to do on the day.
+    if (opts.dayOnly) continue;
     if (t.status === 'open' && !(on && !dayDone && !settled)) {
       // A multi-day task with parts comes up on the next day that has a part still to place;
       // with every part done or placed, nowhere.
@@ -330,7 +336,7 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     const at = firstOpenBlockOn(k.id, day, blocks);
     if (at && (openOnDay || !isRepeat(p))) {
       L.calendar.push({ task: k, at });
-    } else if (!openOnDay && (k.partWeekdays?.length || k.partDay !== undefined)) {
+    } else if (!opts.dayOnly && !openOnDay && (k.partWeekdays?.length || k.partDay !== undefined)) {
       const next = nextOpenDay(k, addDays(day, 1), today, p);
       if (next) L.comingUp.push({ task: k, on: next });
     }

@@ -12,7 +12,7 @@ import { Logo, Toast, useDialogFocus, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
 import { SignInForm } from './SignIn';
-import { getUI, noteDismiss, setUI, useUI } from './state';
+import { VIEWS, getUI, noteDismiss, setUI, setView, useUI } from './state';
 import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { Dock, DockResize, PanelBars, useDocked, useDockWidths } from './Panels';
@@ -20,6 +20,8 @@ import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { useSwipeNav } from './swipe';
 import { WeekBoard } from './WeekBoard';
+import { MonthView } from './MonthView';
+import { YearView } from './YearView';
 import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
 import { BlockChecker } from './BlockTools';
@@ -53,13 +55,14 @@ function useShortcuts() {
         else setUI({ search: true, searchMode: 'add' });
       }
       else if (e.key === 't') setUI({ date: ymd(now()) });
-      else if (e.key === 'w') setUI({ view: getUI().view === 'week' ? 'day' : 'week' });
+      else if (e.key === 'w') setView(getUI().view === 'week' ? 'day' : 'week', ymd(now()));
+      else if (e.key >= '1' && e.key <= '4') setView(VIEWS[+e.key - 1], ymd(now()));
       else if (e.key === 'r') setUI({ routine: !getUI().routine });
       else if (e.key === '?') setUI({ help: true });
       else if (e.key === '=' || e.key === '+' || e.key === '-') {
         const el = document.querySelector<HTMLElement>('.zoom button[aria-label="Zoom ' + (e.key === '-' ? 'out' : 'in') + '"]');
         el?.click();
-      } else if (e.key === '0') setZoom(null);
+      } else if (e.key === '0') { if (getUI().view === 'day' || getUI().view === 'week') setZoom(null); }
       else if (e.key === ' ' && !el.closest('button')) {
         const t = getTimer();
         if (t.mode === 'idle') return;
@@ -87,17 +90,19 @@ function TaskWindow({ id }: { id: string }) {
 
 function Desktop() {
   const { view } = useUI();
-  const docked = useDocked('right').length > 0;
-  const left = useDocked('left').length > 0;
+  // Year takes the whole width; the panels come back in the other views.
+  const wide = view === 'year';
+  const docked = useDocked('right').length > 0 && !wide;
+  const left = useDocked('left').length > 0 && !wide;
   useDockWidths();
   return (
     <div className="shell">
       <TopBar />
       <PanelBars>
         <div className={`main${left ? ' has-left' : ''}${docked ? ' has-right' : ''}`}>
-          <Dock side="left" />
-          {view === 'week' ? <WeekBoard /> : <DayView />}
-          <Dock side="right" />
+          <Dock side="left" hidden={wide} />
+          {view === 'week' ? <WeekBoard /> : view === 'month' ? <MonthView /> : view === 'year' ? <YearView /> : <DayView />}
+          <Dock side="right" hidden={wide} />
           {left && <DockResize side="left" />}
           {docked && <DockResize side="right" />}
         </div>

@@ -44,6 +44,9 @@ export function setDraft(next: Draft | null) { current = next; emit(); }
 export function patchDraft(p: Partial<Draft>) { if (current) setDraft({ ...current, ...p }); }
 
 const KIND_KEY = 'planner.addKind', SPACE_KEY = 'planner.addSpace';
+export const lastKind = (): 'task' | 'event' => (remembered(KIND_KEY) === 'event' ? 'event' : 'task');
+/** Keep the kind (and an event's space) for the next one added. */
+export function rememberAdd(kind: DraftKind, spaceId?: string) { if (kind !== 'task') remember(SPACE_KEY, spaceId); remember(KIND_KEY, kind === 'task' ? 'task' : 'event'); }
 const remembered = (k: string) => { try { return localStorage.getItem(k) ?? undefined; } catch { return undefined; } };
 const remember = (k: string, v?: string) => { try { if (v) localStorage.setItem(k, v); } catch { /* private window */ } };
 
@@ -51,8 +54,7 @@ const remember = (k: string, v?: string) => { try { if (v) localStorage.setItem(
 export function openDraft(date: string, s: number, e?: number) {
   const len = getSettings().defaultBlockMinutes;
   const r = clampRange(s, e ?? s + len);
-  const kind = (remembered(KIND_KEY) as DraftKind | undefined) === 'event' ? 'event' : 'task';
-  setDraft({ date, ...r, text: '', kind, nudge: 0 });
+  setDraft({ date, ...r, text: '', kind: lastKind(), nudge: 0 });
 }
 export const closeDraft = () => setDraft(null);
 
@@ -76,7 +78,7 @@ function parseCtx() {
 
 /** The space it goes in: for a task, the text's class or space, else the one picked (or none);
  * for an event, the one picked, else the filter, else the last one used, else Personal. */
-export function draftSpace(d: Draft, p: Parsed | null, kind: DraftKind): string | undefined {
+export function draftSpace(d: Pick<Draft, 'spaceId'>, p: Parsed | null, kind: DraftKind): string | undefined {
   const fromText = p?.spaceId ?? (p?.courseId ? store.get('courses', p.courseId)?.spaceId : undefined);
   if (kind === 'task') return fromText ?? d.spaceId ?? getUI().filter;
   const spaces = store.all('spaces');
@@ -125,10 +127,9 @@ export function saveDraft(): boolean {
         : { block: { start, end } }),
     });
     if (!r) { toast('Add a space in Settings first.'); return false; }
-    remember(SPACE_KEY, spaceId);
     toast(kind === 'routine' ? `Added routine "${p.title}": every ${dayName(d.date)} · ${range}` : `Added event "${p.title}" · ${dayName(d.date)} ${range}`, r.undo);
   }
-  remember(KIND_KEY, kind === 'task' ? 'task' : 'event');
+  rememberAdd(kind, spaceId);
   setDraft(null);
   return true;
 }

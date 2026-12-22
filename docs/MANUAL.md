@@ -60,7 +60,7 @@ On a narrower window, open panels float over the edge of the calendar instead of
 - **Hover** an icon to float its panel over the calendar for a quick look or change; it goes away when you move off. **Keep open** in its corner docks it. Drag a task out of a floating Tasks list onto the calendar and the list fades out of the way.
 - **A running timer** always shows at the foot of the right bar when the Timer panel is closed: a ring with the time left, **Pause** and **Stop**. Hover it to see the Timer panel beside it, as hovering the Timer icon does; click the ring to keep it open.
 
-The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week view, it picks that day's week). The rest of the bar holds search, the view tabs (**Day**, **Week**) and **Routine**, which opens your weekly routine in a window.
+The **top bar** shows where you are: Planner / space / day (**Today**, **Yesterday** or **Tomorrow** with the date beside it when it's one of those). After it come the day arrows and **Today** (green when you're on today); they keep the same place whatever the date, so you can click them repeatedly. Click the **space** to choose which space to show (the same as the filter chips above the task list), or the **date** to pick any day from a month calendar (in Week, Month and Year view, it goes to that day's week, month or year). The rest of the bar holds search, the view tabs (**Day**, **Week**, **Month**, **Year**) and **Routine**, which opens your weekly routine in a window.
 
 **Dates and times** everywhere use the app's own pickers: a date opens the month calendar, and a time box takes what you type ("3pm", "3:30p", "15:30"; a bare 1 to 6 means afternoon) or a pick from its list. Enter or clicking away keeps it; Esc puts it back.
 
@@ -287,7 +287,7 @@ The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green
 
 ## The calendar
 
-The calendar is private to this app and separate from any other calendar. Switch views with **Day** and **Week** at the top; **Routine** opens the repeating week in a window.
+The calendar is private to this app and separate from any other calendar. Switch views with **Day**, **Week**, **Month** and **Year** at the top (keys **1** to **4**); **Routine** opens the repeating week in a window.
 
 **Day view**
 
@@ -323,7 +323,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 - Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
 - With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.
 
-**Swiping.** On a trackpad, swipe sideways with two fingers on the calendar to go to the next or previous day (in Week view, week), as the arrows do; the calendar slides in from that side. Scrolling up and down through the hours never changes the day.
+**Swiping.** On a trackpad, swipe sideways with two fingers on the calendar to go to the next or previous day (in Week, Month and Year view: week, month or year), as the arrows do; the calendar slides in from that side. Scrolling up and down through the hours never changes the day.
 
 **Zooming.** The Day and Week views and My week fit the day's hours to your screen. To zoom, use the **− Fit +** buttons, hold **Ctrl** (or **⌘**) and scroll, or pinch on a trackpad; the time under the pointer stays in place. **Fit** goes back to filling the screen. Each device remembers its zoom.
 
@@ -337,6 +337,22 @@ The calendar is private to this app and separate from any other calendar. Switch
 - The **Needs a day** tray along the bottom holds unplanned tasks: drag one onto a day's name to plan it, or onto a time to block it. Dragging a task from one day's name to another moves it there; a repeating task moves just that day (the series stays put).
 - To add a task, use the Tasks panel's box, or press **n** (or **⌘K** then **+**) when the panel is closed. Focus hours show behind each day; turn them off under **Settings → Calendar → Show focus hours in Week view**. To show one space, click the space name in the title (**All spaces**).
 - **The day in focus.** One day of the week is in focus: its date sits in a filled circle (green when it's today), and the task lists show that day. Click a day's number to put it in focus; double-click it to open it in Day view. The arrows change week, keeping the same weekday in focus (the week with today in it focuses today), and **Today** (green while today is in focus) brings it back to today. The iPhone app works the same way: tap a date to focus it, double-tap to open it.
+
+**Month view** (on the laptop and in Planner Native)
+
+- One row per week, scrolling on from month to month; the title follows. The arrows go a month at a time, and **Today** comes back. A brighter line marks where one month becomes the next.
+- **What a day shows**, top to bottom: things that last several days as bars across their days (multi-day tasks, and your date-specific hours in grey), terms starting and ending, what's due with a red flag, then events, classes and time blocks by time, then the day's tasks without a time, with a checkbox. The tasks are the same as that day's in Day and Week view. A repeating task with a usual time shows at that time on every day it's due; other repeating tasks show ahead only with **Show on days ahead**.
+- **What repeats is dimmer** (classes, routines, repeating tasks), so one-time things stand out. On a full day it folds first into **+N more**; click that to see the whole day.
+- **Click** a task or event to open it, its checkbox to tick it off for that day, or a **date** to open the day in Day view.
+- **Drag** a task, block or event to another day: it keeps its time, and everything has **Undo**. A task moves with its blocks; a repeating task or event moves by the same rules as in Week view. A task from the Tasks panel can be dropped on a day too.
+- **Add on a day** with the **+** that appears when you point at it, or by double-clicking its empty space. The card takes quick-add words (`lunch 12-1pm`, `due fri`); a task needs no time, an event starts at 9 AM until you give it one. **Tab** switches Task and Event, **Enter** adds, **Esc** drops it.
+- **Show**, at the bottom: **Classes & routines** hides everything that repeats, and **Islamic dates** the Islamic day in each corner (a new month shows its name in green). Islamic dates are calculated, so they can be a day off from a sighting. Each device remembers both.
+
+**Year view** (on the laptop and in Planner Native)
+
+- A school year, August to July, as twelve small months. It uses the whole width, so open panels step aside until you go back to another view; their icons float them meanwhile.
+- **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days, and a **red flag** is a due date.
+- **Point at a day** to see what's on it. **Click** a day to open it in Day view, or a **month's name** to open it in Month view.
 
 ---
 
@@ -529,7 +545,7 @@ A space's **Terms** setting (in Spaces) decides how its classes are grouped: UCI
 - **The timeline**: the year for every space, with each term as a bar and a red line for today. Click a bar to open that term below.
 - **A tab per space**, then that space's **terms as cards** (the most recent finished one, the current one, and any coming ones; **earlier** shows older ones).
 - **The chosen term's classes.** Each shows its alias and meeting times; the pencil opens it to change its name, alias, terms and meeting times. A class meets only during its terms, so its meetings start and end with them.
-- **Import .ics…** reads a calendar file into the chosen term; **Add to …** adds a class by hand. The pencil next to a term's name renames it, changes its dates (its classes' meetings follow) or deletes it.
+- **Import .ics…** reads a calendar file into the chosen term; **Add to …** adds a class by hand. The pencil next to a term's name renames it, changes its dates (its classes' meetings follow), sets when its **finals start** (optional: Month view marks the day, and Year view brightens the term from there) or deletes it.
 
 **Planning the next term.** The dashed card at the end (for example **+ Spring 2027**) suggests the next term: its name follows yours (Winter 2027 → Spring 2027, Year 2 · Semester 2 → Year 3 · Semester 1), and its dates copy the last term's length and break, or the same term last year, so summer is kept. Correct them, then tick the classes that carry over: **as a new class** copies it with its meeting times (rename or change the copy freely), or **same class, year-long** keeps one class across both terms (it's marked **Year-long**, and skips the break between them). You can plan a term while the current one is still running.
 
@@ -548,12 +564,13 @@ On a laptop, when you're not typing in a box:
 | --- | --- |
 | `n` | New task: the Tasks panel's box, or search's **+ Add task** when the panel is closed |
 | `t` | Jump to today |
+| `1` `2` `3` `4` | Day, Week, Month or Year view |
 | `w` | Switch between Day and Week |
 | `r` | Open or close My week |
 | `⌘K` / `Ctrl K` or `/` | Search; type `+` to add a task or `>` for a command |
 | `?` | Open this manual |
-| `+` / `-` | Zoom the calendar in or out |
-| `0` | Fit the calendar to the screen |
+| `+` / `-` | Zoom the calendar in or out (Day and Week) |
+| `0` | Fit the calendar to the screen (Day and Week) |
 | `space` | Pause or resume the timer |
 | `s` / `p` / `d` / `Backspace` | While hovering a time block: start a plain timer, start a pomodoro, tick it off, remove it |
 | `s` / `p` / `d` / `Backspace` | While hovering a task in a list: start a plain timer, start a pomodoro, tick it off, delete it |
