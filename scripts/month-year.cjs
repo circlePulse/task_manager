@@ -37,6 +37,9 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
     w('tasks', 'run', { title: 'Run', spaceId: 'me', status: 'open', doDate: '2026-12-22', recurrence: 'FREQ=WEEKLY;BYDAY=TU,TH,SA', usualAt: '07:00', estimate: 45 });
     w('tasks', 'resume', { title: 'Update resume', spaceId: 'uni', status: 'open', doDate: '2026-12-23', estimate: 60 });
     store.write('blocks', 'rb', { taskId: 'resume', start: '2026-12-23T16:00', end: '2026-12-23T17:00' });
+    // Focus hours made for a term, and for something else.
+    store.write('overrides', 'ow', { label: 'Winter 2027', from: '2027-01-04', to: '2027-03-19', ranges: {} });
+    store.write('overrides', 'or', { label: 'Ramadan', from: '2027-02-08', to: '2027-03-09', ranges: {} });
   });
   await p.waitForTimeout(400);
   const get = (kind, id) => p.evaluate(async ([k, i]) => (await import('/src/data/app.ts')).store.get(k, i), [kind, id]);
@@ -140,8 +143,24 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(await p.locator('.mv-hijri').count() === 0, 'Islamic dates can be turned off'); await p.getByRole('button', { name: 'Islamic dates' }).click();
   const runs = (await p.evaluate(async () => (await import('/src/data/app.ts')).store.all('blocks').length));
   check(runs < 40, `scrolling months made no pile of blocks (${runs})`);
-  await day('2026-12-24').locator('.mv-n').click(); await p.waitForTimeout(400);
-  check(await p.locator('.month-view').count() === 0 && /24/.test(await title()), `a date opens that day (${(await title()).trim()})`);
+  // A date shows that day's tasks; double-clicked, it opens the day.
+  const top = () => p.locator('.mv-scroll').evaluate((e) => e.scrollTop), was = await top();
+  const ui = () => p.evaluate(async () => { const u = (await import('/src/ui/state.ts')).getUI(); return { date: u.date, view: u.view, tasks: u.dock.left.includes('tasks') }; });
+  await day('2027-01-02').locator('.mv-n').click(); await p.waitForTimeout(500);
+  check((await ui()).date === '2027-01-02' && (await ui()).view === 'month' && await top() === was, 'a date puts that day in focus and the calendar stays put');
+  await day('2026-12-25').locator('.mv-n').click(); await p.waitForTimeout(300);
+  check(await p.locator('.rail [data-task-id="pack"]').first().isVisible(), "the Tasks panel shows that day's tasks"); await shot('focus');
+  await day('2027-01-02').locator('.mv-n').click(); await p.keyboard.press('1'); await p.waitForTimeout(400);
+  check(/Jan 2/.test(await title()), `Day then opens on it, though it's in the next month (${(await title()).trim()})`);
+  await p.keyboard.press('t'); await p.keyboard.press('3'); await p.waitForTimeout(500);
+  await p.evaluate(async () => { const { getUI, setUI } = await import('/src/ui/state.ts'); setUI({ dock: { ...getUI().dock, left: [] } }); }); await p.waitForTimeout(300);
+  await day('2026-12-26').locator('.mv-n').dblclick(); await p.waitForTimeout(600);
+  check((await ui()).view === 'day' && (await ui()).date === '2026-12-26' && !(await ui()).tasks, 'a double-click opens the day, and leaves a closed panel closed');
+  await p.keyboard.press('3'); await p.waitForTimeout(500);
+  await day('2026-12-24').locator('.mv-n').click(); await p.waitForTimeout(600);
+  check((await ui()).view === 'month' && (await ui()).tasks && (await ui()).date === '2026-12-24', 'a click opens the Tasks panel if it was closed');
+  await day('2026-12-24').locator('.mv-n').dblclick(); await p.waitForTimeout(400);
+  check(await p.locator('.month-view').count() === 0 && /24/.test(await title()), `double-clicking a date opens that day (${(await title()).trim()})`);
 
   // ---------- Year ----------
   await p.keyboard.press('4'); await p.waitForTimeout(600);
@@ -154,6 +173,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(await yd('2027-03-15').locator('.yv-term.finals').count() === 1 && await yd('2027-03-10').locator('.yv-term.finals').count() === 0, 'finals brighten the term line');
   check(await yd('2027-01-20').locator('.yv-term').count() === 2, 'two terms at once are two lines');
   check(await yd('2026-12-28').locator('.yv-bar').count() === 1, 'a trip is shaded');
+  check(await yd('2027-01-13').locator('.yv-bar').count() === 0 && await yd('2027-02-10').locator('.yv-bar').count() === 1, "a term's own focus hours aren't shaded; Ramadan's are");
   await yd('2027-01-20').hover(); await p.waitForTimeout(200);
   const about = await p.locator('.day-card.about').innerText();
   check(/Internship applications/.test(about) && /week 3/.test(about), 'pointing at a day says what is on it'); await shot('about');

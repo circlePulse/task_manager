@@ -104,8 +104,8 @@ export function TopBar() {
   const shortTitle = view === 'day' || view === 'month' ? title.replace(/^(\w{3})\w*/, '$1') : title;
   // Today, Yesterday and Tomorrow lead in Day view, with the date smaller beside them.
   const relative = view !== 'day' ? undefined : date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : undefined;
-  // Green while today is the day shown (in Week view, the day in focus; in Month and Year, on screen).
-  const isCurrent = view === 'month' ? month === today.slice(0, 7) : view === 'year' ? year === schoolYearOf(today) : (date || today) === today;
+  // Green while today is the day shown (in Week and Month view, the day in focus; in Year, this year).
+  const isCurrent = view === 'month' ? month === today.slice(0, 7) && (date || today) === today : view === 'year' ? year === schoolYearOf(today) : (date || today) === today;
   // Without the Tasks panel, the title's space is the only space filter on screen, so it stays on narrow windows.
   const boardOnly = view === 'year' || (view !== 'day' && !dock.left.includes('tasks'));
   const filterSpace = useStore((s) => (filter ? s.get('spaces', filter) : undefined));

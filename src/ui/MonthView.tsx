@@ -17,7 +17,8 @@ import { useDismiss } from './DatePicker';
 import { endDrag, startDrag } from './drag';
 import { dropEvent } from './eventMove';
 import { Check, Flag, Plus, ic } from './icons';
-import { getUI, setUI, toast, useUI } from './state';
+import { toggleDock } from './Panels';
+import { getUI, pickDay, setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { moveRepeatDay, taskToDay } from './TaskTools';
 import { useAvailableHeight } from './zoom';
@@ -102,6 +103,20 @@ function dropTask(id: string, day: string, fromDay?: string) {
 }
 
 const canMove = (l: Line) => (l.kind === 'event' || (l.kind === 'task' && !l.done)) && !(l.task && kindOf(l.task) === 'span' && !l.blocks);
+
+// ---------- a day in focus ----------
+
+let opening: ReturnType<typeof setTimeout> | undefined;
+
+/** A click on a date: its tasks in the Tasks panel, as in Week view. */
+function showDay(day: string) {
+  pickDay(day);
+  clearTimeout(opening);
+  // A closed panel opens a moment later: the calendar makes room for it, which would move the date
+  // away under a double-click.
+  if (!getUI().dock.left.includes('tasks')) opening = setTimeout(() => { if (getUI().view === 'month' && !getUI().dock.left.includes('tasks')) toggleDock('tasks'); }, 280);
+}
+function openDay(day: string) { clearTimeout(opening); setUI({ date: day, view: 'day' }); }
 
 // ---------- a line, and the bars ----------
 
@@ -193,7 +208,8 @@ const Week = memo(function Week({ start, top, height, data, bars, spaces, today,
               if (m) moveLine(m, d); else if (id) dropTask(id, d, from);
             }}>
             {h && <span className={`mv-hijri${h.day === 1 ? ' first' : ''}`}>{h.day === 1 ? `${h.month} 1` : h.day}</span>}
-            <button type="button" className="mv-n" onClick={() => setUI({ date: d, view: 'day' })} aria-label={`Open ${fmtLongDate(d)}`} title="Open this day">{n === 1 ? `${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ` : ''}{n}</button>
+            <button type="button" className="mv-n" aria-pressed={d === focus} onClick={() => showDay(d)} onDoubleClick={(e) => { e.stopPropagation(); openDay(d); }}
+              aria-label={`Show the tasks of ${fmtLongDate(d)}`} title="Show this day's tasks (double-click to open the day)">{n === 1 ? `${MONTHS[+d.slice(5, 7) - 1].slice(0, 3)} ` : ''}{n}</button>
             <div className="mv-lines" style={{ marginTop: rows * BAR }}>
               {shown.map((l) => <LineRow key={l.key} l={l} day={d} color={color(l.spaceId)} />)}
               {more > 0 && <button type="button" className="mv-more" onClick={(e) => onMore(d, e.currentTarget.closest<HTMLElement>('.mv-day')!)}>+{more} more</button>}

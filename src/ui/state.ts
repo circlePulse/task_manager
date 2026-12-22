@@ -20,6 +20,8 @@ export interface UIState {
   /** Where Month view should scroll to, and a count that goes up with each request (Today, again). */
   goTo: string;
   goN: number;
+  /** Month view: the month on screen when the day in focus was picked there (it can be a neighbour's day). */
+  pickedAt?: string;
   /** Month view: classes, routines and repeating tasks. */
   showRepeats: boolean;
   /** Month view: Islamic dates. */
@@ -76,10 +78,10 @@ try {
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
-  state = { ...state, ...patch };
+  state = { ...state, ...patch, pickedAt: patch.pickedAt ?? (patch.date ? undefined : state.pickedAt) };
   // Any jump to a day (Today, the date picker, search) takes Month and Year there too.
   const go = patch.goTo ?? patch.date;
-  if (go) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
+  if (go && !patch.pickedAt) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
   try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, showRepeats: state.showRepeats, showHijri: state.showHijri, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
@@ -88,6 +90,9 @@ export function useUI(): UIState {
 }
 export const getUI = () => state;
 
+/** Month view: put a day in focus (the task lists follow it) without moving the calendar under the pointer. */
+export const pickDay = (date: string) => setUI({ date, pickedAt: state.monthAt || date.slice(0, 7) });
+
 /**
  * Switch view. Day and Week open on the day in focus; coming from a month or year that doesn't
  * hold it, on today if that does, else on its first day. `today`: YYYY-MM-DD.
@@ -95,7 +100,7 @@ export const getUI = () => state;
 export function setView(view: View, today: string) {
   const { view: from, date, monthAt, yearAt } = state;
   if (view === from) return;
-  const holds = (d: string) => (from === 'month' ? d.slice(0, 7) === monthAt : from === 'year' ? schoolYearOf(d) === yearAt : true);
+  const holds = (d: string) => (from === 'month' ? d.slice(0, 7) === monthAt || (d === date && state.pickedAt === monthAt) : from === 'year' ? schoolYearOf(d) === yearAt : true);
   const first = from === 'month' ? `${monthAt}-01` : `${yearAt}-08-01`;
   const at = holds(date) ? date : holds(today) ? today : first;
   setUI(view === 'day' || view === 'week' ? { view, date: at } : { view, goTo: at });

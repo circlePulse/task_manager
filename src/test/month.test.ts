@@ -124,9 +124,19 @@ describe('bars', () => {
     const a = task({ title: 'Project', doDate: '2027-01-18', doEnd: '2027-01-22' });
     const b = task({ title: 'Move', doDate: '2027-01-18', doEnd: '2027-01-29', status: 'done', completedAt: '2027-01-20T12:00' });
     const o = { id: 'o1', label: 'Ramadan', from: '2027-02-08', to: '2027-03-09', ranges: {} } as unknown as FocusOverride;
-    expect(barsOf({ tasks: [a, b, task({ doDate: today })], overrides: [o] }).map((x) => [x.title, x.from, x.to])).toEqual([
+    expect(barsOf({ tasks: [a, b, task({ doDate: today })], overrides: [o], terms: [] }).map((x) => [x.title, x.from, x.to])).toEqual([
       ['Project', '2027-01-18', '2027-01-22'], ['Move', '2027-01-18', '2027-01-20'], ['Ramadan', '2027-02-08', '2027-03-09'],
     ]);
+  });
+  it("leaves out a term's own focus hours: the term already shows", () => {
+    const term = { id: 'w', spaceId: 'uci', name: 'Winter 2027', start: '2027-01-03', end: '2027-03-12', updatedAt: '' } as Term;
+    const hours = (label: string, from: string, to: string) => ({ id: `o${++n}`, label, from, to, ranges: {} } as unknown as FocusOverride);
+    const left = (o: FocusOverride) => barsOf({ tasks: [], overrides: [o], terms: [term] }).length;
+    expect(left(hours('Winter 2027', '2027-01-03', '2027-03-12'))).toBe(0);
+    expect(left(hours('Early mornings', '2027-01-03', '2027-03-12'))).toBe(0); // renamed
+    expect(left(hours('Winter 2027', '2027-01-04', '2027-03-19'))).toBe(0); // the term's dates changed since
+    expect(left(hours('Finals', '2027-03-06', '2027-03-12'))).toBe(1); // part of a term says something new
+    expect(left(hours('Ramadan', '2027-02-08', '2027-03-09'))).toBe(1);
   });
   it('gives overlapping bars rows of their own and reuses a free row', () => {
     const bar = (key: string, from: string, to: string) => ({ key, title: key, from, to });
@@ -139,7 +149,7 @@ describe('the Year grid', () => {
   const winter: Term = { id: 'w', spaceId: 'uci', name: 'Winter', start: '2027-01-04', end: '2027-03-19', finals: '2027-03-15', updatedAt: '' };
   it('shades a day with the shortest thing on it and lists what is due', () => {
     const long = task({ title: 'Thesis', doDate: '2027-01-01', doEnd: '2027-03-01' }), short = task({ title: 'Trip', doDate: '2027-01-15', doEnd: '2027-01-18' });
-    const y = yearDays({ tasks: [long, short, task({ title: 'Form', dueAt: '2027-01-16' })], overrides: [] }, '2026-08-01', '2027-07-31');
+    const y = yearDays({ tasks: [long, short, task({ title: 'Form', dueAt: '2027-01-16' })], overrides: [], terms: [] }, '2026-08-01', '2027-07-31');
     expect([y.get('2027-01-14')?.bar?.title, y.get('2027-01-16')?.bar?.title, y.get('2027-01-19')?.bar?.title]).toEqual(['Thesis', 'Trip', 'Thesis']);
     expect(y.get('2027-01-16')?.due.map((t) => t.title)).toEqual(['Form']);
   });

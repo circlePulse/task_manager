@@ -35,10 +35,13 @@ export interface Bar {
 
 /**
  * Multi-day tasks, and the date ranges with their own focus hours (Ramadan, travel). A multi-day
- * task finished early stops on the day it was finished.
+ * task finished early stops on the day it was finished. Focus hours made for a term (My week names
+ * and dates them after it) are left out: the term already shows, and they'd say it twice.
  */
-export function barsOf(d: Pick<MonthData, 'tasks' | 'overrides'>, filter?: string): Bar[] {
+export function barsOf(d: Pick<MonthData, 'tasks' | 'overrides' | 'terms'>, filter?: string): Bar[] {
   const out: Bar[] = [];
+  const ofTerm = (o: FocusOverride) => d.terms.some((t) => !t.deletedAt
+    && ((t.start === o.from && t.end === o.to) || (t.name === o.label && t.start <= o.to && t.end >= o.from)));
   for (const t of d.tasks) {
     if (t.deletedAt || kindOf(t) !== 'span' || (filter && t.spaceId !== filter)) continue;
     const done = t.status === 'done';
@@ -47,7 +50,7 @@ export function barsOf(d: Pick<MonthData, 'tasks' | 'overrides'>, filter?: strin
     out.push({ key: `t|${t.id}`, title: t.title, from: t.doDate!, to, spaceId: t.spaceId, done, task: t });
   }
   for (const o of d.overrides) {
-    if (o.deletedAt || !o.from || !o.to || o.to < o.from) continue;
+    if (o.deletedAt || !o.from || !o.to || o.to < o.from || ofTerm(o)) continue;
     out.push({ key: `o|${o.id}`, title: o.label, from: o.from, to: o.to, override: o });
   }
   // The longest first among those starting together, so short ones sit under it.
@@ -301,7 +304,7 @@ export interface YearDay {
 }
 
 /** For each day of the range: its shading and what's due. */
-export function yearDays(d: Pick<MonthData, 'tasks' | 'overrides'>, from: string, to: string, filter?: string): Map<string, YearDay> {
+export function yearDays(d: Pick<MonthData, 'tasks' | 'overrides' | 'terms'>, from: string, to: string, filter?: string): Map<string, YearDay> {
   const out = new Map<string, YearDay>();
   const at = (day: string) => { let x = out.get(day); if (!x) out.set(day, x = { due: [] }); return x; };
   const len = (b: Bar) => daysBetween(b.from, b.to);

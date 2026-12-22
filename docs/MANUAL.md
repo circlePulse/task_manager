@@ -341,9 +341,10 @@ The calendar is private to this app and separate from any other calendar. Switch
 **Month view** (on the laptop and in Planner Native)
 
 - One row per week, scrolling on from month to month; the title follows. The arrows go a month at a time, and **Today** comes back. A brighter line marks where one month becomes the next.
-- **What a day shows**, top to bottom: things that last several days as bars across their days (multi-day tasks, and your date-specific hours in grey), terms starting and ending, what's due with a red flag, then events, classes and time blocks by time, then the day's tasks without a time, with a checkbox. The tasks are the same as that day's in Day and Week view. A repeating task with a usual time shows at that time on every day it's due; other repeating tasks show ahead only with **Show on days ahead**.
+- **What a day shows**, top to bottom: things that last several days as bars across their days (multi-day tasks, and in grey the dates with their own focus hours, such as Ramadan; hours made for a term aren't shown, since the term is), terms starting and ending, what's due with a red flag, then events, classes and time blocks by time, then the day's tasks without a time, with a checkbox. The tasks are the same as that day's in Day and Week view. A repeating task with a usual time shows at that time on every day it's due; other repeating tasks show ahead only with **Show on days ahead**.
 - **What repeats is dimmer** (classes, routines, repeating tasks), so one-time things stand out. On a full day it folds first into **+N more**; click that to see the whole day.
-- **Click** a task or event to open it, its checkbox to tick it off for that day, or a **date** to open the day in Day view.
+- **Click** a task or event to open it, or its checkbox to tick it off for that day.
+- **Click a date** to put that day in focus: its number is filled in and the Tasks panel shows that day (it opens if it was closed), as in Week view. **Double-click** it to open the day in Day view.
 - **Drag** a task, block or event to another day: it keeps its time, and everything has **Undo**. A task moves with its blocks; a repeating task or event moves by the same rules as in Week view. A task from the Tasks panel can be dropped on a day too.
 - **Add on a day** with the **+** that appears when you point at it, or by double-clicking its empty space. The card takes quick-add words (`lunch 12-1pm`, `due fri`); a task needs no time, an event starts at 9 AM until you give it one. **Tab** switches Task and Event, **Enter** adds, **Esc** drops it.
 - **Show**, at the bottom: **Classes & routines** hides everything that repeats, and **Islamic dates** the Islamic day in each corner (a new month shows its name in green). Islamic dates are calculated, so they can be a day off from a sighting. Each device remembers both.
@@ -351,7 +352,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 **Year view** (on the laptop and in Planner Native)
 
 - A school year, August to July, as twelve small months. It uses the whole width, so open panels step aside until you go back to another view; their icons float them meanwhile.
-- **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days, and a **red flag** is a due date.
+- **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days (as Month view's bars), and a **red flag** is a due date.
 - **Point at a day** to see what's on it. **Click** a day to open it in Day view, or a **month's name** to open it in Month view.
 
 ---
