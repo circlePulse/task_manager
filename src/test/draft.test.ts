@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clampRange, nextKind, parseDraft, placeCard, shiftRange, stretchRange, timeKey, timesFromText } from '../lib/draft';
+import { clampRange, dragRange, nextKind, parseDraft, placeCard, shiftRange, stretchRange, timeKey, timesFromText } from '../lib/draft';
 
 const ctx = { today: '2027-01-13', courses: [], spaces: [], defaultBlockMinutes: 60 };
 const p = (t: string) => parseDraft(t, ctx);
@@ -13,6 +13,20 @@ describe('calendar draft', () => {
     expect(clampRange(600, 605)).toEqual({ s: 600, e: 615 });
     expect(clampRange(1400, 1460)).toEqual({ s: 1379, e: 1439 });
     expect(clampRange(-30, 30)).toEqual({ s: 0, e: 60 });
+  });
+  it('dragging down starts at the quarter hour pressed, however low in it the press was', () => {
+    for (const from of [435, 436, 442, 443, 449.9]) expect(dragRange(from, 524)).toEqual({ s: 435, e: 525 });
+    expect(dragRange(449, 450)).toEqual({ s: 435, e: 450 });
+    expect(dragRange(436, 440)).toEqual({ s: 435, e: 450 });
+  });
+  it('dragging up keeps the quarter pressed and starts at the one under the pointer', () => {
+    for (const from of [510, 524.9]) expect(dragRange(from, 449)).toEqual({ s: 435, e: 525 });
+    expect(dragRange(524, 512)).toEqual({ s: 510, e: 525 });
+  });
+  it('a drag stays inside the hours shown', () => {
+    expect(dragRange(1300, 1500, 480, 1320)).toEqual({ s: 1290, e: 1320 });
+    expect(dragRange(500, 400, 480, 1320)).toEqual({ s: 480, e: 510 });
+    expect(dragRange(1320, 1330, 480, 1320)).toEqual({ s: 1305, e: 1320 });
   });
   it('arrows move it by 15 minutes; shift-arrows change its length, never under 15', () => {
     expect(shiftRange(600, 660, 15)).toEqual({ s: 615, e: 675 });

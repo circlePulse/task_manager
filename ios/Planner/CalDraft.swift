@@ -31,6 +31,17 @@ func clampDraft(_ s: Int, _ e: Int) -> (s: Int, e: Int) {
     return (a, a + len)
 }
 
+/// The range for a drag on empty time, pressed at minute `from` and now at `at` (the web's
+/// dragRange). The quarter hour pressed is always in it: dragging down starts at that quarter and
+/// ends at the line nearest the finger; dragging up ends with it and starts at the one under it.
+func dragRange(_ from: Double, _ at: Double, lo: Int, hi: Int) -> (s: Int, e: Int) {
+    let q = Double(draftMinLen)
+    func slot(_ m: Double) -> Int { max(lo, min(hi - draftMinLen, Int((m / q).rounded(.down)) * draftMinLen)) }
+    let pressed = slot(from)
+    if at < from { return (slot(at), pressed + draftMinLen) }
+    return (pressed, max(pressed + draftMinLen, min(hi, Int((at / q).rounded()) * draftMinLen)))
+}
+
 /// Times typed in the title: "2pm", "2:30pm", "14:00", "2-3pm", "2pm-3:30pm", "2pm to 3pm". The
 /// start and (when given) the end, in minutes, and the words left for the title. The iPhone's quick
 /// add only reads a time after a day ("fri 2pm"), so the draft reads them itself: its day is fixed.

@@ -377,7 +377,7 @@ struct DayCalendar: View {
     @State private var dropAt: Int?
     /// Hold and drag on empty time: the range dragged out (minutes), until letting go opens a draft.
     @State private var span: (a: Int, b: Int)?
-    @State private var holdFrom: Int?
+    @State private var holdFrom: Double?
     /// Dragging the draft (or its top or bottom edge): where it was when the drag began.
     @State private var draftGrab: (s: Int, e: Int)?
     @State private var viewHeight: CGFloat = 0
@@ -508,17 +508,18 @@ struct DayCalendar: View {
                 // scrolls the hours or turns the day (a SwiftUI drag here would take every swipe).
                 .gesture(HoldToAdd(
                     began: { p in
-                        let a = minuteAt(p.y)
+                        let m = minuteAt(p.y), a = Int(m)
                         // Not over a block or event (holding one moves it), nor during a task's drag.
                         guard !store.draggingTask, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
-                        holdFrom = a
-                        span = (a, a + 15)
+                        holdFrom = m
+                        let r = dragRange(m, m, lo: firstHour * 60, hi: dayEnd)
+                        span = (r.s, r.s + 15)
                         return true
                     },
                     moved: { p in
                         guard let a = holdFrom else { return }
-                        let b = minuteAt(p.y)
-                        span = (min(a, b), max(max(a, b), min(a, b) + 15))
+                        let r = dragRange(a, minuteAt(p.y), lo: firstHour * 60, hi: dayEnd)
+                        span = (r.s, r.e)
                     },
                     ended: { ok in
                         let r = span
@@ -671,11 +672,10 @@ struct DayCalendar: View {
             .accessibilityIdentifier("draft-block")
     }
 
-    /// The quarter hour at a height in the hours.
-    private func minuteAt(_ yy: CGFloat) -> Int {
-        let m = Int((yy / hourH) * 60) + firstHour * 60
-        return min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), (lastHour + 1) * 60 - 15)
-    }
+    /// The minute at a height in the hours, not rounded.
+    private func minuteAt(_ yy: CGFloat) -> Double { Double(yy / hourH) * 60 + Double(firstHour * 60) }
+    /// The last minute shown, for a drag's end.
+    private var dayEnd: Int { min((lastHour + 1) * 60, 24 * 60 - 1) }
 
     /// What a due label mustn't cover, in the items' area: each block's and event's words (title
     /// and time) and the now line with its time.

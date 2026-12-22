@@ -85,6 +85,28 @@ final class AddTests: XCTestCase {
         XCTAssertFalse(t.isEmpty, "with the dragged range (\(t))")
     }
 
+    /// A drag starts at the quarter hour held, the one a tap there gives, however low in it the finger is.
+    func testHoldStartsAtTheQuarterHeld() {
+        let app = launch()
+        for dy in [0.0, 5, 10] {
+            let from = spot(app, 0.28).withOffset(CGVector(dx: 0, dy: dy))
+            from.tap()
+            XCTAssertTrue(title(app).waitForExistence(timeout: 3))
+            let tapped = timeLabel(app).components(separatedBy: "–")[0]
+            app.buttons["Drop it"].tap()
+            XCTAssertTrue(title(app).waitForNonExistence(timeout: 3))
+            sleep(1)
+            from.press(forDuration: 0.8, thenDragTo: spot(app, 0.42), withVelocity: .slow, thenHoldForDuration: 0.3)
+            XCTAssertTrue(title(app).waitForExistence(timeout: 3))
+            let held = timeLabel(app).components(separatedBy: "–")[0]
+            print("HELD dy \(dy): tap \(tapped), hold \(timeLabel(app))")
+            XCTAssertEqual(held, tapped, "\(dy) points down")
+            app.buttons["Drop it"].tap()
+            XCTAssertTrue(title(app).waitForNonExistence(timeout: 3))
+            sleep(1)
+        }
+    }
+
     func testEmptyDraftGivesWayTitledStays() {
         let app = launch()
         spot(app, 0.32).tap()

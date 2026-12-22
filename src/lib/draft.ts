@@ -27,6 +27,19 @@ export function clampRange(s: number, e: number, lo = 0, hi = DAY_END): { s: num
   return { s: a, e: a + len };
 }
 
+/**
+ * The range for a drag on empty time, pressed at minute `from` and now at `at` (unrounded). The
+ * quarter hour that was pressed is always in it, however low in it the pointer was: dragging down
+ * starts at that quarter and ends at the line nearest the pointer; dragging up ends with that
+ * quarter and starts at the one under the pointer.
+ */
+export function dragRange(from: number, at: number, lo = 0, hi = DAY_END): { s: number; e: number } {
+  const slot = (m: number) => Math.max(lo, Math.min(hi - MIN_LEN, Math.floor(m / MIN_LEN) * MIN_LEN));
+  const pressed = slot(from);
+  if (at < from) return { s: slot(at), e: pressed + MIN_LEN };
+  return { s: pressed, e: Math.max(pressed + MIN_LEN, Math.min(hi, Math.round(at / MIN_LEN) * MIN_LEN)) };
+}
+
 /** Moved by `delta` minutes, staying on the day. */
 export function shiftRange(s: number, e: number, delta: number, lo = 0, hi = DAY_END) {
   return clampRange(s + delta, e + delta, lo, hi);

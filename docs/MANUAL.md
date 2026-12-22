@@ -301,7 +301,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Working with blocks**
 
-- **Adding at a time.** Over empty time (focus hours too), a faint slot follows the pointer with its time. **Click** for a block of the default length there, or **drag down** across empty time to choose how long (the range shows its times, its length and how it sits in your focus hours). Either way a **draft** appears right there with the cursor in its title, and a card beside it:
+- **Adding at a time.** Over empty time (focus hours too), a faint slot follows the pointer with its time. **Click** for a block of the default length there, or **drag down** across empty time to choose how long (it starts at the highlighted quarter hour, and the range shows its times, its length and how it sits in your focus hours). Either way a **draft** appears right there with the cursor in its title, and a card beside it:
   - **Task, Event or Routine** at the top (**Tab** switches, **Shift+Tab** goes back). A task gets a block there; an event happens once; a routine repeats every week on that weekday at that time. It starts on the kind you used last (Task or Event).
   - **When** and **Time**: change the start (it keeps its length) or the end. **↑ ↓** in the title move the draft 15 minutes; **Shift+↑ ↓** make it 15 minutes longer or shorter. You can also drag the draft, or its top or bottom edge; in Week view, drag it sideways onto another day.
   - **Space**: picked here, or taken from a class or space in the title. Quick-add words work in the title and are coloured as you type (`ics33`, `due fri`, `for 90m`); a time in it (`2pm`, `2-3pm`) moves the draft there. The day stays the one you clicked.

@@ -15,6 +15,7 @@ import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { trackSegments } from '../lib/track';
 import { RunTag } from './RunTag';
+import { dragRange } from '../lib/draft';
 import { CARD_W, DraftBlock, mayStartNew, openDraft, useDraft } from './AddDraft';
 import { drag, endDrag, startDrag } from './drag';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
@@ -464,9 +465,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         }
         if (!span && Math.abs(e.clientY - p0.y) < 6) return;
         if (!span) e.currentTarget.setPointerCapture(e.pointerId);
-        const snap = (x: number) => Math.max(frame.startMin, Math.min(frame.endMin, Math.round(x / SNAP) * SNAP));
-        const a = snap(Math.min(p0.m, m)), b = snap(Math.max(p0.m, m));
-        setSpan({ a, b: Math.max(b, a + SNAP) });
+        const { s: a, e: b } = dragRange(p0.m, m, frame.startMin, frame.endMin);
+        setSpan({ a, b });
       }}
       onPointerLeave={() => setHover(null)}
       onPointerUp={() => {

@@ -100,6 +100,20 @@ const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - ${m}`); if (!c) 
   check(await p.locator('.item.custom', { hasText: 'Dinner' }).count() === 1, 'the event is on the calendar');
   check((await p.locator('.toast').innerText()).includes('Added event'), 'with its message');
 
+  // 7b. However low in the quarter hour the press is, a drag starts at the one highlighted.
+  const q = hourH / 4;
+  for (const [name, off] of [['top', 2], ['middle', q / 2 + 1], ['bottom', q - 1.5]]) {
+    await p.mouse.move(x, yAt(13.25) + off); await p.waitForTimeout(60);
+    const hint = (await p.locator('.slot-hint').innerText().catch(() => '-')).trim();
+    await p.mouse.down(); await p.mouse.move(x, yAt(14.25) + 2, { steps: 6 });
+    const range = await p.locator('.span-ghost').innerText().catch(() => '-');
+    check(hint === '1:15' && range.startsWith('1:15–2:15'), `pressed at the ${name} of 1:15, the drag starts there (${hint}, ${range.split('\n')[0]})`);
+    await p.mouse.up(); await p.waitForTimeout(100); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  }
+  await p.mouse.move(x, yAt(14.25) - 2); await p.mouse.down(); await p.mouse.move(x, yAt(13.5) - 2, { steps: 6 });
+  check((await p.locator('.span-ghost').innerText().catch(() => '-')).startsWith('1:15–2:15'), 'dragging up starts at the quarter under the pointer and keeps the one pressed');
+  await p.mouse.up(); await p.waitForTimeout(100); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+
   // 8. A time in the title moves the draft; a routine repeats weekly.
   await p.mouse.click(x, yAt(10) + 3); await p.waitForTimeout(100);
   check(await card.locator('button[aria-pressed="true"]').innerText() === 'Event', 'the last kind (Event) is remembered');
