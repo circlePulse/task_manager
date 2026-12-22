@@ -11,6 +11,7 @@ import { MONTHS, aboutDay, barsOf, daysOfMonth, duesIn, monthTitle, schoolMonths
 import { sc, shortSpace } from './common';
 import { Flag } from './icons';
 import { useMonthData } from './MonthView';
+import { FootMenu, FootTimer } from './Panels';
 import { setUI, useUI } from './state';
 import { YearRows } from './YearRows';
 import { YearTimeline } from './YearTimeline';
@@ -108,6 +109,7 @@ export function YearView() {
     <section className="year-view" aria-label="Year">
       <Layout key={year} {...props} />
       <div className="mv-foot">
+        <FootMenu />
         <div className="mv-legend">{legend.map((s) => <span key={s.id} style={sc(s.color)}><i className="dot" />{shortSpace(s)}</span>)}</div>
         <span className="grow" />
         <div className="mv-legend">
@@ -117,6 +119,7 @@ export function YearView() {
           {terms.some((t) => t.finals) && <span style={sc(rows[0]?.color)}><i className={`k-term finals${line ? '' : ' block'}`} />Finals</span>}
         </div>
         {!line && <div className="mv-show"><span>Show</span><button type="button" aria-pressed={showTracked} onClick={() => setUI({ showTracked: !showTracked })}>Tracked hours</button></div>}
+        <FootTimer />
       </div>
     </section>
   );

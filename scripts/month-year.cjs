@@ -172,7 +172,18 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   // ---------- Year ----------
   await p.keyboard.press('4'); await p.waitForTimeout(600);
   check(await p.locator('.yv-month').count() === 12 && /Aug 2026/.test(await title()), `4 opens Year (${(await title()).trim()})`);
-  check(await p.locator('.dpanel:not(.floating)').count() === 0 || !(await p.locator('.dock').first().isVisible().catch(() => false)), 'the side panels are away');
+  check(await p.locator('.dock, .pbar').count() === 0 && (await p.locator('.year-view').boundingBox()).width === 1440, 'the panels and side bars are away, and Year has the whole width');
+  const foot = p.locator('.mv-foot');
+  await foot.getByRole('button', { name: 'Settings' }).click(); await p.waitForTimeout(400); check(await p.locator('.modal').count() === 1, 'Settings opens from the bottom bar'); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  await foot.getByRole('button', { name: 'Help' }).click(); await p.waitForTimeout(500); check(await p.locator('.manual').count() === 1, 'and Help'); await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  check(await p.locator('.foot-timer').count() === 0, 'no timer there when none runs');
+  await p.evaluate(async () => (await import('/src/data/timer.ts')).startTimer('gifts', 'pomodoro')); await p.waitForTimeout(300);
+  await foot.locator('.mt-ring').hover(); await p.waitForTimeout(400);
+  const tp = await p.locator('.peek').boundingBox().catch(() => null), fb = await foot.boundingBox();
+  check(tp && tp.y + tp.height <= fb.y && /Order gifts/.test(await p.locator('.peek').innerText()), 'a running timer is there, and pointing at it shows the Timer panel above it'); await shot('year-timer');
+  await foot.locator('.mt-ring').click(); await p.waitForTimeout(300); check(await p.locator('.peek').count() === 1, 'a click keeps the panel up');
+  await p.keyboard.press('3'); await p.waitForTimeout(400); check(await p.locator('.pbar').count() === 2 && await p.locator('.peek').count() === 0, 'the side bars come back in Month'); await p.keyboard.press('4'); await p.waitForTimeout(400);
+  await foot.getByRole('button', { name: 'Stop timer' }).click(); await p.waitForTimeout(300); check(await p.locator('.foot-timer').count() === 0, 'and it can be stopped there');
   await p.mouse.move(720, 5); await p.waitForTimeout(150);
   await shot('year');
   const yd = (d) => p.locator(`.yv-day[data-day="${d}"]`);
@@ -241,7 +252,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   await p.mouse.move(720, 5); await p.waitForTimeout(150); await shot('timeline');
   check(await p.locator('.yt-lane').count() === 5, `a lane per space, one for no space, and the hours (${await p.locator('.yt-lane').count()})`);
   check((await p.locator('.yt-term', { hasText: 'Winter 2027' }).innerText()).includes('ICS 32') && await p.locator('.yt-term', { hasText: 'Winter 2027' }).locator('i').count() === 1, 'a term names its classes and marks its finals');
-  check(await p.locator('.yt-term.cut-e', { hasText: 'Course' }).count() === 1 && (await box(p.locator('.yt-term.cut-e'))).x + (await box(p.locator('.yt-term.cut-e'))).width <= 1390, 'a term that runs past July is cut there');
+  check(await p.locator('.yt-term.cut-e', { hasText: 'Course' }).count() === 1 && (await box(p.locator('.yt-term.cut-e'))).x + (await box(p.locator('.yt-term.cut-e'))).width <= 1440, 'a term that runs past July is cut there');
   check((await clash()).length === 0, `no names overlap here either ${await clash()}`);
   const bar = p.locator('.yt-hbar[data-week="2026-12-14"]');
   check(await p.locator('.yt-hbar').count() === 2 && await bar.locator('i').count() === 2, 'a bar per week with time, a piece per space');

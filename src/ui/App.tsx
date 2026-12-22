@@ -97,7 +97,7 @@ function TaskWindow({ id }: { id: string }) {
 
 function Desktop() {
   const { view } = useUI();
-  // Year takes the whole width; the panels come back in the other views.
+  // Year takes the whole width, with no panels or bars; they come back in the other views.
   const wide = view === 'year';
   const docked = useDocked('right').length > 0 && !wide;
   const left = useDocked('left').length > 0 && !wide;

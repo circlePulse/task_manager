@@ -136,6 +136,7 @@ select.input { appearance: auto; }
 /* ---------- desktop shell ---------- */
 .shell { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .workspace { display: grid; grid-template-columns: var(--iconbar-width) minmax(0, 1fr) var(--iconbar-width); min-height: 0; }
+.workspace.bare { grid-template-columns: minmax(0, 1fr); }
 .workspace-main { position: relative; display: grid; min-height: 0; min-width: 0; }
 .workspace-main > .main { min-height: 0; }
 .topbar {
@@ -997,6 +998,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .peek-right { right: 8px; }
 /* Opened from the running timer at the foot of the bar: it sits at the bottom, beside it. */
 .peek-low { top: auto; bottom: 8px; }
+/* Above Year's bottom bar, where its timer is. */
+.workspace.bare .peek-low { bottom: 50px; max-height: calc(100% - 58px); }
 .peek .dpanel-h { border-radius: 10px 10px 0 0; }
 
 /* the mini timer at the foot of the right bar */
@@ -1818,6 +1821,17 @@ button.mv-ck:hover { background: color-mix(in srgb, var(--sc) 30%, transparent);
 .about-hours { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
 .about-hours .about-row > svg { color: var(--muted); }
 .k-term.block { width: 12px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--sc, var(--muted)) 45%, var(--bg)); }
+
+/* Help, Settings and a running timer in Year's bottom bar, where the side bars have them elsewhere. */
+.foot-menu { flex: none; display: flex; gap: 2px; margin-left: -6px; padding-right: 12px; border-right: 1px solid var(--line); }
+.foot-menu button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius-btn); background: none; color: var(--faint); cursor: pointer; }
+.foot-menu button:hover, .foot-menu button[aria-pressed="true"] { color: var(--ink); background: var(--raised); }
+.foot-timer { flex: none; padding-left: 14px; border-left: 1px solid var(--line); }
+.foot-timer .mini-timer { flex-direction: row; gap: 4px; width: auto; padding: 0; border: 0; }
+.foot-timer .mt-ring { flex-direction: row; gap: 7px; margin-right: 4px; }
+.foot-timer .mt-ring svg { width: 20px; height: 20px; }
+.foot-timer .mt-ring .num { font-size: 12px; }
+.foot-timer .mt-btn { width: 26px; height: 26px; }
 
 /* The layout switch beside the arrows. */
 .seg-layout { flex: none; }

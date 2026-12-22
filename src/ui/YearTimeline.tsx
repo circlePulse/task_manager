@@ -156,7 +156,7 @@ export function YearTimeline({ data, bars, dues, terms, spaces, months, from, to
               {top > 0 ? ticks.map((h) => (h * perHour <= chart + 1 ? <i key={h} className="yt-tick" style={{ bottom: 16 + h * perHour }}><em>{h}h</em></i> : null)) : <p>Nothing tracked this year</p>}
               {tracked.map((w) => {
                 const x = weekLeft(w.start), ww = weekRight(w.start) - x;
-                if (!w.ms || ww < 4) return null;
+                if (w.ms < 60000 || ww < 4) return null;
                 return (
                   <div key={w.start} className="yt-hbar" data-week={w.start} style={{ left: x + ww / 2 - Math.min(24, ww - 4) / 2, width: Math.max(3, Math.min(24, ww - 4)) }}>
                     {w.parts.map((p) => <i key={p.spaceId ?? ''} style={{ ...colorOf(spaces, p.spaceId), height: Math.max(1.5, (p.ms / HOUR) * perHour) }} />)}
@@ -169,7 +169,7 @@ export function YearTimeline({ data, bars, dues, terms, spaces, months, from, to
         </div>
       )}
       {over && (
-        <AboutCard title={`${fmtMonthDay(over.week)} – ${end(over.week)}`} rows={about} rect={over.rect} bounds={over.bounds} spaces={spaces} empty={hours?.ms ? '' : undefined}>
+        <AboutCard title={`${fmtMonthDay(over.week)} – ${end(over.week)}`} rows={about} rect={over.rect} bounds={over.bounds} spaces={spaces} empty={hours && hours.ms >= 60000 ? '' : undefined}>
           {hours && hours.ms >= 60000 && (
             <div className="about-hours">
               <div className="about-row"><ChartColumn size={12} strokeWidth={2.25} aria-hidden /><span>Tracked</span><small>{fmtDuration(hours.ms)}</small></div>

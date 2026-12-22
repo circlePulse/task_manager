@@ -35,7 +35,7 @@ Planner is a to-do list, a private calendar for time blocking, focus hours and a
 
 **Sign in** with your email and password. Signing in is what keeps your phone and laptop in sync. **Email me a code instead** is an alternative if email sending is set up.
 
-**Finding your way (laptop).** The calendar sits between two slim **panel bars**: the **left bar** for planning, with Help and Settings at its foot, and the **right bar** for what's happening now.
+**Finding your way (laptop).** The calendar sits between two slim **panel bars**: the **left bar** for planning, with Help and Settings at its foot, and the **right bar** for what's happening now. (Year view has no side bars; see Year view.)
 
 | Left bar | Shows |
 | --- | --- |
@@ -351,7 +351,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Year view** (on the laptop and in Planner Native)
 
-- A school year, August to July. It uses the whole width, so open panels step aside until you go back to another view; their icons float them meanwhile.
+- A school year, August to July. It uses the whole window: the panels and the two side bars are put away until you go back to another view. **Help** and **Settings** move to the left end of the bottom bar, and a running timer to its right end (point at it to see the Timer panel).
 - **Three layouts**, on the switch beside the arrows (or press `4` again for the next one). Year opens on the one you used last on this device.
   - **Grid**: twelve small months, for finding a date. **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days (as Month view's bars), and a **red flag** is a due date.
   - **Rows**: a wall planner, one row per month with the days lined up by weekday and names written out: what lasts several days, terms starting, and due dates. A due date with no room for its name keeps a small flag beside its day number. **Drag across days** (into the next month too) to add a task that lasts those days; Esc drops it.

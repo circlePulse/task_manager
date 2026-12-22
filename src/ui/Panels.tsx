@@ -1,7 +1,8 @@
 // The desktop's two panel bars. Each icon opens a panel beside the calendar ("docked", which
 // makes room for it) with a click, or floats it over the calendar while you hover. Left: plan
 // (tasks, deadlines, classes, done). Right: now (timer, up next, today, time log, this week).
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+// Year view has no bars: Help, Settings and a running timer sit in its bottom bar (FootMenu, FootTimer).
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { now, useTimer } from '../data/app';
 import { ymd } from '../lib/dates';
 import { drag } from './drag';
@@ -159,16 +160,14 @@ function usePeek() {
 }
 
 function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<typeof usePeek>; children?: ReactNode }) {
-  const { dock, view } = useUI();
-  // Year view hides the columns, so there every icon floats its panel.
-  const wide = view === 'year';
+  const { dock } = useUI();
   return (
     <nav className={`pbar pbar-${side}`} aria-label={side === 'left' ? 'Plan panels' : 'Now panels'}>
       {PANELS.filter((p) => p.side === side && p.ready).map((p) => {
-        const docked = dock[side].includes(p.id) && !wide;
+        const docked = dock[side].includes(p.id);
         return (
           <button key={p.id} aria-label={p.label} title={p.label} aria-pressed={docked} data-peek={peekApi.peek === p.id || undefined}
-            onClick={() => { if (wide) { if (peekApi.peek === p.id) peekApi.close(); else peekApi.show(p.id); return; } peekApi.close(); toggleDock(p.id); }}
+            onClick={() => { peekApi.close(); toggleDock(p.id); }}
             onMouseEnter={() => (docked ? peekApi.hide() : peekApi.show(p.id))}
             onMouseLeave={peekApi.hide}>
             <p.Icon {...ic} size={18} />
@@ -182,6 +181,28 @@ function Bar({ side, peekApi, children }: { side: Side; peekApi: ReturnType<type
   );
 }
 
+const PeekContext = createContext<ReturnType<typeof usePeek> | null>(null);
+
+function HelpAndSettings({ size }: { size: number }) {
+  const ui = useUI();
+  return (
+    <>
+      <button aria-label="Help" title="Help (?)" aria-pressed={ui.help} onClick={() => setUI({ help: true })}><CircleHelp {...ic} size={size} /></button>
+      <button aria-label="Settings" title="Settings" aria-pressed={!!ui.settings} onClick={() => setUI({ settings: 'spaces' })}><SettingsIcon {...ic} size={size} /></button>
+    </>
+  );
+}
+
+/** Help and Settings in a view's bottom bar, in the corner the left bar has them. */
+export const FootMenu = () => <div className="foot-menu" role="group" aria-label="Help and settings"><HelpAndSettings size={16} /></div>;
+
+/** A running timer in a view's bottom bar; pointing at it floats the Timer panel above it. */
+export function FootTimer() {
+  const peek = useContext(PeekContext), timer = useTimer();
+  if (!peek || timer.mode === 'idle') return null;
+  return <div className="foot-timer" onMouseEnter={() => peek.show('timer', true)} onMouseLeave={peek.hide}><MiniTimer onOpen={() => peek.show('timer', true)} /></div>;
+}
+
 /** Both bars around the main area, plus the floating panel while you hover an icon. */
 export function PanelBars({ children }: { children: ReactNode }) {
   const ui = useUI();
@@ -190,8 +211,10 @@ export function PanelBars({ children }: { children: ReactNode }) {
   const [dragging, setDragging] = useState(false);
   const timer = useTimer();
   const p = peekApi.peek ? byId.get(peekApi.peek) : undefined;
-  const wide = ui.view === 'year';
-  const timerShown = ui.dock.right.includes('timer') && !wide;
+  const bare = ui.view === 'year';
+  const timerShown = ui.dock.right.includes('timer');
+  const { close } = peekApi;
+  useEffect(() => { close(); }, [bare, close]);
   useEffect(() => {
     if (!peekApi.peek) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') peekApi.close(); };
@@ -199,30 +222,27 @@ export function PanelBars({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [peekApi]);
   return (
-    <div className="workspace">
-      <Bar side="left" peekApi={peekApi}>
-        <button aria-label="Help" title="Help (?)" aria-pressed={ui.help} onClick={() => setUI({ help: true })}><CircleHelp {...ic} size={18} /></button>
-        <button aria-label="Settings" title="Settings" aria-pressed={!!ui.settings} onClick={() => setUI({ settings: 'spaces' })}><SettingsIcon {...ic} size={18} /></button>
-      </Bar>
+    <div className={`workspace${bare ? ' bare' : ''}`}>
+      {!bare && <Bar side="left" peekApi={peekApi}><HelpAndSettings size={18} /></Bar>}
       <div className="workspace-main">
-        {children}
+        <PeekContext.Provider value={peekApi}>{children}</PeekContext.Provider>
         {p && (
           // Dragging a task out of it: fade it and let the calendar under it take the drop. The
           // fade waits a tick: Safari cancels a drag whose source changes style during dragstart.
           <div className={`peek peek-${p.side}${peekApi.low ? ' peek-low' : ''}${dragging ? ' dragging' : ''}`} onMouseEnter={peekApi.keep} onMouseLeave={peekApi.hide}
             onDragStart={() => { setTimeout(() => { if (drag.taskId || drag.blockId) setDragging(true); }, 0); }} onDragEnd={() => { setDragging(false); peekApi.close(); }}>
-            <PanelFrame p={p} floating keep={!wide}><p.Body /></PanelFrame>
+            <PanelFrame p={p} floating keep={!bare}><p.Body /></PanelFrame>
           </div>
         )}
       </div>
-      <Bar side="right" peekApi={peekApi}>
+      {!bare && <Bar side="right" peekApi={peekApi}>
         {/* Hovering the running timer floats the Timer panel out beside it, as its icon above does. */}
         {timer.mode !== 'idle' && !timerShown && (
           <div onMouseEnter={() => peekApi.show('timer', true)} onMouseLeave={peekApi.hide}>
-            <MiniTimer onOpen={() => { if (wide) { peekApi.show('timer', true); return; } peekApi.close(); if (!timerShown) toggleDock('timer'); }} />
+            <MiniTimer onOpen={() => { peekApi.close(); toggleDock('timer'); }} />
           </div>
         )}
-      </Bar>
+      </Bar>}
     </div>
   );
 }
