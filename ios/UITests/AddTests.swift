@@ -10,13 +10,18 @@ final class AddTests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: dir.appendingPathComponent(name + ".png"))
     }
 
-    func launch() -> XCUIApplication {
+    /// The calendar opens near the time now, so on today these spots can land on a sample block.
+    /// Two days on has none, whatever time the tests run.
+    func launch(emptyDay: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         // Starts on Task whatever was used last (the app remembers it).
         app.launchArguments = ["-shotSample", "YES", "-addKind", "task"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Call home"].firstMatch.waitForExistence(timeout: 8) || app.wait(for: .runningForeground, timeout: 8))
         sleep(2)
+        if emptyDay {
+            for _ in 0..<2 { app.buttons["Next day"].firstMatch.tap(); sleep(1) }
+        }
         return app
     }
 
@@ -131,7 +136,7 @@ final class AddTests: XCTestCase {
     /// Holding to add must not take over the calendar: a swipe up still scrolls the hours, and a
     /// swipe sideways still turns the day.
     func testScrollAndSwipeStillWork() {
-        let app = launch()
+        let app = launch(emptyDay: false)
         let nine = app.staticTexts["9 AM"].firstMatch
         XCTAssertTrue(nine.waitForExistence(timeout: 3))
         let before = nine.frame.minY
