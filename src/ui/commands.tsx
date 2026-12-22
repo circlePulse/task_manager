@@ -17,7 +17,7 @@ import {
   ArrowRight, BookOpen, Calendar, CalendarDays, CircleHelp, ClipboardCheck, Moon, Pause, Play, Plus, SkipForward, SlidersHorizontal,
   Square, SquareCheckBig, TimerIcon, ic,
 } from './icons';
-import { VIEWS, getUI, setUI, setView, toast, useUI } from './state';
+import { VIEWS, YEAR_LAYOUTS, getUI, setUI, setView, toast, useUI } from './state';
 
 /** What running a row does to the palette: nothing returned closes it. */
 export type Outcome = void | 'stay' | { flow: Flow } | { mode: 'add' | 'cmd'; text?: string };
@@ -211,6 +211,9 @@ export function useCommands(): Row[] {
   add({ key: 'go-today', group: 'Go', icon: <ArrowRight {...ic} />, title: 'Today', keys: 't', run: () => setUI({ date: today(), routine: false }) });
   for (const [i, v] of VIEWS.entries()) {
     if (v !== view) add({ key: `go-${v}`, group: 'Go', icon: <CalendarDays {...ic} />, title: `${v[0].toUpperCase()}${v.slice(1)} view`, words: `${v} view calendar`, keys: String(i + 1), run: () => { setView(v, today()); setUI({ routine: false }); } });
+  }
+  for (const l of YEAR_LAYOUTS) {
+    if (view !== 'year' || l !== getUI().yearLayout) add({ key: `go-year-${l}`, group: 'Go', icon: <CalendarDays {...ic} />, title: `Year view: ${l[0].toUpperCase()}${l.slice(1)}`, words: `year view layout ${l}${l === 'rows' ? ' wall planner' : l === 'timeline' ? ' tracked hours' : ''}`, run: () => { setView('year', today()); setUI({ yearLayout: l, routine: false }); } });
   }
   add({ key: 'go-routine', group: 'Go', icon: <CalendarDays {...ic} />, title: 'My week', words: 'my week routine routines focus hours weekly classes terms events', keys: 'r', run: () => setUI({ routine: true }) });
 

@@ -39,6 +39,13 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
     store.write('blocks', 'rb', { taskId: 'resume', start: '2026-12-23T16:00', end: '2026-12-23T17:00' });
     // Focus hours made for a term, and for something else.
     store.write('overrides', 'ow', { label: 'Winter 2027', from: '2027-01-04', to: '2027-03-19', ranges: {} });
+    // Enough due on two days in May that Rows can't name them all; a bar too short for its name; a term past the year's end.
+    for (const [i, d] of ['2027-05-10', '2027-05-10', '2027-05-10', '2027-05-11'].entries()) w('tasks', `q${i}`, { title: `Reading quiz ${i + 1}`, spaceId: 'uni', status: 'open', dueAt: d });
+    w('tasks', 'moveout', { title: 'Move out of the apartment', spaceId: 'me', status: 'open', dueAt: '2027-07-31' });
+    w('tasks', 'eid', { title: 'Eid al-Fitr with family', spaceId: 'me', status: 'open', doDate: '2027-03-10', doEnd: '2027-03-11' });
+    store.write('terms', 'long', { spaceId: 'me', name: 'Course', start: '2027-06-01', end: '2027-12-01' });
+    store.write('courses', 'cics', { spaceId: 'uni', name: 'Intro to CS', alias: 'ICS 32', termIds: ['w27'] });
+    [['e1', '2026-12-15', '09:00', '15:00', { spaceId: 'uni' }], ['e2', '2026-12-16', '09:00', '12:30', { spaceId: 'me' }], ['e3', '2026-12-08', '09:00', '11:00', { courseId: 'cics' }]].forEach(([id, d, a, z, o]) => store.write('entries', id, { ...o, start: `${d}T${a}`, end: `${d}T${z}`, source: 'timer' }));
     store.write('overrides', 'or', { label: 'Ramadan', from: '2027-02-08', to: '2027-03-09', ranges: {} });
   });
   await p.waitForTimeout(400);
@@ -188,6 +195,73 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   await p.keyboard.press('2'); await p.waitForTimeout(300); check(await p.locator('.week-board').count() === 1, '2 opens Week');
   await p.keyboard.press('1'); await p.waitForTimeout(300); check(await p.locator('.cal').count() >= 1 && await p.locator('.week-board').count() === 0, '1 opens Day');
 
+  // ---------- Year: Rows ----------
+  const layout = () => p.locator('.seg-layout [aria-pressed="true"]').innerText().catch(() => '');
+  const state = () => p.evaluate(async () => { const u = (await import('/src/ui/state.ts')).getUI(); return { date: u.date, view: u.view, open: u.openTask, search: u.search }; });
+  check(await p.locator('.seg-layout').count() === 0, 'the layout switch is only in Year');
+  await p.keyboard.press('t'); await p.keyboard.press('4'); await p.waitForTimeout(300); check(await layout() === 'Grid', 'Year opens on the Grid at first');
+  await p.keyboard.press('4'); await p.waitForTimeout(350);
+  check(await layout() === 'Rows' && await p.locator('.yr-row').count() === 12, '4 again goes to Rows');
+  await p.mouse.move(720, 5); await shot('rows');
+  const rd = (d) => p.locator(`.yr-day[data-day="${d}"]`), box = (l) => l.boundingBox(), item = (t, n = 0) => p.locator('.yr-item', { hasText: t }).nth(n);
+  const col = async (d) => { const r = await box(rd(d)); return Math.round(r.x); };
+  check(await col('2026-12-07') === await col('2027-02-08'), 'days line up by weekday from month to month');
+  check(await p.locator('.yr-item', { hasText: 'Trip home' }).count() === 2, 'a trip into the next month is named in both');
+  check(await item('Internship').evaluate((e) => e.classList.contains('in')) && await item('Eid al-Fitr').evaluate((e) => e.classList.contains('after')), 'a name sits on its bar if it fits, else beside it');
+  check(await item('Winter 2027 starts').count() === 1 && await item('Renew passport').locator('svg').count() === 1, 'terms starting and due dates are named');
+  check(await item('Move out').evaluate((e) => e.classList.contains('before')) && (await box(item('Move out'))).x > 700, 'near the edge a name goes before its flag');
+  check(await p.locator('.yr-day.flagged').count() >= 1 && await p.locator('.yr-item', { hasText: 'Reading quiz' }).count() < 4, 'with no room for a name, the day keeps a flag');
+  const clash = () => p.evaluate(() => { const out = []; for (const row of document.querySelectorAll('.yr-days, .yt-lane')) { const r = [...row.querySelectorAll('.yr-item')].map((e) => { const a = e.getBoundingClientRect(); return [a.left, a.right, a.top, e.innerText]; }); r.forEach((x, i) => r.slice(i + 1).forEach((y) => { if (Math.abs(x[2] - y[2]) < 4 && x[0] < y[1] - 1 && y[0] < x[1] - 1) out.push(`${x[3]} / ${y[3]}`); })); } return out; });
+  check((await clash()).length === 0, `no names overlap ${await clash()}`);
+  check(await p.locator('.yr-scroll').evaluate((e) => e.scrollHeight <= e.clientHeight + 1), 'the whole year fits without scrolling');
+  await rd('2027-01-20').hover({ position: { x: 8, y: 8 } }); await p.waitForTimeout(200);
+  check(/Internship/.test(await p.locator('.day-card.about').innerText()), 'pointing at a day says what is on it');
+  await item('Renew passport').click(); await p.waitForTimeout(250); check((await state()).open === 'pass', 'clicking a name opens it');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  const sweep = async (a, z, up = true) => { const f = await box(rd(a)), t = await box(rd(z)); await p.mouse.move(f.x + f.width / 2, f.y + f.height - 5); await p.mouse.down(); await p.mouse.move(t.x + t.width / 2, t.y + t.height - 5, { steps: 6 }); if (up) { await p.mouse.up(); await p.waitForTimeout(300); } };
+  await sweep('2027-04-05', '2027-04-09', false);
+  check(/Apr 5 – 9 · 5 days/.test(await p.locator('.yr-ghost').innerText()), `dragging across days shows how many (${await p.locator('.yr-ghost').innerText()})`);
+  await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(250);
+  check(await p.locator('.yr-ghost, .day-add').count() === 0 && (await state()).view === 'year', 'Esc drops it, and nothing opens');
+  await sweep('2027-04-09', '2027-04-05'); await shot('rows-add');
+  check(await p.locator('.day-add').count() === 1 && await p.locator('#day-add').evaluate((e) => e === document.activeElement), 'letting go opens the add card, dragged either way');
+  await p.keyboard.type('Camping'); await p.keyboard.press('Enter'); await p.waitForTimeout(350);
+  const camp = () => p.evaluate(async () => { const t = (await import('/src/data/app.ts')).store.all('tasks').find((x) => x.title === 'Camping'); return t && `${t.doDate} ${t.doEnd}`; });
+  check(await camp() === '2027-04-05 2027-04-09' && await item('Camping').count() === 1 && await p.locator('.yr-ghost').count() === 0, `and adds it to those days (${await camp()})`);
+  await undo(); check(!(await camp()), 'Undo removes it');
+  await sweep('2027-04-29', '2027-05-02'); check(await p.locator('.yr-ghost').count() === 2 && /Apr 29.*May 2/.test((await p.locator('.day-add').innerText()).replace(/\n/g, ' ')), 'a drag can run into the next month');
+  await p.mouse.click(700, 880); await p.waitForTimeout(700); check(await p.locator('.day-add, .yr-ghost').count() === 0 && (await state()).view === 'year', 'a press elsewhere drops an empty card');
+  await rd('2027-05-20').click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(300);
+  check((await state()).view === 'day' && (await state()).date === '2027-05-20', 'a click opens that day');
+  await p.keyboard.press('4'); await p.waitForTimeout(300); check(await layout() === 'Rows', 'Year comes back to the layout used last');
+  await p.getByRole('button', { name: 'March 2027' }).click(); await p.waitForTimeout(400); check((await state()).view === 'month' && /March 2027/.test(await title()), 'a month name opens that month');
+
+  // ---------- Year: Timeline ----------
+  await p.keyboard.press('t'); await p.keyboard.press('4'); await p.getByRole('button', { name: 'Timeline' }).click(); await p.waitForTimeout(400);
+  await p.mouse.move(720, 5); await p.waitForTimeout(150); await shot('timeline');
+  check(await p.locator('.yt-lane').count() === 5, `a lane per space, one for no space, and the hours (${await p.locator('.yt-lane').count()})`);
+  check((await p.locator('.yt-term', { hasText: 'Winter 2027' }).innerText()).includes('ICS 32') && await p.locator('.yt-term', { hasText: 'Winter 2027' }).locator('i').count() === 1, 'a term names its classes and marks its finals');
+  check(await p.locator('.yt-term.cut-e', { hasText: 'Course' }).count() === 1 && (await box(p.locator('.yt-term.cut-e'))).x + (await box(p.locator('.yt-term.cut-e'))).width <= 1390, 'a term that runs past July is cut there');
+  check((await clash()).length === 0, `no names overlap here either ${await clash()}`);
+  const bar = p.locator('.yt-hbar[data-week="2026-12-14"]');
+  check(await p.locator('.yt-hbar').count() === 2 && await bar.locator('i').count() === 2, 'a bar per week with time, a piece per space');
+  const bb = await box(bar); await p.mouse.move(bb.x + bb.width / 2, bb.y + 20); await p.waitForTimeout(200);
+  check(/Dec 14 – 20/.test(await p.locator('.day-card.about').innerText()) && /9h 30m/.test(await p.locator('.day-card.about').innerText()), 'pointing at a week says what it holds and the hours'); await shot('timeline-about');
+  await p.getByRole('button', { name: 'Tracked hours' }).click(); await p.waitForTimeout(200); check(await p.locator('.yt-hours').count() === 0, 'Tracked hours can be turned off'); await p.getByRole('button', { name: 'Tracked hours' }).click(); await p.waitForTimeout(200);
+  await p.mouse.click(bb.x + bb.width / 2, bb.y - 4); await p.waitForTimeout(350);
+  check(await p.locator('.week-board').count() === 1 && (await state()).date === '2026-12-14', `clicking a week opens it (${(await state()).date})`);
+  await p.keyboard.press('t'); await p.keyboard.press('4'); await p.waitForTimeout(250);
+  await p.reload(); await p.waitForTimeout(900); check(await layout() === 'Timeline', 'and it is remembered after a restart');
+  await p.keyboard.press('4'); await p.waitForTimeout(250); check(await layout() === 'Grid', '4 comes round to the Grid');
+
+  // Every shortcut says it took its key: in the Mac app, one that doesn't makes the alert sound.
+  const loud = await p.evaluate(async () => {
+    const out = [];
+    for (const key of ['1', '2', '3', '4', '4', 't', 'w', '=', '-', '0', 'n', 'r', 'r', '?', '/']) { if (document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))) out.push(key); document.activeElement?.blur?.(); await new Promise((r) => setTimeout(r, 60)); }
+    (await import('/src/ui/state.ts')).setUI({ help: false, search: false, routine: false }); return out;
+  });
+  check(loud.length === 0, `every shortcut takes its key ${loud}`); await p.waitForTimeout(300);
+
   // A term's finals date.
   await p.evaluate(async () => { (await import('/src/ui/state.ts')).setUI({ routine: true, routineTab: 'classes' }); }); await p.waitForTimeout(400);
   await p.locator('.routine-modal').getByRole('button', { name: 'Edit Winter 2027' }).first().click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(200);
@@ -198,12 +272,12 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   if (OUT) {
     await p.emulateMedia({ colorScheme: 'light' }); await p.keyboard.press('t');
     await p.keyboard.press('3'); await p.waitForTimeout(700); await shot('month-light');
-    await p.keyboard.press('4'); await p.waitForTimeout(500); await shot('year-light');
+    for (const l of ['grid', 'rows', 'timeline']) { await p.evaluate(async (l) => (await import('/src/ui/state.ts')).setUI({ view: 'year', yearLayout: l }), l); await p.waitForTimeout(400); await shot(`${l}-light`); }
   }
-  for (const [w, h] of [[1024, 700], [820, 700]]) for (const k of ['3', '4']) {
-    await p.setViewportSize({ width: w, height: h }); await p.keyboard.press(k); await p.waitForTimeout(500);
+  for (const [w, h] of [[1024, 700], [820, 700]]) for (const k of ['month', 'grid', 'rows', 'timeline']) {
+    await p.setViewportSize({ width: w, height: h }); await p.evaluate(async (k) => (await import('/src/ui/state.ts')).setUI(k === 'month' ? { view: 'month' } : { view: 'year', yearLayout: k }), k); await p.waitForTimeout(450);
     const wide = await p.evaluate(() => (document.documentElement.scrollWidth <= innerWidth ? '' : [...document.querySelectorAll('.app *, body > *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).slice(0, 5).map((e) => e.className || e.tagName).join(' < ')));
-    check(!wide, `${k === '3' ? 'Month' : 'Year'} fits ${w} wide ${wide}`); await shot(`w${w}-${k}`);
+    check(!wide, `${k} fits ${w} wide ${wide}`); await shot(`w${w}-${k}`);
   }
   check(errors.length === 0, 'no errors' + (errors.length ? ': ' + [...new Set(errors)].slice(0, 4).join(' | ') : ''));
   await b.close(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);

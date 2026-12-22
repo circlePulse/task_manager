@@ -12,7 +12,7 @@ import { Logo, Toast, useDialogFocus, useMedia } from './common';
 import { PhoneApp } from './Phone';
 import { Review } from './Review';
 import { SignInForm } from './SignIn';
-import { VIEWS, getUI, noteDismiss, setUI, setView, useUI } from './state';
+import { VIEWS, getUI, nextYearLayout, noteDismiss, setUI, setView, useUI } from './state';
 import { ReminderTicker, TimerTicker } from './Timer';
 import { TopBar } from './TopBar';
 import { Dock, DockResize, PanelBars, useDocked, useDockWidths } from './Panels';
@@ -54,15 +54,22 @@ function useShortcuts() {
         // No quick-add box on screen (the Tasks panel is closed): add from search.
         else setUI({ search: true, searchMode: 'add' });
       }
-      else if (e.key === 't') setUI({ date: ymd(now()) });
-      else if (e.key === 'w') setView(getUI().view === 'week' ? 'day' : 'week', ymd(now()));
-      else if (e.key >= '1' && e.key <= '4') setView(VIEWS[+e.key - 1], ymd(now()));
-      else if (e.key === 'r') setUI({ routine: !getUI().routine });
-      else if (e.key === '?') setUI({ help: true });
+      // Each says it took the key (preventDefault): macOS beeps at a key an app's page didn't use.
+      else if (e.key === 't') { e.preventDefault(); setUI({ date: ymd(now()) }); }
+      else if (e.key === 'w') { e.preventDefault(); setView(getUI().view === 'week' ? 'day' : 'week', ymd(now())); }
+      else if (e.key >= '1' && e.key <= '4') {
+        e.preventDefault();
+        // Year again: its next layout.
+        if (e.key === '4' && getUI().view === 'year') nextYearLayout();
+        else setView(VIEWS[+e.key - 1], ymd(now()));
+      }
+      else if (e.key === 'r') { e.preventDefault(); setUI({ routine: !getUI().routine }); }
+      else if (e.key === '?') { e.preventDefault(); setUI({ help: true }); }
       else if (e.key === '=' || e.key === '+' || e.key === '-') {
+        e.preventDefault();
         const el = document.querySelector<HTMLElement>('.zoom button[aria-label="Zoom ' + (e.key === '-' ? 'out' : 'in') + '"]');
         el?.click();
-      } else if (e.key === '0') { if (getUI().view === 'day' || getUI().view === 'week') setZoom(null); }
+      } else if (e.key === '0') { e.preventDefault(); if (getUI().view === 'day' || getUI().view === 'week') setZoom(null); }
       else if (e.key === ' ' && !el.closest('button')) {
         const t = getTimer();
         if (t.mode === 'idle') return;

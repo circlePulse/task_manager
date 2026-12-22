@@ -165,7 +165,7 @@ describe('the Year grid', () => {
       events: [event({ title: 'Dentist', start: '2027-03-15T09:00', end: '2027-03-15T10:00' }), event({ title: 'Lecture', rrule: 'FREQ=DAILY', start: '2027-01-04T10:00', end: '2027-01-04T11:00' })],
       terms: [winter],
     });
-    expect(aboutDay(d, '2027-03-15', { today }).map((r) => [r.title, r.note])).toEqual([['Form', '17:00'], ['Trip', 'day 2 of 3'], ['Dentist', '09:00'], ['Winter', 'finals']]);
+    expect(aboutDay(d, '2027-03-15', { today }).map((r) => [r.title, r.note])).toEqual([['Form', 'due 5 PM'], ['Trip', 'day 2 of 3'], ['Dentist', '09:00'], ['Winter', 'finals']]);
   });
 });
 

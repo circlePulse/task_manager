@@ -5,9 +5,9 @@ import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
 import { monthTitle, schoolYearOf, schoolYearTitle } from '../lib/month';
 import { Logo, sc, shortSpace } from './common';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, CloudOff, Repeat, ic } from './icons';
+import { AlertCircle, ChartGantt, Check, ChevronLeft, ChevronRight, CloudOff, LayoutGrid, Repeat, Rows3, ic } from './icons';
 import { MonthPicker, useDismiss } from './DatePicker';
-import { VIEWS, setUI, setView, useUI } from './state';
+import { VIEWS, YEAR_LAYOUTS, setUI, setView, useUI } from './state';
 import { stepCalendar } from './swipe';
 import { SearchButton } from './Search';
 
@@ -91,8 +91,11 @@ function DatePop({ anchor, close, ...p }: { anchor: React.RefObject<HTMLSpanElem
   return <div className="date-pop"><MonthPicker {...p} onPick={(d) => { setUI({ date: d }); close(); }} /></div>;
 }
 
+const LAYOUT_ICON = { grid: LayoutGrid, rows: Rows3, timeline: ChartGantt };
+const LAYOUT_NAME = { grid: 'Grid', rows: 'Rows', timeline: 'Timeline' };
+
 export function TopBar() {
-  const { date, view, filter, dock, monthAt, yearAt } = useUI();
+  const { date, view, filter, dock, monthAt, yearAt, yearLayout } = useUI();
   const settings = useSettings();
   const today = ymd(now());
   const ws = startOfWeek(date, settings.weekStart);
@@ -132,6 +135,12 @@ export function TopBar() {
         <button className="nav-today" onClick={() => setUI({ date: today })} aria-current={isCurrent}>Today</button>
         <button aria-label={`Next ${view}`} onClick={() => stepCalendar(1)}><ChevronRight {...ic} /></button>
       </div>
+      {view === 'year' && (
+        <div className="seg seg-layout" role="group" aria-label="Year layout">
+          {YEAR_LAYOUTS.map((l) => { const Icon = LAYOUT_ICON[l], name = LAYOUT_NAME[l]; return (
+            <button key={l} type="button" aria-pressed={yearLayout === l} aria-label={name} title={`${name} (4 for the next one)`} onClick={() => setUI({ yearLayout: l })}><Icon size={14} strokeWidth={2.25} aria-hidden /><span>{name}</span></button>); })}
+        </div>
+      )}
       <span className="spacer" />
       <SyncBadge />
       <SearchButton />

@@ -3,7 +3,7 @@
 // Pure: no store, no clock. What's on a day comes from the day model (lib/occur.ts), so a day here
 // holds what Day and Week view show for it.
 import type { CalEvent, FocusOverride, Task, Term, TimeBlock } from '../data/types';
-import { addDays, daysBetween, hasTime, startOfWeek } from './dates';
+import { addDays, daysBetween, fmtTime, hasTime, startOfWeek } from './dates';
 import { dayLists, isDoneOn, isPart, kindOf } from './occur';
 import { expandEvents, type Occurrence } from './recur';
 import { weekOf } from './terms';
@@ -314,12 +314,16 @@ export function yearDays(d: Pick<MonthData, 'tasks' | 'overrides' | 'terms'>, fr
       if (!x.bar || len(b) < len(x.bar)) x.bar = b;
     }
   }
-  for (const t of d.tasks) {
-    const day = t.dueAt?.slice(0, 10);
-    if (t.deletedAt || t.status !== 'open' || !day || day < from || day > to || (filter && t.spaceId !== filter)) continue;
-    at(day).due.push(t);
-  }
+  for (const t of duesIn(d.tasks, from, to, filter)) at(t.dueAt!.slice(0, 10)).due.push(t);
   return out;
+}
+
+/** Open tasks due in the range, by date. */
+export function duesIn(tasks: Task[], from: string, to: string, filter?: string): Task[] {
+  return tasks.filter((t) => {
+    const day = t.dueAt?.slice(0, 10);
+    return !t.deletedAt && t.status === 'open' && !!day && day >= from && day <= to && (!filter || t.spaceId === filter);
+  }).sort((a, b) => a.dueAt!.localeCompare(b.dueAt!) || a.title.localeCompare(b.title));
 }
 
 /** The term of a space running on a day, and whether it's in its finals. */
@@ -336,7 +340,7 @@ export function aboutDay(d: MonthData, day: string, { today, filter }: { today: 
   const rows: AboutRow[] = [];
   const oneOff = d.events.filter((e) => !e.rrule);
   const lines = linesOn({ ...d, events: oneOff }, day, expandEvents(oneOff, day, day), { today, filter, repeats: false });
-  for (const l of lines) if (l.kind === 'due') rows.push({ key: l.key, kind: 'due', title: l.title, note: l.time ?? '', spaceId: l.spaceId });
+  for (const l of lines) if (l.kind === 'due') rows.push({ key: l.key, kind: 'due', title: l.title, note: l.time ? `due ${fmtTime(l.time)}` : 'due', spaceId: l.spaceId });
   for (const b of barsOf(d, filter)) {
     if (b.from > day || b.to < day) continue;
     const of = daysBetween(b.from, b.to) + 1;

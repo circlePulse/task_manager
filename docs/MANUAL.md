@@ -351,9 +351,13 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **Year view** (on the laptop and in Planner Native)
 
-- A school year, August to July, as twelve small months. It uses the whole width, so open panels step aside until you go back to another view; their icons float them meanwhile.
-- **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days (as Month view's bars), and a **red flag** is a due date.
-- **Point at a day** to see what's on it. **Click** a day to open it in Day view, or a **month's name** to open it in Month view.
+- A school year, August to July. It uses the whole width, so open panels step aside until you go back to another view; their icons float them meanwhile.
+- **Three layouts**, on the switch beside the arrows (or press `4` again for the next one). Year opens on the one you used last on this device.
+  - **Grid**: twelve small months, for finding a date. **Lines** under the days are your terms, one per space, brighter from a term's **finals** date if you gave it one (**My week → Classes & terms**, the pencil next to the term's name). **Shading** is anything that lasts several days (as Month view's bars), and a **red flag** is a due date.
+  - **Rows**: a wall planner, one row per month with the days lined up by weekday and names written out: what lasts several days, terms starting, and due dates. A due date with no room for its name keeps a small flag beside its day number. **Drag across days** (into the next month too) to add a task that lasts those days; Esc drops it.
+  - **Timeline**: a lane per space, with its terms and their classes, then what lasts and what's due; **No space** holds the rest, including special focus hours such as Ramadan. The red line is today. Due dates that don't fit by name are flags with a count for their week. Along the bottom are the hours you **tracked** each week, in the color of the space they went to; **Show: Tracked hours** hides them.
+- **Point at a day** (in Timeline, a week) to see what's on it. **Click** it to open that day, or that week. A **month's name** opens it in Month view. In Rows and Timeline, click a name to open the thing itself.
+- Special focus hours made for a term aren't shown apart from it.
 
 ---
 
@@ -565,7 +569,7 @@ On a laptop, when you're not typing in a box:
 | --- | --- |
 | `n` | New task: the Tasks panel's box, or search's **+ Add task** when the panel is closed |
 | `t` | Jump to today |
-| `1` `2` `3` `4` | Day, Week, Month or Year view |
+| `1` `2` `3` `4` | Day, Week, Month or Year view; `4` again in Year goes to its next layout (Grid, Rows, Timeline) |
 | `w` | Switch between Day and Week |
 | `r` | Open or close My week |
 | `⌘K` / `Ctrl K` or `/` | Search; type `+` to add a task or `>` for a command |

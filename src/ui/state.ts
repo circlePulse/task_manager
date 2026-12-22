@@ -10,6 +10,9 @@ export const DEFAULT_DOCK: Docked = { left: ['tasks'], right: ['timer', 'today']
 export const VIEWS = ['day', 'week', 'month', 'year'] as const;
 export type View = (typeof VIEWS)[number];
 
+export const YEAR_LAYOUTS = ['grid', 'rows', 'timeline'] as const;
+export type YearLayout = (typeof YEAR_LAYOUTS)[number];
+
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
   view: View;
@@ -17,6 +20,9 @@ export interface UIState {
   monthAt: string;
   /** Year view: the school year on screen, by the year it starts (August to July). */
   yearAt: number;
+  /** Year view: how it's laid out, and whether its Timeline shows tracked hours. */
+  yearLayout: YearLayout;
+  showTracked: boolean;
   /** Where Month view should scroll to, and a count that goes up with each request (Today, again). */
   goTo: string;
   goN: number;
@@ -67,13 +73,13 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', monthAt: '', yearAt: 0, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
+let state: UIState = { date: '', view: 'day', monthAt: '', yearAt: 0, yearLayout: 'grid', showTracked: true, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
   const num = (x: unknown) => (typeof x === 'number' && x > 0 ? x : undefined);
   const widths = { left: num(saved.widths?.left), right: num(saved.widths?.right) };
-  state = { ...state, view: VIEWS.includes(saved.view) ? saved.view : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, showRepeats: saved.showRepeats ?? true, showHijri: saved.showHijri ?? true, dock, widths };
+  state = { ...state, view: VIEWS.includes(saved.view) ? saved.view : 'day', filter: saved.filter, showFocus: saved.showFocus ?? true, showRepeats: saved.showRepeats ?? true, showHijri: saved.showHijri ?? true, yearLayout: YEAR_LAYOUTS.includes(saved.yearLayout) ? saved.yearLayout : 'grid', showTracked: saved.showTracked ?? true, dock, widths };
 } catch { /* storage unavailable */ }
 
 const subs = new Set<() => void>();
@@ -82,7 +88,7 @@ export function setUI(patch: Partial<UIState>) {
   // Any jump to a day (Today, the date picker, search) takes Month and Year there too.
   const go = patch.goTo ?? patch.date;
   if (go && !patch.pickedAt) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
-  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, showRepeats: state.showRepeats, showHijri: state.showHijri, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
+  try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, showRepeats: state.showRepeats, showHijri: state.showHijri, yearLayout: state.yearLayout, showTracked: state.showTracked, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
 export function useUI(): UIState {
@@ -92,6 +98,9 @@ export const getUI = () => state;
 
 /** Month view: put a day in focus (the task lists follow it) without moving the calendar under the pointer. */
 export const pickDay = (date: string) => setUI({ date, pickedAt: state.monthAt || date.slice(0, 7) });
+
+/** Year view's next layout: Grid, Rows, Timeline, and round again. */
+export const nextYearLayout = () => setUI({ yearLayout: YEAR_LAYOUTS[(YEAR_LAYOUTS.indexOf(state.yearLayout) + 1) % YEAR_LAYOUTS.length] });
 
 /**
  * Switch view. Day and Week open on the day in focus; coming from a month or year that doesn't

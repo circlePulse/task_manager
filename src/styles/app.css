@@ -1732,6 +1732,98 @@ button.mv-ck:hover { background: color-mix(in srgb, var(--sc) 30%, transparent);
 .yv-day.past .yv-term.finals { opacity: .6; }
 .yv-flag { position: absolute; z-index: 2; left: calc(50% + 9px); top: 0; color: var(--due); }
 .yv-day.past .yv-flag { opacity: .55; }
+/* ---------- Year view: Rows (ui/YearRows.tsx) and Timeline (ui/YearTimeline.tsx) ---------- */
+.yr-scroll, .yt-scroll { overflow: hidden auto; min-height: 0; outline: none; scrollbar-width: none; --name-max: 190px; }
+.yr-scroll::-webkit-scrollbar, .yt-scroll::-webkit-scrollbar { display: none; }
+.yr-head { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(37, minmax(0, 1fr)); background: var(--bg); border-bottom: 1px solid var(--line); font: 500 10px/25px var(--mono); color: var(--muted); text-align: center; }
+.yr-head .we { color: var(--faint); }
+.yr-row { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); border-bottom: 1px solid var(--line); box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+.yr-row:last-child { border-bottom-color: transparent; }
+.yr-row h3 { margin: 0; padding: 7px 0 0 14px; font-size: 13px; line-height: 17px; font-weight: 600; white-space: nowrap; }
+.yr-row h3 button, .yt-month { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.yr-row h3 button:hover, .yt-month:hover { text-decoration: underline; text-underline-offset: 3px; }
+.yr-row h3 em, .yt-month em { margin-left: 4px; font: 500 10px var(--mono); color: var(--faint); }
+.yr-row h3 .yr-more { display: block; font: 400 11px/15px var(--font); color: var(--muted); }
+.yr-row.now h3 button:first-child, .yt-month.now { color: var(--accent-ink); }
+.yr-days { position: relative; display: grid; grid-template-columns: repeat(37, minmax(0, 1fr)); overflow: hidden; }
+.yr-days > .off { border-left: 1px solid transparent; }
+.yr-day { position: relative; min-width: 0; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--grid); border-radius: 0; background: none; color: var(--ink); font: 500 10px/18px var(--mono); text-align: center; vertical-align: top; cursor: pointer; }
+.yr-day span { position: absolute; left: 0; right: 0; top: 1px; }
+.yr-day.we { background: color-mix(in srgb, var(--ink) 3%, transparent); color: var(--muted); }
+.yr-day.past { color: var(--faint); }
+.yr-day:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.yr-day.today { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.yr-day.today span { left: 50%; right: auto; width: 20px; margin-left: -10px; top: 2px; line-height: 15px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.yr-day.flagged:not(.today) span { right: 7px; }
+.yr-flag { position: absolute; right: 1px; top: 3px; color: var(--due); }
+.yr-day.past .yr-flag { opacity: .6; }
+.yr-term { position: absolute; height: 2px; border-radius: 1px; background: var(--sc, var(--muted)); opacity: .5; pointer-events: none; }
+.yr-term.finals { opacity: 1; }
+.yr-term.past { opacity: .28; }
+.yr-term.past.finals { opacity: .6; }
+/* A name: on its bar, after it, or before it. The mark itself is the <i> or the flag. */
+.yr-item { position: absolute; z-index: 2; height: 15px; display: flex; align-items: center; gap: 5px; border: 0; padding: 0; background: none; font: 500 11.5px/15px var(--font); white-space: nowrap; color: var(--ink); cursor: pointer; }
+.yr-item.before { flex-direction: row-reverse; }
+.yr-item > i { flex: none; width: var(--w); height: 15px; border-radius: 4px; background: color-mix(in srgb, var(--sc, var(--muted)) 55%, var(--bg)); }
+.yr-item > svg { flex: none; color: var(--due); }
+.yr-item > span { max-width: var(--name-max); overflow: hidden; text-overflow: ellipsis; }
+.yr-item.in > i { background: color-mix(in srgb, var(--sc, var(--muted)) 24%, var(--bg)); }
+.yr-item.in > span { position: absolute; left: 7px; right: 3px; text-align: left; }
+.yr-item.is-bar, .yr-item.is-start { color: var(--sc-ink); }
+.yr-item:not(.in) > span { background: var(--bg); }
+.yr-item:hover > span { text-decoration: underline; text-underline-offset: 2px; }
+.yr-item.in:hover > i { background: color-mix(in srgb, var(--sc, var(--muted)) 34%, var(--bg)); }
+.yr-item.is-start > i { border-radius: 0; background: var(--sc, var(--muted)); }
+.yr-item.past { opacity: .6; }
+.yr-item.past:hover { opacity: 1; }
+.yr-item.done > span { text-decoration: line-through; }
+.yr-ghost { position: absolute; z-index: 3; box-sizing: border-box; height: 18px; border: 1.5px solid var(--accent); border-radius: 5px; background: color-mix(in srgb, var(--accent) 22%, var(--bg)); color: var(--accent-ink); font: 500 11.5px/15px var(--font); white-space: nowrap; pointer-events: none; }
+.yr-ghost span { position: absolute; left: 6px; }
+.yr-ghost.after span { left: calc(100% + 5px); background: var(--bg); }
+.yr-ghost.before span { left: auto; right: calc(100% + 5px); background: var(--bg); }
+
+.yt { position: relative; cursor: pointer; }
+.yt-head { position: sticky; top: 0; z-index: 6; background: var(--bg); border-bottom: 1px solid var(--line); cursor: default; }
+.yt-month { position: absolute; top: 6px; padding-left: 7px; font-size: 13px; line-height: 17px; font-weight: 600; white-space: nowrap; }
+.yt-week { position: absolute; top: 25px; border: 0; background: none; padding: 0 0 0 2px; font: 500 9.5px/16px var(--mono); color: var(--faint); cursor: pointer; }
+.yt-week:hover { color: var(--ink); }
+.yt-line { position: absolute; z-index: 0; top: 0; bottom: 0; border-left: 1px solid var(--grid); }
+.yt-band { position: absolute; z-index: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.yt-now { position: absolute; z-index: 1; top: 0; bottom: 0; border-left: 1.5px solid var(--due); pointer-events: none; }
+.yt-now-tag { position: absolute; bottom: -8px; z-index: 1; transform: translateX(-50%); padding: 0 5px; border-radius: 4px; background: var(--due); color: var(--bg); font: 600 10px/16px var(--mono); white-space: nowrap; pointer-events: none; }
+.yt-lane { position: relative; border-top: 1px solid var(--line); box-sizing: border-box; }
+.yt-head + .yt-lane, .yt-line + .yt-lane { border-top-color: transparent; }
+.yt-lane h3 { position: absolute; left: 14px; top: 12px; width: calc(var(--label) - 22px); margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; line-height: 18px; font-weight: 600; }
+.yt-lane h3 span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yt-lane h3 svg { flex: none; margin-left: -3px; color: var(--muted); }
+.yt-lane > small { position: absolute; left: 30px; top: 32px; font-size: 12px; color: var(--faint); }
+.yt-term { position: absolute; z-index: 1; overflow: hidden; border: 0; border-radius: 6px; padding: 0 9px; text-align: left; white-space: nowrap; background: color-mix(in srgb, var(--sc, var(--muted)) 20%, var(--bg)); color: var(--sc-ink); font: 12px/16px var(--font); cursor: pointer; }
+.yt-term:hover { background: color-mix(in srgb, var(--sc, var(--muted)) 28%, var(--bg)); }
+.yt-term.past { background: color-mix(in srgb, var(--sc, var(--muted)) 11%, var(--bg)); }
+.yt-term.past > :not(i) { opacity: .75; }
+.yt-term.cut-s { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.yt-term.cut-e { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.yt-term i { position: absolute; top: 0; bottom: 0; right: 0; background: color-mix(in srgb, var(--sc, var(--muted)) 32%, transparent); }
+.yt-term b, .yt-term small { position: relative; display: block; overflow: hidden; text-overflow: ellipsis; }
+.yt-term b { font-weight: 600; font-size: 12.5px; }
+.yt-term small { font-size: 11.5px; min-height: 0; }
+.yt-flags { position: absolute; z-index: 1; height: 16px; display: inline-flex; align-items: center; gap: 2px; font: 500 10px/16px var(--mono); color: var(--muted); pointer-events: none; }
+.yt-flags svg { color: var(--due); }
+.yt-hours p, .yt-none { margin: 0; position: absolute; left: var(--label); right: 0; top: 50%; text-align: center; color: var(--faint); font-size: var(--text-sm); }
+.yt-tick { position: absolute; left: var(--label); right: 0; border-top: 1px dashed var(--line); }
+.yt-tick em { position: absolute; right: calc(100% + 7px); top: -8px; font: 500 10px/16px var(--mono); color: var(--faint); }
+.yt-hbar { position: absolute; z-index: 1; bottom: 16px; display: flex; flex-direction: column-reverse; gap: 1.5px; }
+.yt-hbar i { display: block; background: color-mix(in srgb, var(--sc, var(--muted)) 80%, var(--bg)); }
+.yt-hbar i:last-child { border-radius: 3px 3px 0 0; }
+.about-hours { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.about-hours .about-row > svg { color: var(--muted); }
+.k-term.block { width: 12px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--sc, var(--muted)) 45%, var(--bg)); }
+
+/* The layout switch beside the arrows. */
+.seg-layout { flex: none; }
+.seg-layout button { display: inline-flex; align-items: center; gap: 6px; }
+.seg-layout button[aria-pressed="true"] { color: var(--accent-ink); }
+@media (max-width: 1279px) { .seg-layout button { padding: 5px 9px; } .seg-layout button span { display: none; } }
 @container (max-width: 900px) { .yv-months { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 26px; } }
 @container (max-width: 660px) { .yv-months { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
