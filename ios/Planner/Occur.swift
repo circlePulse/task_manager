@@ -228,8 +228,10 @@ enum Occur {
                 }
             } else if t.done && doneDay == day {
                 L.done.append(Item(task: t))
-            } else if kind == .oneoff && !t.done && day >= today, let at = firstOpenBlock(t.id, day, blocks) {
-                // A one-day task's own block on another day: on the calendar there, like any block.
+            } else if !t.done && (day >= today || kind == .repeating), let at = firstOpenBlock(t.id, day, blocks) {
+                // Its own block on a day that isn't one of its days (a Fri/Sat workout put on
+                // Wednesday): on the calendar there, like any block; its own days stay as they are
+                // (spec/RULES.md §5). A past day's is left out for one-time work, which rolls into today.
                 L.calendar.append(Item(task: t, at: at)); onDayIds.insert(t.id); continue
             }
             // Coming up after the day (or Routines), unless it's still to do on the day.
@@ -258,9 +260,9 @@ enum Occur {
             guard let p = k.parentId.flatMap({ byId[$0] }), !p.done else { continue }
             let onDay = onDayIds.contains(p.id) && occursOn(k, day, today: today, parent: p)
             let openOnDay = onDay && !isDoneOn(k, day, parent: p)
-            // A part (done once) of a one-off or multi-day task is on the calendar on any day it has
-            // a block; a repeating task's part, only on its parent's days.
-            if let at = firstOpenBlock(k.id, day, blocks), openOnDay || !p.isRepeating {
+            // A part is on the calendar on any day it has a block still to do, whatever day it's set
+            // to and whether or not its parent is on that day.
+            if let at = firstOpenBlock(k.id, day, blocks), !isDoneOn(k, day, parent: p) {
                 L.calendar.append(Item(task: k, at: at))
             } else if !openOnDay && (!k.partWeekdays.isEmpty || k.partDay != nil) {
                 if let next = nextOpenDay(k, from: addDays(day, 1), today: today, parent: p) { L.comingUp.append(Item(task: k, on: next)) }

@@ -295,8 +295,10 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
       }
     } else if (t.status === 'done' && doneDay === day) {
       L.done.push({ task: t });
-    } else if (kind === 'oneoff' && t.status === 'open' && day >= today) {
-      // A one-day task's own block on another day: on the calendar there, like any block.
+    } else if (t.status === 'open' && (day >= today || kind === 'repeat')) {
+      // Its own block on a day that isn't one of its days (a Fri/Sat workout put on Wednesday): on
+      // the calendar there, like any block; its own days stay as they are (spec/RULES.md §5). A
+      // past day's is left out for one-time work, which rolls into today instead.
       const at = firstOpenBlockOn(t.id, day, blocks);
       if (at) { L.calendar.push({ task: t, at }); onDayIds.add(t.id); continue; }
     }
@@ -331,10 +333,10 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
     if (!p || p.deletedAt || p.status === 'done' || !inSpace(k)) continue;
     const onDay = onDayIds.has(p.id) && occursOn(k, day, today, p);
     const openOnDay = onDay && !isDoneOn(k, day, p);
-    // A part (done once) of a one-off or multi-day task is on the calendar on any day it has a
-    // block, whatever day it's set to; a repeating task's part, only on its parent's days.
+    // A part is on the calendar on any day it has a block still to do, whatever day it's set to
+    // and whether or not its parent is on that day.
     const at = firstOpenBlockOn(k.id, day, blocks);
-    if (at && (openOnDay || !isRepeat(p))) {
+    if (at && !isDoneOn(k, day, p)) {
       L.calendar.push({ task: k, at });
     } else if (!opts.dayOnly && !openOnDay && (k.partWeekdays?.length || k.partDay !== undefined)) {
       const next = nextOpenDay(k, addDays(day, 1), today, p);

@@ -29,8 +29,8 @@ describe('multi-day parts (shared cases)', () => {
   }
 });
 
-describe('the rules (shared cases)', () => {
-  const rules = JSON.parse(readFileSync('spec/fixtures/rules.json', 'utf8'));
+for (const [name, file] of [['the rules', 'rules'], ['a block on a day outside its days', 'extra-day']]) describe(`${name} (shared cases)`, () => {
+  const rules = JSON.parse(readFileSync(`spec/fixtures/${file}.json`, 'utf8'));
   for (const c of rules.cases) {
     it(c.name, () => {
       const tasks: Task[] = rules.tasks.map((t: Partial<Task>, i: number) => ({ status: 'open', order: i, createdAt: '2027-01-01T00:00', updatedAt: '', ...t }));

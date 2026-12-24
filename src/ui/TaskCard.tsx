@@ -179,8 +179,8 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
   const space = spaceById(task.spaceId);
   const course = courseById(task.courseId);
   const myBlocks = [...blocks].sort((a, b) => a.start.localeCompare(b.start));
-  // The block to show: on today while a multi-day task is in progress, else on the do day, else the next one.
-  const blockDay = onDoDay(task, today) ? today : task.doDate ?? today;
+  // The block to show: today's if it's on today or has one to do today, else on the do day, else the next one.
+  const blockDay = onDoDay(task, today) || myBlocks.some((b) => !b.doneAt && b.start.slice(0, 10) === today) ? today : task.doDate ?? today;
   // The next block not yet ticked off (on that day, else the next one ahead).
   const dayBlocks = myBlocks.filter((b) => b.start.slice(0, 10) === blockDay);
   const ticked = dayBlocks.filter((b) => b.doneAt).length;

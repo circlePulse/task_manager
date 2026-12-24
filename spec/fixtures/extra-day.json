@@ -1,0 +1,161 @@
+{
+ "about": "A time block on a day that isn't one of the task's days (spec/RULES.md §5, step 2): it's on the calendar that day and counts, and the task's own days stay as they are. Same format as days.json. Today is Wed 2027-01-13.",
+ "today": "2027-01-13",
+ "tasks": [
+  {
+   "id": "strength",
+   "title": "Strength",
+   "doDate": "2027-01-01",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO,FR,SA,SU"
+  },
+  {
+   "id": "swim",
+   "title": "Swim",
+   "doDate": "2027-01-06",
+   "recurrence": "FREQ=WEEKLY;BYDAY=WE",
+   "skipDays": [
+    "2027-01-13"
+   ]
+  },
+  {
+   "id": "run",
+   "title": "Run",
+   "doDate": "2027-01-04",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO,TH",
+   "doneDays": [
+    "2027-01-13"
+   ]
+  },
+  {
+   "id": "bike",
+   "title": "Bike",
+   "doDate": "2027-01-04",
+   "recurrence": "FREQ=WEEKLY;BYDAY=MO"
+  },
+  {
+   "id": "quran",
+   "title": "Quran",
+   "doDate": "2027-01-01",
+   "recurrence": "FREQ=WEEKLY;BYDAY=FR"
+  },
+  {
+   "id": "kahf",
+   "title": "Kahf",
+   "parentId": "quran"
+  },
+  {
+   "id": "report",
+   "title": "Report",
+   "doDate": "2027-01-14",
+   "doEnd": "2027-01-15"
+  }
+ ],
+ "blocks": [
+  {
+   "id": "b1",
+   "taskId": "strength",
+   "start": "2027-01-13T14:30",
+   "end": "2027-01-13T16:00"
+  },
+  {
+   "id": "b2",
+   "taskId": "swim",
+   "start": "2027-01-13T17:00",
+   "end": "2027-01-13T18:00"
+  },
+  {
+   "id": "b3",
+   "taskId": "run",
+   "start": "2027-01-13T08:00",
+   "end": "2027-01-13T09:00",
+   "doneAt": "2027-01-13T09:00"
+  },
+  {
+   "id": "b4",
+   "taskId": "bike",
+   "start": "2027-01-12T10:00",
+   "end": "2027-01-12T11:00"
+  },
+  {
+   "id": "b5",
+   "taskId": "kahf",
+   "start": "2027-01-13T12:00",
+   "end": "2027-01-13T12:30"
+  },
+  {
+   "id": "b6",
+   "taskId": "report",
+   "start": "2027-01-13T19:00",
+   "end": "2027-01-13T20:00"
+  }
+ ],
+ "cases": [
+  {
+   "name": "today: blocks on days outside a repeat, a skipped day and before a range all count; ticked is done",
+   "day": "2027-01-13",
+   "calendar": [
+    "kahf@12:00",
+    "strength@14:30",
+    "swim@17:00",
+    "report@19:00"
+   ],
+   "todo": [],
+   "done": [
+    "run"
+   ],
+   "comingUp": [],
+   "inbox": [],
+   "routines": [
+    "run@01-14",
+    "quran@01-15",
+    "bike@01-18"
+   ],
+   "planned": [],
+   "left": 4,
+   "doneCount": 1
+  },
+  {
+   "name": "Friday: the regular day is untouched by the extra one",
+   "day": "2027-01-15",
+   "calendar": [],
+   "todo": [
+    "strength",
+    "quran",
+    "report"
+   ],
+   "done": [],
+   "comingUp": [],
+   "inbox": [],
+   "routines": [
+    "run@01-18",
+    "bike@01-18",
+    "swim@01-20"
+   ],
+   "planned": [],
+   "left": 3,
+   "doneCount": 0
+  },
+  {
+   "name": "yesterday: an extra repeating block left unticked was on that day",
+   "day": "2027-01-12",
+   "calendar": [
+    "bike@10:00"
+   ],
+   "todo": [],
+   "done": [],
+   "comingUp": [
+    "report@01-14"
+   ],
+   "inbox": [],
+   "routines": [
+    "run@01-14",
+    "strength@01-15",
+    "quran@01-15",
+    "swim@01-20"
+   ],
+   "planned": [],
+   "left": 1,
+   "doneCount": 0
+  }
+ ]
+}

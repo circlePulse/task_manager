@@ -10,13 +10,13 @@ import { WEEKDAY_SHORT, addDays, dayName, fmtLongDate, fmtMinutes, fmtRange, fmt
 import { isMultiDay, missedDays, spanDay, spanDays, spanProgress } from '../lib/span';
 import { buildRule, describeRepeat, firstOccurrence, isRepeating, ruleParts } from '../lib/repeat';
 import { isPart, partOnDay } from '../lib/group';
-import { doneDaysOf, nextOpenDay } from '../lib/occur';
-import { nextDate } from '../lib/recur';
+import { doneDaysOf, nextOpenDay, occursOn } from '../lib/occur';
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, X, ic } from './icons';
 import { setUI, toast, useUI } from './state';
 import { Check as Checkbox } from './common';
 import { duplicateBlock, removeBlock, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { TimeField } from './Pickers';
+import { moveRepeatDay } from './TaskTools';
 
 type Mode = 'one' | 'span' | 'repeat' | 'none';
 const MODES: [Mode, string][] = [['one', 'One day'], ['span', 'Several days'], ['repeat', 'Repeats'], ['none', 'No day']];
@@ -130,6 +130,8 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
     if (k === 'monthly') set(buildRule({ freq: 'MONTHLY', interval: 1, days: [], monthDay: +base.slice(8) }));
   };
   const done = [...doneDaysOf(task)].sort();
+  // Its next day still to do. (The do day is only where the series starts.)
+  const next = nextOpenDay(task, today, today);
   const skip = () => {
     const r = skipOccurrence(task.id);
     if (r) toast(`Skipped ${fmtLongDate(r.skipped)}${r.next ? `; next ${fmtLongDate(r.next)}` : ''}`, r.undo);
@@ -185,7 +187,7 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
         </div>
       )}
       <div className="sch-next">
-        <span><b>Next: {task.doDate ? (task.doDate === today ? 'today' : short(task.doDate)) : '—'}</b>
+        <span><b>Next: {next ? (next === today ? 'today' : short(next)) : '—'}</b>
           {done.length > 0 && <span className="hint"> · done {done.length} time{done.length > 1 ? 's' : ''}</span>}</span>
         {task.status === 'open' && <button type="button" className="linkbtn" title="Moves it to its next day without marking it done" onClick={skip}>Skip this one</button>}
       </div>
@@ -201,15 +203,16 @@ function RepeatRules({ task, today }: { task: Task; today: string }) {
   );
 }
 
-/** Days a block can go on: the do day, and for a repeat on a fixed schedule its next six times. */
+/** Days a block can go on: the do day; for a repeating task, its next seven days still to do (as on the iPhone). */
 function upcomingDays(task: Task, today: string): string[] {
-  const first = task.doDate ?? today;
-  const out = [first];
-  if (task.recurrence) {
-    let d: string | undefined = first;
-    while (out.length < 7 && (d = nextDate(task.recurrence, first, d))) out.push(d);
+  if (!isRepeating(task)) return [task.doDate ?? today];
+  const out: string[] = [];
+  let d: string | undefined = nextOpenDay(task, today, today);
+  while (d && out.length < 7) {
+    out.push(d);
+    d = task.repeatAfter ? undefined : nextOpenDay(task, addDays(d, 1), today);
   }
-  return out;
+  return out.length ? out : [today];
 }
 
 function Blocks({ task, today, blocks, len: given, onDays }: { task: Task; today: string; blocks: TimeBlock[]; len: number; onDays?: string[] }) {
@@ -376,7 +379,7 @@ function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
   const blocks = useStore((s) => s.all('blocks')).filter((b) => b.taskId === task.id).sort((a, b) => a.start.localeCompare(b.start));
   const [mode, setMode] = useState<Mode>(modeOf(task));
   const [anchor, setAnchor] = useState<string | null>(null); // picking a range: its first day, waiting for the last
-  const [month, setMonth] = useState((task.doDate ?? today).slice(0, 7));
+  const [month, setMonth] = useState(((isRepeating(task) ? nextOpenDay(task, today, today) : task.doDate) ?? today).slice(0, 7));
   // Follow changes made elsewhere (quick add, the calendar), except mid-way through picking a range.
   const actual = modeOf(task);
   useEffect(() => { if (!anchor && !(mode === 'span' && actual === 'one')) setMode(actual); }, [actual]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -399,25 +402,28 @@ function TaskScheduleEditor({ task, today }: { task: Task; today: string }) {
   const due = task.dueAt?.slice(0, 10);
   const blockDays = new Set(blocks.map((b) => b.start.slice(0, 10)));
   const missed = new Set(task.status === 'open' ? missedDays(task, today) : []);
-  // Upcoming times of a repeat on a fixed schedule, to show on the calendar.
-  const upcoming = new Set<string>();
-  if (mode === 'repeat' && task.recurrence && task.doDate) {
-    let d: string | undefined = task.doDate;
-    for (let i = 0; i < 40 && d && d <= addDays(`${month}-01`, 42); i++) { upcoming.add(d); d = nextDate(task.recurrence, task.doDate, d); }
-  }
+  // A repeating task's next day still to do, and the days after it on a fixed schedule (skips and
+  // moves included). Its do day is only where the series starts.
+  const nextDay = mode === 'repeat' ? nextOpenDay(task, today, today) : undefined;
   const mark = (d: string): DayMark => {
     const inSpan = mode === 'span' && isMultiDay(task) && d >= task.doDate! && d <= task.doEnd!;
     return {
-      pick: d === task.doDate && (mode === 'repeat' || !isMultiDay(task)),
+      pick: mode === 'repeat' ? d === nextDay : d === task.doDate && !isMultiDay(task),
       inRange: inSpan, first: inSpan && d === task.doDate, last: inSpan && d === task.doEnd,
       done: (inSpan || mode === 'repeat') && doneDaysOf(task).has(d),
       missed: missed.has(d), block: blockDays.has(d), due: d === due,
-      next: mode === 'repeat' && d !== task.doDate && upcoming.has(d),
+      next: !!nextDay && !!task.recurrence && d > nextDay && occursOn(task, d, today) && !doneDaysOf(task).has(d),
     };
   };
   const pick = (d: string) => {
     if (mode === 'one' || mode === 'none') { setMode('one'); updateTask(task.id, { ...clearRepeat, doDate: d, doEnd: undefined }); return; }
-    if (mode === 'repeat') { updateTask(task.id, { doDate: d }); return; }
+    if (mode === 'repeat') {
+      // Moves just the next time, with Undo; the series stays put. One counted from when it's done
+      // has no other days: its due day itself moves.
+      if (d < today) return;
+      if (task.repeatAfter) updateTask(task.id, { doDate: d }); else moveRepeatDay(task, d);
+      return;
+    }
     // Several days: the first click starts a new range, the second sets its last day.
     if (!anchor) { setAnchor(d); updateTask(task.id, { doDate: d, doEnd: undefined }, { keepBlocks: true }); return; }
     setAnchor(null);

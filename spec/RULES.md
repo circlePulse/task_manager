@@ -90,7 +90,7 @@ For the day the calendar shows (D), each open task or subtask goes through these
 first that applies wins:
 
 1. **Done on D** → **Done**.
-2. **It has its own unticked block on D** → **On the calendar**, by time.
+2. **It has its own unticked block on D** → **On the calendar**, by time. This holds even when D isn't one of its days: a Fri/Sat workout with a block on Wednesday is on Wednesday's calendar and counts, and Friday's stays as it is.
 3. **It's on D:**
    - Not covered → **D's list**: Today, Tomorrow or Friday, or **Not done** for a past day.
    - Covered, repeating → **Repeating**, on its next day.
