@@ -81,6 +81,21 @@ export async function completeWithUndo(t: Task, { day = ymd(now()), finish = fal
 }
 
 /**
+ * The timer's Done (spec/RULES.md §11): ticks what the timer is on as its checkbox would, except
+ * that a multi-day task with days still to come is done for today. Already done today (a second
+ * session on a repeating task), it stays done, where the checkbox would untick it.
+ */
+export function timerDone(t: Task) {
+  const today = ymd(now());
+  if (isDoneOn(t, today, t.parentId ? store.get('tasks', t.parentId) : undefined)) {
+    const undo = settleWithKids(t.id, { day: today });
+    toast(`Done: ${t.title}`, undo);
+    return;
+  }
+  void completeWithUndo(t, { forDay: hasDayMarks(t) && today < t.doEnd! });
+}
+
+/**
  * After a part is ticked: if it was the last of its parent's parts on the day, the parent is done
  * for that day (a repeating parent) or finished (anyone else's), at once, with Undo in the toast.
  */

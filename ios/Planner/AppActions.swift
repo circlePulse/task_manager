@@ -37,7 +37,7 @@ import UserNotifications
     /// Done on the Live Activity: as Done on the Timer page, it ends the session and marks the task.
     static func finish() {
         let s = Store.shared
-        if let id = s.timerTask { s.toggle(id) }
+        if let id = s.timerTask { s.timerDone(id) }
         s.stop()
         s.reconcile()
         syncActivity(s)

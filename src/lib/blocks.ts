@@ -1,6 +1,6 @@
 // Time blocks as sessions: each can be ticked off on its own. A task's last block on a day
 // ticked means that day is done; finishing a day or a task early ticks the blocks already
-// under way and drops the ones still to come.
+// under way and drops the ones still to come (but a session done ahead of its time stays: settlePlan).
 
 interface Span { start: string; end?: string }
 interface Block { id: string; taskId: string; start: string; end: string; doneAt?: string }
@@ -45,12 +45,22 @@ export const dayBlocksDone = (blocks: Block[], taskId: string, day: string) => {
  * Finishing early: blocks already under way (started by `now`) and not ticked get ticked;
  * blocks still to come are dropped. For a day, only that day's blocks; for the whole task,
  * every block from now on.
+ *
+ * `worked`: time was tracked on it that day (today, for the whole task). Then the work was done
+ * ahead of its block, so if none of that day's blocks has started, the first is ticked where it
+ * is instead of dropped: what was done stays on the calendar (spec/RULES.md §6).
  */
-export function settlePlan(blocks: Block[], taskId: string, scope: { day: string } | 'task', now: string): { tick: string[]; remove: string[] } {
+export function settlePlan(blocks: Block[], taskId: string, scope: { day: string } | 'task', now: string, worked = false): { tick: string[]; remove: string[] } {
   const mine = blocks.filter((b) => b.taskId === taskId && (scope === 'task' || b.start.slice(0, 10) === scope.day));
-  return {
-    // Every block that has started (from any day, for the whole task) is ticked.
-    tick: mine.filter((b) => !b.doneAt && b.start <= now).map((b) => b.id),
-    remove: mine.filter((b) => !b.doneAt && b.start > now).map((b) => b.id),
-  };
+  const onDay = mine.filter((b) => b.start.slice(0, 10) === (scope === 'task' ? now.slice(0, 10) : scope.day));
+  const early = worked && !onDay.some((b) => b.doneAt || b.start <= now)
+    ? onDay.reduce<Block | undefined>((a, b) => (!a || b.start < a.start ? b : a), undefined) : undefined;
+  // Every block that has started (from any day, for the whole task) is ticked.
+  const tick = (b: Block) => b.start <= now || b === early;
+  const open = mine.filter((b) => !b.doneAt);
+  return { tick: open.filter(tick).map((b) => b.id), remove: open.filter((b) => !tick(b)).map((b) => b.id) };
 }
+
+/** Was time tracked on any of these tasks on `day`? A running entry counts up to `now`. */
+export const workedOn = (entries: (Span & { taskId?: string })[], taskIds: string[], day: string, now: string) =>
+  entries.some((e) => !!e.taskId && taskIds.includes(e.taskId) && e.start.slice(0, 10) <= day && (e.end ?? now).slice(0, 10) >= day);

@@ -407,10 +407,16 @@ struct Toast: Equatable {
     }
 
     /// The timer's Done (spec/RULES.md §11): ticks what it's on as its checkbox would, except a
-    /// multi-day task with days still to come, which is done for today.
+    /// multi-day task with days still to come, which is done for today. Already done today (a second
+    /// session on a repeating task), it stays done, where the checkbox would untick it.
     func timerDone(_ id: String) {
         guard let t = task(id) else { return }
         let today = startOfDay(Date())
+        if isDone(t, on: today) {
+            if !t.done { settleWithKids(id, day: today) }
+            say("Done: \(t.title)")
+            return
+        }
         toggle(id, on: today, forDay: t.hasDayMarks && (t.doEnd.map { startOfDay($0) > today } ?? false))
     }
 
@@ -450,13 +456,18 @@ struct Toast: Equatable {
         settle(id, day: day)
     }
 
-    /// Finishing early: blocks under way are ticked, later ones go (that day, or from now on).
+    /// Finishing early: blocks under way are ticked, later ones go (that day, or from now on). With
+    /// time tracked on it that day (on it, its parent or its subtasks), a day done ahead of its
+    /// blocks keeps the first, ticked (Occur.settlePlan).
     func settle(_ id: String, day: Date?) {
-        let now = Date()
-        for i in blocks.indices.reversed() where blocks[i].taskId == id && !blocks[i].done {
-            if let d = day, !sameDay(blocks[i].start, d) { continue }
-            if blocks[i].start <= now { blocks[i].done = true } else { blocks.remove(at: i) }
+        let now = Date(), on = startOfDay(day ?? now)
+        let family = Set([id] + subtasks(id).map(\.id) + (task(id)?.parentId.map { [$0] } ?? []))
+        let worked = entries.contains { e in
+            e.taskId.map(family.contains) == true && startOfDay(e.start) <= on && startOfDay(e.end ?? now) >= on
         }
+        let plan = Occur.settlePlan(blocks.filter { $0.taskId == id }, day: day, now: now, worked: worked)
+        for i in blocks.indices where plan.tick.contains(blocks[i].id) { blocks[i].done = true }
+        blocks.removeAll { plan.remove.contains($0.id) }
     }
 
     /// Tomorrow (spec/RULES.md §9): a one-day task moves there; a multi-day one is pushed back a

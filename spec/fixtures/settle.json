@@ -1,0 +1,30 @@
+{
+  "about": "What happens to a task's blocks when it, or one of its days, is done (spec/RULES.md §6). Checked by settlePlan in src/lib/blocks.ts and ios/Planner/Occur.swift. scope: the day done, or \"task\" for the whole task. worked: time was tracked on it that day (today, for the whole task). tick and remove list block ids, in the blocks' order.",
+  "now": "2027-01-13T15:10",
+  "cases": [
+    { "name": "started blocks are ticked, later ones go", "scope": "2027-01-13", "worked": true,
+      "blocks": [{ "id": "past", "start": "2027-01-13T09:00" }, { "id": "now", "start": "2027-01-13T15:00" }, { "id": "later", "start": "2027-01-13T19:00" }],
+      "tick": ["past", "now"], "remove": ["later"] },
+    { "name": "done with the timer before its block: the block stays, ticked", "scope": "2027-01-13", "worked": true,
+      "blocks": [{ "id": "later", "start": "2027-01-13T19:00" }],
+      "tick": ["later"], "remove": [] },
+    { "name": "two blocks ahead: the first stays, the other goes", "scope": "2027-01-13", "worked": true,
+      "blocks": [{ "id": "second", "start": "2027-01-13T21:00" }, { "id": "first", "start": "2027-01-13T19:00" }],
+      "tick": ["first"], "remove": ["second"] },
+    { "name": "no time tracked: the block goes, which frees its time", "scope": "2027-01-13", "worked": false,
+      "blocks": [{ "id": "later", "start": "2027-01-13T19:00" }],
+      "tick": [], "remove": ["later"] },
+    { "name": "a session already ticked that day: the ones ahead go", "scope": "2027-01-13", "worked": true,
+      "blocks": [{ "id": "done", "start": "2027-01-13T09:00", "doneAt": "2027-01-13T10:00" }, { "id": "later", "start": "2027-01-13T19:00" }],
+      "tick": [], "remove": ["later"] },
+    { "name": "one day done: other days' blocks are left alone", "scope": "2027-01-13", "worked": true,
+      "blocks": [{ "id": "yesterday", "start": "2027-01-12T19:00" }, { "id": "later", "start": "2027-01-13T19:00" }, { "id": "tomorrow", "start": "2027-01-14T19:00" }],
+      "tick": ["later"], "remove": [] },
+    { "name": "the whole task: today's first block stays, tomorrow's goes", "scope": "task", "worked": true,
+      "blocks": [{ "id": "yesterday", "start": "2027-01-12T19:00" }, { "id": "later", "start": "2027-01-13T19:00" }, { "id": "tomorrow", "start": "2027-01-14T19:00" }],
+      "tick": ["yesterday", "later"], "remove": ["tomorrow"] },
+    { "name": "the whole task, blocked only on a later day: nothing stays there as done", "scope": "task", "worked": true,
+      "blocks": [{ "id": "tomorrow", "start": "2027-01-14T19:00" }],
+      "tick": [], "remove": ["tomorrow"] }
+  ]
+}

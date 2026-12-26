@@ -319,7 +319,7 @@ The calendar is private to this app and separate from any other calendar. Switch
 **Blocks are sessions.** Each block can be ticked off on its own, so a task with a morning and an afternoon block stays open after the morning one ("1 of 2 blocks done" on its card). How they add up:
 
 - When the last of a task's blocks on a day is ticked, it rolls up at once, with **Undo** (see Core logic, rule 4): a repeating or multi-day task (or a part of one) is done for that day; a one-day task is finished, unless subtasks are still open (then **Finish anyway**). Undo keeps it open, in case you need to block more time. Ticking a task (or its day) ticks that day's blocks.
-- Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks its blocks that have already started and removes the ones still to come, which frees the time. Finishing a task covers all its blocks, from earlier days too; **Done for today** (and a repeating task done for today) covers that day's. Its open subtasks' blocks are settled the same way, and ticking a subtask settles its own. **Undo** brings them back.
+- Ticking the task or the day itself (its checkbox, **Done for today**, **Finish task**) ticks its blocks that have already started and removes the ones still to come, which frees the time. If you did it early, with time tracked on it that day before any of its blocks had started, the first of that day's blocks stays on the calendar, ticked. Finishing a task covers all its blocks, from earlier days too; **Done for today** (and a repeating task done for today) covers that day's. Its open subtasks' blocks are settled the same way, and ticking a subtask settles its own. **Undo** brings them back.
 - Ticking a block logs its time as tracked: the part that has passed and no timer covered (turn this off in **Settings → Calendar**). Unticking it takes that time back off.
 - With the timer: once you've tracked 80% of a block on its task (and the block is over, or you stopped the timer), you're asked whether to tick it off.
 
@@ -437,7 +437,7 @@ Your last choice of kind and class is remembered on that device. Every timed ses
 - **The mini timer** at the foot of the right bar, whenever the Timer panel is closed: a ring with the time left, ❚❚ pause or resume, and ■ stop (the time so far is saved).
 - **On a phone**, the green timer at the top: ❚❚ pauses or resumes, ■ stops, and the time opens the focus screen.
 - **Space bar** pauses or resumes on a laptop.
-- **Done** (beside the timer, on the laptop and the phone) stops the timer and ticks what it's on, as its checkbox would: a one-day task is finished, a subtask ticked, a repeating task done for today. A multi-day task is **done for today** while it has days to come, and finished on its last day.
+- **Done** (beside the timer, on the laptop and the phone) stops the timer and ticks what it's on, as its checkbox would: a one-day task is finished, a subtask ticked, a repeating task done for today. A multi-day task is **done for today** while it has days to come, and finished on its last day. Its block stays on the calendar, ticked, even when you finish before the block's time. Pressing **Done** again after a second session the same day leaves it done.
 
 The timer syncs: start it on your laptop and it's running on your phone.
 

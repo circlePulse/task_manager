@@ -125,7 +125,7 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
 1. **The checkbox finishes the occurrence**, as in the kinds table. Finishing also:
    - ticks its subtasks for that occurrence;
    - ticks that day's blocks that have already started;
-   - removes the blocks still to come.
+   - removes the blocks still to come. The exception is work done early: with time tracked on the task that day (or on its parent or subtasks), and none of its blocks that day started yet, the first of them is ticked where it is instead, so what you did stays on the calendar.
 2. **The last subtask ticked rolls up**, with Undo:
    - Repeating parent: done for that day.
    - Multi-day parent: when that day's subtasks are all done, done for the day; when all of them are, finished.
@@ -205,6 +205,8 @@ All of these read the lists in section 5:
    - Subtask: ticks it.
    - Repeating task: done for today.
    - Multi-day task: done for today while days are left, finished on its last day.
+
+   One difference: already done today (a second session on a repeating task), it stays done. Done never unticks.
 4. Starting a timer from a **block** times that block's task. Nothing is ticked until you press Done or tick it.
 
 ## 12. Settings that change the rules

@@ -101,6 +101,7 @@ struct RootView: View {
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
     if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f) }
     if let f = d.string(forKey: "checkDays") { checkDayFixtures(f) }
+    if let f = d.string(forKey: "checkSettle") { checkSettleFixtures(f) }
     if let f = d.string(forKey: "renderMocks") { renderMocks(to: f) }
     if d.bool(forKey: "shotEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.openEvent = store.events(on: Date()).first } }
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dayBlocksDone, gaps, settlePlan, trackedIn } from '../lib/blocks';
+import { dayBlocksDone, gaps, settlePlan, trackedIn, workedOn } from '../lib/blocks';
 
 const blk = (id: string, start: string, end: string, doneAt?: string) => ({ id, taskId: 't', start, end, doneAt });
 
@@ -35,5 +35,11 @@ describe('time blocks as sessions', () => {
     expect(settlePlan(blocks, 't', 'task', '2026-12-04T15:00').tick).toEqual(['yesterday', 'now']);
     // Done for one day: that day's blocks only.
     expect(settlePlan(blocks, 't', { day: '2026-12-04' }, '2026-12-04T15:00').tick).toEqual(['now']);
+  });
+  test('time tracked on a day: its own or its family\'s, a running entry too, and one past midnight', () => {
+    const e = [{ taskId: 't', start: '2026-12-03T23:30:00', end: '2026-12-04T00:20:00' }, { taskId: 'kid', start: '2026-12-05T14:00:00' }];
+    expect(workedOn(e, ['t'], '2026-12-04', '2026-12-05T15:00')).toBe(true);
+    expect(workedOn(e, ['t'], '2026-12-05', '2026-12-05T15:00')).toBe(false);
+    expect(workedOn(e, ['t', 'kid'], '2026-12-05', '2026-12-05T15:00')).toBe(true);
   });
 });

@@ -285,6 +285,20 @@ enum Occur {
         return L
     }
 
+    /// A task's blocks (all its own) when it's done for `day`, or for good (nil): the ones started
+    /// are ticked, the ones still to come go. `worked`: time was tracked on it that day (today, for
+    /// good); then, if none of that day's blocks has started, the first is ticked where it is
+    /// instead of going, so what was done stays on the calendar (spec/RULES.md §6; the web's
+    /// src/lib/blocks.ts; cases in spec/fixtures/settle.json).
+    static func settlePlan(_ blocks: [Block], day: Date?, now: Date, worked: Bool) -> (tick: [String], remove: [String]) {
+        let mine = day.map { d in blocks.filter { sameDay($0.start, d) } } ?? blocks
+        let onDay = mine.filter { sameDay($0.start, day ?? now) }
+        let early = worked && !onDay.contains { $0.done || $0.start <= now } ? onDay.min { $0.start < $1.start }?.id : nil
+        let open = mine.filter { !$0.done }
+        let ticked = { (b: Block) in b.start <= now || b.id == early }
+        return (open.filter(ticked).map(\.id), open.filter { !ticked($0) }.map(\.id))
+    }
+
     /// "N left" for a day: everything on the calendar counts once (a task with a block, and each
     /// part with one); a task to do counts once unless any of its open parts on the day has a block
     /// (then only those count). `done` counts finished tasks and parts ticked that day, for the ring.
@@ -354,6 +368,26 @@ enum Occur {
         }
     }
     print(failed == 0 ? "DAY FIXTURES: all \(cases.count) passed" : "DAY FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+}
+
+/// Checks spec/fixtures/settle.json (launch with -checkSettle <path>); prints and exits.
+@MainActor func checkSettleFixtures(_ path: String) {
+    guard let data = FileManager.default.contents(atPath: path),
+          let fx = try? JSONDecoder().decode(JSON.self, from: data), let now = parseLocal(fx["now"]?.string), let cases = fx["cases"]?.array else {
+        print("SETTLE FIXTURES: can't read \(path)"); exit(1)
+    }
+    var failed = 0
+    for c in cases {
+        let blocks = (c["blocks"]?.array ?? []).compactMap { b in
+            parseLocal(b["start"]?.string).map { Block(id: b["id"]?.string ?? "", taskId: "t", start: $0, end: $0.addingTimeInterval(3600), done: b["doneAt"]?.string != nil) }
+        }
+        let got = Occur.settlePlan(blocks, day: parseYMD(c["scope"]?.string), now: now, worked: c["worked"]?.bool ?? false)
+        for (k, g) in [("tick", got.tick), ("remove", got.remove)] {
+            let w = (c[k]?.array ?? []).compactMap(\.string)
+            if g != w { failed += 1; print("SETTLE FIXTURE FAILED: \(c["name"]?.string ?? "") \(k)\n  got  \(g)\n  want \(w)") }
+        }
+    }
+    print(failed == 0 ? "SETTLE FIXTURES: all \(cases.count) passed" : "SETTLE FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 
 /// Checks the store's day actions on sample tasks (launch with -shotSample YES -checkDayActions YES).
@@ -449,6 +483,17 @@ enum Occur {
     s.tasks.append(PTask(id: "last", title: "Wrap-up", doDate: addDays(today, -2), doEnd: today))
     s.timerDone("last")
     expect(s.task("last")!.done, "on its last day: finished")
+    // Done on a repeating task's timer, ahead of its block: the block stays, ticked; again, it stays done.
+    let now = Date(), soon = now.addingTimeInterval(60)
+    if sameDay(soon, now) {
+        var adhkar = PTask(id: "adhkar", title: "Adhkar", doDate: addDays(today, -3)); adhkar.recurrence = "FREQ=DAILY"; s.tasks.append(adhkar)
+        s.blocks.append(Block(id: "badh", taskId: "adhkar", start: soon, end: soon.addingTimeInterval(1800)))
+        s.entries.append(Entry(id: "eadh", taskId: "adhkar", start: now, end: nil))
+        s.timerDone("adhkar")
+        expect(s.isDone(s.task("adhkar")!, on: today) && s.blocks.first { $0.id == "badh" }?.done == true, "Done on the timer before the block's time: the block stays, ticked")
+        s.timerDone("adhkar")
+        expect(s.isDone(s.task("adhkar")!, on: today), "Done again after a second session: still done")
+    }
     // A repeating parent's subtask with a date (older data): that weekday instead.
     var mulk = PTask(id: "mulk", title: "Mulk", doDate: addDays(today, 3)); mulk.parentId = "q"; s.tasks.append(mulk)
     s.normalizeDays()
