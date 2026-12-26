@@ -58,20 +58,21 @@ func draftTimes(_ text: String) -> (start: Int, end: Int?, rest: String)? {
             if h == 12 { h = pm ? 12 : 0 } else if pm { h += 12 }
             return (h * 60 + min, pm ? "p" : "a")
         }
-        if let m = low.wholeMatch(of: /([01]?\d|2[0-3]):([0-5]\d)/), let h = Int(m.1), let min = Int(m.2) { return (h * 60 + min, nil) }
-        // A bare hour borrows am/pm from the end of a range ("2-3pm").
-        if let ap = fallback, let m = low.wholeMatch(of: /(\d{1,2})(?::(\d{2}))?/), var h = Int(m.1), h >= 1, h <= 12 {
+        // A time without am/pm borrows it from the end of a range ("2-3pm", "1:30-2pm"), before
+        // it's read as a 24-hour one.
+        if let ap = fallback, let m = low.wholeMatch(of: /(\d{1,2})(?::([0-5]\d))?/), var h = Int(m.1), h >= 1, h <= 12 {
             let min = m.2.flatMap { Int($0) } ?? 0
             let pm = ap == "p"
             if h == 12 { h = pm ? 12 : 0 } else if pm { h += 12 }
             return (h * 60 + min, ap)
         }
+        if let m = low.wholeMatch(of: /([01]?\d|2[0-3]):([0-5]\d)/), let h = Int(m.1), let min = Int(m.2) { return (h * 60 + min, nil) }
         return nil
     }
     /// "2-3pm" read as a start and an end; a start after its end ("11-1pm") is in the morning.
     func range(_ a: String, _ b: String) -> (Int, Int)? {
         guard let e = one(b) else { return nil }
-        guard var s = one(a) ?? one(a, ampm: e.ampm) else { return nil }
+        guard var s = one(a, ampm: e.ampm) else { return nil }
         if s.m >= e.m, s.ampm == "p", s.m >= 12 * 60 { s.m -= 12 * 60 }
         return s.m < e.m ? (s.m, e.m) : nil
     }
@@ -91,6 +92,24 @@ func draftTimes(_ text: String) -> (start: Int, end: Int?, rest: String)? {
     }
     return nil
 }
+
+#if DEBUG
+/// Checks spec/fixtures/draft-times.json (launch with -checkDraftTimes <path>); prints and exits.
+func checkDraftTimeFixtures(_ path: String) {
+    guard let data = FileManager.default.contents(atPath: path),
+          let fx = try? JSONDecoder().decode(JSON.self, from: data), let cases = fx["cases"]?.array else {
+        print("DRAFT TIMES: can't read \(path)"); exit(1)
+    }
+    let hm = { (m: Int) in String(format: "%02d:%02d", m / 60, m % 60) }
+    var failed = 0
+    for c in cases {
+        let text = c["text"]?.string ?? "", t = draftTimes(text)
+        let got = [t.map { hm($0.start) }, t?.end.map(hm)], want = [c["start"]?.string, c["end"]?.string]
+        if got != want { failed += 1; print("DRAFT TIME FAILED: \(text)\n  got  \(got)\n  want \(want)") }
+    }
+    print(failed == 0 ? "DRAFT TIMES: all \(cases.count) passed" : "DRAFT TIMES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+}
+#endif
 
 extension Store {
     private static let kindKey = "addKind"

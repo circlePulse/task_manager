@@ -1,0 +1,17 @@
+{
+  "about": "Times typed in the title while adding on the calendar. Checked by parseDraft and timesFromText in src/lib/draft.ts and draftTimes in ios/Planner/CalDraft.swift. A start without am/pm takes the end's, unless that puts it after the end: then it's the morning before. No end: the draft keeps its length.",
+  "cases": [
+    { "text": "call 2pm", "start": "14:00" },
+    { "text": "call 2-3pm", "start": "14:00", "end": "15:00" },
+    { "text": "call 1:30-2pm", "start": "13:30", "end": "14:00" },
+    { "text": "call 1:30–2:15pm", "start": "13:30", "end": "14:15" },
+    { "text": "call 1:30 to 2pm", "start": "13:30", "end": "14:00" },
+    { "text": "call 1:30pm-2pm", "start": "13:30", "end": "14:00" },
+    { "text": "call 12:30-1pm", "start": "12:30", "end": "13:00" },
+    { "text": "call 11:30-1pm", "start": "11:30", "end": "13:00" },
+    { "text": "call 11-1pm", "start": "11:00", "end": "13:00" },
+    { "text": "call 9:15-10am", "start": "09:15", "end": "10:00" },
+    { "text": "call 13:30-2pm", "start": "13:30", "end": "14:00" },
+    { "text": "call 1:30am-2pm", "start": "01:30", "end": "14:00" }
+  ]
+}

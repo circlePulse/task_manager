@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { clampRange, dragRange, nextKind, parseDraft, placeCard, shiftRange, stretchRange, timeKey, timesFromText } from '../lib/draft';
+import { minutesOf } from '../lib/dates';
+import fixtures from '../../spec/fixtures/draft-times.json';
 
 const ctx = { today: '2027-01-13', courses: [], spaces: [], defaultBlockMinutes: 60 };
 const p = (t: string) => parseDraft(t, ctx);
@@ -59,4 +61,14 @@ describe('calendar draft', () => {
     // Near the bottom it opens upward.
     expect(placeCard({ left: 100, top: 760, right: 300, bottom: 790 }, { w: 280, h: 200 }, bounds).top).toBe(592);
   });
+});
+
+describe('spec/fixtures/draft-times.json', () => {
+  for (const c of fixtures.cases as { text: string; start: string; end?: string }[]) {
+    it(c.text, () => {
+      const got = timesFromText(p(c.text), { s: 9 * 60, e: 10 * 60 });
+      expect(got?.s).toBe(minutesOf(`2027-01-13T${c.start}`));
+      if (c.end) expect(got?.e).toBe(minutesOf(`2027-01-13T${c.end}`));
+    });
+  }
 });
