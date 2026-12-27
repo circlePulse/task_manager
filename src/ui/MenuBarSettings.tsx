@@ -71,7 +71,7 @@ export function MenuBarSection() {
             <Seg value={p.look} options={LOOK} onChange={(look) => set({ look })} label="Panel look" />
           </Row>
         )}
-        <Row title="Quick box" sub="⌥Space from any app: add a task, or find one">
+        <Row title="Quick box" sub="⌥Space from any app: add or find a task, see your day">
           <button type="button" role="switch" aria-checked={p.quickBox} aria-label="Quick box shortcut" className="switch" onClick={() => set({ quickBox: !p.quickBox })} />
         </Row>
         <Row title="Open at login" sub="Starts in the menu bar, without a window">

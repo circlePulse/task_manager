@@ -4,7 +4,7 @@
 import SwiftUI
 import AppKit
 
-enum BoxKey { case up, down, enter, commandEnter, escape }
+enum BoxKey { case up, down, enter, commandEnter, escape, tab, backTab }
 
 struct HighlightField: NSViewRepresentable {
     @Binding var text: String
@@ -67,6 +67,8 @@ struct HighlightField: NSViewRepresentable {
             case #selector(NSResponder.moveUp(_:)): return parent.onKey(.up)
             case #selector(NSResponder.moveDown(_:)): return parent.onKey(.down)
             case #selector(NSResponder.cancelOperation(_:)): return parent.onKey(.escape)
+            case #selector(NSResponder.insertTab(_:)): return parent.onKey(.tab)
+            case #selector(NSResponder.insertBacktab(_:)): return parent.onKey(.backTab)
             case #selector(NSResponder.insertNewline(_:)):
                 return parent.onKey(NSApp.currentEvent?.modifierFlags.contains(.command) == true ? .commandEnter : .enter)
             default: return false

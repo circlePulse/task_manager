@@ -1,7 +1,9 @@
 // The quick box: a Spotlight-style box over whatever you're doing, to add a task with the usual
 // words or find one. Typing shows what quick add understood (the laptop's chips) and the tasks
 // that match; ↑↓ choose, ↩ adds (or opens the chosen task), ⌘↩ ticks the chosen task off, esc
-// closes. Its window is QuickBoxPanel; for now it's tried out in Quick Box Lab (MacLab/).
+// closes. The switch at the field's right (or ⇥) shows the list, the day's hours (QuickBoxDay.swift)
+// or both; typing a day turns the hours to it and shows where the task would land. Its window is
+// QuickBoxPanel; Quick Box Lab (MacLab/) tries it on its own with sample tasks.
 import SwiftUI
 
 struct QuickBoxView: View {
@@ -17,12 +19,40 @@ struct QuickBoxView: View {
     /// -1: the Add row (when there's something to add); 0…: a matching task.
     @State private var selection = -1
     @State private var said: String?
+    @AppStorage(BoxView.key) private var view = BoxView.list
+    /// The day the hours show (while the line being typed doesn't name one).
+    @State private var day = startOfDay(Date())
+    @State private var drag = DayDrag()
 
     var body: some View {
-        let items = trimmed.isEmpty ? [] : splitBatch(text)
-        let found = matches
+        // One field for every view, so switching keeps the line and the caret.
         VStack(spacing: 0) {
             field(adding: canAdd)
+            if view == .list { list } else { withDay }
+            footer
+        }
+            .frame(width: view.width)
+            .frame(height: view == .list ? nil : QuickBoxPanel.dayHeight)
+            .foregroundStyle(Theme.ink)
+            .tint(Theme.accent)
+            .overlay(alignment: .topLeading) { dragged }
+            .coordinateSpace(boxSpace)
+            .environment(\.panelLook, look.resolved(scheme))
+            .modifier(PanelBackground(look: look.resolved(scheme), framed: true, radius: 22))
+            .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
+            .onChange(of: text) {
+                // Emptied by adding: what was added is still being said.
+                if trimmed.isEmpty { selection = choices.isEmpty ? -1 : 0 } else { selection = canAdd || matches.isEmpty ? -1 : 0; said = nil }
+            }
+            .onChange(of: view) { selection = -1; if drag.what != nil { drag.cancel(drag.pressed) }; QuickBoxPanel.shown?.fit(view) }
+    }
+
+    // MARK: The list alone
+
+    private var list: some View {
+        let items = trimmed.isEmpty ? [] : splitBatch(text)
+        let found = matches
+        return VStack(spacing: 0) {
             if let said {
                 Divider().opacity(0.5)
                 HStack(spacing: 8) {
@@ -50,15 +80,127 @@ struct QuickBoxView: View {
                 }
                 .padding(8)
             }
-            footer
         }
-        .frame(width: 640)
-        .foregroundStyle(Theme.ink)
-        .tint(Theme.accent)
-        .environment(\.panelLook, look.resolved(scheme))
-        .modifier(PanelBackground(look: look.resolved(scheme), framed: true, radius: 22))
-        .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
-        .onChange(of: text) { selection = trimmed.isEmpty ? (todayTasks.isEmpty ? -1 : 0) : (canAdd ? -1 : 0); said = nil }
+    }
+
+    // MARK: With the day: alone under the field, or beside the untimed tasks
+
+    private var withDay: some View {
+        let items = trimmed.isEmpty ? [] : splitBatch(text)
+        let shown = shownDay, plan = store.dayPlan(shown, allSpaces: true)
+        return VStack(spacing: 0) {
+            Divider().opacity(0.5)
+            if view == .day {
+                if !items.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) { found(items, upTo: 3) }.padding(8)
+                    Divider().opacity(0.5)
+                }
+                hours(shown, plan, chips: items.isEmpty)
+            } else {
+                HStack(spacing: 0) {
+                    side(items, plan).frame(width: 390)
+                    Divider().opacity(0.5)
+                    hours(shown, plan, chips: false)
+                }
+            }
+        }
+    }
+
+    /// What the line adds, and the tasks it matches.
+    @ViewBuilder private func found(_ items: [BatchItem], upTo n: Int) -> some View {
+        if canAdd { addPreview(items) }
+        let hits = Array(matches.prefix(n))
+        if !hits.isEmpty {
+            SectionTitle("Tasks").padding(.horizontal, 10).padding(.top, 10).padding(.bottom, 4)
+            ForEach(Array(hits.enumerated()), id: \.element.id) { i, t in row(t, selected: selection == i, on: shownDay).id(t.id) }
+        }
+    }
+
+    private func hours(_ shown: Date, _ plan: DayPlan, chips: Bool) -> some View {
+        let c = chosen
+        return VStack(spacing: 0) {
+            BoxDayHead(day: shown, plan: plan, typedDay: typedDay != nil, chips: chips, chosen: c?.block == nil ? c?.task.id : nil, drag: drag,
+                       go: { day = addDays(day, $0); selection = -1 }, today: { day = startOfDay(Date()); selection = -1 },
+                       onOpen: onOpen, onDrop: drop)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+            Divider().opacity(0.5)
+            BoxDay(day: shown, typed: typedBlocks, chosen: c?.block?.id, drag: drag, onOpen: onOpen, onDrop: drop)
+        }
+        .background(Theme.bg.opacity(0.35))
+    }
+
+    /// Both: what the line adds and finds, then the day's tasks without a time, to drag onto one.
+    private func side(_ items: [BatchItem], _ plan: DayPlan) -> some View {
+        let hits = matches
+        return VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView(.vertical) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if !items.isEmpty { found(items, upTo: 6) }
+                        if hits.isEmpty {
+                            SectionTitle(plan.chips.isEmpty ? "All placed" : "No time yet · \(plan.chips.count)").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
+                            ForEach(Array(plan.chips.enumerated()), id: \.element.id) { i, t in
+                                row(t, selected: selection == i, on: shownDay).opacity(drag.what == .task(t.id) ? 0.35 : 1)
+                                    .modifier(Draggable(drag: drag, what: .task(t.id), onDrop: drop)).id(t.id)
+                            }
+                        }
+                    }
+                    .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .onChange(of: selection) { if let c = chosen, c.block == nil { withAnimation(.snappy) { proxy.scrollTo(c.task.id) } } }
+            }
+            if hits.isEmpty && !plan.chips.isEmpty {
+                Text("Drag one onto a time to block it").font(.system(size: 11.5)).foregroundStyle(Theme.faint).padding(.horizontal, 18).padding(.vertical, 8)
+            }
+        }
+    }
+
+    /// A dragged task under the pointer, until it's over the hours (its landing place shows there).
+    @ViewBuilder private var dragged: some View {
+        if let w = drag.what, let t = store.task({ if case .task(let id) = w { return id }; if case .block(let id) = w { return store.blocks.first { $0.id == id }?.taskId }; return nil }()),
+           store.landing(drag, on: shownDay) == nil {
+            TaskChip(task: t).shadow(color: .black.opacity(0.3), radius: 6, y: 3).offset(x: drag.at.x + 8, y: drag.at.y + 6).allowsHitTesting(false)
+        }
+    }
+
+    /// The day the line being typed names (its time block's, else its do day).
+    private var typedDay: Date? {
+        guard view != .list, !trimmed.isEmpty else { return nil }
+        for i in splitBatch(text) { let p = parseQuickAdd(i.text, store: store); if let d = p.blockStart ?? p.doDate { return startOfDay(d) } }
+        return nil
+    }
+    private var shownDay: Date { typedDay ?? day }
+
+    /// The time blocks the line would make on the day shown.
+    private var typedBlocks: [TypedBlock] {
+        guard !trimmed.isEmpty else { return [] }
+        return splitBatch(text).compactMap { i in
+            let p = parseQuickAdd(i.text, store: store)
+            guard let b = p.blockStart, sameDay(b, shownDay) else { return nil }
+            let s = minutesOf(b)
+            return TypedBlock(title: p.title.isEmpty ? "New task" : p.title, s: s, e: min(24 * 60, s + (p.estimate ?? 60)))
+        }
+    }
+
+    /// Let go of a dragged task or block: on a time, it goes there; anywhere else, nothing changes.
+    private func drop() {
+        guard let l = store.landing(drag, on: shownDay) else { return }
+        let start = at(shownDay, l.s)
+        switch drag.what {
+        case .task(let id): store.placeTask(id, at: start); say(store.toast?.text ?? "Blocked \(l.title)")
+        case .block(let id):
+            guard let b = store.blocks.first(where: { $0.id == id }), b.start != start else { return }
+            store.moveBlock(id, to: start); say("Moved \(l.title) to \(fmtTime(start))")
+        case nil: return
+        }
+        selection = -1
+    }
+
+    /// Something done, said at the foot of the box for a few seconds (with its Undo, if it has one).
+    private func say(_ s: String) {
+        said = s
+        guard view != .list else { return }
+        Task { try? await Task.sleep(for: .seconds(5)); if said == s { said = nil } }
     }
 
     /// Something in the line to add (a title, at least).
@@ -70,7 +212,9 @@ struct QuickBoxView: View {
         case .down: move(1)
         case .enter: primary()
         case .commandEnter: tickSelected()
-        case .escape: onClose()
+        case .escape: if drag.what != nil { drag.cancel(drag.pressed) } else { onClose() }
+        case .tab: view = view.step(1)
+        case .backTab: view = view.step(-1)
         }
         return true
     }
@@ -92,8 +236,11 @@ struct QuickBoxView: View {
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 5))
             }
+            ViewSwitch(view: $view, iconsOnly: !trimmed.isEmpty && view != .both)
         }
-        .padding(.horizontal, 18).frame(height: 60)
+        .padding(.leading, 18).padding(.trailing, 14).frame(height: 60)
+        // The box moves by its field and its foot (not by its rows and hours, which are dragged).
+        .contentShape(Rectangle()).gesture(WindowDragGesture())
     }
 
     /// What the line will add, as the laptop's ⌘K preview: each task with its chips, its parts
@@ -148,16 +295,16 @@ struct QuickBoxView: View {
         return out
     }
 
-    private func row(_ t: PTask, selected: Bool) -> some View {
+    private func row(_ t: PTask, selected: Bool, on day: Date = Date()) -> some View {
         let parent = store.task(t.parentId)
         return Button { selection = (selection == -1 ? 0 : selection); onOpen(t) } label: {
             HStack(spacing: 10) {
-                CheckBox(checked: store.isDone(t)).frame(width: 18)
+                CheckBox(checked: store.isDone(t, on: day)).frame(width: 18)
                 RoundedRectangle(cornerRadius: 1).fill(store.color(of: parent ?? t)).frame(width: 2.5, height: 30)
                 VStack(alignment: .leading, spacing: 1) {
                     if let parent { Text("↳ \(parent.title)").font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1) }
                     Text(t.title).font(.system(size: 14.5, weight: .medium)).lineLimit(1)
-                    let m = store.meta(t)
+                    let m = store.meta(t, today: day)
                     if !m.isEmpty { Text(m).font(.system(size: 11.5)).foregroundStyle(Theme.muted).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
@@ -173,15 +320,29 @@ struct QuickBoxView: View {
 
     private var footer: some View {
         HStack(spacing: 14) {
-            Text("↑↓ choose").font(.mono(10.5))
-            Text("↩ \(selection == -1 && !trimmed.isEmpty ? "add" : "open")").font(.mono(10.5))
-            Text("⌘↩ done").font(.mono(10.5))
+            // With the day showing, what was just done is said here, so nothing above it moves.
+            if view != .list, let said {
+                HStack(spacing: 7) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                    Text(said).lineLimit(1).foregroundStyle(Theme.ink)
+                    if let a = store.toast?.action, store.toastRun != nil {
+                        Button(a) { store.runToast(); self.said = nil }.buttonStyle(.plain).foregroundStyle(Theme.accentInk)
+                    }
+                }
+                .font(.system(size: 12, weight: .medium)).frame(height: 14)
+            } else {
+                Text("↑↓ choose").font(.mono(10.5))
+                Text("↩ \(selection == -1 && !trimmed.isEmpty ? "add" : "open")").font(.mono(10.5))
+                Text("⌘↩ done").font(.mono(10.5))
+                Text("⇥ \(view.step(1).label.lowercased())").font(.mono(10.5))
+            }
             Spacer()
             Text("esc").font(.mono(10.5))
         }
         .foregroundStyle(Theme.faint)
         .padding(.horizontal, 18).padding(.vertical, 9)
         .background(Theme.field.opacity(0.5))
+        .contentShape(Rectangle()).gesture(WindowDragGesture())
     }
 
     // MARK: Lists and keys
@@ -203,10 +364,23 @@ struct QuickBoxView: View {
         return Array((g.scheduled + g.today).prefix(6))
     }
 
-    private var current: [PTask] { trimmed.isEmpty ? todayTasks : matches }
+    /// What ↑↓ go through: the list shown; with the day, its untimed tasks and then its blocks still
+    /// to do, by time.
+    private struct Choice { let task: PTask; var block: Block? = nil }
+    private var choices: [Choice] {
+        if view == .list { return (trimmed.isEmpty ? todayTasks : matches).map { Choice(task: $0) } }
+        if !trimmed.isEmpty {
+            let hits = matches.prefix(view == .day ? 3 : 6).map { Choice(task: $0) }
+            if view == .day || !hits.isEmpty { return hits }
+        }
+        let d = shownDay
+        let blocks = store.blocks(on: d).filter { !$0.done }.sorted { $0.start < $1.start }
+        return store.dayPlan(d, allSpaces: true).chips.map { Choice(task: $0) } + (trimmed.isEmpty ? blocks.compactMap { b in store.task(b.taskId).map { Choice(task: $0, block: b) } } : [])
+    }
+    private var chosen: Choice? { choices.indices.contains(selection) ? choices[selection] : nil }
 
     private func move(_ d: Int) {
-        let lo = canAdd ? -1 : 0, hi = current.count - 1
+        let lo = canAdd ? -1 : 0, hi = choices.count - 1
         guard hi >= lo else { return }
         selection = min(max(selection + d, lo), max(hi, lo))
     }
@@ -214,21 +388,27 @@ struct QuickBoxView: View {
     private func primary() {
         if selection == -1 {
             guard canAdd else { return }
+            // The hours stay on the day it was added to.
+            let on = typedDay
             let n = store.addBatch(text)
             guard let first = n.first else { return }
+            if let on { day = on }
             text = ""
-            said = n.tasks + n.parts == 1 ? "Added \u{201C}\(first)\u{201D}" : "Added \(n.tasks) task\(n.tasks == 1 ? "" : "s")\(n.parts > 0 ? " and \(n.parts) part\(n.parts == 1 ? "" : "s")" : "")"
+            say(n.tasks + n.parts == 1 ? "Added \u{201C}\(first)\u{201D}" : "Added \(n.tasks) task\(n.tasks == 1 ? "" : "s")\(n.parts > 0 ? " and \(n.parts) part\(n.parts == 1 ? "" : "s")" : "")")
             if closeAfterAdding { Task { try? await Task.sleep(for: .milliseconds(700)); onClose() } }
-        } else if current.indices.contains(selection) {
-            onOpen(current[selection])
+        } else if let c = chosen {
+            onOpen(c.task)
         }
     }
 
     private func tickSelected() {
-        guard current.indices.contains(selection) else { return }
-        let t = current[selection]
-        store.toggle(t.id)
-        said = store.isDone(t) ? "Done: \(t.title)" : "Not done: \(t.title)"
+        guard let c = chosen else { return }
+        let t = c.task
+        // A block on the hours is ticked as Done on the calendar does; a task, as its checkbox does.
+        if let b = c.block { store.tickBlock(b.id); say(store.toast?.text ?? "Done: \(t.title)"); return }
+        let on = view == .list ? Date() : shownDay
+        store.toggle(t.id, on: on)
+        say(store.task(t.id).map { store.isDone($0, on: on) } ?? true ? "Done: \(t.title)" : "Not done: \(t.title)")
     }
 }
 
@@ -236,16 +416,30 @@ struct QuickBoxView: View {
 /// in the upper part of the screen, taking typing without bringing its app forward.
 final class QuickBoxPanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    /// The one on screen, to fit it to the view chosen.
+    static weak var shown: QuickBoxPanel?
+
+    /// How tall the box is with the day in it: about ten hours, less on a small screen.
+    static var dayHeight: CGFloat { min(600, max(420, (NSScreen.main?.visibleFrame.height ?? 900) * 0.88 - 90)) }
+    /// The window's size for a view: the box, and room for its shadow.
+    private static func size(_ v: BoxView) -> NSSize { NSSize(width: v.width + 80, height: v == .list ? 560 : dayHeight + 80) }
+
+    /// Another view: the window follows, its top edge and middle where they were (and on the screen).
+    func fit(_ v: BoxView) {
+        let s = Self.size(v)
+        var f = NSRect(x: frame.midX - s.width / 2, y: frame.maxY - s.height, width: s.width, height: s.height)
+        if let v = (screen ?? NSScreen.main)?.visibleFrame { f.origin.x = max(v.minX - 40, min(f.minX, v.maxX + 40 - f.width)) }
+        setFrame(f, display: true)
+    }
 
     init<Content: View>(_ content: Content) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 720, height: 560), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(contentRect: NSRect(origin: .zero, size: Self.size(.saved)), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false
         backgroundColor = .clear
         hasShadow = false
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false
-        isMovableByWindowBackground = true
         let host = NSHostingView(rootView: content.padding(40).frame(maxHeight: .infinity, alignment: .top))
         host.wantsLayer = true
         host.layer?.backgroundColor = .clear
@@ -256,6 +450,7 @@ final class QuickBoxPanel: NSPanel {
         if let s = NSScreen.main?.visibleFrame {
             setFrameOrigin(NSPoint(x: s.midX - frame.width / 2, y: s.maxY - frame.height - s.height * 0.12))
         }
+        Self.shown = self
         makeKeyAndOrderFront(nil)
         // The field can be made before the box is key (or SwiftUI lays it out a beat later): put the
         // caret in it now, and again once the box has settled, so typing goes straight in.

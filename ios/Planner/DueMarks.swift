@@ -26,6 +26,9 @@ struct DueMarks: View {
     let y: (Int) -> CGFloat
     /// What a label mustn't cover (block and event words, the now line), in this area's space.
     let avoid: [CGRect]
+    /// What a click does, where it isn't the app's own task page (the Mac's quick box).
+    var onOpen: ((PTask) -> Void)? = nil
+    private func open(_ t: PTask) { if let onOpen { onOpen(t) } else { store.openTask = t.id } }
 
     private struct Mark: Identifiable { let id: Int; let tasks: [PTask]; let x: CGFloat; let top: CGFloat; let short: Bool; let time: String }
 
@@ -73,9 +76,12 @@ struct DueMarks: View {
         .font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.due).lineLimit(1).fixedSize()
         .shadow(color: Theme.bg, radius: 2)
         if mk.tasks.count > 1 {
-            Menu { ForEach(mk.tasks) { t in Button(t.title) { store.openTask = t.id } } } label: { text }
+            Menu { ForEach(mk.tasks) { t in Button(t.title) { open(t) } } } label: { text }
+                #if os(macOS)
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                #endif
         } else {
-            Button { store.openTask = mk.tasks[0].id } label: { text }.buttonStyle(.plain)
+            Button { open(mk.tasks[0]) } label: { text }.buttonStyle(.plain)
         }
     }
 }

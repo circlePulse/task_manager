@@ -963,21 +963,9 @@ struct DayStrip: View {
     /// More → Look → Task chips: how wide a chip above the calendar can get (0: no limit).
     @AppStorage("stripChipWidth") private var chipWidth = 200.0
     var body: some View {
-        let d = startOfDay(day), today = startOfDay(Date())
-        let inSpace = { (t: PTask) in store.filter == nil || t.spaceId == store.filter }
-        let spans = store.tasks.filter { t in
-            !t.done && t.isMultiDay && inSpace(t) && t.doDate.map { startOfDay($0) <= d } == true && t.doEnd.map { startOfDay($0) >= d } == true
-        }.sorted { ($0.doDate ?? d) < ($1.doDate ?? d) }
-        let listed = store.dayLists(d).todo.map(\.task)
-        // Repeats show on days after today only with Show on days ahead; multi-day ones are bars.
-        let chips = listed.filter { $0.kind != .span && !($0.kind == .repeating && !$0.showAhead && d > today) }
-        let due = store.tasks.filter { t in !t.done && inSpace(t) && t.due.map { sameDay($0, d) } == true }.sorted { ($0.due ?? d) < ($1.due ?? d) }
-        let toPlace = listed.reduce(0) { n, t in
-            var x = t; if t.kind == .span { x.estimate = nil }
-            return n + (store.lengthToPlace(x, on: d) ?? (t.kind == .span ? 0 : 60))
-        }
-        let free = freeFocus(d, today: today)
-        if spans.isEmpty && chips.isEmpty && due.isEmpty && toPlace == 0 {
+        let d = startOfDay(day)
+        let plan = store.dayPlan(d), spans = plan.spans, chips = plan.chips, due = plan.due
+        if plan.isEmpty {
             EmptyView()
         } else {
             // A header that says what this is; then multi-day bars, one row of tasks without a
@@ -987,8 +975,8 @@ struct DayStrip: View {
                     HStack(spacing: 6) {
                         Text(headLine(spans: spans.count, chips: chips.count, due: due.count)).font(.mono(10, .medium)).kerning(0.6).foregroundStyle(Theme.muted).lineLimit(1)
                         Spacer(minLength: 6)
-                        Text(planLine(toPlace: toPlace, free: free, past: d < today))
-                            .font(.mono(10)).foregroundStyle(toPlace > free && free > 0 ? Theme.due : Theme.faint).lineLimit(1).fixedSize()
+                        Text(plan.line)
+                            .font(.mono(10)).foregroundStyle(plan.over ? Theme.due : Theme.faint).lineLimit(1).fixedSize()
                         Image(systemName: folded ? "chevron.down" : "chevron.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).padding(.horizontal, 12)
@@ -1040,26 +1028,6 @@ struct DayStrip: View {
         var parts = [chips > 0 ? "NO TIME YET · \(chips)" : "ALL PLACED"]
         if folded { parts += [spans > 0 ? "\(spans) multi-day" : "", due > 0 ? "\(due) due" : ""].filter { !$0.isEmpty } }
         return parts.joined(separator: " · ")
-    }
-    private func planLine(toPlace: Int, free: Int, past: Bool) -> String {
-        [toPlace > 0 ? "\(fmtMinutes(toPlace)) to place" : "", past ? "" : "\(fmtMinutes(free)) free"].filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    /// Focus minutes still free on the day: its focus hours (from now on, today) minus blocks and events.
-    private func freeFocus(_ d: Date, today: Date) -> Int {
-        if d < today { return 0 }
-        let mins = { (x: Date) in cal.component(.hour, from: x) * 60 + cal.component(.minute, from: x) }
-        let nowMin = sameDay(d, today) ? mins(Date()) : 0
-        let busy = store.blocks(on: d).filter { !$0.done }.map { (mins($0.start), mins($0.end)) } + store.events(on: d).map { (mins($0.start), mins($0.end)) }
-        var free = 0
-        for r in store.focus(on: d) {
-            var m = max(r.start, nowMin)
-            while m < r.end {
-                if !busy.contains(where: { m >= $0.0 && m < $0.1 }) { free += 1 }
-                m += 1
-            }
-        }
-        return free
     }
 
     private func bar(_ t: PTask, _ d: Date) -> some View {

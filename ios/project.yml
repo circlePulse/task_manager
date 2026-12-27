@@ -105,6 +105,9 @@ targets:
       - Planner/Parse.swift
       - Planner/Batch.swift
       - Planner/Parts.swift
+      - Planner/DayPlan.swift
+      - Planner/DueMarks.swift
+      - Planner/Track.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift
       - Planner/Theme.swift
@@ -192,7 +195,9 @@ targets:
     scheme: {}
     sources:
       - MacLab
-      - Mac/QuickBox
+      # Not the shortcut and the app's own window (QuickBox.swift): the lab opens the box itself.
+      - path: Mac/QuickBox
+        excludes: [QuickBox.swift]
       - Mac/PanelLook.swift
       - Mac/Colors.swift
       - Planner/Sync
@@ -201,6 +206,9 @@ targets:
       - Planner/Parse.swift
       - Planner/Batch.swift
       - Planner/Parts.swift
+      - Planner/DayPlan.swift
+      - Planner/DueMarks.swift
+      - Planner/Track.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift
       - Planner/Theme.swift
