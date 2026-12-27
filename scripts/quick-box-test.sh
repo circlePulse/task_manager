@@ -19,6 +19,8 @@ one() {
   # A copy of the lab with a name of its own, so the parts don't change each other's view.
   rm -rf "$out/$1.app"; cp -Rc "$app" "$out/$1.app"
   plutil -replace CFBundleIdentifier -string "$id.$1" "$out/$1.app/Contents/Info.plist"
+  # Renamed, a signed build is no longer valid and macOS won't run it: sign the copy again, for this Mac only.
+  codesign --force --deep --sign - "$out/$1.app" 2>/dev/null || { echo "couldn't sign the test copy" > "$out/$1.log"; return 1; }
   TZ="$tz" perl -e 'alarm 90; exec @ARGV' "$out/$1.app/Contents/MacOS/Quick Box Lab" -selfTest "$out" -part "$1" > "$out/$1.log" 2>&1
   r=$?
   rm -rf "$out/$1.app"; defaults delete "$id.$1" >/dev/null 2>&1
