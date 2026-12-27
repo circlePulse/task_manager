@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { RemindEditor, remindSummary } from './Remind';
 import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
@@ -236,6 +236,46 @@ function StatusLine({ task, today, tracked }: { task: Task; today: string; track
   return <>{state} <button className="btn small" onClick={() => completeWithUndo(task)}>Mark done</button></>;
 }
 
+/** The title as you edit it. It saves shortly after you stop typing, and at once when you leave the
+ *  field or the page closes: a field that's removed while you're in it (Esc, a click outside the
+ *  window) never gets its blur event, so leaving it can't be the only time it saves. */
+function useTitleEdit(id: string, saved: string, field: RefObject<HTMLTextAreaElement | null>) {
+  const [title, setTitle] = useState(saved);
+  const typed = useRef<string | undefined>(undefined); // typed and not saved yet
+  const before = useRef<string | undefined>(undefined); // the title before this edit's first save
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // A new title from elsewhere shows here, unless you're in the field.
+  useEffect(() => { if (document.activeElement !== field.current) setTitle(saved); }, [saved]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = () => {
+    clearTimeout(timer.current);
+    const t = typed.current?.trim();
+    const task = store.get('tasks', id);
+    if (!t || !task || task.deletedAt) return;
+    typed.current = undefined;
+    if (t === task.title) return;
+    before.current ??= task.title;
+    updateTask(id, { title: t });
+  };
+  const typeTitle = (text: string) => {
+    typed.current = text;
+    setTitle(text);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(save, 400);
+  };
+  const finishTitle = () => {
+    // Left empty: back to the title it had, not to the last letters a pause while deleting saved.
+    if (typed.current !== undefined && !typed.current.trim()) typed.current = before.current;
+    save();
+    typed.current = before.current = undefined;
+    setTitle(store.get('tasks', id)?.title ?? '');
+  };
+  // Everything these use is a ref or `id`, and the page is keyed by its task.
+  useEffect(() => () => finishTitle(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return { title, typeTitle, finishTitle };
+}
+
 export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const page = useRef<HTMLElement>(null);
   const task = useStore((s) => s.get('tasks', id));
@@ -255,11 +295,10 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const { fullPage } = useUI();
   const at = useNow(30000);
   const titleRef = useRef<HTMLTextAreaElement>(null);
-  const [title, setTitle] = useState(task?.title ?? '');
+  const { title, typeTitle, finishTitle } = useTitleEdit(id, task?.title ?? '', titleRef);
   const [open, setOpen] = useState<PropKey | null>(null);
   const [logging, setLogging] = useState(false);
 
-  useEffect(() => { if (task && document.activeElement !== titleRef.current) setTitle(task.title); }, [task?.title]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = titleRef.current;
     if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; }
@@ -293,7 +332,6 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const tracked = trackedMs(id, at, entries);
   const pomos = entries.filter((e) => e.taskId === id && e.completesPomodoro).length;
   const runningNow = timer.mode !== 'idle' && timer.taskId === id && isRunning(timer);
-  const saveTitle = () => { const t = title.trim(); if (t && t !== task.title) updateTask(id, { title: t }); else setTitle(task.title); };
 
   const dueDays = task.dueAt ? daysBetween(today, task.dueAt) : 0;
   const dueText = task.dueAt
@@ -318,8 +356,8 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
       )}
       <textarea
         ref={titleRef} className="page-title" rows={1} value={title} dir="auto" aria-label="Title"
-        onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))}
-        onBlur={saveTitle}
+        onChange={(e) => typeTitle(e.target.value.replace(/\n/g, ' '))}
+        onBlur={finishTitle}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
       />
       <div className="props">

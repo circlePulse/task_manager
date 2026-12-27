@@ -115,6 +115,26 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.waitForTimeout(300);
   assert(await p.locator('section[aria-label="Today"] .card .title').first().innerText() === secondTitle, 'drag to reorder Today');
 
+  // A title edit is saved however its page is closed, with no Enter.
+  const top = p.locator('section[aria-label="Today"] .card .title').first();
+  for (const [how, close] of [
+    ['Esc', () => p.keyboard.press('Escape')],
+    ['a click outside', () => p.locator('.task-scrim').click({ position: { x: 10, y: 400 } })],
+    ['Close', () => p.locator('.task-window').getByRole('button', { name: 'Close', exact: true }).click()],
+  ]) {
+    await top.click();
+    await p.getByRole('textbox', { name: 'Title', exact: true }).fill(`Closed with ${how}`);
+    await close();
+    await p.waitForTimeout(150);
+    assert(await p.locator('.task-window').count() === 0 && await top.innerText() === `Closed with ${how}`, `a title edit is saved when closed with ${how}`);
+  }
+  // Emptied slowly (it saves in the pauses), it goes back to the title it had.
+  await top.click();
+  const field = p.getByRole('textbox', { name: 'Title', exact: true });
+  await field.fill('C'); await p.waitForTimeout(600); await field.fill('');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  assert(await top.innerText() === 'Closed with Close', 'a title left empty goes back to what it was');
+
   // Moving the only block to another day moves the do day with it (week view).
   await p.locator('.seg').getByRole('button', { name: 'Week', exact: true }).click();
   await p.waitForTimeout(300);

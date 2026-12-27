@@ -223,7 +223,7 @@ The task list on the left (the **Tasks** tab on a phone) has four groups:
 
 Clicking a task opens its page in a window over everything else, including My week, so you come back to where you were when you close it (**Close**, **Esc**, or a click outside). **Open as full page** makes the window bigger; **Smaller window** undoes it. On a phone it opens full screen.
 
-**At the top:** the space and class, the title (click to edit), and these properties. Click any of them to change it:
+**At the top:** the space and class, the title (click to edit; it saves as you type, however you close the page, and one left empty goes back to what it was), and these properties. Click any of them to change it:
 
 - **Space** and **Class**.
 - **Schedule**: when you'll do it and its time blocks, in one place. The row reads like *Fri, Dec 4 – Tue, Dec 8 · day 2 of 5 · 1 done · 2 blocks*. Open it and pick the kind of schedule at the top:
