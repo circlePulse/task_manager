@@ -89,6 +89,8 @@ struct PTask: Identifiable, Hashable {
     /// repeating parent, or which day of a multi-day parent's span (0 = the first).
     var partWeekdays: [Int] = []
     var partDay: Int?
+    /// A repeating task's usual time ("16:30"). Its blocks come from it (the web's src/data/usual.ts).
+    var usualAt: String?
 
     /// "Every day", "Every Mon, Wed", "3 days after done"…; nil when it doesn't repeat. Setting it
     /// sets the schedule (Sync/Codec.swift reads and writes the rule).
@@ -375,15 +377,28 @@ struct Toast: Equatable {
         if let e = p.doEnd { t.doEnd = startOfDay(e) }
         // A repeating parent's subtask can't have a date of its own: a day given becomes that
         // weekday (spec/RULES.md §4).
+        if p.recurrence != nil { t.usualAt = p.usualAt.map { String(format: "%02d:%02d", $0 / 60, $0 % 60) } }
         if let s = parent.flatMap(task), s.isRepeating, let d = t.doDate {
-            t.partWeekdays = [cal.component(.weekday, from: d) - 1]
-            t.doDate = nil; t.doEnd = nil; t.recurrence = nil
+            // A time with no day ("stretch 3pm") blocks today and keeps it on all its parent's days.
+            if !p.assumedToday { t.partWeekdays = [cal.component(.weekday, from: d) - 1] }
+            t.doDate = nil; t.doEnd = nil; t.recurrence = nil; t.usualAt = nil
         }
         tasks.append(t)
+        // A usual time: a block on each of its days for the next three weeks, as the laptop makes them
+        // (the same ids, so neither makes a day's twice; the laptop adds the days after).
+        if t.usualAt != nil, let m = p.usualAt {
+            let today = startOfDay(Date()), len = max(5, p.estimate ?? defaultBlockMinutes)
+            for d in (0..<21).map({ addDays(today, $0) }) where Occur.occursOn(t, d, today: today) {
+                blocks.append(Block(id: "usual-\(id)-\(ymd(d))", taskId: id, start: at(d, m), end: at(d, min(m + len, 1439))))
+            }
+        }
         // At least 15 minutes ("call 7pm for 10m" gets a quarter hour; its estimate stays 10).
         if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double(max(15, p.estimate ?? 60) * 60)))) }
         return id
     }
+
+    /// How long a block is when nothing says (Settings on the laptop).
+    var defaultBlockMinutes: Int { records.get("settings", "singleton")?.data["defaultBlockMinutes"]?.int ?? 60 }
 
     func update(_ id: String, _ change: (inout PTask) -> Void) { if let i = index(id) { change(&tasks[i]) } }
 

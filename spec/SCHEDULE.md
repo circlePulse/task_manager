@@ -100,4 +100,4 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 3. **Usual time for repeating tasks** (synced field) ✓ Built: drawn on the week grid, and as a block on each of their days on the calendar.
 4. **Converting and adding.** ✓ Built. Make it a task / Make it a routine; quick add `@` for events; **New routine** from an empty calendar slot. Quick add also reads a time after a repeat as the usual time, and time ranges (`6-8pm`).
 
-**iPhone (later):** My week; `usualAt` on the task page (its blocks already show, as ordinary blocks); `@` and the new quick-add cases in `spec/fixtures/quick-add.json` for `Parse.swift`; Make it a task / routine.
+**iPhone (later):** My week; `usualAt` on the task page (its blocks already show, as ordinary blocks); Make it a task / routine.

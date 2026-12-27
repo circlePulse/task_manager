@@ -167,7 +167,7 @@ function CheatSheet({ onInsert }: { onInsert: (text: string) => void }) {
           <i className="dot" />{c.alias.toLowerCase()}
         </button>)) : <span className="muted">Classes you add get a short alias to type here.</span>)}
       {line(<Hash {...ic} />, 'Space', spaces.map((s) => <span key={s.id}>{ins(`#${spaceTag(s.name)}`)}</span>))}
-      {line(<CalendarDays {...ic} />, 'Do', <>{ins('do fri')}{ins('do mon-wed')}{ins('fri 7pm')}</>, 'a time also blocks it')}
+      {line(<CalendarDays {...ic} />, 'Do', <>{ins('do fri')}{ins('do mon-wed')}{ins('fri 7pm')}{ins('3:30pm')}</>, 'a time also blocks it; without a day it\'s today')}
       {line(<Flag {...ic} />, 'Due', <>{ins('due tue')}{ins('due dec 12 5pm')}</>)}
       {line(<Hourglass {...ic} />, 'How long', <>{ins('for 30m')}{ins('for 2h')}</>)}
       {line(<Repeat {...ic} />, 'Repeats', <>{ins('every day')}{ins('every 3 days')}{ins('every mon wed fri')}</>)}

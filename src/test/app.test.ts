@@ -189,6 +189,14 @@ describe("a repeating task's subtasks (spec/RULES.md §4)", () => {
     expect(store.get('tasks', k)).toMatchObject({ parentId: 'qu', partWeekdays: [5] });
     expect(store.get('tasks', k)?.doDate).toBeUndefined();
   });
+  it('a time with no day blocks today and keeps it on all the days', async () => {
+    const { addTask } = await import('../data/app');
+    store.write('tasks', 'st', { title: 'Morning', status: 'open', createdAt: 'x', order: 0, doDate: '2027-01-01', recurrence: 'FREQ=DAILY' });
+    const k = addTask({ title: 'Stretch', doDate: '2027-01-15', assumedToday: true, block: { start: '2027-01-15T15:00', end: '2027-01-15T16:00' } }, 'st');
+    expect(store.get('tasks', k)?.partWeekdays).toBeUndefined();
+    expect(store.get('tasks', k)?.doDate).toBeUndefined();
+    expect(store.all('blocks').filter((b) => b.taskId === k)).toHaveLength(1);
+  });
   it('older data: one with a date of its own becomes that weekday', async () => {
     const { normalizeDays } = await import('../data/app');
     store.write('tasks', 'old', { title: 'Mulk', status: 'open', createdAt: 'x', order: 0, parentId: 'qu', doDate: '2027-01-17' }); // a Sunday

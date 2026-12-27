@@ -70,18 +70,19 @@ export function timesFromText(p: Parsed | null, cur: { s: number; e: number }): 
 }
 
 /**
- * The draft's text read as quick add. A time with no day ("call 2pm") counts on the draft's day:
- * quick add only reads a time right after a day, so it's read again with "today" before the time.
+ * The draft's text read as quick add. A time with no day ("call 2pm") counts on the draft's day, not
+ * today. One quick add leaves in the title (no am or pm: "call 14:00") is read again after "today".
  */
 export function parseDraft(text: string, ctx: ParseCtx): Parsed | null {
   if (!text.trim()) return null;
   const p = parseQuickAdd(text, ctx);
+  if (p.assumedToday) return { ...p, doDate: undefined, assumedToday: undefined };
   if (p.block || p.usualAt) return p;
   const tokens = text.trim().split(/\s+/);
   const i = tokens.findIndex((_, k) => k > 0 && (readTimeRange(tokens, k) || readTime(tokens, k)));
   if (i < 0) return p;
   const q = parseQuickAdd([...tokens.slice(0, i), 'today', ...tokens.slice(i)].join(' '), ctx);
-  return q.block ? { ...q, doDate: p.doDate, dueAt: p.dueAt } : p;
+  return q.block ? { ...q, doDate: p.doDate, dueAt: p.dueAt, assumedToday: undefined } : p;
 }
 
 /** What in the text sets the draft's times, as one string: it changes only when those words do. */

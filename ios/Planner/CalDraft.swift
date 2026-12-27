@@ -44,7 +44,7 @@ func dragRange(_ from: Double, _ at: Double, lo: Int, hi: Int) -> (s: Int, e: In
 
 /// Times typed in the title: "2pm", "2:30pm", "14:00", "2-3pm", "2pm-3:30pm", "2pm to 3pm". The
 /// start and (when given) the end, in minutes, and the words left for the title. The iPhone's quick
-/// add only reads a time after a day ("fri 2pm"), so the draft reads them itself: its day is fixed.
+/// add would put a time with no day on today, so the draft reads them itself: its day is fixed.
 func draftTimes(_ text: String) -> (start: Int, end: Int?, rest: String)? {
     let words = text.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
     func one(_ t: String, ampm fallback: String? = nil) -> (m: Int, ampm: String?)? {
@@ -135,14 +135,19 @@ extension Store {
     /// What the draft's text says: the title (times taken out) parsed as quick add, and any times.
     func draftParse(_ text: String) -> (p: Parsed, times: (start: Int, end: Int?)?) {
         if let t = draftTimes(text) { return (parseQuickAdd(t.rest, store: self), (t.start, t.end)) }
-        return (parseQuickAdd(text, store: self), nil)
+        // A time in words ("lunch at noon"): quick add read it out of the title, so it moves the draft.
+        let p = parseQuickAdd(text, store: self)
+        return (p, p.firstStart.map { s in let m = minutesOf(s); return (m, p.estimate.map { min(m + $0, 1439) }) })
     }
+
+    /// What it will be: "@" in the title makes it an event (a routine if it repeats).
+    func draftKind(_ d: CalDraft, _ p: Parsed) -> DraftKind { p.event ? (p.recurrence != nil ? .routine : .event) : d.kind }
 
     /// The space it goes in: for a task, the title's class or space, else the one picked (or none);
     /// for an event, the one picked, else Personal, else the first.
     func draftSpace(_ d: CalDraft, _ p: Parsed) -> String? {
         let fromText = p.spaceId ?? course(p.courseId)?.spaceId
-        if d.kind == .task { return fromText ?? d.spaceId }
+        if draftKind(d, p) == .task { return fromText ?? d.spaceId }
         return fromText ?? d.spaceId ?? spaces.first { $0.name.lowercased().contains("personal") }?.id ?? spaces.first?.id
     }
 
@@ -152,12 +157,12 @@ extension Store {
         let (p, _) = draftParse(d.text)
         guard !p.title.isEmpty else { draftNudge += 1; return false }
         let start = at(d.day, d.s), end = at(d.day, d.e)
-        let spaceId = draftSpace(d, p)
+        let spaceId = draftSpace(d, p), kind = draftKind(d, p)
         let range = "\(fmtTime(start))–\(fmtTime(end))"
-        switch d.kind {
+        switch kind {
         case .task:
             var q = p
-            q.doDate = d.day; q.doEnd = nil; q.blockStart = nil
+            q.doDate = d.day; q.doEnd = nil; q.blockStart = nil; q.usualAt = nil
             if q.spaceId == nil, q.courseId == nil { q.spaceId = spaceId }
             if q.estimate == nil { q.estimate = d.e - d.s }
             let id = add(q)
@@ -166,9 +171,9 @@ extension Store {
         case .event, .routine:
             guard let sp = spaceId else { say("Add a space first"); return false }
             let wd = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][cal.component(.weekday, from: d.day) - 1]
-            addEvent(title: p.title, start: start, end: end, rule: d.kind == .routine ? "FREQ=WEEKLY;BYDAY=\(wd)" : nil, location: "", spaceId: sp)
+            addEvent(title: p.title, start: start, end: end, rule: kind == .routine ? p.recurrence ?? "FREQ=WEEKLY;BYDAY=\(wd)" : nil, location: "", spaceId: sp)
         }
-        UserDefaults.standard.set(d.kind == .task ? "task" : "event", forKey: Self.kindKey)
+        UserDefaults.standard.set(kind == .task ? "task" : "event", forKey: Self.kindKey)
         closeDraft()
         return true
     }
@@ -185,10 +190,11 @@ struct DraftComposer: View {
             let (p, _) = store.draftParse(d.text)
             let spaceId = store.draftSpace(d, p)
             let space = store.space(spaceId)
-            let fromText = d.kind == .task && (p.spaceId != nil || p.courseId != nil)
+            let kind = store.draftKind(d, p)
+            let fromText = kind == .task && (p.spaceId != nil || p.courseId != nil)
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    TextField("New \(d.kind.rawValue)", text: Binding(get: { store.calDraft?.text ?? "" }, set: { store.calDraft?.text = $0 }))
+                    TextField("New \(kind.rawValue)", text: Binding(get: { store.calDraft?.text ?? "" }, set: { store.calDraft?.text = $0 }))
                         .focused($focused).submitLabel(.done).autocorrectionDisabled()
                         .onSubmit { if !store.saveDraft() { focused = true } }
                         .font(.system(size: 16))
@@ -204,10 +210,10 @@ struct DraftComposer: View {
                         ForEach(DraftKind.allCases, id: \.self) { k in
                             Button { store.calDraft?.kind = k } label: {
                                 let what = k == .task ? "block on \(fmtWeekday(d.day))" : k == .event ? "once" : "every \(fmtWeekday(d.day))"
-                                if k == d.kind { Label("\(k.name) · \(what)", systemImage: "checkmark") } else { Text("\(k.name) · \(what)") }
+                                if k == kind { Label("\(k.name) · \(what)", systemImage: "checkmark") } else { Text("\(k.name) · \(what)") }
                             }
                         }
-                    } label: { chip("\(d.kind.name) ▾", on: true) }
+                    } label: { chip("\(kind.name) ▾", on: true) }
                         .accessibilityIdentifier("draft-kind")
                     Menu {
                         Button("Start 15 min earlier") { store.calDraft.map { let r = clampDraft($0.s - 15, $0.e - 15); store.calDraft?.s = r.s; store.calDraft?.e = r.e } }
@@ -220,7 +226,7 @@ struct DraftComposer: View {
                         chip(space?.name ?? store.course(p.courseId)?.name ?? "", dot: space?.color)
                     } else {
                         Menu {
-                            if d.kind == .task { Button("No space") { store.calDraft?.spaceId = nil } }
+                            if kind == .task { Button("No space") { store.calDraft?.spaceId = nil } }
                             ForEach(store.spaces) { s in Button(s.name) { store.calDraft?.spaceId = s.id } }
                         } label: { chip(space?.name ?? "No space", dot: space?.color) }
                     }
@@ -240,8 +246,8 @@ struct DraftComposer: View {
             .onAppear { focused = true }
             .sensoryFeedback(.warning, trigger: store.draftNudge)
             // A time typed in the title moves the draft there (once, when those words change).
-            .onChange(of: draftTimes(d.text).map { "\($0.start)-\($0.end ?? -1)" }) { _, key in
-                guard key != nil, let t = draftTimes(store.calDraft?.text ?? "") else { return }
+            .onChange(of: store.draftParse(d.text).times.map { "\($0.start)-\($0.end ?? -1)" }) { _, key in
+                guard key != nil, let t = store.draftParse(store.calDraft?.text ?? "").times else { return }
                 let len = (store.calDraft?.e ?? 0) - (store.calDraft?.s ?? 0)
                 let r = clampDraft(t.start, t.end ?? t.start + len)
                 store.calDraft?.s = r.s; store.calDraft?.e = r.e

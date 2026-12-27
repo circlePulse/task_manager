@@ -395,6 +395,7 @@ extension Store {
         t.showAhead = d["showAhead"]?.bool ?? false
         t.partWeekdays = (d["partWeekdays"]?.array ?? []).compactMap(\.int)
         t.partDay = d["partDay"]?.int
+        t.usualAt = d["usualAt"]?.string
         return t
     }
 
@@ -431,7 +432,7 @@ extension Store {
             "completions": .null, "daysDone": .null,
             "showAhead": t.showAhead ? .bool(true) : .null,
             "partWeekdays": t.partWeekdays.isEmpty ? .null : .array(t.partWeekdays.map { .number(Double($0)) }),
-            "partDay": .of(t.partDay), "remind": .of(t.remind),
+            "partDay": .of(t.partDay), "usualAt": .of(t.usualAt), "remind": .of(t.remind),
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }

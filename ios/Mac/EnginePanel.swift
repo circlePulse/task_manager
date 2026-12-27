@@ -243,7 +243,7 @@ struct QuickAddBox: View {
                 .textFieldStyle(.roundedBorder)
                 .onSubmit {
                     guard let p, !p.title.isEmpty else { return }
-                    store.add(p)
+                    if p.event { guard store.addEvent(p) else { return } } else { store.add(p) }
                     store.say("Added \"\(p.title)\"")
                     text = ""
                     Task { await SyncService.shared.sync() }
@@ -257,7 +257,8 @@ struct QuickAddBox: View {
     private func summary(_ p: Parsed) -> String? {
         var bits: [String] = []
         if let c = store.course(p.courseId) { bits.append(c.name) } else if let s = store.space(p.spaceId) { bits.append(s.name) }
-        if let b = p.blockStart { bits.append("\(doLabel(b)) \(fmtTime(b))") } else if let d = p.doDate { bits.append("do \(doLabel(d).lowercased())") }
+        if p.event { bits.append(p.recurrence != nil ? "routine" : "event") }
+        if let b = p.firstStart { bits.append("\(doLabel(b)) \(fmtTime(b))") } else if let d = p.doDate { bits.append("do \(doLabel(d).lowercased())") }
         if let r = describeRepeat(p.recurrence, nil, p.doDate) { bits.append(r.lowercased()) }
         if let d = p.due { bits.append("due \(doLabel(d).lowercased())") }
         if let e = p.estimate { bits.append("~\(fmtMinutes(e))") }

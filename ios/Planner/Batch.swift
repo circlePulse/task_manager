@@ -49,6 +49,16 @@ func splitBatch(_ input: String) -> [BatchItem] {
 }
 
 extension Store {
+    /// Quick add with "@": an event at the time typed (9 AM without one), a routine when it repeats.
+    /// As the laptop (src/data/convert.ts). False when there's no space to put it in.
+    @discardableResult func addEvent(_ p: Parsed) -> Bool {
+        guard let sp = p.spaceId ?? (spaces.first { $0.name.lowercased().contains("personal") } ?? spaces.first)?.id else { say("Add a space first"); return false }
+        let day = p.doDate ?? startOfDay(Date())
+        let s = p.blockStart.map(minutesOf) ?? p.usualAt ?? 9 * 60
+        addEvent(title: p.title, start: at(day, s), end: at(day, min(s + (p.estimate ?? defaultBlockMinutes), 1439)), rule: p.recurrence, location: "", spaceId: sp, courseId: p.courseId)
+        return true
+    }
+
     /// Add every task and part in a quick-add line, all at once. Returns how many were added, and
     /// the first one's title and id. `open` opens the first task afterwards (the laptop's ⌘↵).
     @discardableResult
@@ -59,6 +69,9 @@ extension Store {
         for item in splitBatch(line) {
             let p = parseQuickAdd(item.text, store: self)
             guard !p.title.isEmpty else { continue }
+            // An event can't hold parts: its parts are skipped.
+            if p.event, !item.child { parent = nil; if addEvent(p) { n.tasks += 1; n.first = n.first ?? p.title }; continue }
+            if item.child, parent == nil { continue }
             if item.child, let pid = parent { add(p, parent: pid); n.parts += 1 }
             else { parent = add(p); n.tasks += 1; firstId = firstId ?? parent }
             n.first = n.first ?? p.title

@@ -2,7 +2,8 @@
 //   due <date> [time]        due date
 //   do <date> [time]         do day (a time also makes a block)
 //   do <date> to <date>      several do days: "do mon-wed", "do fri through tue"
-//   <date> <time>            do day plus a block, e.g. "fri 7:30pm"
+//   <date> <time>            do day plus a block, e.g. "fri 7:30pm", "3pm tomorrow", "fri at 7pm"
+//   <time>                   today plus a block, e.g. "call the dentist 3:30pm" (with am or pm)
 //   for 30m | for 1h | for 1.5h | for 1h30m | for 1h 30m | for 90 min   how long it takes
 //                            (the estimate; also the block length with a time, where "for" may be left out)
 //   every day | every 3 days | every mon wed fri | every 2 weeks | every month   repeats
@@ -35,6 +36,8 @@ export interface Parsed {
   block?: { start: string; end: string };
   /** A repeating task's usual time (HH:MM), from "every day 4:30pm" (src/data/usual.ts). */
   usualAt?: string;
+  /** A time was given with no day, so the day (doDate, block) is today. */
+  assumedToday?: boolean;
   /** Starts with "@": an event (a routine if it repeats), not a task (spec/SCHEDULE.md decision 7). */
   event?: boolean;
 }
@@ -150,6 +153,33 @@ export function readTimeRange(tokens: string[], i: number): { time: string; minu
   return readTime(tokens, i);
 }
 
+/** After these a time says something else: "ready before 5pm", "notes for the 3pm meeting". */
+const NOT_WHEN = new Set(['before', 'after', 'until', 'till', 'since', 'for', 'than', 'the', 'a', 'my', 'our']);
+const isAt = (t?: string) => t?.toLowerCase() === 'at';
+
+/** Is the time that ends at tokens[k] written with am or pm? ("3a" and "18:10" could be anything.) */
+const saysAmPm = (tokens: string[], k: number) => /(^|\d)(am|pm)[,.]?$/i.test(tokens[k] ?? '');
+
+/**
+ * A time that doesn't follow a day: "3:30pm", "at 3pm", "from 3-4pm", "at noon". Its day may come
+ * after it ("3pm tomorrow", "3pm on fri"). In a task it needs am or pm, so "problem 3a" and "18:10"
+ * stay in the title; an event (`loose`) takes any time.
+ */
+function readLooseTime(tokens: string[], i: number, today: string, loose: boolean): { time: string; minutes?: number; date?: string; used: number } | null {
+  const lead = /^(at|from)$/i.test(tokens[i]) ? 1 : 0;
+  const tm = readTimeRange(tokens, i + lead);
+  if (!tm) return null;
+  const used = lead + tm.used;
+  if (!loose) {
+    if (NOT_WHEN.has(tokens[i - 1]?.toLowerCase())) return null;
+    const atNoon = lead && /^(noon|midnight)[,.]?$/i.test(tokens[i + 1]);
+    if (!atNoon && !saysAmPm(tokens, i + used - 1)) return null;
+  }
+  const on = tokens[i + used]?.toLowerCase() === 'on' ? 1 : 0;
+  const d = readDate(tokens, i + used + on, today);
+  return { time: tm.time, minutes: tm.minutes, date: d?.date, used: used + (d ? on + d.used : 0) };
+}
+
 const HOUR_UNITS = new Set(['h', 'hr', 'hrs', 'hour', 'hours']);
 const MINUTE_UNITS = new Set(['m', 'min', 'mins', 'minute', 'minutes']);
 
@@ -261,7 +291,7 @@ export function parseWithMarks(input: string, ctx: ParseCtx): { parsed: Parsed; 
   return parseText(input, ctx);
 }
 
-function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Parsed; marks: Mark[] } {
+function parseText(input: string, ctx: ParseCtx, isEvent = false, looseTimes = true): { parsed: Parsed; marks: Mark[] } {
   const { tokens, at } = tokenize(input);
   const marks: Mark[] = [];
   /** Tokens [from, from + n) were read as `kind`. */
@@ -276,6 +306,8 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
   let blockTime: string | undefined;
   let blockMinutes: number | undefined;
   let firstQuoted = false;
+  /** A day left in the title ("monday meeting notes"). */
+  let dayInTitle = false;
 
   // The first class with an alias wins (callers list the current term's classes first).
   const aliases = new Map<string, ParseCtx['courses'][number]>();
@@ -290,17 +322,23 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
     if ((low === 'due' || low === 'by') && i + 1 < tokens.length) {
       const d = readDate(tokens, i + 1, ctx.today);
       if (d) {
-        const tm = readTime(tokens, i + 1 + d.used);
+        const lead = isAt(tokens[i + 1 + d.used]) ? 1 : 0;
+        const tm = readTime(tokens, i + 1 + d.used + lead);
+        const used = 1 + d.used + (tm ? lead + tm.used : 0);
         out.dueAt = tm ? `${d.date}T${tm.time}` : d.date;
-        mark(i, 1 + d.used + (tm?.used ?? 0), 'due');
-        i += 1 + d.used + (tm?.used ?? 0);
+        mark(i, used, 'due');
+        i += used;
         continue;
       }
-      const tm = readTime(tokens, i + 1);
-      if (tm && low === 'due') {
-        out.dueAt = `${ctx.today}T${tm.time}`;
-        mark(i, 1 + tm.used, 'due');
-        i += 1 + tm.used;
+      // A time alone is today's, unless its day comes after it ("due 5pm tomorrow").
+      const lead = isAt(tokens[i + 1]) ? 1 : 0;
+      const tm = readTime(tokens, i + 1 + lead);
+      if (tm && (low === 'due' || saysAmPm(tokens, i + lead + tm.used))) {
+        const day = readDate(tokens, i + 1 + lead + tm.used, ctx.today);
+        const used = 1 + lead + tm.used + (day?.used ?? 0);
+        out.dueAt = `${day?.date ?? ctx.today}T${tm.time}`;
+        mark(i, used, 'due');
+        i += used;
         continue;
       }
     }
@@ -328,10 +366,11 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
         // "fri-mon": a weekday that comes before the start means the next one after it.
         while (last && last < first) last = addDays(last, 7);
         if (last && last > first) out.doEnd = last;
-        const tm = readTime(tokens, j);
-        if (tm) blockTime = tm.time;
-        mark(i, j + (tm?.used ?? 0) - i, 'when');
-        i = j + (tm?.used ?? 0);
+        const lead = isAt(tokens[j]) ? 1 : 0;
+        const tm = readTimeRange(tokens, j + lead);
+        if (tm) { blockTime = tm.time; if (tm.minutes) blockMinutes = tm.minutes; j += lead + tm.used; }
+        mark(i, j - i, 'when');
+        i = j;
         continue;
       }
     }
@@ -375,27 +414,28 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
     {
       const d = readDate(tokens, i, ctx.today);
       if (d) {
-        const tm = readTimeRange(tokens, i + d.used);
+        const lead = isAt(tokens[i + d.used]) ? 1 : 0;
+        const tm = readTimeRange(tokens, i + d.used + lead);
         if (tm) {
           out.doDate = d.date;
           blockTime = tm.time;
           if (tm.minutes) blockMinutes = tm.minutes;
-          mark(i, d.used + tm.used, 'when');
-          i += d.used + tm.used;
+          mark(i, d.used + lead + tm.used, 'when');
+          i += d.used + lead + tm.used;
           continue;
         }
       }
     }
 
-    // an event's time with no day: today ("@ team call 3-4pm")
-    if (isEvent && !blockTime && !out.recurrence) {
-      const lead = low === 'at' ? 1 : 0;
-      const tm = readTimeRange(tokens, i + lead);
+    // a time with no day before it: today, or the day right after it ("call 3:30pm", "gym 7pm fri")
+    if (looseTimes && !blockTime && !out.recurrence) {
+      const tm = readLooseTime(tokens, i, ctx.today, isEvent);
       if (tm) {
         blockTime = tm.time;
         if (tm.minutes) blockMinutes = tm.minutes;
-        mark(i, lead + tm.used, 'when');
-        i += lead + tm.used;
+        if (tm.date) out.doDate = tm.date;
+        mark(i, tm.used, 'when');
+        i += tm.used;
         continue;
       }
     }
@@ -445,6 +485,7 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
     }
 
     if (raw.startsWith(LITERAL)) mark(i, 1, 'quote');
+    if (readDate(tokens, i, ctx.today)) dayInTitle = true;
     if (!titleParts.length) firstQuoted = raw.startsWith(LITERAL);
     titleParts.push(raw.startsWith(LITERAL) ? raw.slice(1) : raw);
     i += 1;
@@ -457,7 +498,12 @@ function parseText(input: string, ctx: ParseCtx, isEvent = false): { parsed: Par
   }
 
   if (blockMinutes !== undefined) out.estimate = blockMinutes;
-  if (blockTime && !out.recurrence && !out.doDate) out.doDate = ctx.today;
+  if (blockTime && !out.recurrence && !out.doDate) {
+    // A day elsewhere in the title may be the one meant ("tomorrow call home 3pm"): don't guess today.
+    if (dayInTitle && !isEvent) return parseText(input, ctx, isEvent, false);
+    out.doDate = ctx.today;
+    out.assumedToday = true;
+  }
   if (blockTime && out.recurrence) out.usualAt = blockTime;
   else if (blockTime && out.doDate) {
     const mins = blockMinutes ?? ctx.defaultBlockMinutes;

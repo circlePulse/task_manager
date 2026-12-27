@@ -7,6 +7,11 @@ const ctx = { today: '2027-01-13', courses: [], spaces: [], defaultBlockMinutes:
 const p = (t: string) => parseDraft(t, ctx);
 
 describe('calendar draft', () => {
+  it('a time with no day is on the draft\'s day, not today', () => {
+    expect(p('call 2pm')).toMatchObject({ title: 'Call', block: { start: '2027-01-13T14:00' } });
+    expect(p('call 2pm')?.doDate).toBeUndefined();
+    expect(p('call 2pm')?.assumedToday).toBeUndefined();
+  });
   it('Tab goes Task → Event → Routine → Task, and back with Shift', () => {
     expect([nextKind('task'), nextKind('event'), nextKind('routine')]).toEqual(['event', 'routine', 'task']);
     expect(nextKind('task', true)).toBe('routine');

@@ -3,12 +3,15 @@
 // checkQuickAddFixtures below). Grammar:
 //   due <date> [time] | due <time>      due date (a time alone is today)
 //   do <date> [to <date>] [time]        do day(s); a time also makes a block ("do mon-wed", "do fri thru tue")
-//   <date> <time> [length]              do day plus a block ("fri 7:30pm", "fri 7pm 30m")
+//   <date> <time> [length]              do day plus a block ("fri 7:30pm", "fri 7pm 30m", "3pm tomorrow", "fri at 7pm")
+//   <time> [length]                     today plus a block ("call the dentist 3:30pm"; with am or pm)
 //   for 30m | for 1h30m | for 90 min    how long it takes
 //   every day | every 3 days | every mon wed fri | every 2 weeks | every month | every weekday
+//                                       with a time, its usual time ("every day 4:30pm")
+//   @ first                             an event (a routine if it repeats): "@ dentist thu 2pm"
 //   <class alias> | #space | "quoted title"
 // Dates: today, tomorrow, mon…sun, next fri, dec 16, december 16th, 12/16.
-// Times: 7pm, 7:30pm, 7 pm, 19:30, noon, midnight.
+// Times: 7pm, 7:30pm, 7 pm, 19:30, noon, midnight, and ranges: 6-8pm, 6:30pm to 8pm, 11-1pm.
 import Foundation
 
 struct Parsed {
@@ -24,6 +27,14 @@ struct Parsed {
     var estimate: Int?
     /// The repeat rule ("FREQ=WEEKLY;BYDAY=MO,WE"), as the web stores it.
     var recurrence: String?
+    /// A repeating task's usual time (minutes), from "every day 4:30pm" (the web's src/data/usual.ts).
+    var usualAt: Int?
+    /// A time was given with no day, so the day (doDate, blockStart) is today.
+    var assumedToday = false
+    /// Starts with "@": an event (a routine if it repeats), not a task.
+    var event = false
+    /// When its first time on the calendar starts: its block, or its usual time on its first day.
+    var firstStart: Date? { blockStart ?? usualAt.flatMap { m in doDate.map { at($0, m) } } }
     /// The repeat in words, for showing.
     var repeats: String? { describeRepeat(recurrence, nil, doDate) }
 }
@@ -108,6 +119,51 @@ private func readTime(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
     }
     if let m = t.wholeMatch(of: /([01]?\d|2[0-3]):([0-5]\d)/), let h = Int(m.1), let min = Int(m.2) { return (h * 60 + min, 1) }
     return nil
+}
+
+/// A time without am/pm at its end, or with it ("7", "7pm"): the am/pm part.
+private func suffix(_ s: String) -> String { s.wholeMatch(of: /[\d:]+(am|pm|a|p)/).map { String($0.1) } ?? "" }
+
+/// A time or a span of time: "7pm", "6:30-8:30pm", "6:30 - 8:30pm", "6pm to 8pm". A start without
+/// am/pm takes the end's ("6-8pm" is 6 to 8 PM). Minutes, minutes long, and words used.
+private func readTimeRange(_ w: [String], _ i: Int) -> (minutes: Int, length: Int?, used: Int)? {
+    guard i >= 0, i < w.count else { return nil }
+    func span(_ a: String, _ b: String) -> (s: Int, e: Int)? {
+        guard let e = readTime([b], 0)?.minutes else { return nil }
+        let bare = suffix(a).isEmpty
+        let with = bare && !suffix(b).isEmpty ? readTime([a + suffix(b)], 0)?.minutes : nil
+        guard var s = with.flatMap({ $0 < e ? $0 : nil }) ?? readTime([a], 0)?.minutes ?? with else { return nil }
+        // "11-1pm": the start is the morning before.
+        if s >= e, bare, s - 720 >= 0, s - 720 < e { s -= 720 }
+        return e > s ? (s, e) : nil
+    }
+    let t = w[i].lowercased()
+    if let m = t.wholeMatch(of: /([\d:]+(?:am|pm|a|p)?)[-–]([\d:]+(?:am|pm|a|p))/), let r = span(String(m.1), String(m.2)) { return (r.s, r.e - r.s, 1) }
+    if i + 2 < w.count, rangeWords.contains(w[i + 1].lowercased()), t.wholeMatch(of: /[\d:]+(?:am|pm|a|p)?/) != nil, let r = span(t, w[i + 2].lowercased()) { return (r.s, r.e - r.s, 3) }
+    return readTime(w, i).map { ($0.minutes, nil, $0.used) }
+}
+
+/// After these a time says something else: "ready before 5pm", "notes for the 3pm meeting".
+private let notWhen: Set<String> = ["before", "after", "until", "till", "since", "for", "than", "the", "a", "my", "our"]
+private func isAt(_ w: [String], _ i: Int) -> Bool { i < w.count && w[i].lowercased() == "at" }
+/// Is the time that ends at w[k] written with am or pm? ("3a" and "18:10" could be anything.)
+private func saysAmPm(_ w: [String], _ k: Int) -> Bool { k < w.count && w[k].lowercased().firstMatch(of: /(?:^|\d)(?:am|pm)[,.]?$/) != nil }
+
+/// A time that doesn't follow a day: "3:30pm", "at 3pm", "from 3-4pm", "at noon". Its day may come
+/// after it ("3pm tomorrow", "3pm on fri"). In a task it needs am or pm, so "problem 3a" and "18:10"
+/// stay in the title; an event (`loose`) takes any time.
+private func readLooseTime(_ w: [String], _ i: Int, _ today: Date, loose: Bool) -> (minutes: Int, length: Int?, date: Date?, used: Int)? {
+    let lead = ["at", "from"].contains(w[i].lowercased()) ? 1 : 0
+    guard let tm = readTimeRange(w, i + lead) else { return nil }
+    let used = lead + tm.used
+    if !loose {
+        if i > 0, notWhen.contains(w[i - 1].lowercased()) { return nil }
+        let atNoon = lead == 1 && ["noon", "midnight"].contains(word(w, i + 1) ?? "")
+        guard atNoon || saysAmPm(w, i + used - 1) else { return nil }
+    }
+    let on = i + used < w.count && w[i + used].lowercased() == "on" ? 1 : 0
+    let d = readDate(w, i + used + on, today)
+    return (tm.minutes, tm.length, d?.date, used + (d.map { on + $0.used } ?? 0))
 }
 
 private let hourUnits: Set<String> = ["h", "hr", "hrs", "hour", "hours"]
@@ -232,6 +288,18 @@ private let keywords: Set<String> = Set(["due", "by", "do", "for", "every", "and
 }
 
 func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed, marks: [QAMark]) {
+    // "@" first: an event.
+    if let a = input.firstIndex(where: { !$0.isWhitespace }), input[a] == "@" {
+        let after = input.index(after: a)
+        var r = parseText(input[after...], ctx: ctx, today: today, isEvent: true)
+        r.parsed.event = true
+        r.marks.insert(QAMark(range: a..<after, kind: .key), at: 0)
+        return r
+    }
+    return parseText(input[...], ctx: ctx, today: today)
+}
+
+private func parseText(_ input: Substring, ctx: QACtx, today: Date, isEvent: Bool = false, looseTimes: Bool = true) -> (parsed: Parsed, marks: [QAMark]) {
     var p = Parsed()
     var title: [String] = []
     var marks: [QAMark] = []
@@ -255,6 +323,8 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
     var blockTime: Int?
     var blockMinutes: Int?
     var firstQuoted = false
+    /// A day left in the title ("monday meeting notes").
+    var dayInTitle = false
     let names = ctx.courses.map { c in (c, foldWords(c.name)) }.filter { !$0.1.isEmpty }.sorted { $0.1.count > $1.1.count }
     var i = 0
     while i < w.count {
@@ -264,14 +334,19 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
         // due <date> [time] | due <time>
         if low == "due" || low == "by", i + 1 < w.count {
             if let d = readDate(w, i + 1, today) {
-                let tm = readTime(w, i + 1 + d.used)
+                let lead = isAt(w, i + 1 + d.used) ? 1 : 0
+                let tm = readTime(w, i + 1 + d.used + lead)
                 p.due = at(d.date, tm?.minutes ?? 1439); p.dueHasTime = tm != nil
-                let n = 1 + d.used + (tm?.used ?? 0)
+                let n = 1 + d.used + (tm.map { lead + $0.used } ?? 0)
                 mark(i, n, .due); i += n; continue
             }
-            if low == "due", let tm = readTime(w, i + 1) {
-                p.due = at(today, tm.minutes); p.dueHasTime = true
-                mark(i, 1 + tm.used, .due); i += 1 + tm.used; continue
+            // A time alone is today's, unless its day comes after it ("due 5pm tomorrow").
+            let lead = isAt(w, i + 1) ? 1 : 0
+            if let tm = readTime(w, i + 1 + lead), low == "due" || saysAmPm(w, i + lead + tm.used) {
+                let day = readDate(w, i + 1 + lead + tm.used, today)
+                p.due = at(day?.date ?? today, tm.minutes); p.dueHasTime = true
+                let n = 1 + lead + tm.used + (day?.used ?? 0)
+                mark(i, n, .due); i += n; continue
             }
         }
 
@@ -291,10 +366,9 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
                 // "fri-mon": a weekday before the start means the next one after it.
                 while let l = last, l < first { last = addDays(l, 7) }
                 if let l = last, l > first { p.doEnd = l }
-                let tm = readTime(w, j)
-                if let tm { blockTime = tm.minutes }
-                let n = j + (tm?.used ?? 0) - i
-                mark(i, n, .when); i += n; continue
+                let lead = isAt(w, j) ? 1 : 0
+                if let tm = readTimeRange(w, j + lead) { blockTime = tm.minutes; blockMinutes = tm.length ?? blockMinutes; j += lead + tm.used }
+                mark(i, j - i, .when); i = j; continue
             }
         }
 
@@ -303,15 +377,35 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
             p.recurrence = rep.rule; mark(i, rep.used, .repeats); i += rep.used; continue
         }
 
+        // a time after a repeat: its usual time ("every day 4:30pm", "every tue at 6-8pm")
+        if p.recurrence != nil, blockTime == nil {
+            let lead = low == "at" ? 1 : 0
+            if let tm = readTimeRange(w, i + lead) {
+                blockTime = tm.minutes; blockMinutes = tm.length ?? blockMinutes
+                mark(i, lead + tm.used, .repeats); i += lead + tm.used; continue
+            }
+        }
+
         // for 30m | for 1h30m | for 1h 30m | for 90 min
         if low == "for", let len = readLength(w, i + 1) {
             blockMinutes = len.minutes; mark(i, 1 + len.used, .length); i += 1 + len.used; continue
         }
 
         // a bare <date> <time>: do day plus a block
-        if let d = readDate(w, i, today), let tm = readTime(w, i + d.used) {
-            p.doDate = d.date; blockTime = tm.minutes
-            mark(i, d.used + tm.used, .when); i += d.used + tm.used; continue
+        if let d = readDate(w, i, today) {
+            let lead = isAt(w, i + d.used) ? 1 : 0
+            if let tm = readTimeRange(w, i + d.used + lead) {
+                p.doDate = d.date; blockTime = tm.minutes; blockMinutes = tm.length ?? blockMinutes
+                let n = d.used + lead + tm.used
+                mark(i, n, .when); i += n; continue
+            }
+        }
+
+        // a time with no day before it: today, or the day right after it ("call 3:30pm", "gym 7pm fri")
+        if looseTimes, blockTime == nil, p.recurrence == nil, let tm = readLooseTime(w, i, today, loose: isEvent) {
+            blockTime = tm.minutes; blockMinutes = tm.length ?? blockMinutes
+            if let d = tm.date { p.doDate = d }
+            mark(i, tm.used, .when); i += tm.used; continue
         }
 
         // a bare length right after a block time: "fri 7pm 30m"
@@ -339,6 +433,7 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
         if i == w.count - 1, ["do", "due", "by", "for", "every"].contains(low) { mark(i, 1, .key); i += 1; continue }
 
         if raw.hasPrefix(literal) { mark(i, 1, .quote) }
+        if readDate(w, i, today) != nil { dayInTitle = true }
         if title.isEmpty { firstQuoted = raw.hasPrefix(literal) }
         title.append(raw.hasPrefix(literal) ? String(raw.dropFirst()) : raw)
         i += 1
@@ -350,7 +445,16 @@ func parseWithMarks(_ input: String, ctx: QACtx, today: Date) -> (parsed: Parsed
         p.recurrence = anchorRule(r, p.doDate!)
     }
     p.estimate = blockMinutes
-    if let bt = blockTime, let d = p.doDate { p.blockStart = at(d, bt) }
+    if let bt = blockTime {
+        if p.recurrence != nil { p.usualAt = bt } else {
+            if p.doDate == nil {
+                // A day elsewhere in the title may be the one meant ("tomorrow call home 3pm"): don't guess today.
+                if dayInTitle, !isEvent { return parseText(input, ctx: ctx, today: today, looseTimes: false) }
+                p.doDate = today; p.assumedToday = true
+            }
+            p.blockStart = at(p.doDate!, bt)
+        }
+    }
 
     let t = title.joined(separator: " ")
     // A title that starts with a quoted phrase stays exactly as typed.
@@ -471,6 +575,9 @@ func checkQuickAddFixtures(_ path: String) {
         if let v = p.due { got["dueAt"] = p.dueHasTime ? dt(v) : ymd(v) }
         if let v = p.recurrence { got["recurrence"] = v }
         if let v = p.estimate { got["estimate"] = v }
+        if let v = p.usualAt { got["usualAt"] = String(format: "%02d:%02d", v / 60, v % 60) }
+        if p.event { got["event"] = true }
+        if p.assumedToday { got["assumedToday"] = true }
         if let s = p.blockStart {
             let end = min(minutesOf(s) + (p.estimate ?? def), 1439)
             got["block"] = ["start": dt(s), "end": dt(at(s, end))]

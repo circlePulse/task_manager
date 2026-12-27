@@ -123,7 +123,7 @@ struct RoutineView: View {
                     .autocorrectionDisabled().textInputAutocapitalization(.never)
                     .onSubmit {
                         var p = parseQuickAdd(newRepeat, store: store)
-                        if p.recurrence == nil { p.recurrence = "FREQ=DAILY"; p.doDate = startOfDay(Date()) }
+                        if p.recurrence == nil { p.recurrence = "FREQ=DAILY"; p.doDate = startOfDay(Date()); p.usualAt = p.blockStart.map(minutesOf); p.blockStart = nil }
                         if !p.title.isEmpty { store.add(p) }
                         newRepeat = ""
                     }

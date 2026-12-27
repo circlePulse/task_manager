@@ -282,7 +282,7 @@ final class TestPanel: QuickBoxPanel {
         let later = hm(15, 30) > minutesOf(Date())
         for v in [BoxView.day, .both] {
             await open(v)
-            await type("Call the dentist today 3:30pm 30m #personal")
+            await type(v == .both ? "Call the dentist 3:30pm 30m #personal" : "Call the dentist today 3:30pm 30m #personal") // a time alone is today
             shot("typing-\(v.rawValue)")
             let t = tree().filter { $0.text.contains("3:30 PM–4:00 PM") }
             expect(!t.isEmpty, "\(v.label): the line's time shows before it's added", "\(tree().map(\.text).filter { $0.contains("3:30") })")

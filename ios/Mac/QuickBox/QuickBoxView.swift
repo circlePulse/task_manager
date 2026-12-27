@@ -177,7 +177,7 @@ struct QuickBoxView: View {
     /// The day the line being typed names (its time block's, else its do day).
     private var typedDay: Date? {
         guard view != .list, !trimmed.isEmpty else { return nil }
-        for i in splitBatch(text) { let p = parseQuickAdd(i.text, store: store); if let d = p.blockStart ?? p.doDate { return startOfDay(d) } }
+        for i in splitBatch(text) { let p = parseQuickAdd(i.text, store: store); if let d = p.doDate { return startOfDay(d) } }
         return nil
     }
     private var shownDay: Date { typedDay ?? day }
@@ -188,7 +188,7 @@ struct QuickBoxView: View {
         guard !trimmed.isEmpty else { return [] }
         return splitBatch(text).compactMap { i in
             let p = parseQuickAdd(i.text, store: store)
-            guard let b = p.blockStart, sameDay(b, shownDay) else { return nil }
+            guard let b = p.firstStart, sameDay(b, shownDay) else { return nil }
             let s = minutesOf(b)
             return TypedBlock(title: p.title.isEmpty ? "New task" : p.title, s: s, e: min(24 * 60, s + (p.estimate ?? 60)))
         }
@@ -295,18 +295,18 @@ struct QuickBoxView: View {
     }
 
     private func chips(_ p: Parsed) -> [QAChip] {
-        var out: [QAChip] = []
+        var out: [QAChip] = p.event ? [QAChip(text: p.recurrence != nil ? "Routine" : "Event", style: .filled(Theme.mkClass))] : []
         if let c = store.course(p.courseId) { out.append(QAChip(text: c.name, style: .filled(store.space(c.spaceId)?.color ?? Theme.mkClass))) }
         else if let s = store.space(p.spaceId) { out.append(QAChip(text: s.name, style: .filled(s.color))) }
         if let d = p.due { out.append(QAChip(text: "Due \(fmtDay(d))\(p.dueHasTime ? " · \(fmtTime(d))" : "")", style: .outline(Theme.dueInk))) }
-        if let d = p.doDate ?? p.blockStart {
+        if let d = p.doDate {
             let day = sameDay(d, Date()) ? "today" : fmtDay(d)
             let end = p.doEnd.map { " – \(fmtDay($0))" } ?? ""
-            let time = p.blockStart.map { b in " · \(fmtTime(b))–\(fmtTime(b.addingTimeInterval(Double((p.estimate ?? 60) * 60))))" } ?? ""
+            let time = p.firstStart.map { b in " · \(fmtTime(b))–\(fmtTime(b.addingTimeInterval(Double((p.estimate ?? 60) * 60))))" } ?? ""
             out.append(QAChip(text: "Do \(day)\(end)\(time)", style: .outline(Theme.accentInk)))
         }
         if let r = describeRepeat(p.recurrence, nil, p.doDate) { out.append(QAChip(text: "↻ \(r)", style: .outline(Theme.accentInk))) }
-        if let e = p.estimate, p.blockStart == nil { out.append(QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk))) }
+        if let e = p.estimate, p.firstStart == nil { out.append(QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk))) }
         return out
     }
 

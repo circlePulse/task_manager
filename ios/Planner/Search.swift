@@ -182,7 +182,7 @@ struct SearchResults: View {
             Section {
                 cheat("Class", store.courses.map(\.alias), .cls)
                 cheat("Space", store.spaces.map { "#" + $0.tag }, .space)
-                cheat("Do", ["do fri", "do mon to wed", "fri 7pm"], .when)
+                cheat("Do", ["do fri", "do mon to wed", "fri 7pm", "3:30pm"], .when)
                 cheat("Due", ["due tue", "due fri 5pm"], .due)
                 cheat("How long", ["for 30m", "for 2h"], .length)
                 cheat("Repeats", ["every day", "every 3 days"], .repeats)
@@ -216,12 +216,13 @@ struct SearchResults: View {
                     }
                     if batch.count > 1 { BatchPreview(items: batch) } else {
                     Flow(spacing: 6) {
+                        if p.event { QAChip(text: p.recurrence != nil ? "Routine" : "Event", style: .filled(Theme.mkClass)) }
                         if p.title.isEmpty { QAChip(text: "Title needed", style: .needed) }
                         else { Text(p.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.ink).padding(.vertical, 4).padding(.trailing, 4) }
                         if let c = store.course(p.courseId) { QAChip(text: c.name, style: .filled(Theme.mkClass)) }
                         else if let sp = store.space(p.spaceId) { QAChip(text: sp.name, style: .filled(Theme.mkClass)) }
                         if let d = p.doDate { QAChip(text: "Do \(doLabel(d).lowercased())" + (p.doEnd.map { " – \(fmtDay($0))" } ?? ""), style: .outline(Theme.accentInk)) }
-                        if let t = p.blockStart { QAChip(text: "at \(fmtTime(t))", style: .outline(Theme.accentInk)) }
+                        if let t = p.firstStart { QAChip(text: "at \(fmtTime(t))", style: .outline(Theme.accentInk)) }
                         if let d = p.due { QAChip(text: "Due \(fmtDay(d))" + (p.dueHasTime ? " \(fmtTime(d))" : ""), style: .outline(Theme.dueInk)) }
                         if let e = p.estimate { QAChip(text: "~\(fmtMinutes(e))", style: .outline(Theme.accentInk)) }
                         if let r = p.repeats { QAChip(text: r, style: .outline(Theme.accentInk)) }
@@ -388,7 +389,8 @@ struct BatchPreview: View {
                         .italic(p.title.isEmpty)
                         .foregroundStyle(p.title.isEmpty ? Theme.faint : Theme.ink)
                     let extras = [store.course(p.courseId)?.alias ?? store.space(p.spaceId)?.name,
-                                  p.doDate.map { "do " + doLabel($0).lowercased() },
+                                  p.event ? (p.recurrence != nil ? "routine" : "event") : nil,
+                                  p.doDate.map { "do " + doLabel($0).lowercased() + (p.firstStart.map { " " + fmtTime($0) } ?? "") },
                                   p.due.map { "due " + fmtDay($0) },
                                   p.estimate.map { fmtMinutes($0) }].compactMap { $0 }
                     if !extras.isEmpty { Text(extras.joined(separator: " · ")).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(1) }

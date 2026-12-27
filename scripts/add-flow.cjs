@@ -198,6 +198,19 @@ const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - ${m}`); if (!c) 
   await p.mouse.click(lb.x + lb.width / 2, wgl[6]); await p.waitForTimeout(150);
   check(menuOpen === 0 || await draft.count() === 0, `closing a block's card doesn't start a draft (card was ${menuOpen ? 'open' : 'not found'})`);
 
+  // 13. Quick add: a time with no day is today's (spec/RULES.md §13).
+  const today = await p.evaluate(() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
+  await p.locator('#quick-add').fill('Call the dentist 3:30pm'); await p.waitForTimeout(150);
+  const chips = (await p.locator('.quickadd .parse-chips').innerText()).replace(/\s+/g, ' ');
+  check(/Do today · 3:30/.test(chips) && !/dentist 3:30/.test(chips), `"3:30pm" alone shows as today (${chips})`);
+  await shot('7-time-alone');
+  await p.locator('#quick-add').press('Enter'); await p.waitForTimeout(300);
+  const dentist = p.locator(`.col[data-date="${today}"] .item.block`, { hasText: 'Call the dentist' });
+  check(await dentist.count() === 1, 'and Enter blocks it on today');
+  await p.locator('#quick-add').fill('tomorrow call home 3pm'); await p.waitForTimeout(150);
+  check(!/Do /.test(await p.locator('.quickadd .parse-chips').innerText()), 'a day standing apart from the time is not taken as today');
+  await p.locator('#quick-add').fill('');
+
   check(errors.length === 0, `no errors in the page${errors.length ? ': ' + errors.join(' | ') : ''}`);
   await b.close();
   console.log(failed ? `${failed} failed` : 'all passed');

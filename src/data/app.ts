@@ -129,7 +129,8 @@ export function addTask(p: Parsed, parentId?: string): string {
     title: p.title, spaceId: p.spaceId ?? parent?.spaceId, courseId: p.spaceId ? p.courseId : p.courseId ?? parent?.courseId,
     doDate: narrowed ? undefined : p.doDate, doEnd: narrowed ? undefined : p.doEnd, dueAt: p.dueAt, parentId,
     recurrence: narrowed ? undefined : p.recurrence, estimate: p.estimate, usualAt: narrowed ? undefined : p.usualAt,
-    partWeekdays: narrowed ? [weekday(p.doDate!)] : undefined,
+    // A time with no day ("stretch 3pm") blocks today and keeps it on all its parent's days.
+    partWeekdays: narrowed && !p.assumedToday ? [weekday(p.doDate!)] : undefined,
     status: 'open', createdAt: localDT(now()), order,
   });
   if (p.block) {

@@ -451,7 +451,218 @@
           "start": "2027-01-15T15:00",
           "end": "2027-01-15T16:00"
         },
-        "event": true
+        "event": true,
+        "assumedToday": true
+      }
+    },
+    {
+      "input": "call the dentist 3:30pm",
+      "expect": {
+        "title": "Call the dentist",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T15:30",
+          "end": "2027-01-15T16:30"
+        },
+        "assumedToday": true
+      }
+    },
+    {
+      "input": "call the dentist 3:30pm 30m #personal",
+      "expect": {
+        "title": "Call the dentist",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T15:30",
+          "end": "2027-01-15T16:00"
+        },
+        "assumedToday": true,
+        "estimate": 30,
+        "spaceId": "me"
+      }
+    },
+    {
+      "input": "3pm call home",
+      "expect": {
+        "title": "Call home",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T15:00",
+          "end": "2027-01-15T16:00"
+        },
+        "assumedToday": true
+      }
+    },
+    {
+      "input": "gym at 7 pm",
+      "expect": {
+        "title": "Gym",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T19:00",
+          "end": "2027-01-15T20:00"
+        },
+        "assumedToday": true
+      }
+    },
+    {
+      "input": "lunch at noon",
+      "expect": {
+        "title": "Lunch",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T12:00",
+          "end": "2027-01-15T13:00"
+        },
+        "assumedToday": true
+      }
+    },
+    {
+      "input": "study from 6 to 8pm",
+      "expect": {
+        "title": "Study",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T18:00",
+          "end": "2027-01-15T20:00"
+        },
+        "assumedToday": true,
+        "estimate": 120
+      }
+    },
+    {
+      "input": "essay 4pm due mon",
+      "expect": {
+        "title": "Essay",
+        "doDate": "2027-01-15",
+        "block": {
+          "start": "2027-01-15T16:00",
+          "end": "2027-01-15T17:00"
+        },
+        "assumedToday": true,
+        "dueAt": "2027-01-18"
+      }
+    },
+    {
+      "input": "call home 3pm tomorrow",
+      "expect": {
+        "title": "Call home",
+        "doDate": "2027-01-16",
+        "block": {
+          "start": "2027-01-16T15:00",
+          "end": "2027-01-16T16:00"
+        }
+      }
+    },
+    {
+      "input": "call home 3pm on mon",
+      "expect": {
+        "title": "Call home",
+        "doDate": "2027-01-18",
+        "block": {
+          "start": "2027-01-18T15:00",
+          "end": "2027-01-18T16:00"
+        }
+      }
+    },
+    {
+      "input": "dentist tomorrow at 3pm",
+      "expect": {
+        "title": "Dentist",
+        "doDate": "2027-01-16",
+        "block": {
+          "start": "2027-01-16T15:00",
+          "end": "2027-01-16T16:00"
+        }
+      }
+    },
+    {
+      "input": "call home 3pm do sun",
+      "expect": {
+        "title": "Call home",
+        "doDate": "2027-01-17",
+        "block": {
+          "start": "2027-01-17T15:00",
+          "end": "2027-01-17T16:00"
+        }
+      }
+    },
+    {
+      "input": "read do sun at 6-8pm",
+      "expect": {
+        "title": "Read",
+        "doDate": "2027-01-17",
+        "estimate": 120,
+        "block": {
+          "start": "2027-01-17T18:00",
+          "end": "2027-01-17T20:00"
+        }
+      }
+    },
+    {
+      "input": "gym 4:30pm every day",
+      "expect": {
+        "title": "Gym",
+        "doDate": "2027-01-15",
+        "recurrence": "FREQ=DAILY",
+        "usualAt": "16:30"
+      }
+    },
+    {
+      "input": "tomorrow call home 3pm",
+      "expect": {
+        "title": "Tomorrow call home 3pm"
+      }
+    },
+    {
+      "input": "problem 3a and 18:10",
+      "expect": {
+        "title": "Problem 3a and 18:10"
+      }
+    },
+    {
+      "input": "take 3 a day",
+      "expect": {
+        "title": "Take 3 a day"
+      }
+    },
+    {
+      "input": "notes for the 3pm meeting",
+      "expect": {
+        "title": "Notes for the 3pm meeting"
+      }
+    },
+    {
+      "input": "clean up before 5pm",
+      "expect": {
+        "title": "Clean up before 5pm"
+      }
+    },
+    {
+      "input": "call \"about 3pm\"",
+      "expect": {
+        "title": "Call about 3pm"
+      }
+    },
+    {
+      "input": "essay due fri at 5pm",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-15T17:00"
+      }
+    },
+    {
+      "input": "essay by 5pm",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-15T17:00"
+      }
+    },
+    {
+      "input": "essay due 5pm tomorrow",
+      "expect": {
+        "title": "Essay",
+        "dueAt": "2027-01-16T17:00"
       }
     }
   ]
