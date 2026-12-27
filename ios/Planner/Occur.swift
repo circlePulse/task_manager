@@ -301,17 +301,19 @@ enum Occur {
 
     /// "N left" for a day: everything on the calendar counts once (a task with a block, and each
     /// part with one); a task to do counts once unless any of its open parts on the day has a block
-    /// (then only those count). `done` counts finished tasks and parts ticked that day, for the ring.
+    /// (then only those count). `done` counts finished tasks and parts ticked that day, for the ring;
+    /// on a day ahead it's always 0: nothing of it is done yet, and a tick made ahead only leaves it out.
     static func left(_ tasks: [PTask], _ blocks: Blocks, day: Date, today: Date) -> (left: Int, done: Int) {
         let day = startOfDay(day)
         let L = lists(tasks, blocks, day: day, today: today)
+        // N left: the rows in On the calendar plus the day's list, exactly what you see (spec/RULES.md §7).
+        let left = L.calendar.count + L.todo.count
+        if day > startOfDay(today) { return (left, 0) }
         let kids = Dictionary(grouping: tasks.filter { $0.isPart }, by: { $0.parentId ?? "" })
         let partsOnDay = { (p: PTask) in (kids[p.id] ?? []).filter { occursOn($0, day, today: startOfDay(today), parent: p) } }
         // A part counts as done on the day its occurrence was done (a repeating task's), or the
         // day it was finished (anyone else's: done once).
         let doneThatDay = { (k: PTask, p: PTask) in k.isCyclic(parent: p) ? isDoneOn(k, day, parent: p) : k.done && k.completedAt.map(startOfDay) == day }
-        // N left: the rows in On the calendar plus the day's list, exactly what you see (spec/RULES.md §7).
-        let left = L.calendar.count + L.todo.count
         var done = 0
         for i in L.done {
             done += 1 + partsOnDay(i.task).filter { doneThatDay($0, i.task) }.count

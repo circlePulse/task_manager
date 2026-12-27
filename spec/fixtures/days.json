@@ -347,6 +347,48 @@
    "planned": [
     "paper@01-13"
    ]
+  },
+  {
+   "name": "Friday, seen ahead, with a part and a task already ticked for it: they leave the count, and the ring stays empty (nothing done on a day ahead)",
+   "day": "2027-01-15",
+   "patch": {
+    "kahf": {
+     "doneDays": [
+      "2027-01-15"
+     ]
+    },
+    "gym": {
+     "doneDays": [
+      "2027-01-15"
+     ]
+    }
+   },
+   "calendar": [],
+   "todo": [
+    "workout",
+    "quran",
+    "anki",
+    "paper",
+    "old"
+   ],
+   "done": [
+    "gym"
+   ],
+   "comingUp": [
+    "exam@01-20",
+    "kahf@01-22"
+   ],
+   "inbox": [
+    "due",
+    "idea"
+   ],
+   "routines": [
+    "gym@01-18",
+    "mondays@01-18",
+    "review@01-20"
+   ],
+   "left": 5,
+   "doneCount": 0
   }
  ]
 }
