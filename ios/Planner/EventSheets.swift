@@ -34,19 +34,6 @@ extension Store {
             $0.title = title; $0.location = place.isEmpty ? nil : place; $0.spaceId = spaceId
         }
     }
-
-    /// A new event. `rule`: nil (once), or an rrule ("FREQ=WEEKLY;BYDAY=MO").
-    func addEvent(title: String, start: Date, end: Date, rule: String?, location: String, spaceId: String, courseId: String? = nil) {
-        let id = UUID().uuidString.lowercased()
-        let place = location.trimmingCharacters(in: .whitespaces)
-        records.write("events", id, [
-            "title": .string(title), "spaceId": .string(spaceId), "courseId": .of(courseId), "kind": .string(rule == nil ? "custom" : "recurring"),
-            "start": .string(localDT(start)), "end": .string(localDT(end)), "rrule": .of(rule),
-            "location": .of(place.isEmpty ? nil : place), "createdAt": .string(localDTs(Date())),
-        ])
-        events.append(CalEvent(id: id, title: title, start: start, end: end, isClass: false, spaceId: spaceId, routine: rule != nil, courseId: courseId, location: place.isEmpty ? nil : place, rrule: rule))
-        say("Added \(title), \(fmtDay(start)) \(fmtTime(start))")
-    }
 }
 
 /// How an event repeats, in words.
