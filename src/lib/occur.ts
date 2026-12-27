@@ -356,17 +356,19 @@ export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: stri
 
 /**
  * "N left" for a day: the rows in On the calendar plus the day's list, exactly what you see
- * (spec/RULES.md §7). `done` counts finished tasks and parts ticked that day, for the ring.
+ * (spec/RULES.md §7). `done` counts finished tasks and parts ticked that day, for the ring; on a
+ * day ahead it's always 0: nothing of it is done yet, and a tick made ahead only leaves it out.
  */
 export function leftOn(tasks: Task[], blocks: Blocks, day: string, today: string): { left: number; done: number } {
   const L = dayLists(tasks, blocks, day, today);
+  const left = L.calendar.length + L.todo.length;
+  if (day > today) return { left, done: 0 };
   const kids = new Map<string, Task[]>();
   for (const t of tasks) if (t.parentId && !t.deletedAt) kids.set(t.parentId, [...(kids.get(t.parentId) ?? []), t]);
   const partsOnDay = (p: Task) => (kids.get(p.id) ?? []).filter((k) => isPart(k) && occursOn(k, day, today, p));
   // A part counts as done on the day its occurrence was done that day (a repeating task's), or
   // the day it was finished (anyone else's: done once).
   const doneThatDay = (k: Task, p: Task) => (isCyclic(k, p) ? isDoneOn(k, day, p) : k.status === 'done' && k.completedAt?.slice(0, 10) === day);
-  const left = L.calendar.length + L.todo.length;
   let done = 0;
   for (const { task: t } of L.done) {
     done++;

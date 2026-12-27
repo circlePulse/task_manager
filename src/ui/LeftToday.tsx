@@ -15,7 +15,7 @@ export function useLeftToday() {
 }
 
 /** A ring that fills as the day's tasks are ticked: today, how many are left; a day ahead, how many
- *  are planned; a day gone by, how many of them were done. The day is the calendar's. */
+ *  are planned (the ring is empty: nothing of it is done yet); a day gone by, how many of them were done. The day is the calendar's. */
 export function LeftPill() {
   useNow(60000);
   const tasks = useTasks();
@@ -31,8 +31,9 @@ export function LeftPill() {
       <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
         {/* The track: faint, so an empty ring still reads as part of the pill. */}
         <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2.5" />
-        <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
-          strokeDasharray={`${(done / total) * c} ${c}`} transform="rotate(-90 8 8)" />
+        {/* Nothing done: no arc at all, as its round ends would still draw a dot. */}
+        {done > 0 && <circle cx="8" cy="8" r={r} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
+          strokeDasharray={`${(done / total) * c} ${c}`} transform="rotate(-90 8 8)" />}
       </svg>
       {text}
     </span>

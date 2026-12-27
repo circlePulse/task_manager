@@ -175,7 +175,8 @@ struct TodayPanel: View {
 }
 
 /// The ring and count, for the calendar's day: today, "N left" (as on the laptop); a day ahead,
-/// "N planned"; a day gone by, "N of M done". Fills as the day's tasks are ticked.
+/// "N planned", the ring empty (nothing of it is done yet); a day gone by, "N of M done". Fills as
+/// the day's tasks are ticked.
 struct LeftPill: View {
     @Environment(Store.self) private var store
     var body: some View {
@@ -189,8 +190,11 @@ struct LeftPill: View {
                 ZStack {
                     // The track: faint, so an empty ring still reads as part of the pill.
                     Circle().stroke(tint.opacity(0.3), lineWidth: 2.5)
-                    Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(total))
-                        .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    // Nothing done: no arc at all, as its round ends could still draw a dot.
+                    if c.done > 0 {
+                        Circle().trim(from: 0, to: CGFloat(c.done) / CGFloat(total))
+                            .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
+                    }
                 }
                 .frame(width: 14, height: 14)
                 Text(text).font(.system(size: 13, weight: .semibold)).foregroundStyle(past ? Theme.muted : Theme.accentInk)

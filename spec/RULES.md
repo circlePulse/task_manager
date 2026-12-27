@@ -149,7 +149,7 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
    - a task without subtasks: its estimate (or the default block length);
    - a task with subtasks: the estimates of its subtasks that aren't planned;
    - a multi-day task: only its subtasks not yet planned that day (its own estimate is for the whole range).
-3. **"N left"** is the number of rows in On the calendar plus D's list: exactly what you see. A subtask on the calendar and its parent still in the list are each a row.
+3. **"N left"** is the number of rows in On the calendar plus D's list: exactly what you see. A subtask on the calendar and its parent still in the list are each a row. The ring beside it fills with what was ticked that day. On a day ahead the same rows are **"N planned"** and the ring stays empty: nothing of that day is done yet, and something ticked ahead just isn't counted.
 4. **"N scheduled" / "all scheduled"** on a card counts its subtasks planned by a block. A multi-day task's subtask shows its next block, with the weekday if it's on another day.
 
 ## 8. Missed and late
