@@ -212,7 +212,7 @@ struct QuickBoxView: View {
         case .down: move(1)
         case .enter: primary()
         case .commandEnter: tickSelected()
-        case .escape: if drag.what != nil { drag.cancel(drag.pressed) } else { onClose() }
+        case .escape: onClose() // while dragging, the panel takes it first
         case .tab: view = view.step(1)
         case .backTab: view = view.step(-1)
         }
@@ -228,20 +228,23 @@ struct QuickBoxView: View {
             Image(systemName: adding && selection == -1 ? "plus.circle.fill" : "magnifyingglass")
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(adding && selection == -1 ? Theme.accent : Theme.muted)
-                .frame(width: 24)
+                .frame(width: 24).allowsHitTesting(false)
             HighlightField(text: $text, placeholder: "Add a task, or find one", marks: { quickAddRuns($0, store: store) }, onKey: key)
                 .frame(height: 30)
             if !trimmed.isEmpty {
-                Text(selection == -1 ? "↩ Add" : "↩ Open").font(.mono(11, .medium)).foregroundStyle(Theme.muted)
+                Text(selection == -1 ? "↩ Add" : "↩ Open").allowsHitTesting(false).font(.mono(11, .medium)).foregroundStyle(Theme.muted)
                     .padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 5))
             }
             ViewSwitch(view: $view, iconsOnly: !trimmed.isEmpty && view != .both)
         }
         .padding(.leading, 18).padding(.trailing, 14).frame(height: 60)
-        // The box moves by its field and its foot (not by its rows and hours, which are dragged).
-        .contentShape(Rectangle()).gesture(WindowDragGesture())
+        .background { mover }
     }
+
+    /// The box moves by its field and its foot (not by its rows and hours, which are dragged): by the
+    /// room behind what's in them, so the switch and Undo keep their clicks.
+    private var mover: some View { Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()) }
 
     /// What the line will add, as the laptop's ⌘K preview: each task with its chips, its parts
     /// (after ->) indented under it, "Title needed" where a piece has no title yet.
@@ -323,26 +326,30 @@ struct QuickBoxView: View {
             // With the day showing, what was just done is said here, so nothing above it moves.
             if view != .list, let said {
                 HStack(spacing: 7) {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
-                    Text(said).lineLimit(1).foregroundStyle(Theme.ink)
+                    Group {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                        Text(said).lineLimit(1).foregroundStyle(Theme.ink)
+                    }.allowsHitTesting(false)
                     if let a = store.toast?.action, store.toastRun != nil {
                         Button(a) { store.runToast(); self.said = nil }.buttonStyle(.plain).foregroundStyle(Theme.accentInk)
                     }
                 }
                 .font(.system(size: 12, weight: .medium)).frame(height: 14)
             } else {
-                Text("↑↓ choose").font(.mono(10.5))
-                Text("↩ \(selection == -1 && !trimmed.isEmpty ? "add" : "open")").font(.mono(10.5))
-                Text("⌘↩ done").font(.mono(10.5))
-                Text("⇥ \(view.step(1).label.lowercased())").font(.mono(10.5))
+                Group {
+                    Text("↑↓ choose")
+                    Text("↩ \(selection == -1 && !trimmed.isEmpty ? "add" : "open")")
+                    Text("⌘↩ done")
+                    Text("⇥ \(view.step(1).label.lowercased())")
+                }.font(.mono(10.5)).allowsHitTesting(false)
             }
             Spacer()
-            Text("esc").font(.mono(10.5))
+            Text("esc").font(.mono(10.5)).allowsHitTesting(false)
         }
         .foregroundStyle(Theme.faint)
         .padding(.horizontal, 18).padding(.vertical, 9)
+        .background { mover }
         .background(Theme.field.opacity(0.5))
-        .contentShape(Rectangle()).gesture(WindowDragGesture())
     }
 
     // MARK: Lists and keys
@@ -414,7 +421,8 @@ struct QuickBoxView: View {
 
 /// The quick box's window: borderless and see-through, floating over every app and Space, centred
 /// in the upper part of the screen, taking typing without bringing its app forward.
-final class QuickBoxPanel: NSPanel {
+/// (Not final: the off-screen test makes one that can't take the keyboard.)
+class QuickBoxPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     /// The one on screen, to fit it to the view chosen.
     static weak var shown: QuickBoxPanel?
@@ -456,6 +464,12 @@ final class QuickBoxPanel: NSPanel {
         // caret in it now, and again once the box has settled, so typing goes straight in.
         focusField()
         for ms in [30, 120, 300] { DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.focusField() } }
+    }
+
+    /// esc while something's being dragged lets go of it, whatever has the keys during the drag.
+    override func sendEvent(_ e: NSEvent) {
+        if e.type == .keyDown, e.keyCode == 53, let d = DayDrag.current, d.what != nil { d.cancel(d.pressed); return }
+        super.sendEvent(e)
     }
 
     override func becomeKey() { super.becomeKey(); focusField() }

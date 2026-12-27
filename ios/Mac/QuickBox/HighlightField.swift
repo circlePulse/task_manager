@@ -71,6 +71,10 @@ struct HighlightField: NSViewRepresentable {
             case #selector(NSResponder.insertBacktab(_:)): return parent.onKey(.backTab)
             case #selector(NSResponder.insertNewline(_:)):
                 return parent.onKey(NSApp.currentEvent?.modifierFlags.contains(.command) == true ? .commandEnter : .enter)
+            // ⌘↩ has no command of its own: it comes as noop:, told apart by its key.
+            case Selector(("noop:")):
+                guard let e = NSApp.currentEvent, e.type == .keyDown, e.modifierFlags.contains(.command), e.keyCode == 36 || e.keyCode == 76 else { return false }
+                return parent.onKey(.commandEnter)
             default: return false
             }
         }

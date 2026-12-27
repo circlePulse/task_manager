@@ -50,13 +50,16 @@ let boxSpace = NamedCoordinateSpace.named("quickbox")
 @MainActor @Observable final class DayDrag {
     enum What: Equatable { case task(String), block(String) }
     private(set) var what: What?
+    /// The drag under way, for the panel's esc.
+    @ObservationIgnored static weak var current: DayDrag?
     private(set) var at = CGPoint.zero
     /// The way to keep scrolling while it's held near the hours' top or bottom (-1 up, 1 down).
     private(set) var scroll = 0
     /// The hours (all of them, as scrolled) and the part of them that shows, in the box's space.
     var hours = CGRect.zero
     var window = CGRect.zero
-    var first = 7, last = 24
+    var first = 7
+    var last = 24
     /// Minutes from a block's start to where it was taken hold of, so it stays put under the pointer.
     private var grab = 0
     /// Not until the pointer has been away from the edges: a drag comes in over one of them.
@@ -66,7 +69,7 @@ let boxSpace = NamedCoordinateSpace.named("quickbox")
 
     func moved(_ w: What, from start: CGPoint, to p: CGPoint, blockStart: Int? = nil) {
         guard dropped != start else { return }
-        if what == nil { what = w; armed = false; dropped = nil; grab = blockStart.map { Int(minutes(at: start.y)) - $0 } ?? 0 }
+        if what == nil { what = w; Self.current = self; armed = false; dropped = nil; grab = blockStart.map { Int(minutes(at: start.y)) - $0 } ?? 0 }
         at = p
         let inside = window.contains(p)
         let edge = !inside ? 0 : p.y < window.minY + 30 ? -1 : p.y > window.maxY - 30 ? 1 : 0
@@ -188,7 +191,7 @@ struct BoxDay: View {
         ForEach(first...last, id: \.self) { h in
             Rectangle().fill(Theme.ink.opacity(0.09)).frame(width: w + 8, height: 1).offset(x: left, y: y(h * 60))
             // The now line's time takes the place of an hour it would run into.
-            if now.map({ abs($0 - h * 60) > 14 }) ?? true {
+            if now.map({ abs($0 - h * 60) > 16 }) ?? true {
                 Text(hourLabel(h)).font(.mono(10)).foregroundStyle(Theme.faint).frame(width: left - 10, alignment: .trailing).offset(y: y(h * 60) - 7)
             }
         }

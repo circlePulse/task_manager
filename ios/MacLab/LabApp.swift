@@ -3,7 +3,21 @@
 // box and switches its look; the box itself floats over everything on a see-through window.
 import SwiftUI
 
-@main
+@main @MainActor enum Lab {
+    static func main() {
+        #if DEBUG
+        // -selfTest <folder>: tries the box off screen, with no window of the lab's own (SelfTest.swift).
+        if SelfTest.folder != nil {
+            UserDefaults.standard.set(true, forKey: "shotSample")
+            Theme.registerFonts()
+            SelfTest.main()
+            return
+        }
+        #endif
+        QuickBoxLabApp.main()
+    }
+}
+
 struct QuickBoxLabApp: App {
     init() {
         // The sample tasks, before the store is first used; nothing is read from or written to sync.

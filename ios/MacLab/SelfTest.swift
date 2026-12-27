@@ -1,0 +1,486 @@
+// Tries the quick box by itself, off screen: `Quick Box Lab -selfTest <folder>` (debug builds only).
+// The box's window can't become the key window and is only ever put behind all others, far below the
+// screens, and the app is never active, so nothing shows and your typing stays where it is. Keys, clicks and drags are made here and handed
+// straight to the window, never through the system's event queue: any key that comes by the queue is
+// someone's own, and the test quits at once, keeping nothing of it. Prints each check, saves pictures
+// of the box in the folder, and exits (1 if any failed, 3 if it stopped itself).
+// Run it in a time zone where it's early afternoon for the fullest day (scripts/quick-box-test.sh does).
+#if DEBUG
+import AppKit
+import SwiftUI
+
+final class SelfTestApp: NSApplication {
+    /// The event being handed over, which the app would otherwise know from its queue.
+    nonisolated(unsafe) static var handing: NSEvent?
+    override var currentEvent: NSEvent? { Self.handing ?? super.currentEvent }
+    override func sendEvent(_ e: NSEvent) {
+        if [.keyDown, .keyUp, .flagsChanged].contains(e.type) { SelfTest.quit("a key came that the test didn't send") }
+        super.sendEvent(e)
+    }
+}
+
+/// The box's window, unable to take the keyboard or come on the screen.
+final class TestPanel: QuickBoxPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func makeKey() {}
+    override func makeMain() {}
+    override func makeKeyAndOrderFront(_ sender: Any?) {}
+    override func orderFront(_ sender: Any?) {}
+    override func orderFrontRegardless() {}
+    override func constrainFrameRect(_ r: NSRect, to screen: NSScreen?) -> NSRect { r }
+    override func becomeKey() { SelfTest.quit("the box was given the keyboard") }
+}
+
+@MainActor enum SelfTest {
+    static var folder: URL? {
+        let a = CommandLine.arguments
+        return a.firstIndex(of: "-selfTest").flatMap { a.indices.contains($0 + 1) ? URL(fileURLWithPath: a[$0 + 1]) : nil }
+    }
+    nonisolated static func quit(_ why: String) -> Never { print("STOPPED: \(why)"); fflush(stdout); exit(3) }
+    static var inFront: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    /// Looked at before and after everything sent, and all the time in between.
+    static func checkKeyboard() {
+        if NSApp.isActive || NSApp.keyWindow != nil || inFront == getpid() { quit("the test came to the front") }
+        if let p = panel, p.isKeyWindow || p.isMainWindow || p.canBecomeKey || NSScreen.screens.contains(where: { $0.frame.intersects(p.frame) }) { quit("the box was given the keyboard or put on the screen") }
+    }
+    /// How clicks are handed over: to the window, through the app, or (last) by the app's own queue.
+    static var way = 0
+    static func findWay() async {
+        await open(.list)
+        for w in 0...2 {
+            way = w; opened = []
+            await click(find("Workout")?.mid)
+            if opened == ["Workout"] { print("clicks reach the box (way \(w))"); return }
+        }
+        print("clicks never reach the box: window \(panel!.windowNumber > 0 ? "listed" : "not listed")")
+    }
+    /// Straight to the box, not through the queue.
+    static func hand(_ e: NSEvent) {
+        guard let p = panel else { return }
+        checkKeyboard()
+        SelfTestApp.handing = e; defer { SelfTestApp.handing = nil }
+        if e.type == .keyDown, e.modifierFlags.contains(.command), p.performKeyEquivalent(with: e) { return }
+        switch e.type == .keyDown || e.type == .keyUp ? 0 : way {
+        case 1: NSApp.sendEvent(e)
+        case 2: NSApp.postEvent(e, atStart: false) // only the pointer's, and only to this app
+        default: p.sendEvent(e)
+        }
+        checkKeyboard()
+    }
+    nonisolated(unsafe) static var panel: TestPanel?
+    static var opened: [String] = [], closed = 0, failed: [String] = [], passed = 0
+    static let store = Store.shared
+    static let today = startOfDay(Date())
+
+    static func main() {
+        let app = SelfTestApp.shared
+        app.setActivationPolicy(.prohibited)
+        // SwiftUI makes its accessibility tree only once something asks for it.
+        app.setValue(true, forAccessibility: "AXEnhancedUserInterface")
+        Timer.scheduledTimer(withTimeInterval: 0.02, repeats: true) { _ in MainActor.assumeIsolated { checkKeyboard() } }
+        Task { @MainActor in
+            await wait(1500) // the app is up
+            await run()
+            print(failed.isEmpty ? "QUICK BOX: all \(passed) passed" : "QUICK BOX: \(failed.count) failed, \(passed) passed\n" + failed.map { "  - \($0)" }.joined(separator: "\n"))
+            exit(failed.isEmpty ? 0 : 1)
+        }
+        app.run()
+    }
+
+    static func expect(_ ok: Bool, _ what: String, _ got: @autoclosure () -> String = "") {
+        if ok { passed += 1; print("ok    \(what)") } else { let g = got(); failed.append(what + (g.isEmpty ? "" : " (\(g))")); print("FAIL  \(what)\(g.isEmpty ? "" : " (\(g))")") }
+    }
+    static func wait(_ ms: Int) async {
+        checkKeyboard()
+        try? await Task.sleep(for: .milliseconds(ms))
+    }
+
+    // MARK: The box
+
+    static func open(_ v: BoxView, dark: Bool = true, closeAfterAdding: Bool = false) async {
+        opened = []; closed = 0
+        fill()
+        UserDefaults.standard.set(v.rawValue, forKey: BoxView.key)
+        let box = QuickBoxView(look: .solid, onOpen: { opened.append($0.title) }, onClose: { closed += 1 }, closeAfterAdding: closeAfterAdding).environment(store)
+        let p = TestPanel(box)
+        p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        panel = p
+        QuickBoxPanel.shown = p
+        p.setFrameOrigin(NSPoint(x: 300, y: -20000))
+        p.level = .normal
+        p.orderBack(nil) // a window has to be in the list for clicks to reach it
+        checkKeyboard()
+        await wait(350)
+        if let f = field { p.makeFirstResponder(f); f.currentEditor()?.selectedRange = NSRange(location: (f.stringValue as NSString).length, length: 0) }
+        // The accessibility tree fills in a moment after it's first asked for.
+        for _ in 0..<40 where !tree().contains(where: { $0.text == "esc" }) || (v != .list && !tree().contains { $0.text == "4 PM" }) { await wait(50) }
+        await wait(100)
+    }
+    static func views(_ v: NSView?) -> [NSView] { v.map { [$0] + $0.subviews.flatMap(views) } ?? [] }
+    static var field: NSTextField? { views(panel?.contentView).compactMap { $0 as? NSTextField }.first { $0.isEditable } }
+    static var line: String { field?.stringValue ?? "?" }
+    static var view: BoxView { .saved }
+
+    static func shot(_ name: String) {
+        guard let folder, let v = panel?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? rep.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    /// The box's colour at a point, and whether it has turned greener (the landing block has no words of its own to a screen reader).
+    static func colour(_ at: CGPoint) -> NSColor? {
+        guard let v = panel?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return nil }
+        v.cacheDisplay(in: v.bounds, to: rep)
+        let k = CGFloat(rep.pixelsWide) / v.bounds.width
+        return rep.colorAt(x: Int(at.x * k), y: Int((v.bounds.height - at.y) * k))?.usingColorSpace(.sRGB)
+    }
+    static func greener(_ at: CGPoint, than old: NSColor?) -> Bool {
+        guard let a = colour(at), let old else { return false }
+        return (a.greenComponent - a.redComponent) - (old.greenComponent - old.redComponent) > 0.05
+    }
+
+    // MARK: What's in it (its accessibility tree: words and where they are, in the window)
+
+    struct Found { let text: String; let role: String; let rect: CGRect; var mid: CGPoint { CGPoint(x: rect.midX, y: rect.midY) } }
+    static func tree() -> [Found] {
+        var out: [Found] = []
+        // SwiftUI's elements answer the accessibility methods without declaring the protocol.
+        func ask(_ o: NSObject, _ s: String) -> Any? { o.responds(to: Selector((s))) ? o.perform(Selector((s)))?.takeUnretainedValue() : nil }
+        func walk(_ o: Any, _ depth: Int) {
+            guard depth < 60, let e = o as? NSObject, let p = panel else { return }
+           
+            let words = ["accessibilityLabel", "accessibilityValue", "accessibilityTitle"].compactMap { ask(e, $0) as? String }.filter { !$0.isEmpty }
+            if let t = words.first?.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{A0}", with: " "), let r = (e as AnyObject).accessibilityFrame?() { out.append(Found(text: t, role: ask(e, "accessibilityRole") as? String ?? "", rect: p.convertFromScreen(r))) }
+            for c in ask(e, "accessibilityChildren") as? [Any] ?? [] { walk(c, depth + 1) }
+        }
+        if let v = panel?.contentView { walk(v, 0) }
+        return out
+    }
+    static func all(_ text: String) -> [Found] { tree().filter { $0.text.contains(text) } }
+    static func find(_ text: String, left: Bool? = nil) -> Found? {
+        all(text).filter { f in left.map { $0 == (f.rect.midX < 40 + 390) } ?? true }.min { $0.text.count < $1.text.count }
+    }
+    /// A time's place on the hours, from the hour labels (window coordinates: up is more).
+    static func y(_ m: Int) -> CGFloat? {
+        let t = tree()
+        for h in 0...24 {
+            let l = h % 24 == 0 ? "12 AM" : h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM"
+            if let f = t.first(where: { $0.text == l }), !(h == 24 && m < 720) { return f.rect.midY - CGFloat(m - (h == 0 ? 24 : h) * 60) / 60 * boxHourH }
+        }
+        return nil
+    }
+    static var hoursX: CGFloat { view == .both ? 40 + 391 + 58 + 200 : 40 + 58 + 200 }
+
+    // MARK: Keys and the pointer
+
+    static func key(_ chars: String, _ code: UInt16, _ mods: NSEvent.ModifierFlags = []) async {
+        guard let p = panel else { return }
+        for t in [NSEvent.EventType.keyDown, .keyUp] {
+            if let e = NSEvent.keyEvent(with: t, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber, context: nil,
+                                        characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) { hand(e) }
+        }
+        await wait(40)
+    }
+    static func type(_ s: String) async { for c in s { await key(String(c), 0) }; await wait(120) }
+    static func tab(back: Bool = false) async { await key(back ? "\u{19}" : "\t", 48, back ? .shift : []); await wait(250) }
+    static func down() async { await key("\u{F701}", 125, [.function, .numericPad]) }
+    static func up() async { await key("\u{F700}", 126, [.function, .numericPad]) }
+    static func enter(command: Bool = false) async { await key("\r", 36, command ? .command : []); await wait(200) }
+    static func esc() async { await key("\u{1B}", 53); await wait(100) }
+
+    static var presses = 100
+    static func mouse(_ t: NSEvent.EventType, _ at: CGPoint) {
+        if t == .leftMouseDown { presses += 1 }
+        guard let p = panel, let e = NSEvent.mouseEvent(with: t, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: p.windowNumber, context: nil, eventNumber: presses, clickCount: 1, pressure: t == .leftMouseUp ? 0 : 1) else { return }
+        hand(e)
+    }
+    static func click(_ at: CGPoint?) async {
+        guard let at else { return }
+        mouse(.leftMouseDown, at); await wait(40); mouse(.leftMouseUp, at); await wait(300)
+    }
+    static func press(_ a: CGPoint, to b: CGPoint) async {
+        mouse(.leftMouseDown, a); await wait(40)
+        for i in 1...12 { let k = CGFloat(i) / 12; mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k)); await wait(16) }
+        await wait(80)
+    }
+    static func release(_ at: CGPoint) async { mouse(.leftMouseUp, at); await wait(300) }
+
+    // MARK: The checks
+
+    static func hm(_ h: Int, _ m: Int = 0) -> Int { h * 60 + m }
+    static func block(_ title: String) -> Block? { store.blocks.last { store.task($0.taskId)?.title == title } }
+    static func when(_ b: Block?) -> String { b.map { "\(daysBetween(today, $0.start))d \(fmtTime($0.start))–\(fmtTime($0.end))" } ?? "no block" }
+    static func isAt(_ b: Block?, _ s: Int, _ e: Int, day: Date = today) -> Bool { b.map { $0.start == at(day, s) && $0.end == at(day, e) } ?? false }
+
+    static func run() async {
+        if CommandLine.arguments.contains("-tree") { await open(.both); for f in tree() { print(f.role, f.text, f.rect.integral) }; shot("tree"); return }
+        // One part (-part dragging), or all of them.
+        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("choosing", choosing), ("days", days), ("pictures", pictures)]
+        let a = CommandLine.arguments, only = a.firstIndex(of: "-part").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil }
+        if let only, ["views", "dragging", "clicking", "days"].contains(only) { await findWay() }
+        for (n, f) in parts where only == nil || only == n { await f() }
+    }
+
+    /// Sends nothing at all: the box is made, and the keyboard and the app in front stay as they were.
+    static func quiet() async {
+        print("— Quiet")
+        await open(.both)
+        let front = inFront
+        for _ in 0..<60 { checkKeyboard(); await wait(50) }
+        expect(!NSApp.isActive && NSApp.keyWindow == nil, "the test app was never active")
+        expect(!panel!.isKeyWindow && !panel!.isMainWindow, "the box never held the keyboard or came on the screen")
+        expect(inFront == front, "the app in front is the one that was", front == nil ? "unknown at first" : "another app came to the front, not this one")
+        expect(field != nil, "the box is made all the same")
+    }
+
+    /// How much of a core the box takes while it just sits there.
+    static func idle() async {
+        print("— Idle")
+        func cpu() -> Double { Double(clock()) / Double(CLOCKS_PER_SEC) }
+        for v in BoxView.allCases {
+            await open(v); await wait(1000)
+            let a = cpu(); await wait(2000); let used = (cpu() - a) / 2
+            expect(used < 0.05, "\(v.label): the box rests when nothing happens", "\(Int(used * 100))% of a core")
+        }
+    }
+
+    static func views() async {
+        print("— Views")
+        await open(.list)
+        let mid = panel!.frame.midX, top = panel!.frame.maxY
+        shot("list")
+        await type("Call")
+        await tab(); expect(view == .day && line == "Call", "⇥ from List goes to Day and keeps the line", "\(view) \(line)")
+        expect(panel!.frame.width == 720 && abs(panel!.frame.midX - mid) < 1 && panel!.frame.maxY == top, "Day: the window is the box's size, middle and top where they were", "\(panel!.frame)")
+        await type(" the"); expect(line == "Call the", "typing after ⇥ goes on from the caret", line)
+        await tab(); expect(view == .both, "⇥ from Day goes to Both", "\(view)")
+        expect(panel!.frame.width == 1010 && abs(panel!.frame.midX - mid) < 1 && panel!.frame.maxY == top, "Both: wider, middle and top where they were", "\(panel!.frame)")
+        await type(" dentist"); expect(line == "Call the dentist", "typing after a second ⇥ goes on too", line)
+        await tab(); expect(view == .list && abs(panel!.frame.midX - mid) < 1, "⇥ from Both comes round to List", "\(view)")
+        await tab(back: true); expect(view == .both, "⇧⇥ goes back to Both", "\(view)")
+        await tab(back: true); expect(view == .day, "⇧⇥ goes back to Day", "\(view)")
+        for (v, i) in [(BoxView.both, 2), (.list, 0), (.day, 1)] {
+            // While typing in the narrow box the switch is icons, 32 pt each (Both keeps its names).
+            let b = tree().filter { $0.text == v.label && $0.rect.minY > panel!.frame.height - 110 }.first
+            expect(b != nil, "the switch's \(v.label) is there (\(i))")
+            await click(b?.mid)
+            expect(view == v && line == "Call the dentist", "clicking \(v.label) goes there and keeps the line", "\(view) \(line)")
+            await type("!"); expect(line == "Call the dentist!", "typing after clicking \(v.label) goes on from the caret", line)
+            await key("\u{7F}", 51)
+            expect(line == "Call the dentist", "⌫ takes it back", line)
+        }
+        await open(.day)
+        let n = minutesOf(Date()), h = panel!.frame.height
+        if let ny = y(n) { expect(ny > 80 && ny < h - 200, "today's hours open with now in view", "y \(Int(ny)) of \(Int(h))") } else { expect(false, "the hours are there") }
+        shot("day")
+    }
+
+    static func typing() async {
+        print("— Typing")
+        let later = hm(15, 30) > minutesOf(Date())
+        for v in [BoxView.day, .both] {
+            await open(v)
+            await type("Call the dentist today 3:30pm 30m #personal")
+            shot("typing-\(v.rawValue)")
+            let t = tree().filter { $0.text.contains("3:30 PM–4:00 PM") }
+            expect(!t.isEmpty, "\(v.label): the line's time shows before it's added", "\(tree().map(\.text).filter { $0.contains("3:30") })")
+            await enter()
+            let b = block("Call the dentist"), day = later ? today : b.map { startOfDay($0.start) } ?? today
+            expect(isAt(b, hm(15, 30), hm(16), day: day), "\(v.label): ↩ adds it at 3:30 for 30 minutes", when(b))
+            expect(line == "" && !all("Added").isEmpty, "\(v.label): the line clears and says it was added", line)
+            shot("added-\(v.rawValue)")
+        }
+        await open(.both)
+        await type("Study group fri 2pm 1h ics33")
+        var fri = addDays(today, 1); while cal.component(.weekday, from: fri) != 6 { fri = addDays(fri, 1) }
+        if cal.component(.weekday, from: today) == 6 && hm(14) > minutesOf(Date()) { fri = today }
+        expect(!all(fmtDay(fri)).isEmpty, "\u{201C}fri 2pm\u{201D} turns the hours to Friday", fmtDay(fri))
+        shot("friday")
+        await enter()
+        expect(isAt(block("Study group"), hm(14), hm(15), day: fri), "and ↩ adds it there", when(block("Study group")))
+        expect(!all(fmtDay(fri)).isEmpty, "the hours stay on the day it was added to")
+        await open(.both)
+        await type("Quiz prep today 4:15pm 30m")
+        shot("side-by-side")
+        let w = find("Workout", left: false), q = tree().filter { $0.text.contains("Quiz prep") && $0.rect.midX > 440 }.first
+        expect(w != nil && q != nil && abs(w!.rect.minX - q!.rect.minX) > 100, "a typed time that overlaps a block sits beside it", "\(String(describing: w?.rect)) \(String(describing: q?.rect))")
+        await open(.both, closeAfterAdding: true)
+        await type("Milk"); await enter(); await wait(800)
+        expect(closed == 1, "after adding, the box closes (as it did)", "\(closed)")
+    }
+
+    static func dragging() async {
+        print("— Dragging")
+        for v in [BoxView.both, .day] {
+            await open(v)
+            guard let from = find("Laundry", left: v == .both ? true : nil), let to = y(hm(17)) else { expect(false, "\(v.label): Laundry and 5 PM are there"); continue }
+            let p = CGPoint(x: hoursX, y: to), before = colour(CGPoint(x: p.x + 60, y: p.y - 34))
+            await press(from.mid, to: p)
+            shot("dragging-\(v.rawValue)")
+            let shown = tree().contains { $0.text.contains("5:00 PM–6:00 PM") } || greener(CGPoint(x: p.x + 60, y: p.y - 34), than: before)
+            await release(p)
+            expect(shown, "\(v.label): dragging shows the time it would land on")
+            expect(isAt(block("Laundry"), hm(17), hm(18)), "\(v.label): dropped on 5 PM, it's blocked there for its hour", when(block("Laundry")))
+            expect(opened.isEmpty, "\(v.label): the drag didn't open it", "\(opened)")
+            expect(!all("Blocked Laundry").isEmpty, "\(v.label): the foot says so")
+        }
+        await open(.both)
+        if let w = find("Workout", left: false), let a = y(hm(16, 15)), let b = y(hm(17, 30)) {
+            await press(CGPoint(x: hoursX, y: a), to: CGPoint(x: hoursX, y: b))
+            shot("moving"); await release(CGPoint(x: hoursX, y: b))
+            expect(isAt(block("Workout"), hm(17, 15), hm(18, 15)), "a dragged block moves by what the pointer moved, and keeps its length", when(block("Workout")))
+            expect(opened.isEmpty, "and doesn't open", "\(opened) \(w.text)")
+        } else { expect(false, "Workout is on the hours") }
+
+        await open(.both)
+        if let from = find("Laundry", left: true), let y0 = y(hm(15)) {
+            let edge = CGPoint(x: hoursX, y: 40 + 32 + 10)
+            await press(from.mid, to: CGPoint(x: hoursX, y: y0)); await press2(edge)
+            await wait(900)
+            let y1 = y(hm(15)) ?? y0
+            expect(y1 > y0 + 40, "held near the bottom, the hours scroll", "\(Int(y0)) → \(Int(y1))")
+            await press2(CGPoint(x: hoursX, y: panel!.frame.height / 2)); await wait(100)
+            let y2 = y(hm(15)) ?? 0; await wait(300)
+            expect(abs((y(hm(15)) ?? 0) - y2) < 1, "back in the middle, they stop")
+            await esc()
+            expect(closed == 0 && block("Laundry") == nil, "esc while dragging lets go, and the box stays open", "closed \(closed), \(when(block("Laundry")))")
+            await press2(CGPoint(x: hoursX, y: panel!.frame.height / 2 + 20))
+            await release(CGPoint(x: hoursX, y: panel!.frame.height / 2 + 20))
+            expect(block("Laundry") == nil && opened.isEmpty, "letting the button go after esc does nothing", when(block("Laundry")))
+            if let again = find("Laundry", left: true), let to = y(hm(20)) ?? nil {
+                let p = CGPoint(x: hoursX, y: min(max(to, 130), panel!.frame.height - 230))
+                await press(again.mid, to: p); await release(p)
+                expect(block("Laundry") != nil, "the next drag works again")
+            }
+            await esc(); expect(closed == 1, "esc with nothing dragged closes the box", "\(closed)")
+        }
+        await open(.both)
+        if let from = find("Laundry", left: true) {
+            let off = CGPoint(x: from.mid.x + 30, y: from.mid.y - 60)
+            await press(from.mid, to: off); shot("dragging-off"); await release(off)
+            expect(block("Laundry") == nil && opened.isEmpty, "let go off the hours, nothing changes", "\(when(block("Laundry"))) \(opened)")
+        }
+    }
+    /// Goes on with a press already under way.
+    static func press2(_ p: CGPoint) async { for _ in 0..<3 { mouse(.leftMouseDragged, p); await wait(16) }; await wait(80) }
+
+    static func clicking() async {
+        print("— Clicking")
+        await open(.both)
+        await click(find("Laundry", left: true)?.mid); expect(opened == ["Laundry"], "a click on a row opens it", "\(opened)")
+        opened = []; if let a = y(hm(16, 30)) { await click(CGPoint(x: hoursX, y: a)) }; expect(opened == ["Workout"], "a click on a block opens its task", "\(opened)")
+        opened = []; await click(find("Final Paper day", left: false)?.mid ?? find("Final Paper", left: false)?.mid); expect(opened == ["Final Paper"], "a click on a multi-day bar opens it", "\(opened)")
+        // Moving the box follows the real pointer, so here it's only begun, once by each: macOS logs a line
+        // for it, which scripts/quick-box-test.sh counts. That it really moves has to be tried by hand.
+        let h = panel!.frame.height
+        await press(CGPoint(x: 62, y: h - 70), to: CGPoint(x: 92, y: h - 90)); await release(CGPoint(x: 92, y: h - 90))
+        await press(CGPoint(x: 700, y: 54), to: CGPoint(x: 730, y: 74)); await release(CGPoint(x: 730, y: 74))
+        await open(.day)
+        await click(find("Laundry")?.mid); expect(opened == ["Laundry"], "a click on a chip opens it", "\(opened)")
+        await open(.list)
+        await click(find("Workout")?.mid); expect(opened == ["Workout"], "List: a click on a row opens it, as before", "\(opened)")
+    }
+
+    static func choosing() async {
+        print("— ↑↓ and ⌘↩")
+        for v in [BoxView.both, .day] {
+            await open(v)
+            let chips = store.dayPlan(today, allSpaces: true).chips
+            await down(); await wait(150); shot("chosen-\(v.rawValue)")
+            await enter(command: true)
+            expect(store.task(chips[0].id).map { store.isDone($0) } == true, "\(v.label): ↓ then ⌘↩ ticks the first task without a time", chips[0].title)
+            await open(v)
+            for _ in 0...chips.count { await down() }
+            await wait(300); shot("chosen-block-\(v.rawValue)")
+            await enter(command: true)
+            expect(block("Read ch. 3")?.done == true, "\(v.label): past the tasks, ↓ gets to the blocks still to do, and ⌘↩ ticks the block", when(block("Read ch. 3")))
+            await open(v)
+            for _ in 0...chips.count { await down() }
+            await up(); await enter()
+            expect(opened == [chips.last!.title], "\(v.label): ↑ goes back, and ↩ opens it", "\(opened) \(chips.last!.title)")
+        }
+        await open(.list)
+        let first = (store.groups(Date(), allSpaces: true).scheduled + store.groups(Date(), allSpaces: true).today)[0]
+        await down(); await up(); await enter(command: true)
+        expect(store.isDone(store.task(first.id)!), "List: ⌘↩ ticks the chosen task, as before", first.title)
+        await open(.list)
+        await type("laundry"); await down(); await enter()
+        expect(opened == ["Laundry"], "List: type to find, ↓ ↩ opens it", "\(opened)")
+    }
+
+    static func days() async {
+        print("— Days")
+        await open(.both)
+        await click(find("Next day")?.mid); expect(!all(fmtDay(addDays(today, 1))).isEmpty, "› goes to tomorrow"); shot("tomorrow")
+        await click(find("Next day")?.mid); expect(!all(fmtDay(addDays(today, 2))).isEmpty, "› again, the day after")
+        await click(tree().filter { $0.text == "Today" }.first?.mid); expect(!all(fmtDay(today)).isEmpty, "Today comes back")
+        await click(find("Previous day")?.mid); expect(!all(fmtDay(addDays(today, -1))).isEmpty, "‹ goes to yesterday")
+        await type("x"); await key("\u{7F}", 51); expect(line == "", "typing still goes to the line after the arrows", line)
+    }
+
+    static func pictures() async {
+        for dark in [true, false] {
+            let l = dark ? "dark" : "light"
+            for v in BoxView.allCases { await open(v, dark: dark); shot("look-\(v.rawValue)-\(l)") }
+            await open(.both, dark: dark); await type("Call the dentist today 3:30pm 30m #personal"); shot("look-typing-\(l)")
+        }
+    }
+
+    // MARK: A full day
+
+    static func fill() {
+        let s = store, d = today
+        s.stop(); s.toast = nil; s.toastRun = nil; s.filter = nil
+        s.spaces = [Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci", hex: 0x7FB0FF), Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute", hex: 0xE6BF5C),
+                    Space(id: "me", name: "Personal", color: Theme.teal, tag: "personal", hex: 0x5CD6C0)]
+        s.events = [
+            CalEvent(id: "e1", title: "ICS 33 lecture", start: at(d, hm(10)), end: at(d, hm(10, 50)), isClass: true, spaceId: "uci"),
+            CalEvent(id: "e2", title: "Lunch with Sam", start: at(d, hm(12)), end: at(d, hm(12, 50)), isClass: false, spaceId: "me"),
+            CalEvent(id: "e3", title: "Office hours", start: at(d, hm(14, 30)), end: at(d, hm(15, 15)), isClass: false, spaceId: "uci"),
+            CalEvent(id: "e4", title: "Fiqh class", start: at(d, hm(18)), end: at(d, hm(19)), isClass: true, spaceId: "iok"),
+            CalEvent(id: "e5", title: "Dinner", start: at(d, hm(19, 15)), end: at(d, hm(20)), isClass: false, spaceId: "me", routine: true),
+        ]
+        s.tasks = [
+            PTask(id: "paper", title: "Final Paper", spaceId: "uci", courseId: "rel", doDate: addDays(d, -1), doEnd: addDays(d, 3), due: at(addDays(d, 3), 1439), order: 0),
+            PTask(id: "p1", title: "Skeleton outline", spaceId: "uci", courseId: "rel", estimate: 45, parentId: "paper", order: 1),
+            PTask(id: "p2", title: "Compile sources", spaceId: "uci", courseId: "rel", estimate: 60, parentId: "paper", order: 2),
+            PTask(id: "anki", title: "Anki", spaceId: "iok", doDate: d, doneDays: [d], recurrence: "FREQ=DAILY", estimate: 30, order: 3),
+            PTask(id: "quran", title: "Quran", spaceId: "iok", doDate: addDays(d, -9), recurrence: "FREQ=DAILY", estimate: 30, order: 4),
+            PTask(id: "ps4", title: "Problem set 4", spaceId: "uci", courseId: "ics", doDate: d, done: true, estimate: 45, order: 5),
+            PTask(id: "read", title: "Read ch. 3", spaceId: "uci", courseId: "wr", doDate: d, estimate: 75, order: 6),
+            PTask(id: "work", title: "Workout", spaceId: "me", doDate: d, estimate: 60, order: 7),
+            PTask(id: "quiz", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", doDate: d, due: at(d, hm(17, 30)), estimate: 45, order: 8),
+            PTask(id: "fiqh8", title: "Review lesson 8", spaceId: "iok", courseId: "fiqh", doDate: d, estimate: 30, order: 9),
+            PTask(id: "mail", title: "Email Prof. Reyes", spaceId: "uci", doDate: d, estimate: 15, order: 10),
+            PTask(id: "wash", title: "Laundry", spaceId: "me", doDate: d, estimate: 60, order: 11),
+            PTask(id: "print", title: "Print slides", spaceId: "uci", doDate: d, estimate: 15, order: 12),
+            PTask(id: "home", title: "Call home", spaceId: "me", doDate: d, estimate: 15, order: 13),
+            PTask(id: "bag", title: "Pack for the weekend", spaceId: "me", doDate: d, order: 14),
+        ]
+        s.blocks = [
+            Block(id: "b1", taskId: "anki", start: at(d, hm(9)), end: at(d, hm(9, 30)), done: true),
+            Block(id: "b2", taskId: "ps4", start: at(d, hm(11)), end: at(d, hm(11, 45)), done: true),
+            Block(id: "b3", taskId: "read", start: at(d, hm(13)), end: at(d, hm(14, 15))),
+            Block(id: "b4", taskId: "p2", start: at(d, hm(14, 15)), end: at(d, hm(15, 15))),
+            Block(id: "b5", taskId: "work", start: at(d, hm(16)), end: at(d, hm(17))),
+        ]
+        s.entries = [
+            Entry(id: "n1", taskId: "anki", start: at(d, hm(9, 2)), end: at(d, hm(9, 31))),
+            Entry(id: "n2", taskId: "ps4", start: at(d, hm(11)), end: at(d, hm(11, 41))),
+            Entry(id: "n3", taskId: "read", start: at(d, hm(13)), end: at(d, hm(13, 25))),
+        ]
+        let f = [FocusRange(start: hm(9), end: hm(10)), FocusRange(start: hm(13), end: hm(16))]
+        s.focus = Dictionary(uniqueKeysWithValues: (1...7).map { ($0, f) })
+    }
+}
+
+extension NSApplication {
+    /// What a screen reader sets on an app it reads.
+    fileprivate func setValue(_ v: Bool, forAccessibility a: String) {
+        let s = Selector(("accessibilitySetValue:forAttribute:"))
+        if responds(to: s) { perform(s, with: v as NSNumber, with: a as NSString) }
+    }
+}
+#endif
