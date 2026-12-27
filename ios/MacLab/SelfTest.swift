@@ -183,7 +183,7 @@ final class TestPanel: QuickBoxPanel {
         }
         await wait(40)
     }
-    static func type(_ s: String) async { for c in s { await key(String(c), 0) }; await wait(120) }
+    static func type(_ s: String) async { for c in s { await key(String(c), 0) }; await wait(400) }
     static func tab(back: Bool = false) async { await key(back ? "\u{19}" : "\t", 48, back ? .shift : []); await wait(250) }
     static func down() async { await key("\u{F701}", 125, [.function, .numericPad]) }
     static func up() async { await key("\u{F700}", 126, [.function, .numericPad]) }
