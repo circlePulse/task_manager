@@ -258,12 +258,14 @@ let dentistGhost = Ghost(title: "Call the dentist", s: hm(15, 30), e: hm(16), co
 let studyGhost = Ghost(title: "Study group", s: hm(14), e: hm(15), color: uci)
 
 /// A and B in one box: List (as now), Day (B) or Both (A), always at the right of the field.
+/// While typing in the narrow box it's icons only, so the line keeps its room.
 struct ViewSwitch: View {
     let on: String
+    var icons = false
     var body: some View {
         HStack(spacing: 2) {
             ForEach([("List", "list.bullet"), ("Day", "calendar.day.timeline.left"), ("Both", "rectangle.split.2x1")], id: \.0) { name, icon in
-                HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 11, weight: .medium)); Text(name).font(.system(size: 12, weight: .medium)) }
+                HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 11, weight: .medium)); if !icons { Text(name).font(.system(size: 12, weight: .medium)) } }
                     .foregroundStyle(name == on ? Theme.ink : Theme.muted).padding(.horizontal, 9).frame(height: 24)
                     .background(name == on ? Theme.ink.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
             }
@@ -289,7 +291,7 @@ struct Field: View {
                 Text("↩ Add").font(.mono(11, .medium)).foregroundStyle(Theme.muted).padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 5))
             }
-            if let mode { ViewSwitch(on: mode) }
+            if let mode { ViewSwitch(on: mode, icons: typed != nil && mode != "Both") }
         }
         .padding(.leading, 18).padding(.trailing, mode == nil ? 18 : 14).frame(height: 60)
     }
@@ -470,16 +472,19 @@ let listed = [
 
 /// The box as it is now, with the switch.
 struct BoxList: View {
+    var typed: Typed? = nil
     var body: some View {
         VStack(spacing: 0) {
-            Field(typed: nil, mode: "List")
+            Field(typed: typed, mode: "List")
             rule
             VStack(alignment: .leading, spacing: 2) {
-                Label2("Today").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
-                ForEach(Array(listed.enumerated()), id: \.element.id) { n, r in TaskRow(r: r, selected: n == 0) }
+                if let typed { AddRow(t: typed) } else {
+                    Label2("Today").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
+                    ForEach(Array(listed.enumerated()), id: \.element.id) { n, r in TaskRow(r: r, selected: n == 0) }
+                }
             }
             .padding(8)
-            Foot(keys: ["↑↓ choose", "↩ open", "⌘↩ done", "⇥ day"])
+            Foot(keys: ["↑↓ choose", typed == nil ? "↩ open" : "↩ add", "⌘↩ done", "⇥ day"])
         }
         .frame(width: 640)
     }
@@ -575,7 +580,10 @@ struct OutsideMask: View {
         })
         save("quick-box-day-switch", out, VStack(alignment: .center, spacing: 48) {
             HStack(alignment: .top, spacing: 48) {
-                Shown(caption: "List: as it is now", dark: true) { BoxList() }
+                VStack(alignment: .leading, spacing: 40) {
+                    Shown(caption: "List: as it is now", dark: true) { BoxList() }
+                    Shown(caption: "Typing: the switch shrinks to icons", dark: true) { BoxList(typed: dentist) }
+                }
                 Shown(caption: "Day (B)", dark: true) { BoxB(day: thursday, mode: "Day") }
             }
             Shown(caption: "Both (A): the box widens", dark: true) { BoxA(day: thursday, typed: dentist, ghost: dentistGhost, mode: "Both") }
