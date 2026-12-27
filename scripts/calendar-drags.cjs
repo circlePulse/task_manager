@@ -99,7 +99,7 @@ async function run(browser, view) {
   r = await box('Meet'); await drag(r.x, r.top + 3, 0, -H); check(await get('ev') === '15T18:00-20:00', `an event's start (${await get('ev')})`); await reset();
   r = await box('Gym'); await drag(r.x, r.bot - 3, 0, H / 2);
   check((await p.locator('[role="dialog"], [role="alertdialog"]').innerText().catch(() => '')).includes('Change Gym?'), 'a repeating event asks which');
-  await p.getByRole('button', { name: 'Just this one' }).click(); await p.waitForTimeout(100);
+  await p.getByRole('button', { name: 'Just this one' }).click(); await p.locator('.toast', { hasText: 'Gym' }).waitFor().catch(() => {});
   check((await toast()).includes('Gym is now 9:00–10:30 PM'), 'just this one'); await reset();
 
   // ---- the toolbar keeps off the edge above ----
