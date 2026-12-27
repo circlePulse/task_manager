@@ -257,8 +257,24 @@ struct Typed { var runs: [(String, Color)], title: String, chips: [QAChip] }
 let dentistGhost = Ghost(title: "Call the dentist", s: hm(15, 30), e: hm(16), color: me)
 let studyGhost = Ghost(title: "Study group", s: hm(14), e: hm(15), color: uci)
 
+/// A and B in one box: List (as now), Day (B) or Both (A), always at the right of the field.
+struct ViewSwitch: View {
+    let on: String
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach([("List", "list.bullet"), ("Day", "calendar.day.timeline.left"), ("Both", "rectangle.split.2x1")], id: \.0) { name, icon in
+                HStack(spacing: 5) { Image(systemName: icon).font(.system(size: 11, weight: .medium)); Text(name).font(.system(size: 12, weight: .medium)) }
+                    .foregroundStyle(name == on ? Theme.ink : Theme.muted).padding(.horizontal, 9).frame(height: 24)
+                    .background(name == on ? Theme.ink.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+        .padding(2).background(Theme.field, in: RoundedRectangle(cornerRadius: 8)).fixedSize()
+    }
+}
+
 struct Field: View {
     let typed: Typed?
+    var mode: String? = nil
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: typed == nil ? "magnifyingglass" : "plus.circle.fill").font(.system(size: 20, weight: .medium))
@@ -273,8 +289,9 @@ struct Field: View {
                 Text("↩ Add").font(.mono(11, .medium)).foregroundStyle(Theme.muted).padding(.horizontal, 7).padding(.vertical, 3)
                     .background(Theme.field, in: RoundedRectangle(cornerRadius: 5))
             }
+            if let mode { ViewSwitch(on: mode) }
         }
-        .padding(.horizontal, 18).frame(height: 60)
+        .padding(.leading, 18).padding(.trailing, mode == nil ? 18 : 14).frame(height: 60)
     }
 }
 
@@ -309,9 +326,10 @@ struct BoxA: View {
     let day: DayData
     var typed: Typed? = nil
     var ghost: Ghost? = nil
+    var mode: String? = nil
     var body: some View {
         VStack(spacing: 0) {
-            Field(typed: typed)
+            Field(typed: typed, mode: mode)
             rule
             HStack(alignment: .top, spacing: 0) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -335,7 +353,7 @@ struct BoxA: View {
                 .background(Theme.bg.opacity(0.35))
             }
             .fixedSize(horizontal: false, vertical: true)
-            Foot(keys: ["↑↓ choose", typed == nil ? "↩ open" : "↩ add", "⌘↩ done", "⇥ calendar"])
+            Foot(keys: ["↑↓ choose", typed == nil ? "↩ open" : "↩ add", "⌘↩ done", mode == nil ? "⇥ calendar" : "⇥ list"])
         }
         .frame(width: 930)
     }
@@ -347,23 +365,25 @@ struct BoxB: View {
     let day: DayData
     var typed: Typed? = nil
     var ghost: Ghost? = nil
+    var mode: String? = nil
     var body: some View {
         VStack(spacing: 0) {
-            Field(typed: typed)
+            Field(typed: typed, mode: mode)
             rule
             if let typed { AddRow(t: typed).padding(8); rule }
             VStack(alignment: .leading, spacing: 8) {
                 DateHead(day: day) {
-                    HStack(spacing: 2) {
+                    if mode != nil { Text(day.plan).font(.mono(10)).foregroundStyle(day.over ? Theme.due : Theme.faint) }
+                    else { HStack(spacing: 2) {
                         ForEach(["List", "Day"], id: \.self) { s in
                             Text(s).font(.system(size: 12, weight: .medium)).foregroundStyle(s == "Day" ? Theme.ink : Theme.muted)
                                 .padding(.horizontal, 12).padding(.vertical, 3)
                                 .background(s == "Day" ? Theme.raised : .clear, in: RoundedRectangle(cornerRadius: 5))
                         }
-                    }.padding(2).background(Theme.field, in: RoundedRectangle(cornerRadius: 7))
+                    }.padding(2).background(Theme.field, in: RoundedRectangle(cornerRadius: 7)) }
                 }
                 if typed == nil {
-                    HStack { Label2("No time yet · \(day.rows.count)"); Spacer(); Text(day.plan).font(.mono(10)).foregroundStyle(day.over ? Theme.due : Theme.faint) }
+                    HStack { Label2("No time yet · \(day.rows.count)"); Spacer(); if mode == nil { Text(day.plan).font(.mono(10)).foregroundStyle(day.over ? Theme.due : Theme.faint) } }
                     HStack(spacing: 6) {
                         ForEach(day.rows) { r in
                             Text((r.parent == nil ? "" : "↳ ") + r.title).font(.system(size: 12, weight: .medium)).fixedSize()
@@ -378,7 +398,7 @@ struct BoxB: View {
             .padding(.horizontal, 18).padding(.vertical, 10)
             rule
             Hours(day: day, hourH: 40, width: 636, ghost: ghost).background(Theme.bg.opacity(0.35))
-            Foot(keys: ["↑↓ choose", typed == nil ? "↩ open" : "↩ add", "⌘↩ done", "⇥ list"])
+            Foot(keys: ["↑↓ choose", typed == nil ? "↩ open" : "↩ add", "⌘↩ done", mode == nil ? "⇥ list" : "⇥ both"])
         }
         .frame(width: 640)
     }
@@ -439,18 +459,36 @@ struct Ribbon: View {
     }
 }
 
+let listed = [
+    Row(title: "Read ch. 3", meta: "WR 39C · 1:00 PM", color: uci, length: "now"),
+    Row(title: "Compile sources", meta: "World Religions · 2:15 PM", color: uci, parent: "Final Paper", length: "1h"),
+    Row(title: "Workout", meta: "Personal · 4:00 PM", color: me, length: "1h"),
+    Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:30 PM", color: uci, due: true, length: "45m"),
+    Row(title: "Review lesson 8", meta: "Fiqh", color: inst, length: "30m"),
+    Row(title: "Quran", meta: "Institute · every day", color: inst, length: "30m"),
+]
+
+/// The box as it is now, with the switch.
+struct BoxList: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Field(typed: nil, mode: "List")
+            rule
+            VStack(alignment: .leading, spacing: 2) {
+                Label2("Today").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
+                ForEach(Array(listed.enumerated()), id: \.element.id) { n, r in TaskRow(r: r, selected: n == 0) }
+            }
+            .padding(8)
+            Foot(keys: ["↑↓ choose", "↩ open", "⌘↩ done", "⇥ day"])
+        }
+        .frame(width: 640)
+    }
+}
+
 struct BoxC: View {
     let day: DayData
     var typed: Typed? = nil
     var ghost: Ghost? = nil
-    private let listed = [
-        Row(title: "Read ch. 3", meta: "WR 39C · 1:00 PM", color: uci, length: "now"),
-        Row(title: "Compile sources", meta: "World Religions · 2:15 PM", color: uci, parent: "Final Paper", length: "1h"),
-        Row(title: "Workout", meta: "Personal · 4:00 PM", color: me, length: "1h"),
-        Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:30 PM", color: uci, due: true, length: "45m"),
-        Row(title: "Review lesson 8", meta: "Fiqh", color: inst, length: "30m"),
-        Row(title: "Quran", meta: "Institute · every day", color: inst, length: "30m"),
-    ]
     var body: some View {
         VStack(spacing: 0) {
             Field(typed: typed)
@@ -534,6 +572,13 @@ struct OutsideMask: View {
         save("quick-box-day-c", out, HStack(alignment: .top, spacing: 48) {
             Shown(caption: "C · A ribbon over the list: just opened", dark: true) { BoxC(day: thursday) }
             Shown(caption: "C · A ribbon: typing a time", dark: true) { BoxC(day: thursday, typed: dentist, ghost: dentistGhost) }
+        })
+        save("quick-box-day-switch", out, VStack(alignment: .center, spacing: 48) {
+            HStack(alignment: .top, spacing: 48) {
+                Shown(caption: "List: as it is now", dark: true) { BoxList() }
+                Shown(caption: "Day (B)", dark: true) { BoxB(day: thursday, mode: "Day") }
+            }
+            Shown(caption: "Both (A): the box widens", dark: true) { BoxA(day: thursday, typed: dentist, ghost: dentistGhost, mode: "Both") }
         })
         save("quick-box-day-a-light", out, dark: false, VStack(alignment: .leading, spacing: 44) {
             Shown(caption: "A · Light mode: typing another day turns the calendar to it", dark: false) { BoxA(day: friday, typed: study, ghost: studyGhost) }
