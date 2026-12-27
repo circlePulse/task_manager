@@ -231,19 +231,22 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .drop-line { height: 2px; border-radius: 1px; background: var(--accent); margin: 2px 8px; }
 
 /* ---------- calendar ---------- */
+/* The dots go on what scrolls (.cal-inner, .week-grid), never on the scroller itself with
+   background-attachment: local: that is redrawn at each scroll step, so the dots trail the hours. */
 .dotted {
-  background-color: var(--bg);
   background-image: radial-gradient(var(--dot) 1px, transparent 1.2px);
-  background-size: 18px 18px; background-attachment: local;
+  background-size: 18px 18px;
 }
-.cal { overflow-y: auto; position: relative; }
+.cal { overflow-y: auto; position: relative; background: var(--bg); display: flex; flex-direction: column; }
+.cal > * { flex: none; }
 .cal-head {
   position: sticky; top: 0; z-index: 8; display: flex; align-items: center; gap: 10px; padding: 8px 14px;
   border-bottom: 1px solid var(--line); background: var(--bg); min-height: 41px;
 }
 .cal-head .muted { font-size: 13px; }
 .cal-head .zoom { margin-left: auto; }
-.cal-inner { display: grid; grid-template-columns: 64px 1fr; padding: 14px 14px 30px 0; }
+.cal > .cal-inner { flex: 1 0 auto; } /* (the dots fill the view when the hours don't) */
+.cal-inner { display: grid; grid-template-columns: 64px 1fr; align-content: start; padding: 14px 14px 30px 0; }
 .hours { position: relative; }
 .hours div { position: absolute; right: 10px; transform: translateY(-50%); font: 400 11px/1 var(--mono); color: var(--faint); white-space: nowrap; }
 .col { position: relative; }
@@ -305,8 +308,11 @@ body.cal-drag.grabbing, body.cal-drag.grabbing * { cursor: grabbing !important; 
 
 /* ---------- week ---------- */
 .week-board { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
-.week-scroll { overflow: auto; min-height: 0; }
-.week-grid { display: grid; grid-template-columns: 56px repeat(7, minmax(110px, 1fr)); }
+.week-scroll { overflow: auto; min-height: 0; background: var(--bg); }
+.week-grid {
+  --day-min: 110px; display: grid; grid-template-columns: 56px repeat(7, minmax(var(--day-min), 1fr)); align-content: start;
+  min-height: 100%; min-width: calc(56px + 7 * var(--day-min)); /* (as far as the days go, so the dots do too) */
+}
 .week-head { position: sticky; top: 0; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px 10px 6px; min-height: 64px; }
 .week-head .wd { display: block; margin-bottom: 3px; }
 .week-head .dn { font-size: 18px; font-weight: 500; }
@@ -668,7 +674,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .pill-timer.split .pt-label { display: none; }
   .day-focus .long { display: none; }
   .day-focus .short { display: inline; }
-  .week-grid { grid-template-columns: 56px repeat(7, minmax(92px, 1fr)); }
+  .week-grid { --day-min: 92px; }
 }
 /* 761–899: the side panel slides over; an open task hides the task list, not the calendar. */
 @media (max-width: 899px) {

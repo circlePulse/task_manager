@@ -889,10 +889,10 @@ export function DayView() {
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section className="cal dotted" ref={scroller} aria-label="Day calendar">
+    <section className="cal" ref={scroller} aria-label="Day calendar">
       <DayHeader date={date} data={data} hourH={hourH} summary={summary} />
       {!hasAnything && <div className="cal-empty">Drag a task here to block time for it.</div>}
-      <div className="cal-inner">
+      <div className="cal-inner dotted">
         <HourLabels frame={frame} />
         <DayColumn date={date} frame={frame} data={data} />
       </div>

@@ -69,8 +69,8 @@ export function WeekBoard() {
 
   return (
     <section className="week-board" aria-label="Week board">
-      <div className="week-scroll dotted" ref={scroller}>
-        <div className="week-grid">
+      <div className="week-scroll" ref={scroller}>
+        <div className="week-grid dotted">
           <div className="week-head week-corner" style={{ borderLeft: 'none' }}><ZoomControl current={hourH} className="zoom-mini" /></div>
           {days.map((d) => {
             const due = tasks.filter((t) => t.status === 'open' && t.dueAt?.startsWith(d) && (!filter || t.spaceId === filter));
