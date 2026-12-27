@@ -45,14 +45,14 @@ let thursday = DayData(
         Item(title: "Compile sources", s: hm(14, 15), e: hm(15, 15), color: uci, kind: .block, parent: "Final Paper", lane: 0, lanes: 2),
         Item(title: "Office hours", s: hm(14, 30), e: hm(15, 15), color: uci, kind: .event, lane: 1, lanes: 2),
         Item(title: "Workout", s: hm(16), e: hm(17), color: me, kind: .block),
-        Item(title: "Fiqh class", s: hm(17, 30), e: hm(18, 45), color: inst, kind: .cls),
-        Item(title: "Dinner", s: hm(19), e: hm(19, 45), color: me, kind: .routine),
+        Item(title: "Fiqh class", s: hm(18), e: hm(19), color: inst, kind: .cls),
+        Item(title: "Dinner", s: hm(19, 15), e: hm(20), color: me, kind: .routine),
     ],
-    focus: [(hm(9), hm(11)), (hm(13), hm(16))], now: hm(13, 12), due: ("Lab 2 quiz", hm(17, 15)),
-    tracks: [Track(s: hm(9, 2), e: hm(9, 31), color: inst), Track(s: hm(11), e: hm(11, 41), color: uci), Track(s: hm(13), e: hm(13, 12), color: uci)],
+    focus: [(hm(9), hm(10)), (hm(13), hm(16))], now: hm(13, 50), due: ("Lab 2 quiz", hm(17, 30)),
+    tracks: [Track(s: hm(9, 2), e: hm(9, 31), color: inst), Track(s: hm(11), e: hm(11, 41), color: uci), Track(s: hm(13), e: hm(13, 50), color: uci)],
     span: ("Final Paper", "day 2 of 5"), plan: "3h 45m to place · 45m free", over: true,
     rows: [
-        Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:15 PM", color: uci, due: true, length: "45m"),
+        Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:30 PM", color: uci, due: true, length: "45m"),
         Row(title: "Skeleton outline", meta: "World Religions", color: uci, parent: "Final Paper", length: "45m"),
         Row(title: "Review lesson 8", meta: "Fiqh", color: inst, length: "30m"),
         Row(title: "Quran", meta: "Institute · every day", color: inst, length: "30m"),
@@ -64,7 +64,7 @@ let friday = DayData(
     name: "Fri, Jan 15", tag: "TOMORROW",
     items: [
         Item(title: "Fiqh class", s: hm(10), e: hm(12), color: inst, kind: .cls),
-        Item(title: "Juma", s: hm(12, 30), e: hm(13, 30), color: me, kind: .routine),
+        Item(title: "Juma", s: hm(13), e: hm(14), color: me, kind: .routine),
         Item(title: "Midterm review", s: hm(15), e: hm(16, 30), color: uci, kind: .block),
         Item(title: "Skeleton outline", s: hm(16, 30), e: hm(17, 30), color: uci, kind: .block, parent: "Final Paper"),
         Item(title: "Workout", s: hm(18), e: hm(19, 30), color: me, kind: .block),
@@ -93,7 +93,7 @@ struct ItemBox: View {
                 if !tall { Text(time(i.s)).font(.mono(10)).foregroundStyle(Theme.muted).fixedSize() }
             }
             if tall {
-                Text("\(i.live ? "▶ 12:04 · " : "")\(time(i.s))–\(time(i.e))").font(.mono(10))
+                Text("\(i.live ? "▶ 48:20 · " : "")\(time(i.s))–\(time(i.e))").font(.mono(10))
                     .foregroundStyle(i.live || i.kind == .cls ? i.color : Theme.muted).lineLimit(1)
             }
         }
@@ -102,7 +102,7 @@ struct ItemBox: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             switch i.kind {
-            case .cls: shape.fill(i.color.opacity(0.16))
+            case .cls: shape.fill(Theme.bg.opacity(0.85)).overlay(shape.fill(i.color.opacity(0.18)))
             case .event: shape.fill(Theme.surface)
             case .routine: shape.fill(.clear)
             case .block: shape.fill(Theme.card)
@@ -161,20 +161,20 @@ struct Hours: View {
                         Group { if h >= 31 { VStack(alignment: .leading, spacing: 0) { a; b } } else { HStack(spacing: 7) { a; b } } }
                             .lineLimit(1).padding(.horizontal, 10).padding(.vertical, h >= 31 ? 3 : 0)
                     }
-                    .shadow(color: .black.opacity(0.3), radius: 7, y: 3)
+                    .compositingGroup().shadow(color: .black.opacity(0.3), radius: 7, y: 3)
                     .frame(width: w - 3, height: h).offset(x: left, y: y(g.s) + 1)
             }
             if let d = day.due {
                 Path { p in p.move(to: .zero); p.addLine(to: CGPoint(x: w, y: 0)) }
                     .stroke(Theme.due, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])).frame(width: w, height: 1.5).offset(x: left, y: y(d.1))
-                (Text("⚑ ") + Text(d.0).fontWeight(.semibold) + Text(" due ") + Text("5:15").font(.mono(10.5, .medium)))
+                (Text("⚑ ") + Text(d.0).fontWeight(.semibold) + Text(" due ") + Text("5:30").font(.mono(10.5, .medium)))
                     .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Theme.due)
                     .frame(width: w - 10, alignment: .trailing).offset(x: left, y: y(d.1) - 17)
             }
             if let n = day.now {
                 Rectangle().fill(Theme.due).frame(width: w + 6, height: 1.5).offset(x: left - 2, y: y(n))
                 Circle().fill(Theme.due).frame(width: 7, height: 7).offset(x: left - 5, y: y(n) - 3)
-                Text("1:12PM").font(.mono(9.5, .semibold)).foregroundStyle(Theme.due).frame(width: left - 10, alignment: .trailing).offset(y: y(n) - 6)
+                Text("1:50PM").font(.mono(9.5, .semibold)).foregroundStyle(Theme.due).frame(width: left - 10, alignment: .trailing).offset(y: y(n) - 6)
             }
         }
         .frame(width: width, height: CGFloat(to - from) * hourH, alignment: .topLeading)
@@ -372,8 +372,6 @@ struct BoxB: View {
                                 .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 5, bottomLeadingRadius: 5).fill(r.color).frame(width: 2.5) }
                         }
                     }
-                    .frame(width: 604, alignment: .leading).clipped()
-                    .mask(LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .black.opacity(0.1), location: 1)], startPoint: .leading, endPoint: .trailing))
                 }
                 SpanBar(day: day)
             }
@@ -410,12 +408,12 @@ struct Ribbon: View {
                 let w = x(i.e) - x(i.s) - 2, lh = h / CGFloat(i.lanes)
                 let shape = RoundedRectangle(cornerRadius: 5)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(i.title).font(.system(size: 11, weight: .medium)).strikethrough(i.done).lineLimit(i.lanes == 1 ? 2 : 1)
+                    Text(i.title).font(.system(size: 10.5, weight: .medium)).strikethrough(i.done).lineLimit(i.lanes == 1 && i.title.contains(" ") ? 2 : 1).minimumScaleFactor(0.8)
                 }
                 .foregroundStyle(i.kind == .cls ? i.color : Theme.ink)
-                .padding(.leading, 7).padding(.trailing, 2).padding(.vertical, 4)
+                .padding(.leading, 6).padding(.trailing, 1).padding(.vertical, 4)
                 .frame(width: w, height: lh - (i.lanes > 1 ? 1 : 0), alignment: .topLeading)
-                .background(i.kind == .cls ? i.color.opacity(0.18) : i.kind == .routine ? .clear : i.kind == .event ? Theme.surface : Theme.card, in: shape)
+                .background(i.kind == .cls ? i.color.opacity(0.22) : i.kind == .routine ? .clear : i.kind == .event ? Theme.surface : Theme.card, in: shape)
                 .overlay(shape.stroke(i.kind == .routine ? Theme.lineStrong : i.color.opacity(i.live ? 0.8 : 0.35), style: StrokeStyle(lineWidth: 1, dash: i.kind == .routine ? [4, 3] : [])))
                 .overlay(alignment: .leading) { if i.kind == .block { Rectangle().fill(i.color).frame(width: 2.5) } }
                 .clipShape(shape).opacity(i.done ? 0.55 : 1)
@@ -425,16 +423,16 @@ struct Ribbon: View {
                 RoundedRectangle(cornerRadius: 5).fill(Theme.card).overlay(RoundedRectangle(cornerRadius: 5).fill(Theme.accent.opacity(0.25)))
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                     .frame(width: x(g.e) - x(g.s) - 2, height: h).offset(x: x(g.s) + 1, y: top)
-                Text("3:30").font(.mono(10, .semibold)).foregroundStyle(Theme.accentInk).offset(x: x(g.s) + 2, y: top + h + 4)
+                (Text("\(g.title) ").font(.system(size: 10.5, weight: .semibold)) + Text("3:30").font(.mono(10, .semibold))).foregroundStyle(Theme.accentInk).fixedSize().offset(x: x(g.s) + 2, y: top + h + 4)
             }
             if let d = day.due {
                 Rectangle().fill(Theme.due).frame(width: 1.5, height: h + 6).offset(x: x(d.1), y: top - 2)
-                Text("⚑ Lab 2 quiz 5:15").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.due).fixedSize().offset(x: x(d.1) - 4, y: top + h + 4)
+                Text("⚑ Lab 2 quiz 5:30").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(Theme.due).fixedSize().offset(x: x(d.1) - 4, y: top + h + 4)
             }
             if let n = day.now {
                 Rectangle().fill(Theme.due).frame(width: 1.5, height: h + 8).offset(x: x(n), y: top - 4)
                 Circle().fill(Theme.due).frame(width: 7, height: 7).offset(x: x(n) - 3, y: top - 7)
-                Text("1:12").font(.mono(9.5, .semibold)).foregroundStyle(Theme.due).offset(x: x(n) - 10, y: top + h + 5)
+                Text("1:50").font(.mono(9.5, .semibold)).foregroundStyle(Theme.due).offset(x: x(n) - 10, y: top + h + 5)
             }
         }
         .frame(width: width, height: top + h + 20, alignment: .topLeading)
@@ -449,7 +447,7 @@ struct BoxC: View {
         Row(title: "Read ch. 3", meta: "WR 39C · 1:00 PM", color: uci, length: "now"),
         Row(title: "Compile sources", meta: "World Religions · 2:15 PM", color: uci, parent: "Final Paper", length: "1h"),
         Row(title: "Workout", meta: "Personal · 4:00 PM", color: me, length: "1h"),
-        Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:15 PM", color: uci, due: true, length: "45m"),
+        Row(title: "Lab 2 quiz", meta: "ICS 33 · due 5:30 PM", color: uci, due: true, length: "45m"),
         Row(title: "Review lesson 8", meta: "Fiqh", color: inst, length: "30m"),
         Row(title: "Quran", meta: "Institute · every day", color: inst, length: "30m"),
     ]
