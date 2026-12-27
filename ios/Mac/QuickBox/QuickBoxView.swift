@@ -23,6 +23,9 @@ struct QuickBoxView: View {
     /// The day the hours show (while the line being typed doesn't name one).
     @State private var day = startOfDay(Date())
     @State private var drag = DayDrag()
+    /// What's typed as it shows on the hours: a moment after the last key, so "3:30pm" halfway typed
+    /// ("3") doesn't send them off to 3 in the morning.
+    @State private var settled: (day: Date, blocks: [TypedBlock]) = (.distantPast, [])
 
     var body: some View {
         // One field for every view, so switching keeps the line and the caret.
@@ -43,6 +46,14 @@ struct QuickBoxView: View {
             .onChange(of: text) {
                 // Emptied by adding: what was added is still being said.
                 if trimmed.isEmpty { selection = choices.isEmpty ? -1 : 0 } else { selection = canAdd || matches.isEmpty ? -1 : 0; said = nil }
+            }
+            .task(id: Typing(day: shownDay, blocks: typedBlocks)) {
+                let now = (day: shownDay, blocks: typedBlocks)
+                if !now.blocks.isEmpty {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    guard !Task.isCancelled else { return }
+                }
+                settled = now
             }
             .onChange(of: view) { selection = -1; if drag.what != nil { drag.cancel(drag.pressed) }; QuickBoxPanel.shown?.fit(view) }
     }
@@ -124,7 +135,7 @@ struct QuickBoxView: View {
                        onOpen: onOpen, onDrop: drop)
                 .padding(.horizontal, 16).padding(.vertical, 10)
             Divider().opacity(0.5)
-            BoxDay(day: shown, typed: typedBlocks, chosen: c?.block?.id, drag: drag, onOpen: onOpen, onDrop: drop)
+            BoxDay(day: shown, typed: !trimmed.isEmpty && settled.day == shown ? settled.blocks : [], chosen: c?.block?.id, drag: drag, onOpen: onOpen, onDrop: drop)
         }
         .background(Theme.bg.opacity(0.35))
     }
@@ -171,6 +182,7 @@ struct QuickBoxView: View {
     }
     private var shownDay: Date { typedDay ?? day }
 
+    private struct Typing: Equatable { let day: Date, blocks: [TypedBlock] }
     /// The time blocks the line would make on the day shown.
     private var typedBlocks: [TypedBlock] {
         guard !trimmed.isEmpty else { return [] }
