@@ -68,7 +68,7 @@ export interface UIState {
   fullPage: boolean;
   settings?: string; // open settings section
   review: boolean;
-  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string };
+  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string; through?: boolean };
   phoneTab: 'today' | 'week' | 'tasks' | 'stats';
   sheet: boolean; // phone quick-add sheet
 }
@@ -118,11 +118,12 @@ export function setView(view: View, today: string) {
 /**
  * Show a short message. `undo` adds a button (labelled `action`, default Undo); `sub` is a
  * second, quieter line. It goes after 5 seconds (a bar drains under it; the pointer over it holds
- * it), except a custom action, which stays until dismissed unless `sticky` is false.
+ * it), except a custom action, which stays until dismissed unless `sticky` is false. `through`:
+ * the pointer reaches what's under its words (after a drag on the calendar, where the next one may be).
  */
-export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean } = {}) {
+export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean; through?: boolean } = {}) {
   const sticky = opts.sticky ?? !!action;
-  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub } });
+  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub, through: opts.through } });
 }
 
 /**

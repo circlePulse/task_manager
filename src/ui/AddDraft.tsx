@@ -17,6 +17,7 @@ import type { Parsed } from '../lib/parse';
 import { activeCourses } from '../data/terms';
 import { sc } from './common';
 import { getUI, toast } from './state';
+import { followPointer } from './pointerDrag';
 import { TimeField } from './Pickers';
 import { SmartInput, useParseCtx } from './SmartInput';
 
@@ -180,28 +181,28 @@ export function DraftBlock({ draft: d, y, minuteAt, startMin, endMin, roomRight,
     e.preventDefault(); e.stopPropagation();
     const col0 = el.current?.closest('.col') as HTMLElement | null;
     if (!col0) return;
-    const grab = minuteAt(e.clientY, col0) - d.s;
-    const move = (ev: PointerEvent) => {
+    const from = { date: d.date, s: d.s, e: d.e };
+    // How far into the draft (or from the edge) the press was: it's kept all the way.
+    const grab = minuteAt(e.clientY, col0) - (mode === 'bottom' ? d.e : d.s);
+    const move = (cx: number, cy: number) => {
       const cur = getDraft();
       if (!cur) return;
       // The day under the pointer (Week view), else the draft's own; the minute in it.
-      const col = (document.elementsFromPoint(ev.clientX, ev.clientY).find((x) => x.matches('.col[data-date]')) as HTMLElement | undefined)
+      const col = (document.elementsFromPoint(cx, cy).find((x) => x.matches('.col[data-date]')) as HTMLElement | undefined)
         ?? (document.querySelector(`.col[data-date="${cur.date}"]`) as HTMLElement | null);
       if (!col) return;
-      const m = minuteAt(ev.clientY, col);
+      const m = minuteAt(cy, col) - grab;
       if (mode === 'move') {
-        const r = clampRange(snap(m - grab), snap(m - grab) + (cur.e - cur.s), startMin, endMin);
+        const r = clampRange(snap(m), snap(m) + (cur.e - cur.s), startMin, endMin);
         patchDraft({ ...r, date: col.dataset.date ?? cur.date });
       } else if (mode === 'top') patchDraft({ s: Math.max(startMin, Math.min(cur.e - MIN_LEN, snap(m))) });
       else patchDraft({ e: Math.min(endMin, Math.max(cur.s + MIN_LEN, snap(m))) });
     };
-    const up = () => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      requestAnimationFrame(() => (document.getElementById('cal-draft') as HTMLTextAreaElement | null)?.focus());
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', up);
+    const refocus = () => requestAnimationFrame(() => (document.getElementById('cal-draft') as HTMLTextAreaElement | null)?.focus());
+    followPointer(e, {
+      el: col0, cursor: mode === 'move' ? 'grabbing' : 'ns-resize', onMove: move, onEnd: refocus,
+      onCancel: () => { patchDraft(from); refocus(); },
+    });
   };
 
   const style: CSSProperties = {

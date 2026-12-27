@@ -180,7 +180,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                       e.preventDefault(); e.stopPropagation();
                       (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
                       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                      const how = e.clientY > r.bottom - 8 ? 'end' : 'move';
+                      const how = e.clientY >= r.bottom - Math.min(12, r.height * 0.4) ? 'end' : 'move'; // (as .ov-end)
                       const c = cellAt(e.clientX, e.clientY);
                       const s0 = Math.floor(o.start / SLOT);
                       setDrag({ o, how, d: o.day, s0, grab: c ? c.s - s0 : 0, start: o.start, end: o.end });

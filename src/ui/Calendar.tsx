@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { MIN_BLOCK, moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
-import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, parseLocal, startOfWeek, toMinutes, ymd, hasTime, fmtTimeFull } from '../lib/dates';
+import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, daysBetween, hasTime, fmtTimeFull } from '../lib/dates';
 import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
 import { dayLists, kindOf } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
@@ -10,7 +10,7 @@ import { freeFocusMinutes } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
 import { BlockCard, BlockToolbar, useLongPress } from './BlockTools';
-import { removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
+import { changeBlock, removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { sc, useMedia } from './common';
 import { trackSegments } from '../lib/track';
@@ -18,6 +18,8 @@ import { RunTag } from './RunTag';
 import { dragRange } from '../lib/draft';
 import { CARD_W, DraftBlock, mayStartNew, openDraft, useDraft } from './AddDraft';
 import { drag, endDrag, startDrag } from './drag';
+import { followPointer, isFollowing } from './pointerDrag';
+import { dragEdge, dropStart, edgeStrips, groupShift } from '../lib/edges';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
 import { ensureUsualBlocks } from '../data/usual';
@@ -141,6 +143,8 @@ export function focusLeft(ranges: Range[], busy: [number, number][], s: number, 
 type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlock };
 
 const SNAP = 15;
+/** The height of a block's hover toolbar. */
+const TOOLS_H = 30;
 
 /** While a ⇧-click selection is dragged: how far it's moved (ms), for every column to draw its
  * items' outlines where they'd land, whichever day that is. */
@@ -151,17 +155,37 @@ function hideIfGroup(e: React.DragEvent, key: string) {
   if (blank && sel.length > 1 && sel.includes(key)) e.dataTransfer.setDragImage(blank, 0, 0);
 }
 
-const groupMove = { delta: null as number | null, subs: new Set<() => void>() };
-function setGroupDelta(d: number | null) {
-  if (groupMove.delta === d) return;
-  groupMove.delta = d;
+/** How far the selection has moved: whole days, and minutes within the day. */
+interface Shift { days: number; min: number }
+const groupMove = { by: null as Shift | null, subs: new Set<() => void>() };
+function setGroupShift(by: Shift | null) {
+  const cur = groupMove.by;
+  if (cur === by || (cur && by && cur.days === by.days && cur.min === by.min)) return;
+  groupMove.by = by;
   groupMove.subs.forEach((f) => f());
 }
-const useGroupDelta = () => useSyncExternalStore((f) => { groupMove.subs.add(f); return () => groupMove.subs.delete(f); }, () => groupMove.delta);
+const useGroupShift = () => useSyncExternalStore((f) => { groupMove.subs.add(f); return () => groupMove.subs.delete(f); }, () => groupMove.by);
+
+/** A selected item's times now: a block's from the store, an event's from its key. */
+function selTimes(key: string): { start: string; end: string } | null {
+  const [kind, id, , s0, e0] = key.split('|');
+  if (kind === 'b') { const b = store.get('blocks', id); return b ? { start: b.start, end: b.end } : null; }
+  return s0 && e0 ? { start: s0, end: e0 } : null;
+}
+/** How far a selection moves when the item grabbed (it was at `from`) goes to minute `m` of
+ * `date`: held back so none of them runs past midnight (lib/edges). */
+function groupTo(sel: string[], from: string, date: string, m: number): Shift {
+  const items = sel.map(selTimes).filter((x) => x !== null).map((x) => ({ s: minutesOf(x.start), e: minutesOf(x.end) }));
+  return { days: daysBetween(from.slice(0, 10), date), min: groupShift(items, m - minutesOf(from)) };
+}
+const shifted = (dt: string, by: Shift) => `${addDays(dt.slice(0, 10), by.days)}T${fromMinutes(Math.max(0, Math.min(1439, minutesOf(dt) + by.min)))}`;
+
+/** A range in a narrow place: "11:30–12:45". */
+const tight = (range: string) => range.replace(/ [AP]M/g, '');
 
 export function DayColumn({ date, frame, compact, data, showFocus = true }: { date: string; frame: Frame; compact?: boolean; data: DayData; showFocus?: boolean }) {
   const { filter, calSel } = useUI();
-  const groupDelta = useGroupDelta();
+  const groupBy = useGroupShift();
   // Esc lets go of a ⇧-click selection.
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && getUI().calSel?.length) setUI({ calSel: undefined }); };
@@ -173,23 +197,17 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const at = useNow(30000);
   const ref = useRef<HTMLDivElement>(null);
   const [ghost, setGhost] = useState<{ s: number; e: number } | null>(null);
-  const [resize, setResize] = useState<{ id: string; s: number; e: number } | null>(null);
+  /** The item whose top or bottom edge is being dragged, at its new times. */
+  const [resize, setResize] = useState<{ key: string; edge: 'start' | 'end'; s: number; e: number } | null>(null);
   /** Click or drag on empty time to add something there: the dragged range (minutes) while
    * dragging; then a draft (ui/AddDraft.tsx). */
   const [span, setSpan] = useState<{ a: number; b: number } | null>(null);
-  const press = useRef<{ y: number; m: number } | null>(null);
   /** The quarter hour under the pointer on empty time, shown faintly with its time. */
   const [hover, setHover] = useState<number | null>(null);
   const draft = useDraft();
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
-  // While the pointer is on a block's edge, the block isn't draggable, so pressing the edge
-  // resizes it instead of moving it (Safari starts a move otherwise).
-  const [onEdge, setOnEdge] = useState<string | null>(null);
-  const resizing = useRef(false);
-  // The click that ends a resize, move or drop isn't a click on an empty slot.
-  const lastDrag = useRef(0);
   // Hovering a block: its toolbar shows after a short pause (so passing over the calendar doesn't
   // flash toolbars), above it, or below it near the top. ⋯ or a right-click opens its card.
   const [tools, setTools] = useState<{ id: string; below: boolean } | null>(null);
@@ -206,7 +224,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     clearTimeout(showT.current);
     if (tools?.id === id) return;
     showT.current = setTimeout(() => {
-      if (cardOpen.current || drag.blockId || drag.taskId || resizing.current || hovered.current !== id) return;
+      if (cardOpen.current || drag.blockId || drag.taskId || isFollowing() || hovered.current !== id) return;
       let top = 0;
       for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { top = p.getBoundingClientRect().top; break; }
       setTools({ id, below: el.getBoundingClientRect().top - 40 < top });
@@ -216,7 +234,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     hovered.current = null;
     clearTimeout(showT.current);
     clearTimeout(hideT.current);
-    hideT.current = setTimeout(() => setTools(null), 180);
+    hideT.current = setTimeout(() => setTools(null), 260);
+  };
+  /** On a block's edge: the pointer is there to drag it, so no toolbar opens; one already open for
+   * this block stays (the way to it crosses the edge). */
+  const enterEdge = (id: string) => {
+    hovered.current = id;
+    clearTimeout(showT.current);
+    if (tools?.id === id) clearTimeout(hideT.current);
   };
   const keepTools = () => clearTimeout(hideT.current);
   useEffect(() => () => { clearTimeout(showT.current); clearTimeout(hideT.current); }, []);
@@ -243,24 +268,23 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   for (const o of data.occ) if (o.date === date) items.push({ item: { kind: 'event', occ: o }, s: minutesOf(o.start), e: Math.max(minutesOf(o.end), minutesOf(o.start) + 15) });
   const dayBlocks = data.blocks.filter((b) => b.start.slice(0, 10) === date && data.taskMap.has(b.taskId));
   for (const b of dayBlocks) {
-    const s = resize?.id === b.id ? resize.s : minutesOf(b.start);
-    const e = resize?.id === b.id ? resize.e : Math.max(minutesOf(b.end), s + 10);
+    const s = minutesOf(b.start), e = Math.max(minutesOf(b.end), s + 10);
     items.push({ item: { kind: 'block', block: b }, s, e });
   }
   const placed = layout(items);
 
+  /** The minute at a pointer height, unrounded. */
+  const rawAt = (clientY: number) => frame.startMin + ((clientY - ref.current!.getBoundingClientRect().top) / frame.hourH) * 60;
   const minAt = (clientY: number) => {
-    const r = ref.current!.getBoundingClientRect();
-    const m = frame.startMin + ((clientY - r.top) / frame.hourH) * 60;
+    const m = rawAt(clientY);
     return Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.round(m / SNAP) * SNAP));
   };
   /** Where a dragged block or event lands: on a quarter hour, or with ⌥ held, at its own odd
-   * minutes (1:32 stays :32 past a quarter, so 1:32 moved an hour on is 2:32). */
-  const dropAt = (clientY: number, alt: boolean) => {
-    const m = minAt(clientY);
-    if (!alt) return m;
-    const orig = drag.blockId ? store.get('blocks', drag.blockId)?.start : drag.eventId ? store.get('events', drag.eventId)?.start : undefined;
-    return orig ? Math.min(m + (minutesOf(orig) % SNAP), 1439 - MIN_BLOCK) : m;
+   * minutes (1:32 stays :32 past a quarter, so 1:32 moved an hour on is 2:32). It keeps its
+   * length: near midnight it stops at the last quarter it fits in. */
+  const dropAt = (clientY: number, alt: boolean, len: number) => {
+    const orig = !alt ? undefined : drag.blockId ? store.get('blocks', drag.blockId)?.start : drag.eventId ? drag.from ?? store.get('events', drag.eventId)?.start : undefined;
+    return dropStart(minAt(clientY), len, orig ? minutesOf(orig) % SNAP : 0);
   };
   /** ⇧-click: add an item to the selection (or take it out) instead of opening it. A plain click
    * opens it as ever and clears the selection. */
@@ -272,11 +296,11 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   };
   /** A selected item dropped: every selected one moves by the same amount (days too). A repeating
    * event moves just that time. One Undo for all. */
-  const moveGroup = (newStart: string): boolean => {
+  const moveGroup = (m: number): boolean => {
     const sel = getUI().calSel ?? [];
     if (!drag.key || !drag.from || sel.length < 2 || !sel.includes(drag.key)) return false;
-    const delta = parseLocal(newStart).getTime() - parseLocal(drag.from.slice(0, 16)).getTime();
-    const shift = (dt: string) => localDT(new Date(parseLocal(dt.slice(0, 16)).getTime() + delta));
+    const by = groupTo(sel, drag.from, date, m);
+    const shift = (dt: string) => shifted(dt, by);
     const undos: (() => void)[] = [];
     for (const k of sel) {
       const [kind, id, orig, s0, e0] = k.split('|');
@@ -293,7 +317,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       }
     }
     setUI({ calSel: undefined });
-    toast(`Moved ${undos.length} items`, () => undos.forEach((u) => u()));
+    toast(`Moved ${undos.length} items`, () => undos.forEach((u) => u()), undefined, { through: true });
     return true;
   };
 
@@ -305,12 +329,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     if (!dragging(e)) return;
     e.preventDefault();
     const len = dragLen();
-    const s = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
+    const s = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey, len);
     const end = Math.min(s + len, 24 * 60 - 1);
     // A selection being dragged: every item's outline, in whichever column it lands.
     const sel = getUI().calSel ?? [];
     if (drag.key && drag.from && sel.length > 1 && sel.includes(drag.key)) {
-      setGroupDelta(parseLocal(`${date}T${fromMinutes(s)}`).getTime() - parseLocal(drag.from.slice(0, 16)).getTime());
+      setGroupShift(groupTo(sel, drag.from, date, s));
       if (ghost) setGhost(null);
       return;
     }
@@ -320,14 +344,13 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setGhost(null);
-    setGroupDelta(null);
-    lastDrag.current = Date.now();
+    setGroupShift(null);
     const taskId = e.dataTransfer.getData('text/task-id');
     const blockId = e.dataTransfer.getData('text/block-id');
     const eventId = e.dataTransfer.getData('text/event-id');
-    const m = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey);
+    const m = dropAt(e.clientY - (drag.grabOffset ?? 0), e.altKey, dragLen());
     const moving = { orig: drag.orig, minutes: drag.minutes ?? 60 };
-    if (moveGroup(`${date}T${fromMinutes(m)}`)) { endDrag(); return; }
+    if (moveGroup(m)) { endDrag(); return; }
     endDrag();
     if (eventId && moving.orig) {
       // An event: one-off moves; a class meeting, just that one; a repeating one asks (ui/eventMove.ts).
@@ -359,53 +382,25 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     } else if (blockId) {
       const b = store.get('blocks', blockId);
       if (!b) return;
-      const len = (new Date(b.end).getTime() - new Date(b.start).getTime()) / 60000;
-      moveBlock(blockId, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + len, 1439))}`);
+      const len = minutesOf(b.end) - minutesOf(b.start);
+      changeBlock(b, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + len, 1439))}`);
     }
   };
 
-  /** Drag an event's bottom edge to change when it ends (this one, or all of them: ui/eventMove.ts). */
-  const [eResize, setEResize] = useState<{ key: string; e: number } | null>(null);
-  const startEventResize = (ev: React.PointerEvent, o: Occurrence) => {
+  /** Drag an item's bottom edge to change its end, or its top edge to change its start. The edge
+   * moves as far as the pointer does, wherever on it the press was. A press that doesn't move is a
+   * click on the item (the handle's own onClick). It can go past the hours shown, which then widen. */
+  const startResize = (ev: React.PointerEvent<HTMLElement>, key: string, cur: { s: number; e: number }, edge: 'start' | 'end', save: (s: number, e: number) => void) => {
+    if (ev.button !== 0) return;
     ev.stopPropagation();
-    ev.preventDefault();
-    resizing.current = true;
-    const orig = o.orig ?? o.date, key = `${o.event.id}-${orig}`, s0 = minutesOf(o.start);
-    const at = (y: number) => Math.max(s0 + SNAP, minAt(y));
-    const move = (e: PointerEvent) => setEResize({ key, e: at(e.clientY) });
-    const up = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      const end = at(e.clientY);
-      setEResize(null);
-      resizing.current = false;
-      lastDrag.current = Date.now();
-      if (end !== minutesOf(o.end)) dropEvent(o.event.id, orig, o.start, `${o.date}T${fromMinutes(Math.min(end, 1439))}`);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-
-  /** Drag a block's bottom edge to change its end, or its top edge to change its start. */
-  const startResize = (ev: React.PointerEvent, b: TimeBlock, edge: 'start' | 'end') => {
-    ev.stopPropagation();
-    ev.preventDefault();
-    resizing.current = true;
-    setTools(null);
-    const s0 = minutesOf(b.start), e0 = minutesOf(b.end);
-    const at = (y: number) => (edge === 'end' ? { s: s0, e: Math.max(s0 + SNAP, minAt(y)) } : { s: Math.min(e0 - SNAP, minAt(y)), e: e0 });
-    const move = (e: PointerEvent) => setResize({ id: b.id, ...at(e.clientY) });
-    const up = (e: PointerEvent) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      const { s, e: end } = at(e.clientY);
-      store.write('blocks', b.id, edge === 'end' ? { end: `${date}T${fromMinutes(Math.min(end, 1439))}` } : { start: `${date}T${fromMinutes(s)}` });
-      setResize(null);
-      resizing.current = false;
-      lastDrag.current = Date.now();
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    const grab = rawAt(ev.clientY) - (edge === 'end' ? cur.e : cur.s);
+    let to = cur;
+    followPointer(ev, {
+      el: ref.current!, cursor: 'ns-resize',
+      onMove: (_, cy) => { setTools(null); to = dragEdge(cur, edge, rawAt(cy) - grab); setResize({ key, edge, ...to }); },
+      onEnd: () => { setResize(null); if (to.s !== cur.s || to.e !== cur.e) save(to.s, to.e); },
+      onCancel: () => setResize(null),
+    });
   };
 
   const todayStr = ymd(at);
@@ -418,10 +413,35 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     return id ? store.get('spaces', id) : undefined;
   };
 
-  const posStyle = (s: number, e: number): CSSProperties => {
-    const top = y(frame, Math.max(s, frame.startMin));
-    const bottom = y(frame, Math.min(e, frame.endMin));
+  const quarter = (SNAP / 60) * frame.hourH;
+  const posStyle = (s: number, e: number, beyond = false): CSSProperties => {
+    const top = y(frame, beyond ? s : Math.max(s, frame.startMin));
+    const bottom = y(frame, beyond ? e : Math.min(e, frame.endMin));
     return { top, height: Math.max(compact ? 16 : 20, bottom - top - 2) };
+  };
+
+  const inset = compact ? 2 : 14;
+  // Where each item's edges can be caught (lib/edges).
+  const strips = coarse ? [] : edgeStrips(placed.map(({ s, e, lane, lanes }) => {
+    const { top, height } = posStyle(s, e) as { top: number; height: number };
+    return { top, bottom: top + height, left: lane / lanes, right: (lane + 1) / lanes };
+  }), quarter);
+  /** The two edges of an item, over it and a little beyond: drag to change its times; a plain click
+   * is a click on the item. */
+  const edgesOf = (i: number, h: { key: string; color?: string; save: (s: number, e: number) => void; onClick: (e: React.MouseEvent) => void; onEnter?: () => void; onLeave?: () => void; onContextMenu?: (e: React.MouseEvent) => void }) => {
+    if (coarse) return null;
+    const { s, e, lane, lanes } = placed[i];
+    const { top, height } = posStyle(s, e) as { top: number; height: number };
+    return (['start', 'end'] as const).map((edge) => {
+      const { from, to } = strips[i][edge];
+      return (
+        <div key={edge} className={`edge ${edge}${height < 26 ? ' small' : ''}${resize?.key === h.key && resize.edge === edge ? ' on' : ''}`} aria-hidden data-edge={edge}
+          title={edge === 'start' ? 'Drag to change the start' : 'Drag to change the end'}
+          style={{ top: from, height: to - from, left: `calc(${inset}px + (100% - ${inset * 2}px) * ${lane / lanes})`, width: `calc((100% - ${inset * 2}px) / ${lanes} - 2px)`, '--at': `${(edge === 'start' ? top : top + height) - from}px`, ...sc(h.color) } as CSSProperties}
+          onPointerDown={(ev) => startResize(ev, h.key, { s, e }, edge, h.save)} onMouseDown={(ev) => ev.preventDefault()}
+          onClick={h.onClick} onContextMenu={h.onContextMenu} onMouseEnter={h.onEnter} onMouseLeave={h.onLeave} />
+      );
+    });
   };
 
   let ghostNote = '';
@@ -447,41 +467,30 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         if (getUI().calSel?.length) { setUI({ calSel: undefined }); return; }
         // A draft with a title stays (its card shakes); an empty one gives way to this one.
         if (!mayStartNew()) return;
-        const r = e.currentTarget.getBoundingClientRect();
-        press.current = { y: e.clientY, m: frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60 };
+        const from = rawAt(e.clientY);
+        let range: { s: number; e: number } | null = null;
         setHover(null);
+        followPointer(e, {
+          el: ref.current!, cursor: 'ns-resize', slip: 6,
+          onMove: (_, cy) => { range = dragRange(from, rawAt(cy), frame.startMin, frame.endMin); setSpan({ a: range.s, b: range.e }); },
+          onEnd: () => {
+            setSpan(null);
+            // The press that closed a popup (a block's card, a menu) does only that.
+            if (justDismissed()) return;
+            if (range) openDraft(date, range.s, range.e);
+            else openDraft(date, Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(from / SNAP) * SNAP)));
+          },
+          onCancel: () => setSpan(null),
+        });
       }}
       onPointerMove={(e) => {
-        const p0 = press.current;
-        const r = e.currentTarget.getBoundingClientRect();
-        const m = frame.startMin + ((e.clientY - r.top) / frame.hourH) * 60;
-        if (!p0) {
-          // Over empty time (not a block, an event or the draft): the slot it would start at.
-          const t = e.target as HTMLElement;
-          const empty = (t === e.currentTarget || t.classList.contains('gridline')) && !drag.blockId && !drag.taskId && !drag.eventId;
-          const slot = Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(m / SNAP) * SNAP));
-          setHover(empty ? slot : null);
-          return;
-        }
-        if (!span && Math.abs(e.clientY - p0.y) < 6) return;
-        if (!span) e.currentTarget.setPointerCapture(e.pointerId);
-        const { s: a, e: b } = dragRange(p0.m, m, frame.startMin, frame.endMin);
-        setSpan({ a, b });
+        if (isFollowing() || e.buttons) return;
+        // Over empty time (not a block, an event or the draft): the slot it would start at.
+        const t = e.target as HTMLElement;
+        const empty = (t === e.currentTarget || t.classList.contains('gridline')) && !drag.blockId && !drag.taskId && !drag.eventId;
+        setHover(empty ? Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(rawAt(e.clientY) / SNAP) * SNAP)) : null);
       }}
       onPointerLeave={() => setHover(null)}
-      onPointerUp={() => {
-        const p0 = press.current;
-        press.current = null;
-        if (!p0) return;
-        const range = span;
-        setSpan(null);
-        // The press that closed a popup (a block's card, a menu) does only that.
-        if (justDismissed()) return;
-        lastDrag.current = Date.now();
-        if (range) openDraft(date, range.a, range.b);
-        else openDraft(date, Math.max(frame.startMin, Math.min(frame.endMin - SNAP, Math.floor(p0.m / SNAP) * SNAP)));
-      }}
-      onPointerCancel={() => { press.current = null; setSpan(null); }}
       aria-label={`Calendar for ${date}`}
     >
       {Array.from({ length: Math.floor((frame.endMin - frame.startMin) / 60) + 1 }, (_, i) => (
@@ -496,42 +505,49 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           </div>
         );
       })}
-      {placed.map(({ item, s, e, lane, lanes }) => {
-        const inset = compact ? 2 : 14;
+      {placed.map(({ item, s: s0, e: e0, lane, lanes }, i) => {
         const width = `calc((100% - ${inset * 2}px) / ${lanes} - 2px)`;
         const left = `calc(${inset}px + (100% - ${inset * 2}px) * ${lane / lanes})`;
-        const base = { ...posStyle(s, e), left, width };
+        // An edge being dragged: this item alone changes, on top of its neighbours, which stay put.
+        const itemKey = item.kind === 'event' ? `e|${item.occ.event.id}|${item.occ.orig ?? item.occ.date}` : `b|${item.block.id}`;
+        const pulled = resize?.key === itemKey ? resize : null;
+        const s = pulled?.s ?? s0, e = pulled?.e ?? e0;
+        const base = { ...posStyle(s, e, !!pulled), left, width };
         // Show the time on its own line whenever the item is tall enough (zooming in reveals it).
         const showTime = ((e - s) / 60) * frame.hourH >= (compact ? 40 : 36);
         if (item.kind === 'event') {
           const ev: CalEvent = item.occ.event;
           const space = spaceOf(ev.spaceId);
           const dim = filter && ev.spaceId !== filter;
-          const time = fmtRange(item.occ.start.slice(11), item.occ.end.slice(11));
+          const time = pulled ? fmtRange(fromMinutes(s), fromMinutes(e)) : fmtRange(item.occ.start.slice(11), item.occ.end.slice(11));
           const orig = item.occ.orig ?? item.occ.date;
           const evKey = `e|${ev.id}|${orig}|${item.occ.start.slice(0, 16)}|${item.occ.end.slice(0, 16)}`;
+          const open = (c: React.MouseEvent) => { if (!pick(c, evKey)) setUI({ eventPop: { id: ev.id, date: item.occ.date } }); };
           return (
-            <div key={`${ev.id}-${item.occ.date}`} className={`item ${ev.kind}${dim ? ' dim' : ''}${calSel?.includes(evKey) ? ' picked' : ''}${eResize?.key === `${ev.id}-${orig}` ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color), ...(eResize?.key === `${ev.id}-${orig}` ? posStyle(s, eResize.e) : {}) }}
+            <Fragment key={`${ev.id}-${item.occ.date}`}>
+            <div className={`item ${ev.kind}${dim ? ' dim' : ''}${calSel?.includes(evKey) ? ' picked' : ''}${pulled ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color) }}
               role="button" tabIndex={0}
-              // Drag to move it (with a mouse or trackpad); its bottom edge changes when it ends.
-              draggable={!coarse && onEdge !== `${ev.id}-${orig}`}
+              // Drag to move it (with a mouse or trackpad); its edges change when it starts and ends.
+              draggable={!coarse}
               onDragStart={(d) => {
                 const rect = d.currentTarget.getBoundingClientRect();
                 d.dataTransfer.setData('text/event-id', ev.id);
                 hideIfGroup(d, evKey);
                 startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
-              onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
-              onClick={(c) => { if (pick(c, evKey)) return; setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
+              onDragEnd={() => { endDrag(); setGhost(null); setGroupShift(null); }}
+              onClick={open}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
               {/* An event (not a class): a dot in its space's colour. */}
               <b dir="auto">{ev.kind !== 'class' && <i className="dot" />}{ev.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
-              {showTime && <small>{time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
-              {!coarse && <div className="resize end" aria-hidden title="Drag to change the end"
-                onPointerEnter={() => setOnEdge(`${ev.id}-${orig}`)} onPointerLeave={() => { if (!resizing.current) setOnEdge(null); }}
-                onPointerDown={(p) => startEventResize(p, item.occ)} onClick={(c) => c.stopPropagation()} />}
+              {showTime && <small>{compact ? tight(time) : time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
             </div>
+            {edgesOf(i, {
+              key: itemKey, color: space?.color, onClick: open,
+              save: (a, z) => void dropEvent(ev.id, orig, `${date}T${fromMinutes(a)}`, `${date}T${fromMinutes(z)}`, 'resize'),
+            })}
+            </Fragment>
           );
         }
         const b = item.block;
@@ -542,52 +558,73 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const time = fmtRange(fromMinutes(s), fromMinutes(e));
         const parentTitle = t.parentId && isPart(t) ? store.get('tasks', t.parentId)?.title : undefined;
         const roomy = ((e - s) / 60) * frame.hourH >= 58;
+        const open = (c: React.MouseEvent) => { if (!pick(c, `b|${b.id}`)) setUI({ openTask: t.id }); };
+        const menu = (ev: React.MouseEvent) => { ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); };
         return (
-          <div key={b.id} className={`item block${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
+          <Fragment key={b.id}>
+          <div className={`item block${pulled ? ' resizing' : ''}${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
             data-block-id={b.id}
-            draggable={!coarse && onEdge !== b.id}
+            draggable={!coarse}
             onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
             onMouseLeave={leaveBlock}
             {...(coarse ? longPress.bind(b.id) : {
-              onContextMenu: (ev: React.MouseEvent) => { ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); },
+              onContextMenu: menu,
             })}
             onDragStart={(ev) => {
               setTools(null);
-              if (resizing.current) { ev.preventDefault(); return; }
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
               hideIfGroup(ev, `b|${b.id}`);
               startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
             }}
-            onDragEnd={() => { endDrag(); setGhost(null); setGroupDelta(null); lastDrag.current = Date.now(); }}
-            onClick={(c) => { if (pick(c, `b|${b.id}`)) return; setUI({ openTask: t.id }); }} title={`${t.title} ${time}`}>
+            onDragEnd={() => { endDrag(); setGhost(null); setGroupShift(null); }}
+            onClick={open} title={`${t.title} ${time}`}>
             {/* A part names its parent: on its own line when the block has room for three lines, else inline before the title. */}
             {parentTitle && roomy && <span className="bparent" dir="auto">{parentTitle} ›</span>}
             <b dir="auto">{b.doneAt && <Check {...ic} size={11} className="bdone-ck" />}{parentTitle && !roomy && <span className="bparent-in">{parentTitle} › </span>}{t.title}{!compact && !showTime && <small className="inline"> {time.replace(/ [AP]M$/, '')}</small>}</b>
-            {showTime && <small>{live && <RunTag className="run-time" />}{live && ' · '}{time.replace(/ [AP]M$/, '')}</small>}
-            {/* No resize handle on touch screens: taps get "adjusted" onto it and start a resize. */}
-            {!coarse && (['start', 'end'] as const).map((edge) => (
-              <div key={edge} className={`resize ${edge}`} aria-hidden title={edge === 'start' ? 'Drag to change the start' : 'Drag to change the end'}
-                onPointerEnter={() => setOnEdge(b.id)} onPointerLeave={() => { if (!resizing.current) setOnEdge(null); }}
-                onPointerDown={(ev) => startResize(ev, b, edge)} onClick={(ev) => ev.stopPropagation()} />
-            ))}
+            {showTime && <small>{live && <RunTag className="run-time" />}{live && ' · '}{compact ? tight(time) : time.replace(/ [AP]M$/, '')}</small>}
           </div>
+          {/* No edges to drag on touch screens: taps get "adjusted" onto them. */}
+          {edgesOf(i, {
+            key: itemKey, color: space?.color, onClick: open, onContextMenu: menu, onEnter: () => enterEdge(b.id), onLeave: leaveBlock,
+            save: (a, z) => changeBlock(b, `${date}T${fromMinutes(a)}`, `${date}T${fromMinutes(z)}`),
+          })}
+          </Fragment>
         );
       })}
       {tools && !card && (() => {
-        const p = placed.find((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
+        const at = placed.findIndex((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
+        const p = placed[at];
         const b = p && p.item.kind === 'block' ? p.item.block : undefined;
         if (!p || !b) return null;
-        const inset = compact ? 2 : 14;
         const pos = posStyle(p.s, p.e);
+        // Beside its block, but clear of the edge of the item next to it, so that can still be dragged.
+        let top = tools.below ? (pos.top as number) + (pos.height as number) + 4 : (pos.top as number) - 4 - TOOLS_H;
+        placed.forEach((o, j) => {
+          if (j === at || (o.lane + 1) / o.lanes <= p.lane / p.lanes + 0.001 || o.lane / o.lanes >= (p.lane + 1) / p.lanes - 0.001) return;
+          const st = strips[j]?.[tools.below ? 'start' : 'end'];
+          if (st && st.to > top && st.from < top + TOOLS_H) top = tools.below ? st.to + 1 : st.from - 1 - TOOLS_H;
+        });
         const style: CSSProperties = {
-          top: tools.below ? (pos.top as number) + (pos.height as number) + 4 : (pos.top as number) - 34,
+          top,
           left: `calc(${inset}px + (100% - ${inset * 2}px) * ${p.lane / p.lanes})`, width: `calc((100% - ${inset * 2}px) / ${p.lanes} - 2px)`,
         };
         return <BlockToolbar b={b} compact={!!compact} style={style} onEnter={keepTools} onLeave={leaveBlock}
           onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
       })()}
       {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
+      {resize && (() => {
+        // The time the edge is at, beside it (a short item has no room for its own).
+        const end = resize.edge === 'end';
+        const p = placed.find((x) => resize.key === (x.item.kind === 'event' ? `e|${x.item.occ.event.id}|${x.item.occ.orig ?? x.item.occ.date}` : `b|${x.item.block.id}`));
+        if (!p) return null;
+        const { top, height } = posStyle(resize.s, resize.e, true) as { top: number; height: number };
+        return (
+          <div className={`edge-time ${resize.edge}`} style={{ top: end ? top + height : top, left: `calc(${inset}px + (100% - ${inset * 2}px) * ${(p.lane + 0.5) / p.lanes})` }} aria-hidden>
+            {fmtTimeFull(fromMinutes(end ? resize.e : resize.s)).replace(/ [AP]M$/, '')} · {fmtMinutes(resize.e - resize.s)}
+          </div>
+        );
+      })()}
       {hover !== null && !span && (
         <div className="slot-hint" style={{ top: y(frame, hover), height: Math.max(12, y(frame, hover + SNAP) - y(frame, hover)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
           <i>{fmtTimeFull(fromMinutes(hover)).replace(/ [AP]M$/, '')}</i>
@@ -600,7 +637,11 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const note = left === null ? '' : left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
         return (
           <div className="item span-ghost" style={{ top: y(frame, span.a), height: Math.max(20, y(frame, span.b) - y(frame, span.a) - 2), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
-            <b>{fmtRange(fromMinutes(span.a), fromMinutes(span.b)).replace(/ [AP]M$/, '')} · {fmtMinutes(span.b - span.a)}</b>
+            {/* Week view's days are narrow: the length goes under the times, or beside the start when
+                there's room for one line only. */}
+            {!compact ? <b>{fmtRange(fromMinutes(span.a), fromMinutes(span.b)).replace(/ [AP]M$/, '')} · {fmtMinutes(span.b - span.a)}</b>
+              : y(frame, span.b) - y(frame, span.a) >= 36 ? <><b>{tight(fmtRange(fromMinutes(span.a), fromMinutes(span.b)))}</b><small>{fmtMinutes(span.b - span.a)}</small></>
+                : <b>{tight(fmtTimeFull(fromMinutes(span.a)))} · {fmtMinutes(span.b - span.a)}</b>}
             {note && !compact && <small>{note}</small>}
           </div>
         );
@@ -610,26 +651,25 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           minuteAt={(cy, col) => frame.startMin + ((cy - col.getBoundingClientRect().top) / frame.hourH) * 60}
           roomRight={!compact && (ref.current?.offsetWidth ?? 0) > CARD_W + 220 ? CARD_W + 16 : 0} />
       )}
-      {groupDelta !== null && (calSel ?? []).map((k) => {
+      {groupBy !== null && (calSel ?? []).map((k) => {
         // Each selected item where it would land, if that's this day.
-        const [kind, id, , s0, e0] = k.split('|');
+        const [kind, id] = k.split('|');
         const b = kind === 'b' ? store.get('blocks', id) : undefined;
-        const from = b?.start ?? s0, to = b?.end ?? e0;
-        if (!from || !to) return null;
-        const ns = localDT(new Date(parseLocal(from.slice(0, 16)).getTime() + groupDelta));
-        const ne = localDT(new Date(parseLocal(to.slice(0, 16)).getTime() + groupDelta));
+        const cur = selTimes(k);
+        if (!cur) return null;
+        const ns = shifted(cur.start, groupBy), ne = shifted(cur.end, groupBy);
         if (ns.slice(0, 10) !== date) return null;
         const title = b ? store.get('tasks', b.taskId)?.title : store.get('events', id)?.title;
         return (
           <div key={`g-${k}`} className="item block ghost" style={{ ...posStyle(minutesOf(ns), minutesOf(ne)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
             <b dir="auto">{title}</b>
-            <small>{fmtRange(ns.slice(11, 16), ne.slice(11, 16))}</small>
+            <small>{compact ? tight(fmtRange(ns.slice(11, 16), ne.slice(11, 16))) : fmtRange(ns.slice(11, 16), ne.slice(11, 16))}</small>
           </div>
         );
       })}
       {ghost && (
         <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
-          <b>{fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
+          <b>{compact ? tight(fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))) : fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
           {ghostNote && <small>{ghostNote}</small>}
         </div>
       )}

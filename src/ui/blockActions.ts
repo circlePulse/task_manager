@@ -1,16 +1,34 @@
 // What you can do to a time block on the calendar without opening its task: start the timer,
 // tick it off, remove it, move it to tomorrow, duplicate it. Each shows a toast with Undo.
-import { getTimer, moveBlock, newId, now, setDayDone, store, subtasksOf } from '../data/app';
+import { getTimer, moveBlock, newId, now, setDayDone, store, subtasksOf, updateTask } from '../data/app';
 import { setBlockDone } from '../data/blocks';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { TimeBlock } from '../data/types';
-import { addDays, dayName, fmtMonthDay, fmtRange, fromMinutes, minutesOf, ymd } from '../lib/dates';
+import { addDays, dayName, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, fromMinutes, minutesOf, ymd } from '../lib/dates';
 import { dayBlocksDone } from '../lib/blocks';
 import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn } from '../lib/occur';
 import { toast } from './state';
 import { completeWithUndo } from './TaskCard';
 
 export const blockTime = (b: TimeBlock) => fmtRange(b.start.slice(11, 16), b.end.slice(11, 16));
+
+/**
+ * A block dragged on the calendar: to another time or day (its task's day can follow: moveBlock),
+ * or by its top or bottom edge, which changes only its times.
+ */
+export function changeBlock(b: TimeBlock, start: string, end: string) {
+  const t = store.get('tasks', b.taskId);
+  const was = { start: b.start, end: b.end }, doDate = t?.doDate;
+  if (!t || (start === was.start.slice(0, 16) && end === was.end.slice(0, 16))) return;
+  const len = (x: { start: string; end: string }) => minutesOf(x.end) - minutesOf(x.start);
+  const day = start.slice(0, 10), moved = len(was) === len({ start, end });
+  if (moved) moveBlock(b.id, start, end); else store.write('blocks', b.id, { start, end });
+  const text = moved ? `Moved ${t.title} to ${day === was.start.slice(0, 10) ? '' : `${fmtLongDate(day)}, `}${fmtTime(start.slice(11, 16))}` : `${t.title} is now ${fmtRange(start.slice(11, 16), end.slice(11, 16))}`;
+  toast(text, () => {
+    store.write('blocks', b.id, was);
+    if (store.get('tasks', t.id)?.doDate !== doDate) updateTask(t.id, { doDate }, { keepBlocks: true });
+  }, undefined, { through: true });
+}
 
 /** ▶: start the task's plain timer (it counts up), or pause / resume it if it's this task's. */
 export function toggleBlockTimer(taskId: string) {

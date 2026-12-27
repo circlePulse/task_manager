@@ -274,8 +274,21 @@ button.group-h.fold:focus-visible { outline: 2px solid var(--accent); outline-of
 .item.block.live small { color: var(--sc); }
 .item.block.done b { text-decoration: line-through; opacity: .7; }
 .item.dim { opacity: .35; }
-.item .resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; z-index: 1; }
-.item .resize.start { top: 0; bottom: auto; height: 6px; }
+/* An item's top and bottom edges, to drag: strips over it and a little beyond (lib/edges.ts), each
+   with a grip that shows on hover. */
+.edge { position: absolute; z-index: 4; cursor: ns-resize; }
+.edge::after { content: ''; pointer-events: none; position: absolute; left: 50%; top: calc(var(--at) - 2px); width: 24px; height: 4px; margin-left: -12px; border-radius: 2px; background: var(--sc); opacity: 0; transition: opacity .1s; }
+.edge.start::after { top: calc(var(--at) - 1px); }
+.item:hover + .edge:not(.small)::after, .item:hover + .edge + .edge:not(.small)::after { opacity: .45; }
+.edge:hover::after { opacity: 1; }
+.edge.on::after, .cal-drag .edge::after, .col.dropping .edge::after { opacity: 0 !important; }
+.item.resizing { z-index: 7; box-shadow: inset 3px 0 0 var(--sc), 0 6px 18px rgba(0, 0, 0, .2); }
+.edge-time { position: absolute; z-index: 9; transform: translate(-50%, 5px); padding: 3px 7px; border-radius: 5px; background: var(--ink); color: var(--bg); font: 500 11px/1.2 var(--mono); white-space: nowrap; pointer-events: none; }
+.edge-time.start { transform: translate(-50%, calc(-100% - 5px)); }
+/* While a press is followed (ui/pointerDrag.ts): the pointer keeps its look, and no text is selected. */
+body.cal-drag, body.cal-drag * { user-select: none !important; -webkit-user-select: none !important; }
+body.cal-drag.ns-resize, body.cal-drag.ns-resize * { cursor: ns-resize !important; }
+body.cal-drag.grabbing, body.cal-drag.grabbing * { cursor: grabbing !important; }
 .item.ghost { border-style: dashed; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); pointer-events: none; z-index: 5; box-shadow: none; }
 .item.ghost small { color: var(--accent-ink); }
 .item.moving { opacity: .35; }
@@ -498,6 +511,12 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   border: 1px solid var(--line-strong); border-radius: var(--radius-card); padding: 8px 8px 8px 14px; font-size: 13.5px;
   display: flex; gap: 12px; align-items: center; box-shadow: var(--shadow-window); max-width: calc(100vw - 32px);
 }
+/* After a drag on the calendar: only its buttons take the pointer, so what's under its words can be
+   dragged next. It fades while a drag passes. */
+.toast.through { pointer-events: none; }
+.toast.through button { pointer-events: auto; }
+.cal-drag .toast { opacity: .35; pointer-events: none; }
+.cal-drag .toast button { pointer-events: none; }
 .toast-text small { display: block; color: var(--muted); font-size: 12.5px; }
 /* Drains while the toast waits to go; held while the pointer is over it. */
 .toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--accent); transform-origin: left; animation: toast-drain linear forwards; }
@@ -735,10 +754,10 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .item.draft .draft-title textarea, .item.draft .draft-title .smart-mirror { width: 100%; border: 0; outline: none; resize: none; padding: 0; font: 500 13.5px/1.3 var(--font); display: block; cursor: text; }
 .item.draft.compact .draft-title textarea, .item.draft.compact .draft-title .smart-mirror { font-size: 12.5px; }
 .item.draft .draft-title textarea::placeholder { color: var(--faint); font-weight: 400; }
-.draft-edge { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; z-index: 2; }
-.draft-edge.top { top: -4px; }
-.draft-edge.bottom { bottom: -4px; }
-.draft-edge::after { content: ''; position: absolute; left: 50%; top: 2px; width: 24px; height: 4px; margin-left: -12px; border-radius: 2px; background: var(--sc); }
+.draft-edge { position: absolute; left: 0; right: 0; height: 13px; cursor: ns-resize; z-index: 2; }
+.draft-edge.top { top: -7px; }
+.draft-edge.bottom { bottom: -7px; }
+.draft-edge::after { content: ''; position: absolute; left: 50%; top: 4px; width: 24px; height: 4px; margin-left: -12px; border-radius: 2px; background: var(--sc); }
 .add-card { position: fixed; z-index: 60; display: grid; gap: 9px; padding: 10px; background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow-window); font-size: 12.5px; }
 .add-card.nudge { animation: add-nudge .32s ease; }
 @keyframes add-nudge { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
@@ -1575,7 +1594,10 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .fp-col .ov.grab { cursor: grab; touch-action: none; }
 .fp-col .ov.moving { cursor: grabbing; opacity: .85; z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
 .fp-col .ov.sel { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 2; }
-.fp-col .ov .ov-end { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; }
+.fp-col .ov .ov-end { position: absolute; left: 0; right: 0; bottom: 0; height: min(12px, 40%); cursor: ns-resize; }
+.fp-col .ov .ov-end::after { content: ''; position: absolute; left: 50%; bottom: 1px; width: 24px; height: 4px; margin-left: -12px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity .1s; }
+.fp-col .ov.grab:hover .ov-end::after { opacity: .35; }
+.fp-col .ov .ov-end:hover::after { opacity: .8; }
 .routine-modal .grid-side > h3.gs-title { margin: 6px 12px 2px; padding: 0; border: 0; font: 600 15px/1.3 var(--font); letter-spacing: 0; text-transform: none; color: var(--ink); display: block; }
 .grid-side .kind { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
 .grid-side .subcard { padding: 0; border: 0; background: none; }
