@@ -188,9 +188,8 @@ struct QuickBoxView: View {
         guard !trimmed.isEmpty else { return [] }
         return splitBatch(text).compactMap { i in
             let p = parseQuickAdd(i.text, store: store)
-            guard let b = p.firstStart, sameDay(b, shownDay) else { return nil }
-            let s = minutesOf(b)
-            return TypedBlock(title: p.title.isEmpty ? "New task" : p.title, s: s, e: min(24 * 60, s + (p.estimate ?? 60)))
+            guard let b = p.firstStart, let e = store.endOf(p), sameDay(b, shownDay) else { return nil }
+            return TypedBlock(title: p.title.isEmpty ? "New task" : p.title, s: minutesOf(b), e: minutesOf(e))
         }
     }
 
@@ -302,7 +301,7 @@ struct QuickBoxView: View {
         if let d = p.doDate {
             let day = sameDay(d, Date()) ? "today" : fmtDay(d)
             let end = p.doEnd.map { " – \(fmtDay($0))" } ?? ""
-            let time = p.firstStart.map { b in " · \(fmtTime(b))–\(fmtTime(b.addingTimeInterval(Double((p.estimate ?? 60) * 60))))" } ?? ""
+            let time = p.firstStart.flatMap { b in store.endOf(p).map { " · \(fmtTime(b))–\(fmtTime($0))" } } ?? ""
             out.append(QAChip(text: "Do \(day)\(end)\(time)", style: .outline(Theme.accentInk)))
         }
         if let r = describeRepeat(p.recurrence, nil, p.doDate) { out.append(QAChip(text: "↻ \(r)", style: .outline(Theme.accentInk))) }

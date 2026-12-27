@@ -393,8 +393,14 @@ struct Toast: Equatable {
             }
         }
         // At least 15 minutes ("call 7pm for 10m" gets a quarter hour; its estimate stays 10).
-        if let s = p.blockStart { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: s.addingTimeInterval(Double(max(15, p.estimate ?? 60) * 60)))) }
+        if let s = p.blockStart, let e = endOf(p) { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: s, end: e)) }
         return id
+    }
+
+    /// When a typed line's first time on the calendar ends: at least 15 minutes on, and that same day
+    /// ("call 11:30pm" stops at 11:59, as on the laptop).
+    func endOf(_ p: Parsed) -> Date? {
+        p.firstStart.map { at($0, min(minutesOf($0) + max(15, p.estimate ?? defaultBlockMinutes), 1439)) }
     }
 
     /// How long a block is when nothing says (Settings on the laptop).

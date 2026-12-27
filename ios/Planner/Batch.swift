@@ -53,7 +53,8 @@ extension Store {
     /// As the laptop (src/data/convert.ts). False when there's no space to put it in.
     @discardableResult func addEvent(_ p: Parsed) -> Bool {
         guard let sp = p.spaceId ?? (spaces.first { $0.name.lowercased().contains("personal") } ?? spaces.first)?.id else { say("Add a space first"); return false }
-        let day = p.doDate ?? startOfDay(Date())
+        // A routine starts on the first of its days, whatever day was typed with it.
+        let day = p.recurrence.map { firstOccurrence($0, nil, from: p.doDate ?? startOfDay(Date())) } ?? p.doDate ?? startOfDay(Date())
         let s = p.blockStart.map(minutesOf) ?? p.usualAt ?? 9 * 60
         addEvent(title: p.title, start: at(day, s), end: at(day, min(s + (p.estimate ?? defaultBlockMinutes), 1439)), rule: p.recurrence, location: "", spaceId: sp, courseId: p.courseId)
         return true
