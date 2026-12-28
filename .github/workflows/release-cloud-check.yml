@@ -61,17 +61,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: a, tests: "AddTests AskTests EventTests" }
-          - { part: b, tests: "GapTests" }
-          - { part: c, tests: "MenuTests ToastTests" }
+          - { part: a, hour: 13, tests: "AddTests AskTests EventTests" }
+          - { part: b, hour: 13, tests: "GapTests" }
+          - { part: c, hour: 9, tests: "MenuTests ToastTests" }
           # The three drags fail in the simulator on the live app too (Dec 28): the hold opens the menu.
-          - { part: d, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
+          - { part: d, hour: 13, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: products }
       - name: Taps
         run: |
-          sudo systemsetup -settimezone America/Los_Angeles || true; date
+          # The simulator's clock is the Mac's. The calendar opens around now, so what a test looks for
+          # has to be near that hour (the 10 AM class in MenuTests: morning).
+          H=$(date -u +%-H); N=$(( H - ${{ matrix.hour }} )); if [ $N -gt 12 ]; then N=$((N - 24)); fi; sudo systemsetup -settimezone "Etc/GMT$( [ $N -ge 0 ] && echo +$N || echo $N )" || true; date
           tar -xzf products.tgz; mkdir -p /tmp/out /tmp/planneradd /tmp/plannerask /tmp/plannerevents /tmp/plannergaps /tmp/plannermenus /tmp/plannertoast
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
           ONLY=(); for t in ${{ matrix.tests }}; do ONLY+=("-only-testing:PlannerUITests/$t"); done
