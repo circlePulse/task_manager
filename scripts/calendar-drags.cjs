@@ -52,8 +52,7 @@ async function run(browser, view) {
   const drag = async (x, y, dx, dy, { hold } = {}) => {
     await p.mouse.move(x, y); await p.waitForTimeout(30); await p.mouse.down();
     if (dx || dy) await p.mouse.move(x + dx, y + dy, { steps: 6 });
-    // (a native drag here only hears of the pointer when it moves within one item)
-    if (hold) { await p.mouse.move(x + dx, y + dy + 0.5); await p.mouse.move(x + dx, y + dy); await p.waitForTimeout(60); await hold(); }
+    if (hold) { await p.waitForTimeout(60); await hold(); }
     await p.mouse.up(); await p.waitForTimeout(120);
   };
   const at = (x, y) => p.evaluate(([a, c]) => { const e = document.elementFromPoint(a, c); return e?.closest('.edge') ? e.dataset.edge : e?.closest('.btools') ? 'toolbar' : e?.closest('.item') ? 'item' : e?.closest('.col') ? 'empty' : 'other'; }, [x, y]);
@@ -138,6 +137,21 @@ async function run(browser, view) {
   for (const [t, id, to] of [['Late', 'd', '15T17:00-19:00'], ['Short', 'c', '15T14:00-14:15'], ['Meet', 'ev', '15T20:00-21:00']]) {
     r = await box(t); await drag(r.x - 20, r.top + r.h * 0.45, 0, H, { hold: () => shot(`3-move-${t}`) }); check(await get(id) === to, `${t} moves by its middle (${await get(id)})`);
     if (t === 'Late') { check((await toast()).includes('Moved Late to 5 PM'), 'with a message'); await p.locator('.toast').getByText('Undo').click(); await p.waitForTimeout(80); check(await get('d') === '15T16:00-18:00', 'and Undo'); }
+    await reset();
+  }
+  // The preview keeps up: at every step, over other items too, it's where the pointer is (ui/liveDrag.ts).
+  for (const [from, dy0] of [['Late', -1], ['Alpha', 1]]) {
+    r = await box(from); const px = r.x - 20, py = r.top + r.h * 0.45, off = [];
+    await p.mouse.move(px, py); await p.mouse.down();
+    for (let i = 1; i <= 24; i++) {
+      await p.mouse.move(px, py + dy0 * i * H / 6);
+      await p.evaluate(() => new Promise((q) => requestAnimationFrame(() => requestAnimationFrame(q))));
+      const k = await col().locator('.item.ghost').boundingBox({ timeout: 300 }).catch(() => null);
+      off.push(k ? Math.abs(k.y - (r.top + dy0 * i * H / 6)) : NaN);
+    }
+    if (from === 'Late') { await p.keyboard.press('Escape'); await p.mouse.up(); await p.waitForTimeout(80); check(await get('d') === '15T16:00-18:00' && await p.locator('.item.ghost').count() === 0 && await pageOpen() === 0, 'Esc puts a moved block back'); }
+    else await p.mouse.up();
+    check(off.every((v) => v <= H / 8 + 2), `the preview keeps up with the pointer from ${from} (off by ${Math.max(...off).toFixed(1)}px at most, a quarter hour is ${(H / 4).toFixed(1)})`);
     await reset();
   }
   r = await box('Odd'); await p.keyboard.down('Alt'); await drag(r.x - 20, r.top + r.h * 0.45, 0, H); await p.keyboard.up('Alt'); check(await get('o') === '15T15:02-15:57', `with Alt an odd time keeps its minutes (${await get('o')})`); await reset();
