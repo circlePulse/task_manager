@@ -823,7 +823,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
           const ok = doneOnDay(t, date), missed = !ok && date < today;
           return (
             <button key={t.id} className={`dh-span${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceById(t.spaceId)?.color)} onClick={() => setUI({ openTask: t.id })}
-              draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+              {...stripItem(t, date, 'span')} {...stripBar(t, date)}>
               <span dir="auto">{t.title}</span><small>{ok ? '✓ done' : missed ? 'missed' : `day ${sd.n} of ${sd.of}`}</small>
             </button>
           );
@@ -832,8 +832,8 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
           <div className="dh-chips">
             {todo.map((t) => (
               <button key={t.id} className="dh-chip" style={sc(spaceById(t.spaceId)?.color)} title={`${t.title}: drag onto a time to block it`}
-                onClick={() => setUI({ openTask: t.id })}
-                draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+                onClick={() => setUI({ openTask: t.id })} {...stripItem(t, date, 'todo')}
+                draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id, date) }); }} onDragEnd={endDrag}>
                 <span dir="auto">{t.title}</span><small>{lenOf(t) === 0 ? 'parts placed' : fmtMinutes(lenOf(t) ?? defaultLen)}</small>{isRepeating(t) && <Repeat {...ic} size={11} />}
               </button>
             ))}
@@ -841,7 +841,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
         )}
         {due.length > 0 && (
           <div className="dh-due">
-            {due.map((t) => <button key={t.id} onClick={() => setUI({ openTask: t.id })}>Due{t.dueAt!.length > 10 ? ` ${fmtTime(t.dueAt!.slice(11, 16))}` : ''}: <span dir="auto">{t.title}</span></button>)}
+            {due.map((t) => <button key={t.id} {...stripItem(t, date, 'due')} onClick={() => setUI({ openTask: t.id })}>Due{t.dueAt!.length > 10 ? ` ${fmtTime(t.dueAt!.slice(11, 16))}` : ''}: <span dir="auto">{t.title}</span></button>)}
           </div>
         )}
       </div>

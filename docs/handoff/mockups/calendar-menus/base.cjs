@@ -1,9 +1,9 @@
-// Shared by the calendar menu mockups: the real app, in dark mode, with a crowded made-up week.
+// Shared by the calendar menu mockups and scripts/calendar-menus.cjs: the real app, in dark mode, with a crowded made-up week.
 // Start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite` first.
 const { chromium } = require('playwright');
 const NOW = '2027-01-13T11:20'; // a Wednesday
 
-async function openApp(browser, view, { width = 1440, height = 900 } = {}) {
+async function openApp(browser, view, { width = 1440, height = 900, toasts = false } = {}) {
   const p = await (await browser.newContext({ viewport: { width, height }, colorScheme: 'dark', deviceScaleFactor: 2 })).newPage();
   await p.goto(`${process.env.BASE ?? 'http://localhost:5173/'}?seed=sample&now=${NOW}`);
   await p.waitForSelector('.col .item');
@@ -50,7 +50,7 @@ async function openApp(browser, view, { width = 1440, height = 900 } = {}) {
   });
   await p.getByRole('button', { name: view, exact: true }).click();
   await p.waitForTimeout(500);
-  await p.addStyleTag({ content: '.toast,.toasts{display:none!important}' });
+  if (!toasts) await p.addStyleTag({ content: '.toast,.toasts{display:none!important}' });
   return p;
 }
 module.exports = { chromium, openApp };

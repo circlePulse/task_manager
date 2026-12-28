@@ -1,5 +1,5 @@
 // Finding time on a day, and sharing a multi-day task's time out over its days
-// (spec/RULES.md §13): what "Block time today", "Block each day left" and a multi-day bar dragged
+// (spec/RULES.md §13): what "Block time today", "Block each day" and a multi-day bar dragged
 // onto the calendar use.
 import type { Range } from '../data/types';
 import { toMinutes } from './dates';

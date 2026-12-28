@@ -1,19 +1,20 @@
 // The strip above the calendar (Day view's header, the top of each Week view day): hovering
 // something in it shows the same small toolbar time blocks have, on the side that hides the least
-// (lib/toolbarSpot); ⋯ or a right-click opens its menu; a multi-day bar can be dragged onto the
+// (lib/toolbarSpot); ⋯ or a right-click opens a card like the Tasks list's, with "Block time"; a multi-day bar can be dragged onto the
 // hours. While hovering, S starts its timer, P a pomodoro, D ticks it and Backspace deletes it.
 // One host, rendered once by the app, serves both views.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { blockLength, now, skipOccurrence, spanOpenDays, store, updateTask, useStore } from '../data/app';
+import { blockLength, courseById, now, skipOccurrence, spaceById, spanLeft, spanOpenDays, store, trackedMs, updateTask, useStore } from '../data/app';
 import type { Task } from '../data/types';
-import { addDays, dayName, fmtLongDate, fmtMinutes, fmtMonthDay, fmtRange, fromMinutes, ymd } from '../lib/dates';
+import { addDays, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMinutes, fmtMonthDay, fmtRange, fromMinutes, ymd } from '../lib/dates';
 import { isPart } from '../lib/group';
-import { isRepeating } from '../lib/repeat';
-import { doneOnDay, isMultiDay } from '../lib/span';
+import { describeRepeat, isRepeating } from '../lib/repeat';
+import { doneOnDay, isMultiDay, spanDay } from '../lib/span';
 import { toolbarSpot } from '../lib/toolbarSpot';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
 import { barView, coversIn, scrollerOf } from './BlockTools';
+import { sc } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, Flag, Inbox, RotateCcw, SkipForward, TimerIcon, Trash2, ic } from './icons';
 import { DateField } from './Pickers';
@@ -36,15 +37,24 @@ let hover: Hover | null = null;
 let hideT: ReturnType<typeof setTimeout> | undefined;
 const subs = new Set<() => void>();
 const setHover = (h: Hover | null) => { clearTimeout(hideT); if (hover?.el === h?.el && hover?.id === h?.id) return; hover = h; subs.forEach((f) => f()); };
+// Where a toolbar button was just pressed: what then lies under the resting pointer isn't being
+// pointed at, so it gets no toolbar (and no stray second click) until the pointer moves.
+let resting: { x: number; y: number } | null = null;
 const leave = () => { clearTimeout(hideT); hideT = setTimeout(() => setHover(null), 260); };
 
 /** An item in the strip: its hover toolbar and right-click menu. */
 export function stripItem(t: Task, day: string, kind: StripKind) {
+  const point = (e: React.MouseEvent<HTMLElement>) => {
+    if (resting && Math.hypot(e.clientX - resting.x, e.clientY - resting.y) < 4) return;
+    resting = null;
+    if (hover?.el === e.currentTarget && hover.id === t.id) { clearTimeout(hideT); return; }
+    if (drag.taskId || drag.blockId || drag.eventId || isFollowing() || matchMedia('(pointer: coarse)').matches) return;
+    setHover({ id: t.id, day, kind, el: e.currentTarget });
+  };
   return {
-    onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
-      if (drag.taskId || drag.blockId || drag.eventId || isFollowing() || matchMedia('(pointer: coarse)').matches) return;
-      setHover({ id: t.id, day, kind, el: e.currentTarget });
-    },
+    'data-strip': t.id,
+    onMouseEnter: point,
+    onMouseMove: point,
     onMouseLeave: leave,
     onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setHover(null); setUI({ stripMenu: { id: t.id, day, kind, x: e.clientX + 4, y: e.clientY + 4 } }); },
   };
@@ -113,6 +123,7 @@ function StripToolbar({ h, t }: { h: Hover; t: Task }) {
     window.addEventListener('resize', gone);
     return () => { window.removeEventListener('scroll', gone, { capture: true }); window.removeEventListener('resize', gone); };
   }, [h, label, tick?.label]);
+  const rest = (e: React.MouseEvent) => { resting = { x: e.clientX, y: e.clientY }; setHover(null); };
   const btn = (text: string, icon: React.ReactNode, run: (e: React.MouseEvent) => void, cls = '') => (
     <button type="button" className={cls} title={text} aria-label={`${text}: ${t.title}`} onMouseDown={(e) => e.preventDefault()} onClick={run}>{icon}</button>
   );
@@ -121,18 +132,19 @@ function StripToolbar({ h, t }: { h: Hover; t: Task }) {
       <div ref={bar} className="btools-bar" style={ready ? undefined : { pointerEvents: 'none' }}>
         {btn(label === 'Start' ? 'Start timer' : label, <Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(t.id), 'go')}
         {label === 'Start' && btn('Start a pomodoro', <TimerIcon {...ic} size={13} />, () => startPomodoro(t.id), 'go')}
-        {tick && btn(tick.label, tick.undo ? <RotateCcw {...ic} size={13} /> : <Check {...ic} size={13} />, () => { setHover(null); tick.run(); })}
-        {next && btn(next, <ArrowRight {...ic} size={13} />, () => { setHover(null); taskToTomorrow(t); })}
+        {tick && btn(tick.label, tick.undo ? <RotateCcw {...ic} size={13} /> : <Check {...ic} size={13} />, (e) => { rest(e); tick.run(); })}
+        {next && btn(next, <ArrowRight {...ic} size={13} />, (e) => { rest(e); taskToTomorrow(t); })}
         <span className="sep" />
-        {btn('More', '⋯', (e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(null); setUI({ stripMenu: { id: t.id, day: h.day, kind: h.kind, x: r.right - 200, y: r.bottom + 6 } }); })}
+        {btn('More', '⋯', (e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(null); setUI({ stripMenu: { id: t.id, day: h.day, kind: h.kind, x: r.right - 270, y: r.bottom + 6 } }); })}
       </div>
     </div>, document.body);
 }
 
-// ---------- the menu ----------
+// ---------- the card ----------
 
 function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
   const t = useStore((s) => s.get('tasks', id));
+  const entries = useStore((s) => s.all('entries'));
   const { label, Icon } = useTaskTimerLabel(id);
   const close = useCallback(() => setUI({ stripMenu: undefined }), []);
   if (!t || t.deletedAt) return null;
@@ -145,17 +157,28 @@ function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
   const left = multi ? spanOpenDays(t) : [];
   const next = movable(t, kind) ? tomorrowLabel(t) : undefined;
   const pick = !isPart(t) && !multi;
+  const space = spaceById(t.spaceId), sd = spanDay(t, day);
+  const total = trackedMs(id, now(), entries), toPlace = multi ? spanLeft(t) : undefined;
+  const date = (d: string) => `${dayName(d)} ${+d.slice(8)}`;
+  const when = !t.doDate ? 'No day yet' : multi ? `${date(t.doDate)} – ${date(t.doEnd!)}` : doLabel(t.doDate, today);
   return (
-    <PlainMenu label={t.title} x={x} y={y} onClose={close}>
-      <MenuRow Icon={Icon} text={label === 'Start' ? 'Start timer' : `${label} timer`} kbd="S" onClick={act(() => toggleBlockTimer(id))} />
-      {label === 'Start' && <MenuRow Icon={TimerIcon} text="Start a pomodoro" kbd="P" onClick={act(() => startPomodoro(id))} />}
-      <MenuSep />
-      {tick && <MenuRow Icon={tick.undo ? RotateCcw : Check} text={tick.label} kbd="D" onClick={act(tick.run)} />}
-      {multi && tick?.label !== 'Finish task' && kind === 'span' && <MenuRow Icon={Check} text="Finish task" onClick={act(() => void completeWithUndo(t, { finish: true }))} />}
-      {(slot || left.length > 1) && <MenuSep />}
+    <PlainMenu label={t.title} x={x} y={y} onClose={close} head={<>
+      <div className="bcard-h" style={sc(space?.color)}><i className="dot" /><b dir="auto">{t.title}</b></div>
+      <div className="bcard-m">{[courseById(t.courseId)?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', !multi && t.estimate ? fmtMinutes(t.estimate) : '', isRepeating(t) ? describeRepeat(t) : ''].filter(Boolean).join(' · ')}</div>
+      <div className="bcard-m">
+        {[total > 60000 ? `Tracked ${fmtDuration(total)}` : toPlace ? '' : 'Nothing tracked yet', toPlace ? `${fmtMinutes(toPlace)} left` : ''].filter(Boolean).join(' · ')}
+        {t.dueAt && <> · <span className="due">{dueLabel(t.dueAt, today).split(' · ')[0]}</span></>}
+      </div>
+      <div className="bcard-acts">
+        <button type="button" className="btn small primary" data-key="S" title={label === 'Start' ? 'A plain timer: it counts up' : undefined} onClick={act(() => toggleBlockTimer(id))}><Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} /> {label}</button>
+        {label === 'Start' && <button type="button" className="btn small icon-only" data-key="P" title="Start a pomodoro" aria-label="Start a pomodoro" onClick={act(() => startPomodoro(id))}><TimerIcon {...ic} size={14} /></button>}
+        {tick && <button type="button" className="btn small" data-key="D" onClick={act(tick.run)}>{tick.undo ? <RotateCcw {...ic} size={13} /> : <Check {...ic} size={13} />} {tick.label}</button>}
+      </div>
+    </>}>
       {slot && <MenuRow Icon={CalendarDays} text={`Block time ${on === today ? 'today' : `${dayName(on)} ${+on.slice(8)}`}`} small={fmtRange(fromMinutes(slot.s), fromMinutes(slot.e))} onClick={act(() => blockNextFree(t, on))} />}
-      {left.length > 1 && <MenuRow Icon={CalendarRange} text="Block each day left" small={`${left.length} days, ${fmtMinutes(blockLength(id, left[0]))} each`} onClick={act(() => blockDays(t, left))} />}
+      {left.length > 1 && <MenuRow Icon={CalendarRange} text="Block each day" small={`${left.length} days, ${fmtMinutes(blockLength(id, left[0]))} each`} onClick={act(() => blockDays(t, left))} />}
       <MenuSep />
+      {multi && tick?.label !== 'Finish task' && kind === 'span' && <MenuRow Icon={Check} text="Finish task" onClick={act(() => void completeWithUndo(t, { finish: true }))} />}
       {pick && kind === 'due' && t.doDate !== today && !isRepeating(t) && <MenuRow Icon={CalendarRange} text="Do today" onClick={act(() => taskToDay(t, today))} />}
       {next && <MenuRow Icon={ArrowRight} text={next} onClick={act(() => taskToTomorrow(t))} />}
       {pick && <span className="pmenu-pick"><DateField className="" value={t.doDate} min={today} ariaLabel={`Pick a day for ${t.title}`} onChange={(d) => { close(); taskToDay(t, d); }}>
@@ -167,7 +190,7 @@ function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
         close();
         updateTask(id, { dueAt: d + was.slice(10) });
         toast(`${t.title} is due ${dayName(d)} ${fmtMonthDay(d)}`, () => updateTask(id, { dueAt: was }));
-      }}><Flag {...ic} size={13} /><span className="pmenu-t">Change due date…</span></DateField></span>}
+      }}><Flag {...ic} size={13} /><span className="pmenu-t">Change due date…</span><small>{dayName(t.dueAt)} {+t.dueAt.slice(8, 10)}</small></DateField></span>}
       {open && isRepeating(t) && <MenuRow Icon={SkipForward} text="Skip this one" onClick={act(() => { const r = skipOccurrence(id); if (r) toast(`Skipped ${fmtLongDate(r.skipped)}${r.next ? `; next ${fmtLongDate(r.next)}` : ''}`, r.undo); })} />}
       {kind === 'todo' && pick && t.doDate && !isRepeating(t) && <MenuRow Icon={Inbox} text="Remove its day" small="to Inbox" onClick={act(() => {
         const before = { doDate: t.doDate, doEnd: t.doEnd };
@@ -175,7 +198,6 @@ function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
         toast(`Back to Inbox: ${t.title}`, () => updateTask(id, before));
       })} />}
       <MenuRow Icon={ArrowUpRight} text="Open task" onClick={act(() => setUI({ openTask: id }))} />
-      <MenuSep />
       <MenuRow Icon={Trash2} danger text="Delete task" kbd="⌫" onClick={act(() => deleteWithUndo(t))} />
     </PlainMenu>
   );

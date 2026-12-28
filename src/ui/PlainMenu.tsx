@@ -1,5 +1,5 @@
-// A plain menu at the pointer: right-click on a class, an event or something in the strip above the
-// calendar (docs/handoff/mockups/calendar-menus). Arrow keys and Enter work in it, as do the
+// A plain menu at the pointer: right-click on a class or an event; with a `head` it's a card, as for the
+// strip above the calendar (docs/handoff/mockups/calendar-menus). Arrow keys and Enter work in it, as do the
 // letters shown at the right; Esc or a click outside closes it.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useDismiss } from './DatePicker';
@@ -19,7 +19,7 @@ export function MenuRow({ Icon, text, small, kbd, danger, checked, onClick }: {
 
 const PICKER = 'input, .date-pop, .picker-wrap [role="dialog"], .picker-wrap [role="listbox"]';
 
-export function PlainMenu({ label, x, y, onClose, children }: { label: string; x: number; y: number; onClose: () => void; children: ReactNode }) {
+export function PlainMenu({ label, x, y, onClose, head, children }: { label: string; x: number; y: number; onClose: () => void; /** Details and buttons over the list. */ head?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => onClose(), [onClose]);
   useDismiss(ref, close);
@@ -38,7 +38,7 @@ export function PlainMenu({ label, x, y, onClose, children }: { label: string; x
     el.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.(PICKER)) return;
-      const rows = [...el.querySelectorAll<HTMLElement>('[role^="menuitem"], .pmenu-pick button')].filter((r) => !r.closest('[role="dialog"]'));
+      const rows = [...el.querySelectorAll<HTMLElement>('.bcard-acts button, [role^="menuitem"], .pmenu-pick button')].filter((r) => !r.closest('[role="dialog"]'));
       const at = rows.indexOf(document.activeElement as HTMLElement);
       const go = e.key === 'ArrowDown' ? (at + 1) % rows.length : e.key === 'ArrowUp' ? (at <= 0 ? rows.length : at) - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : -1;
       const hit = go >= 0 ? undefined : rows.find((r) => r.dataset.key && (r.dataset.key === '⌫' ? ['Backspace', 'Delete'].includes(e.key) : r.dataset.key.toLowerCase() === e.key.toLowerCase()));
@@ -50,8 +50,8 @@ export function PlainMenu({ label, x, y, onClose, children }: { label: string; x
     return () => { document.removeEventListener('keydown', onKey, true); if (el.contains(document.activeElement) || document.activeElement === document.body) before?.focus?.({ preventScroll: true }); };
   }, []);
   return (
-    <div ref={ref} className="bcard pmenu" role="menu" tabIndex={-1} aria-label={label} style={pos} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
-      {children}
+    <div ref={ref} className={`bcard pmenu${head ? ' pcard' : ''}`} role={head ? 'dialog' : 'menu'} tabIndex={-1} aria-label={label} style={pos} onClick={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+      {head ? <>{head}<div className="pcard-list" role="menu" aria-label="Actions">{children}</div></> : children}
     </div>
   );
 }

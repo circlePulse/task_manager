@@ -1,0 +1,18 @@
+{
+ "about": "Finding time for a multi-day task (src/lib/slots.ts, spec/RULES.md §13): a day's share of what's left of its estimate, and the free time a block goes to. Times are HH:MM, lengths minutes. Web only for now.",
+ "shares": [
+  { "name": "10 h, 2 h done, four days left: 2 h each", "estimate": 600, "tracked": 0, "ticked": 120, "planned": 0, "openDays": ["13", "14", "15", "16"], "day": "13", "share": 120 },
+  { "name": "tracked and ticked are the same work: the larger counts", "estimate": 600, "tracked": 180, "ticked": 120, "planned": 0, "openDays": ["13", "14", "15"], "day": "13", "share": 140 },
+  { "name": "time already planned isn't shared out again", "estimate": 600, "tracked": 0, "ticked": 120, "planned": 120, "openDays": ["14", "15", "16"], "day": "14", "share": 120 },
+  { "name": "a second block on a day that has one counts that day too", "estimate": 480, "tracked": 0, "ticked": 0, "planned": 120, "openDays": ["14", "15"], "day": "13", "share": 120 },
+  { "name": "nothing left", "estimate": 60, "tracked": 90, "ticked": 0, "planned": 0, "openDays": ["14"], "day": "14", "share": 0 }
+ ],
+ "slots": [
+  { "name": "the first time that fits inside focus hours", "len": 60, "from": "11:20", "to": "23:59", "busy": [["15:00", "16:00"]], "focus": [["15:00", "17:30"]], "at": "16:00" },
+  { "name": "too long for what's free in focus hours: the first free time", "len": 120, "from": "11:20", "to": "23:59", "busy": [["15:00", "16:00"]], "focus": [["15:00", "17:30"]], "at": "11:30" },
+  { "name": "the wanted time, when it's free", "len": 60, "from": "00:00", "to": "23:59", "busy": [["15:00", "16:00"]], "want": "16:00", "at": "16:00" },
+  { "name": "else the nearest, the later of two as near", "len": 60, "from": "00:00", "to": "23:59", "busy": [["15:00", "16:00"]], "want": "15:00", "at": "16:00" },
+  { "name": "starts are on a quarter hour, clear of odd times", "len": 30, "from": "09:00", "to": "12:00", "busy": [["09:00", "10:05"]], "at": "10:15" },
+  { "name": "no room", "len": 60, "from": "23:15", "to": "23:59", "busy": [], "at": null }
+ ]
+}
