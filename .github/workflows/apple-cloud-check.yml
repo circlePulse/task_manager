@@ -3,6 +3,7 @@ name: Apple apps (cloud check)
 on:
   push:
     branches: [claude/project-thread-x9on21]
+    paths: ['ios/**', 'src/**', '.github/workflows/apple-cloud-check.yml']
 permissions:
   contents: read
 jobs:
@@ -32,22 +33,11 @@ jobs:
           f=$(find build-mac/Build/Products -path '*PlannerMacWidgets.appex*' -name 'extract.actionsdata' | head -1); echo "$f"
           python3 -m json.tool "$f" > /tmp/metadata.json; wc -l /tmp/metadata.json
           python3 -c "import json; d=json.load(open('/tmp/metadata.json')); print(list(d)); print(json.dumps(d['actions'].get('ListConfig'),indent=1)); print(json.dumps(d.get('enums'),indent=1))" | head -300
-      - name: Try the widgets on this Mac's desktop
-        if: always()
-        run: |
-          mkdir -p /tmp/shots; cd ios
-          APP="$PWD/build-mac/Build/Products/Debug/Planner Native.app"
-          codesign -dv --entitlements - "$APP/Contents/PlugIns/PlannerMacWidgets.appex" 2>&1 | tail -20
-          open "$APP" --args -shotSample YES; sleep 12
-          pluginkit -mAvvv -p com.apple.widgetkit-extension | grep -A6 circlepulse || echo "not registered"
-          screencapture -x /tmp/shots/1-launched.png || echo "no screen capture"
-          osascript -e 'tell application "Planner Native" to quit' || true
-          osascript -e 'tell application "System Events" to get name of every process whose visible is true' || echo "no accessibility"
-          osascript -e 'tell application "Finder" to get bounds of window of desktop' || true
-          cliclick rc:300,500 && sleep 2; screencapture -x /tmp/shots/2-menu.png
+      - name: Pack the app for the desktop try
+        run: cd ios/build-mac/Build/Products/Debug && tar czf /tmp/planner-mac.tgz "Planner Native.app"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: mac, path: "/tmp/shots\n/tmp/metadata.json\n/tmp/mac-build.log" }
+        with: { name: mac, path: "/tmp/planner-mac.tgz\n/tmp/metadata.json\n/tmp/mac-build.log" }
   iphone:
     runs-on: xcode-27
     timeout-minutes: 45
