@@ -145,20 +145,22 @@ export function WeekBoard() {
           })}
         </div>
       </div>
-      <div className="tray" aria-label="Needs a day">
-        <b style={{ whiteSpace: 'nowrap' }}>Needs a day</b>
-        <span className="muted" style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-sm)' }}>drag onto a day or a time</span>
-        {tray.length === 0 && <span className="muted">Nothing waiting.</span>}
-        {tray.map(({ task: t }) => (
-          <span key={t.id} className="tray-item" draggable
-            onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
-            onDragEnd={endDrag}
-            onClick={() => setUI({ openTask: t.id })} style={sc(spaceColor(t.spaceId))}>
-            <i className="dot" /> <span dir="auto">{t.title}</span>
-            {t.dueAt ? <span className="due">· {dayName(t.dueAt)} {parseLocal(t.dueAt).getDate()}</span> : <span className="muted">· no due</span>}
-          </span>
-        ))}
-      </div>
+      {/* Only when something waits: an empty tray would just take room from the hours. */}
+      {tray.length > 0 && (
+        <div className="tray" aria-label="Needs a day">
+          <b style={{ whiteSpace: 'nowrap' }}>Needs a day</b>
+          <span className="muted" style={{ whiteSpace: 'nowrap', fontSize: 'var(--text-sm)' }}>drag onto a day or a time</span>
+          {tray.map(({ task: t }) => (
+            <span key={t.id} className="tray-item" draggable
+              onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
+              onDragEnd={endDrag}
+              onClick={() => setUI({ openTask: t.id })} style={sc(spaceColor(t.spaceId))}>
+              <i className="dot" /> <span dir="auto">{t.title}</span>
+              {t.dueAt ? <span className="due">· {dayName(t.dueAt)} {parseLocal(t.dueAt).getDate()}</span> : <span className="muted">· no due</span>}
+            </span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

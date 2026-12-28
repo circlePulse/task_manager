@@ -318,7 +318,7 @@ struct MonthGrid: View {
                 if isDue { Image(systemName: "flag.fill").font(.system(size: 7)).foregroundStyle(Theme.due).offset(x: 11, y: 10) }
             }
             .frame(maxWidth: .infinity, minHeight: 34)
-            .background(picked ? Theme.accent : inRange ? Theme.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: picked ? 17 : 4))
+            .background(picked ? Theme.badge : inRange ? Theme.accent.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: picked ? 17 : 4))
             .overlay(sameDay(d, Date()) && !picked ? RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, lineWidth: 1.5) : nil)
         }
         .buttonStyle(.plain)

@@ -35,6 +35,8 @@ async function run(browser, view) {
     };
     add('a', 'Alpha', '10:00', '11:00'); add('b', 'Beta', '11:00', '12:00'); add('c', 'Short', '13:00', '13:15');
     add('o', 'Odd', '14:02', '14:57'); add('d', 'Late', '16:00', '18:00'); add('n', 'Loose');
+    // Waiting for a day, so Week view has its tray (it's hidden when empty, and the hours take its room).
+    store.write('tasks', 'w', { ...base, title: 'Waiting', status: 'open', spaceId, order: 2, doDate: undefined });
     store.write('events', 'ev', { ...base, spaceId, kind: 'custom', title: 'Meet', start: `${day}T19:00`, end: `${day}T20:00`, moved: undefined });
     store.write('events', 'rep', { ...base, spaceId, kind: 'recurring', title: 'Gym', start: '2027-01-08T21:00', end: '2027-01-08T22:00', rrule: 'FREQ=WEEKLY;BYDAY=FR', moved: undefined });
   }, DAY);
@@ -151,6 +153,14 @@ async function run(browser, view) {
     r = await box('Late'); await drag(r.x, r.top + r.h * 0.45, w, H, { hold: () => shot('5-next-day') }); check(await get('d') === '16T17:00-19:00', `a block goes to the next day (${await get('d')})`);
     await p.locator('.toast').getByText('Undo').click(); await p.waitForTimeout(80);
     check(await get('d') === '15T16:00-18:00' && await p.evaluate(async () => (await import('/src/data/app.ts')).store.get('tasks', 'd').doDate) === DAY, 'Undo brings its task\'s day back too'); await reset();
+  }
+  if (view === 'Week') { // Needs a day: dragging out the last task hides the tray, and the hours grow into its room.
+    const tray = p.locator('.tray'), room = () => p.locator('.week-scroll').evaluate((e) => e.clientHeight), before = await room(), trayH = (await tray.boundingBox()).height;
+    await p.locator('.tray-item', { hasText: 'Waiting' }).dragTo(p.locator('.week-head.today')); await p.waitForTimeout(120);
+    check(await p.evaluate(async () => (await import('/src/data/app.ts')).store.get('tasks', 'w').doDate) === DAY, 'a task dragged from Needs a day onto a day is planned');
+    check(await tray.count() === 0 && Math.abs(await room() - before - trayH) <= 1, `and with nothing left there, the tray is gone (hours ${before} to ${await room()}px)`); await shot('5-no-tray');
+    await reset();
+    check(await tray.count() === 1 && await room() === before, 'it comes back when a task waits');
   }
   // A multi-day task keeps its bar on a day it also has a time block.
   await p.evaluate(async ([day, next]) => {
