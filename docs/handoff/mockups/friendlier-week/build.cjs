@@ -1,5 +1,5 @@
 // Exploration only (Omar, Dec 28 2026: "I love the UI right now; I'm just exploring"): a friendlier desktop Week view.
-// Writes one self-contained page, friendlier-week.html. ?look=a (everything on screen) or b (streamlined), &theme=light|dark.
+// Writes one self-contained page, friendlier-week.html. ?look=a (everything on screen) or b (streamlined), &theme=light|dark, &color=green|warm|plum|marigold|rose.
 // Fonts: Nunito (SIL OFL) from @fontsource-variable/nunito, folder given as FONTS=<dir of woff2 files>.
 // `FONTS=... node build.cjs`, then `node shoot.cjs` for the pictures.
 const fs = require('fs'), path = require('path');
@@ -131,14 +131,16 @@ ${css}</style></head><body>${A}${B}
 <script>
 const q = new URLSearchParams(location.search), r = document.documentElement;
 r.dataset.look = q.get('look') || 'a'; r.dataset.theme = q.get('theme') || 'light';
+const COLORS = ['green', 'warm', 'plum', 'marigold', 'rose']; r.dataset.color = q.get('color') || 'green';
 document.addEventListener('click', (e) => {
   const p = e.target.closest('.pop'), inMenu = e.target.closest('.menu');
   document.querySelectorAll('.pop.open').forEach((x) => { if (x !== p || inMenu) x.classList.remove('open'); });
   if (p && !inMenu) p.classList.toggle('open');
 });
-// l: light or dark. s: everything on screen or streamlined.
+// l: light or dark. s: everything on screen or streamlined. c: next color.
 document.addEventListener('keydown', (e) => {
   if (e.key === 'l') r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+  if (e.key === 'c') r.dataset.color = COLORS[(COLORS.indexOf(r.dataset.color) + 1) % COLORS.length];
   if (e.key === 's') r.dataset.look = r.dataset.look === 'b' ? 'a' : 'b';
 });
 </script></body></html>`);
