@@ -128,6 +128,9 @@ const uni = { latin: 'U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122,U
 fs.writeFileSync(path.join(process.env.OUT || __dirname, 'friendlier-week.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Planner: a friendlier week</title><style>
 ${Object.entries(uni).map(([k, r]) => `@font-face{font-family:Nunito;font-weight:200 1000;src:url(data:font/woff2;base64,${font(`nunito-${k}-wght-normal.woff2`)}) format('woff2');unicode-range:${r}}`).join('\n')}
 ${css}</style></head><body>${A}${B}
+<dialog id="keys" aria-labelledby="keys-h"><h2 id="keys-h">Mockup keys</h2><dl>
+${[['C', 'Next color', 'color'], ['L', 'Light or dark', 'theme'], ['S', 'Friendlier or streamlined', 'look'], ['?', 'Show or hide this list', ''], ['Esc', 'Close', '']].map(([k, t, v]) => `<div><dt><kbd>${k}</kbd></dt><dd>${t}${v ? `<small data-now="${v}"></small>` : ''}</dd></div>`).join('')}
+</dl></dialog>
 <script>
 const q = new URLSearchParams(location.search), r = document.documentElement;
 r.dataset.look = q.get('look') || 'a'; r.dataset.theme = q.get('theme') || 'light';
@@ -137,10 +140,22 @@ document.addEventListener('click', (e) => {
   document.querySelectorAll('.pop.open').forEach((x) => { if (x !== p || inMenu) x.classList.remove('open'); });
   if (p && !inMenu) p.classList.toggle('open');
 });
-// l: light or dark. s: everything on screen or streamlined. c: next color.
+// c: next color. l: light or dark. s: everything on screen or streamlined. ?: the list of keys (Help opens it too).
+const keys = document.getElementById('keys');
+const NAMES = { a: 'Friendlier', b: 'Streamlined', light: 'Light', dark: 'Dark', green: 'A. Green', warm: 'B. Green, warm', plum: 'C. Plum', marigold: 'D. Marigold', rose: 'E. Rose' };
+const showNow = () => keys.querySelectorAll('[data-now]').forEach((x) => { x.textContent = NAMES[r.dataset[x.dataset.now]]; });
+const toggleKeys = () => { showNow(); if (keys.open) keys.close(); else keys.showModal(); };
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'l') r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
-  if (e.key === 'c') r.dataset.color = COLORS[(COLORS.indexOf(r.dataset.color) + 1) % COLORS.length];
-  if (e.key === 's') r.dataset.look = r.dataset.look === 'b' ? 'a' : 'b';
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === '?') { e.preventDefault(); toggleKeys(); }
+  else if (k === 'l') r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark';
+  else if (k === 'c') r.dataset.color = COLORS[(COLORS.indexOf(r.dataset.color) + 1) % COLORS.length];
+  else if (k === 's') r.dataset.look = r.dataset.look === 'b' ? 'a' : 'b';
+  showNow();
+});
+document.addEventListener('click', (e) => {
+  if (e.target === keys) keys.close();
+  else if (['Help', 'Help?'].includes(e.target.closest('button')?.textContent.trim())) toggleKeys();
 });
 </script></body></html>`);
