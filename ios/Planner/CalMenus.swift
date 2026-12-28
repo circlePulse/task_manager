@@ -220,10 +220,10 @@ struct StripMenuItems: View {
         if !t.isPart {
             if t.isRepeating {
                 Button {
-                    if let r = store.skipOccurrence(t.id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
+                    store.skip(t.id)
                 } label: { Label("Skip this one", systemImage: "forward.end") }
             } else if kind == .todo, !multi, t.doDate != nil {
-                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say("Back to Inbox") } label: { Label("Remove its day", systemImage: "tray") }
+                Button { store.removeDay(t.id) } label: { Label("Remove its day", systemImage: "tray") }
             }
         }
         Divider()

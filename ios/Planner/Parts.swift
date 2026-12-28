@@ -94,7 +94,7 @@ extension Store {
         guard !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) else { return }
         let when = sameDay(day, Date()) ? "today" : "that day"
         let n = ps.count == 1 ? "Its part" : p.isRepeating ? "\(when == "today" ? "Today" : "That day")'s \(ps.count) parts" : "All \(ps.count) parts"
-        rollUp(p.isRepeating ? "\(p.title) done for \(when)" : "Finished \(p.title)", "\(n) ticked") { toggle(p.id, on: day) }
+        rollUp(p.isRepeating ? "\(p.title) done for \(when)" : "Finished \(p.title)", "\(n) ticked") { toggle(p.id, on: day, asked: true) }
     }
 }
 

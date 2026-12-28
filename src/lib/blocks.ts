@@ -16,6 +16,9 @@ export function trackedIn(b: { start: string; end: string }, entries: Span[], no
   return entries.reduce((sum, e) => sum + overlap(ms(e.start), e.end ? ms(e.end) : n, b0, b1), 0);
 }
 
+/** Enough of a block tracked to ask whether it's done: 80% of it. */
+export const enoughTracked = (tracked: number, length: number) => length > 0 && tracked >= 0.8 * length;
+
 /** The parts of [from, to) no entry covers, as [start, end) ms pairs. */
 export function gaps(from: number, to: number, entries: Span[], now: string): [number, number][] {
   const n = ms(now);

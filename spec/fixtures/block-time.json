@@ -1,0 +1,29 @@
+{
+  "about": "Time on a block (spec/RULES.md §6). gaps: ticking a block logs the parts of from..to that no session covers, a minute at least (to: its end, or now if that's sooner). ask: whether enough of a block was tracked on its task (80%) to ask if it's done, and how many minutes were. Checked by gaps, trackedIn and enoughTracked in src/lib/blocks.ts and by BlockTime in ios/Planner/Undo.swift. A session without an end is still running, up to now.",
+  "gaps": [
+    { "name": "nothing tracked: all of it", "from": "2027-01-13T09:00:00", "to": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00", "sessions": [],
+      "expect": [["2027-01-13T09:00:00", "2027-01-13T10:00:00"]] },
+    { "name": "a session in the middle: before and after it", "from": "2027-01-13T09:00:00", "to": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:15:20", "end": "2027-01-13T09:40:00" }],
+      "expect": [["2027-01-13T09:00:00", "2027-01-13T09:15:20"], ["2027-01-13T09:40:00", "2027-01-13T10:00:00"]] },
+    { "name": "covered from end to end: nothing", "from": "2027-01-13T09:00:00", "to": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T08:30:00", "end": "2027-01-13T10:30:00" }], "expect": [] },
+    { "name": "less than a minute left over isn't logged", "from": "2027-01-13T09:00:00", "to": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:00:40", "end": "2027-01-13T10:00:00" }], "expect": [] },
+    { "name": "sessions that overlap, in any order", "from": "2027-01-13T09:00:00", "to": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:20:00", "end": "2027-01-13T09:30:00" }, { "start": "2027-01-13T08:50:00", "end": "2027-01-13T09:40:00" }],
+      "expect": [["2027-01-13T09:40:00", "2027-01-13T10:00:00"]] },
+    { "name": "one still running covers up to now", "from": "2027-01-13T09:00:00", "to": "2027-01-13T09:50:00", "now": "2027-01-13T09:50:00",
+      "sessions": [{ "start": "2027-01-13T09:30:00" }], "expect": [["2027-01-13T09:00:00", "2027-01-13T09:30:00"]] }
+  ],
+  "ask": [
+    { "name": "80% of it: asks", "start": "2027-01-13T09:00:00", "end": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:00:00", "end": "2027-01-13T09:48:00" }], "minutes": 48, "ask": true },
+    { "name": "just under: doesn't", "start": "2027-01-13T09:00:00", "end": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:00:00", "end": "2027-01-13T09:47:00" }], "minutes": 47, "ask": false },
+    { "name": "only time inside the block counts", "start": "2027-01-13T09:00:00", "end": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T08:00:00", "end": "2027-01-13T09:30:00" }], "minutes": 30, "ask": false },
+    { "name": "two sessions add up", "start": "2027-01-13T09:00:00", "end": "2027-01-13T10:00:00", "now": "2027-01-13T15:00:00",
+      "sessions": [{ "start": "2027-01-13T09:00:00", "end": "2027-01-13T09:25:00" }, { "start": "2027-01-13T09:30:00", "end": "2027-01-13T09:55:00" }], "minutes": 50, "ask": true }
+  ]
+}

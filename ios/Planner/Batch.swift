@@ -70,17 +70,27 @@ extension Store {
             "location": .of(place.isEmpty ? nil : place), "createdAt": .string(localDTs(Date())),
         ])
         events.append(CalEvent(id: id, title: title, start: start, end: end, isClass: false, spaceId: spaceId, routine: rule != nil, courseId: courseId, location: place.isEmpty ? nil : place, rrule: rule))
-        say("Added \(title), \(fmtDay(start)) \(fmtTime(start))")
+        sayUndo("Added \(title)", sub: "\(fmtDay(start)), \(fmtRange(start, end))") { [weak self] in _ = self?.removeEvent(id) }
         return id
     }
 
-    /// Add every task and part in a quick-add line, all at once. Returns how many were added, and
-    /// the first one's title and id. `open` opens the first task afterwards (the laptop's ⌘↵).
+    /// What a quick-add line added: how many, the first one's title, and what takes it all back.
+    typealias BatchAdded = (tasks: Int, parts: Int, first: String?, undo: () -> Void)
+
+    /// Add every task and part in a quick-add line, all at once. `open` opens the first task
+    /// afterwards (the laptop's ⌘↵).
     @discardableResult
-    func addBatch(_ line: String, open: Bool = false) -> (tasks: Int, parts: Int, first: String?) {
+    func addBatch(_ line: String, open: Bool = false) -> BatchAdded {
+        var n: BatchAdded = (0, 0, nil, {})
+        var firstId: String?
+        n.undo = undoing { firstId = addItems(line, &n) }
+        if open, let firstId { openTask = firstId }
+        return n
+    }
+    /// Returns the first task's id.
+    private func addItems(_ line: String, _ n: inout BatchAdded) -> String? {
         var parent: String?
         var firstId: String?
-        var n = (tasks: 0, parts: 0, first: String?.none)
         for item in splitBatch(line) {
             let p = parseQuickAdd(item.text, store: self)
             guard !p.title.isEmpty else { continue }
@@ -91,15 +101,14 @@ extension Store {
             else { parent = add(p); n.tasks += 1; firstId = firstId ?? parent }
             n.first = n.first ?? p.title
         }
-        if open, let firstId { openTask = firstId }
-        return n
+        return firstId
     }
 
-    /// What adding a line says: "Added Lab 2", or "Added 2 tasks and 3 parts".
-    func sayAdded(_ n: (tasks: Int, parts: Int, first: String?)) {
+    /// What adding a line says: "Added Lab 2", or "Added 2 tasks and 3 parts", with Undo.
+    func sayAdded(_ n: BatchAdded) {
         guard let first = n.first else { return }
-        if n.tasks + n.parts == 1 { say("Added \(first)"); return }
+        if n.tasks + n.parts == 1 { sayUndo("Added \(first)", n.undo); return }
         let t = "\(n.tasks) task\(n.tasks == 1 ? "" : "s")"
-        say(n.parts == 0 ? "Added \(t)" : "Added \(t) and \(n.parts) part\(n.parts == 1 ? "" : "s")")
+        sayUndo(n.parts == 0 ? "Added \(t)" : "Added \(t) and \(n.parts) part\(n.parts == 1 ? "" : "s")", n.undo)
     }
 }

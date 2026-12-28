@@ -109,7 +109,8 @@ final class EventTests: XCTestCase {
     func testNewEvent() {
         launch(["-shotNewEvent", "YES"])
         XCTAssertTrue(app.navigationBars["New event"].waitForExistence(timeout: 5))
-        app.textFields["Title"].firstMatch.typeText("Tennis")
+        // (It takes the keyboard by itself, but not always before the first letter here.)
+        app.textFields["Title"].firstMatch.tap(); app.textFields["Title"].firstMatch.typeText("Tennis")
         app.navigationBars["New event"].swipeUp(); app.swipeUp(); sleep(1)
         repeats("Every week"); shot("new-weekly")
         for d in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] where !app.buttons[d].firstMatch.isSelected { app.buttons[d].firstMatch.tap() }
