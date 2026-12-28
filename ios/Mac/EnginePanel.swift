@@ -221,7 +221,7 @@ struct TimerCard: View {
                 }.help(store.timerPhase == .running ? "Pause" : "Resume")
                 if let id = store.timerTask {
                     Button { store.toggle(id); store.stop(); Task { await SyncService.shared.sync() } } label: { Image(systemName: "checkmark") }
-                        .help("Done: stop and tick it off").buttonStyle(.borderedProminent)
+                        .help("Done: stop and tick it off").buttonStyle(.borderedProminent).tint(Theme.badge)
                 }
                 Button { store.stop(); Task { await SyncService.shared.sync() } } label: { Image(systemName: "stop.fill") }.help("Stop")
             }

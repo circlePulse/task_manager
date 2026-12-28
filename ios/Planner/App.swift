@@ -311,7 +311,7 @@ struct TaskRow: View {
         .contentShape(Rectangle())
         .onTapGesture { store.openTask = task.id }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button { store.toggle(task.id, on: day) } label: { Label(task.isCyclic(parent: parent) ? "Done for the day" : "Done", systemImage: "checkmark") }.tint(Theme.accent)
+            Button { store.toggle(task.id, on: day) } label: { Label(task.isCyclic(parent: parent) ? "Done for the day" : "Done", systemImage: "checkmark") }.tint(Theme.badge)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { store.delete(task.id) } label: { Label("Delete", systemImage: "trash") }
@@ -625,7 +625,7 @@ struct ToastView: View {
             Text(name).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 12).padding(.vertical, wide ? 9 : 7)
                 .frame(maxWidth: wide ? .infinity : nil)
                 .foregroundStyle(main ? Theme.onAccent : Theme.ink)
-                .background(main ? Theme.accent : Theme.raised, in: RoundedRectangle(cornerRadius: 8))
+                .background(main ? Theme.badge : Theme.raised, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
     }
