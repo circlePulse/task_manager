@@ -313,7 +313,7 @@ struct MonthGrid: View {
             ZStack {
                 Text("\(n)").font(.mono(14, picked ? .bold : .regular)).foregroundStyle(picked ? Theme.onAccent : missed ? Theme.due : Theme.ink).strikethrough(missed)
                 if done { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.accentInk).offset(x: 11, y: -10) }
-                if hasBlock { Circle().fill(Theme.accent).frame(width: 4, height: 4).offset(y: 12) }
+                if hasBlock { Circle().fill(picked ? Theme.onAccent : Theme.accent).frame(width: 4, height: 4).offset(y: 12) }
                 if isDue { Image(systemName: "flag.fill").font(.system(size: 7)).foregroundStyle(Theme.due).offset(x: 11, y: 10) }
             }
             .frame(maxWidth: .infinity, minHeight: 34)
