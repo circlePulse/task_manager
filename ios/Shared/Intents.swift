@@ -99,10 +99,10 @@ enum GlanceList: String, AppEnum {
     case today, upNext, dueSoon, inbox
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "List"
     static var caseDisplayRepresentations: [GlanceList: DisplayRepresentation] = [
-        .today: DisplayRepresentation(title: "Today", subtitle: "In Today, no time yet"),
-        .upNext: DisplayRepresentation(title: "Up next", subtitle: "Scheduled, by time"),
+        .today: DisplayRepresentation(title: "Today", subtitle: "Today's tasks without a time"),
+        .upNext: DisplayRepresentation(title: "Up next", subtitle: "Today's calendar, then the rest"),
         .dueSoon: DisplayRepresentation(title: "Due soon", subtitle: "Open tasks by due date"),
-        .inbox: DisplayRepresentation(title: "Inbox", subtitle: "No dates yet"),
+        .inbox: DisplayRepresentation(title: "Inbox", subtitle: "Tasks without a date"),
     ]
     var kind: GlanceListKind { GlanceListKind(rawValue: rawValue)! }
     var name: String { switch self { case .today: "Today"; case .upNext: "Up next"; case .dueSoon: "Due soon"; case .inbox: "Inbox" } }
@@ -115,7 +115,7 @@ enum MediumLayout: String, AppEnum {
     static var caseDisplayRepresentations: [MediumLayout: DisplayRepresentation] = [
         .count: DisplayRepresentation(title: "Count and list", subtitle: "How many are left, and four tasks"),
         .twoLists: DisplayRepresentation(title: "Up next and Today", subtitle: "Both lists side by side"),
-        .nextBig: DisplayRepresentation(title: "Next, with Start", subtitle: "The next block large, then the rest"),
+        .nextBig: DisplayRepresentation(title: "Next task", subtitle: "The next block large, with Start"),
         .dayStrip: DisplayRepresentation(title: "Day strip", subtitle: "Today's blocks on a bar, then the next two"),
     ]
 }
