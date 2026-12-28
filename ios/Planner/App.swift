@@ -32,6 +32,8 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         TodayView()
+            // iOS's own month pickers start the week where Settings says too.
+            .environment(\.calendar, store.weekCalendar)
             // The card steps aside while a draft is added on the calendar: the composer sits on the
             // keyboard instead (CalDraft.swift), and the calendar stays live and undimmed.
             .sheet(isPresented: Binding(get: { store.calDraft == nil }, set: { _ in })) {
@@ -113,6 +115,10 @@ struct RootView: View {
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
+    if d.bool(forKey: "checkCalendar") { checkCalendarRules(store) }
+    // -shotBlockMinutes <n>, -shotWeekStart <0|1>: those two settings, as synced from the laptop.
+    if d.integer(forKey: "shotBlockMinutes") > 0 { store.defaultBlockMinutes = d.integer(forKey: "shotBlockMinutes") }
+    if d.object(forKey: "shotWeekStart") != nil { store.weekStart = d.integer(forKey: "shotWeekStart") }
     // The calendar's hold menus: a bigger multi-day task with no time yet, and events that repeat and don't.
     if d.bool(forKey: "shotMenus") {
         let day = startOfDay(Date())

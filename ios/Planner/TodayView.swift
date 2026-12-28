@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 
 struct TodayView: View {
     @Environment(Store.self) private var store
-    /// Pages are counted from today.
-    private let base = startOfDay(Date())
+    /// Pages are numbered from a fixed day, so a page keeps its number as the calendar moves on.
+    private static let base = startOfDay(Date(timeIntervalSinceReferenceDate: 0))
+    private func page(_ d: Date) -> Int { daysBetween(Self.base, d) }
+    private func weekPage(_ d: Date) -> Int { daysBetween(weekOf(Self.base), weekOf(d)) / 7 }
 
     /// More → Look: the laptop's dotted calendar (to try out).
     @AppStorage("lookDots") private var dotted = false
@@ -15,13 +17,18 @@ struct TodayView: View {
     var body: some View {
         Group {
             if store.weekView {
-                TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = store.stepWeek(to: addDays(weekOf(base), $0 * 7)) })) {
-                    ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                let mid = weekPage(store.pagesAround), reach = Store.pageReach / 7
+                TabView(selection: Binding(get: { weekPage(store.day) }, set: { store.day = store.stepWeek(to: addDays(weekOf(Self.base), $0 * 7)) })) {
+                    ForEach((mid - reach)...(mid + reach), id: \.self) { w in WeekCalendar(start: addDays(weekOf(Self.base), w * 7)).tag(w) }
                 }
+                // New pages around a new middle, or weeks that start on another day: a fresh set.
+                .id("weeks \(mid) \(store.weekStart)")
             } else {
-                TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
-                    ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
+                let mid = page(store.pagesAround)
+                TabView(selection: Binding(get: { page(store.day) }, set: { store.day = addDays(Self.base, $0) })) {
+                    ForEach((mid - Store.pageReach)...(mid + Store.pageReach), id: \.self) { i in DayCalendar(day: addDays(Self.base, i)).tag(i) }
                 }
+                .id("days \(mid)")
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
@@ -390,9 +397,18 @@ struct DayCalendar: View {
 
     /// The block's start for a finger at `yy` (in the hours' space): its top a little above the
     /// finger, to the quarter hour, within the day.
-    private func dropMinute(_ yy: CGFloat) -> Int {
+    /// It keeps its length: near midnight it stops at the last quarter hour it fits in.
+    private func dropMinute(_ yy: CGFloat, _ len: Int) -> Int {
         let m = Int(((yy - 20) / hourH) * 60) + firstHour * 60
-        return min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), lastHour * 60 + 45)
+        return dropStart(min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), lastHour * 60 + 45), len)
+    }
+    private func minutes(_ a: Date, _ b: Date) -> Int { Int(b.timeIntervalSince(a) / 60) }
+    /// How long what's being dragged is on this day: a block or an event its own, a task what a new
+    /// block of it would be.
+    private var dragLength: Int {
+        if let b = store.blocks.first(where: { $0.id == store.draggedBlockId }) { return minutes(b.start, b.end) }
+        if let e = store.draggedEvent { return minutes(e.start, e.end) }
+        return store.task(store.draggedTaskId).map { store.blockLength($0, on: day) } ?? store.defaultBlockMinutes
     }
     /// Near the visible top, or just above the small card at the bottom (it covers about 140 pt
     /// while you drag): scroll that way. In the hours' space, from the scroll offset.
@@ -475,7 +491,7 @@ struct DayCalendar: View {
                             let moving = store.blocks.first { $0.id == store.draggedBlockId }
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
                             let ev = store.draggedEvent
-                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? ev.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t.map { store.blockLength($0, on: day) } ?? 60
+                            let len = min(dragLength, 1439 - m)
                             RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                                 .overlay(alignment: .topLeading) {
@@ -540,22 +556,23 @@ struct DayCalendar: View {
                     // Updates that arrive after the drop (iOS can send one) are ignored.
                     moved: { loc in
                         guard store.draggedBlockId != nil || store.draggedEvent != nil || store.draggedTaskId != nil else { return }
-                        store.dragMoved(); dropAt = dropMinute(loc.y); edgeScroll(loc.y)
+                        store.dragMoved(); dropAt = dropMinute(loc.y, dragLength); edgeScroll(loc.y)
                     },
                     left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
                     dropped: { id, loc in
                         // Where the finger let go (not the last update, which may be missing).
-                        let m = dropMinute(loc.y)
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
                         // An event: moved (ask first if it repeats).
                         if let id, id.hasPrefix("event:"), let e = store.draggedEvent {
+                            let m = dropMinute(loc.y, minutes(e.start, e.end))
                             store.draggedEvent = nil
                             store.restorePeek()
                             store.dropEvent(e, start: at(day, m))
                             return
                         }
                         if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
+                            let m = dropMinute(loc.y, minutes(b.start, b.end))
                             store.restorePeek()
                             store.moveBlock(b.id, to: at(day, m))
                             store.say("Moved \(store.task(b.taskId)?.title ?? "") to \(fmtTime(at(day, m)))")
@@ -563,9 +580,9 @@ struct DayCalendar: View {
                         }
                         // A task from the list: a block where it was let go.
                         let tid = id.map { $0.hasPrefix("task:") ? String($0.dropFirst(5)) : $0 }
-                        guard let tid, store.task(tid) != nil else { store.restorePeek(); return }
+                        guard let tid, let t = store.task(tid) else { store.restorePeek(); return }
                         store.restorePeek()
-                        store.placeTask(tid, at: at(day, m))
+                        store.placeTask(tid, at: at(day, dropMinute(loc.y, store.blockLength(t, on: day))))
                     }))
                 .padding(.top, topPad).padding(.trailing, 10)
             }

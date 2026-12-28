@@ -234,7 +234,7 @@ extension Store {
     /// An event dropped on the calendar: a one-off moves; a class meeting, just that one (a class's
     /// schedule changes on the laptop, in Settings → Classes); a repeating one asks first.
     func dropEvent(_ e: CalEvent, start: Date, end newEnd: Date? = nil) {
-        let end = newEnd ?? start.addingTimeInterval(e.end.timeIntervalSince(e.start))
+        let end = min(newEnd ?? start.addingTimeInterval(e.end.timeIntervalSince(e.start)), at(start, 1439))
         let orig = e.orig ?? ymd(e.start)
         guard let series = events.first(where: { $0.id == e.id }) else { return }
         if series.rrule == nil { moveEventSeries(e.id, orig: orig, start: start, end: end) }
@@ -355,6 +355,8 @@ extension Store {
             if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { dayStartHour = n }
             if let h = s["dayEnd"]?.string?.prefix(2), let n = Int(h) { dayEndHour = max(dayStartHour + 1, n) }
             dueSoonDays = s["dueSoonDays"]?.int ?? 3
+            defaultBlockMinutes = s["defaultBlockMinutes"]?.int ?? 60
+            weekStart = s["weekStart"]?.int == 0 ? 0 : 1
         }
         if let p = r.get("settings", "singleton")?.data["pomodoro"] {
             if let w = p["work"]?.number { pomodoroLength = w * 60 }

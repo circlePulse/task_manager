@@ -14,5 +14,11 @@
   { "name": "else the nearest, the later of two as near", "len": 60, "from": "00:00", "to": "23:59", "busy": [["15:00", "16:00"]], "want": "15:00", "at": "16:00" },
   { "name": "starts are on a quarter hour, clear of odd times", "len": 30, "from": "09:00", "to": "12:00", "busy": [["09:00", "10:05"]], "at": "10:15" },
   { "name": "no room", "len": 60, "from": "23:15", "to": "23:59", "busy": [], "at": null }
+ ],
+ "drops": [
+  { "name": "a drop starts where it's let go", "at": "10:00", "len": 60, "start": "10:00" },
+  { "name": "late in the day it keeps its length and stops at the last quarter hour it fits in", "at": "23:30", "len": 120, "start": "22:00" },
+  { "name": "an odd length stops at a quarter hour too", "at": "23:30", "len": 50, "start": "23:00" },
+  { "name": "the last quarter hour takes a quarter hour", "at": "23:45", "len": 15, "start": "23:45" }
  ]
 }

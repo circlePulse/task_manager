@@ -12,7 +12,10 @@ func at(_ day: Date, _ minutes: Int) -> Date { cal.date(byAdding: .minute, value
 func minutesOf(_ d: Date) -> Int { cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d) }
 func daysBetween(_ a: Date, _ b: Date) -> Int { cal.dateComponents([.day], from: startOfDay(a), to: startOfDay(b)).day ?? 0 }
 func sameDay(_ a: Date, _ b: Date) -> Bool { cal.isDate(a, inSameDayAs: b) }
-func weekOf(_ d: Date) -> Date { cal.dateInterval(of: .weekOfYear, for: d)?.start ?? startOfDay(d) }
+/// The first day of the week, 0 = Sunday or 1 = Monday: Settings → Calendar's "Week starts on", not
+/// the phone's region (Store.weekStart keeps it).
+nonisolated(unsafe) private(set) var weekStartsOn = 1
+func weekOf(_ d: Date) -> Date { addDays(startOfDay(d), -((cal.component(.weekday, from: d) + 6 - weekStartsOn) % 7)) }
 
 func fmtTime(_ d: Date) -> String { d.formatted(date: .omitted, time: .shortened) }
 func fmtDay(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
@@ -153,7 +156,17 @@ struct Toast: Equatable {
     var filter: String?
 
     // UI state shared across tabs
-    var day = startOfDay(Date()) { didSet { dayWasToday = sameDay(day, Date()) ? day : nil } }
+    var day = startOfDay(Date()) {
+        didSet {
+            dayWasToday = sameDay(day, Date()) ? day : nil
+            // Near the last page the calendar holds (or past it): its pages go around this day instead.
+            if abs(daysBetween(pagesAround, day)) > Store.pageReach - 7 { pagesAround = startOfDay(day) }
+        }
+    }
+    /// The calendar holds this many days of pages on each side of `pagesAround`. It moves as you go,
+    /// so swiping and the arrows never run out of days.
+    static let pageReach = 91
+    private(set) var pagesAround = startOfDay(Date())
     /// The day shown, if it was today when it was picked or last looked at (toNewDay).
     @ObservationIgnored private var dayWasToday: Date? = startOfDay(Date())
     /// Goes up when the calendar moves to a new day by itself: its hours open at now again.
@@ -247,6 +260,14 @@ struct Toast: Equatable {
     }
     /// The Inbox flags tasks due within this many days (synced as settings.dueSoonDays).
     var dueSoonDays = 3
+    /// How long a block is when nothing says (synced as settings.defaultBlockMinutes).
+    var defaultBlockMinutes = 60
+    /// 0 = Sunday, 1 = Monday (synced as settings.weekStart).
+    var weekStart = 1 { didSet { weekStartsOn = weekStart } }
+    /// The weekdays (0 = Sunday) in the order a week shows them.
+    var weekdaysInOrder: [Int] { (0..<7).map { ($0 + weekStart) % 7 } }
+    /// The phone's calendar with weeks starting there, for iOS's own month pickers.
+    var weekCalendar: Calendar { var c = cal; c.firstWeekday = weekStart + 1; return c }
     var pomodoroLength: TimeInterval = 25 * 60
     var pomodoroShort = 5
     var pomodoroLong = 15
@@ -463,9 +484,6 @@ struct Toast: Equatable {
     func endOf(_ p: Parsed) -> Date? {
         p.firstStart.map { at($0, min(minutesOf($0) + max(15, p.estimate ?? defaultBlockMinutes), 1439)) }
     }
-
-    /// How long a block is when nothing says (Settings on the laptop).
-    var defaultBlockMinutes: Int { records.get("settings", "singleton")?.data["defaultBlockMinutes"]?.int ?? 60 }
 
     func update(_ id: String, _ change: (inout PTask) -> Void) { if let i = index(id) { change(&tasks[i]) } }
 
@@ -744,7 +762,7 @@ struct Toast: Equatable {
         draggingTask = true
         peekCalendar()
     }
-    /// A task dropped on a day's hours: a block there (its length, else an hour). A one-off task's
+    /// A task dropped on a day's hours: a block there (its length, else the default one). A one-off task's
     /// day follows its first block (as on the laptop); a repeating task's days and a part's never move.
     /// A multi-day task's block is that day's share, and the message offers its other days.
     func placeTask(_ id: String, at start: Date) {
@@ -801,11 +819,11 @@ struct Toast: Equatable {
     /// moved hides while its ghost shows there).
     var lastDragMove = Date.distantPast
     var dragOverCalendar = false
-    /// A block moved to a new start, keeping its length.
+    /// A block moved to a new start, keeping its length. It stays on that day (dropStart, Slots.swift).
     func moveBlock(_ id: String, to start: Date) {
         guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
         let len = blocks[i].end.timeIntervalSince(blocks[i].start)
-        blocks[i].start = start; blocks[i].end = start.addingTimeInterval(len)
+        blocks[i].start = start; blocks[i].end = min(start.addingTimeInterval(len), at(start, 1439))
         dayFollowsOnlyBlock(blocks[i])
     }
     /// The card was moved by hand while it was down: that's where it stays.
@@ -819,8 +837,8 @@ struct Toast: Equatable {
     }
 
     @discardableResult func addBlock(_ taskId: String, start: Date) -> String {
-        let len = Double((task(taskId).map { blockLength($0, on: start) } ?? 60) * 60), id = UUID().uuidString.lowercased()
-        blocks.append(Block(id: id, taskId: taskId, start: start, end: start.addingTimeInterval(len)))
+        let len = Double((task(taskId).map { blockLength($0, on: start) } ?? defaultBlockMinutes) * 60), id = UUID().uuidString.lowercased()
+        blocks.append(Block(id: id, taskId: taskId, start: start, end: min(start.addingTimeInterval(len), at(start, 1439))))
         // The first block plans a task for that day; a part follows its parent's days instead.
         if let t = task(taskId), t.doDate == nil, !t.isPart { update(taskId) { $0.doDate = startOfDay(start) } }
         return id

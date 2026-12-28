@@ -114,9 +114,9 @@ func checkDraftTimeFixtures(_ path: String) {
 extension Store {
     private static let kindKey = "addKind"
 
-    /// Start a draft at a range on a day (a tap: an hour from `s`).
+    /// Start a draft at a range on a day (a tap: the default block length from `s`).
     func openDraft(day: Date, s: Int, e: Int? = nil) {
-        let r = clampDraft(s, e ?? s + 60)
+        let r = clampDraft(s, e ?? s + defaultBlockMinutes)
         let kind: DraftKind = UserDefaults.standard.string(forKey: Self.kindKey) == "event" ? .event : .task
         calDraft = CalDraft(day: startOfDay(day), s: r.s, e: r.e, kind: kind)
     }
