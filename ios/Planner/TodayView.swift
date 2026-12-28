@@ -1050,7 +1050,7 @@ struct DayStrip: View {
             .onTapGesture { store.openTask = t.id }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
             .modifier(TaskDrag(store: store, task: t))
-            .contextMenu { StripMenuItems(store: store, task: t, day: d, kind: .span) } preview: { TaskPreview(store: store, task: t) }
+            .contextMenu { StripMenuItems(store: store, task: t, day: d, kind: .span) } preview: { TaskPreview(store: store, task: t, day: d) }
     }
 
     /// A task without a time: a small block, its space colour down its left edge.

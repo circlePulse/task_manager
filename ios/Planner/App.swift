@@ -425,12 +425,14 @@ struct DragChip: View {
 struct TaskPreview: View {
     let store: Store
     let task: PTask
+    /// The day of the multi-day bar held ("Day 2 of 5"), when it isn't today's.
+    var day: Date? = nil
     var body: some View {
         let tr = store.tracked(task.id)
         let kids = store.subtasks(task.id)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 7) { Dot(color: store.color(of: task)); Text(task.title).font(.headline).foregroundStyle(Theme.ink) }
-            let meta = store.meta(task)
+            let meta = store.meta(task, on: day.flatMap { sameDay($0, Date()) ? nil : $0 })
             if !meta.isEmpty { Text(meta).font(.subheadline).foregroundStyle(Theme.muted) }
             let left = store.spanLeft(task) ?? 0
             Text([tr.minutes > 0 ? "Tracked \(fmtMinutes(tr.minutes))" : "Nothing tracked yet", left > 0 ? "\(fmtMinutes(left)) left to place" : "",
