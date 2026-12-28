@@ -43,9 +43,9 @@ final class MenuTests: XCTestCase {
         expect(["Start timer", "Start a pomodoro", "Skip ", "Change this time", "Add a task", "Reminder"])
         XCTAssertFalse(line("Delete").exists, "a class isn't deleted here")
         line("Add a task").tap(); sleep(1)
-        app.textFields.firstMatch.typeText("Read ch 3")
+        app.alerts.textFields.firstMatch.typeText("Read ch 3")
         shot("class-add")
-        app.buttons["Add"].firstMatch.tap()
+        app.alerts.buttons["Add"].tap()
         XCTAssertTrue(says("Added Read ch 3")); shot("class-added")
         hold("ICS 33 lecture", "class-menu-2")
         line("Change this time").tap(); sleep(1); shot("class-time")
@@ -71,6 +71,12 @@ final class MenuTests: XCTestCase {
 
     func testOneOff() {
         launch(days: 0)
+        // Late in the day the hours open past it: scroll back up to it. (By its place: under the
+        // strip it still counts as hittable.)
+        if app.staticTexts["Dentist"].firstMatch.frame.midY < app.frame.height * 0.35 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.42)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75)), withVelocity: .default, thenHoldForDuration: 0.2)
+            sleep(1)
+        }
         hold("Dentist", "event-once")
         expect(["Move to tomorrow", "Duplicate", "Reminder", "Make it a task", "Edit event", "Delete"])
         line("Delete").tap()
@@ -95,7 +101,8 @@ final class MenuTests: XCTestCase {
         hold("Anki", "strip-task")
         expect(["Start timer", "Done for today", "Open task"])
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.6)).tap(); sleep(1)
-        hold("Lab 2 quiz", "strip-due")
+        // The strip's ("3:00 PM Lab 2 quiz"), not its line on the hours ("Lab 2 quiz due 3:00").
+        hold("PM Lab 2 quiz", "strip-due")
         expect(["Done", "Do today", "Pick a day to do it", "Change due date", "Open task"])
         line("Change due date").tap(); sleep(1); shot("strip-due-pick")
     }

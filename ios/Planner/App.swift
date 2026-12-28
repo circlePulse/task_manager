@@ -561,7 +561,8 @@ struct ToastPill: View {
                 GeometryReader { g in
                     Capsule().fill(Theme.accent).frame(width: full ? g.size.width : 0, height: 2.5)
                 }
-                .frame(height: 2.5).padding(.horizontal, 18).padding(.bottom, 3)
+                // Taller with two buttons, so rounder at the ends: the line starts further in.
+                .frame(height: 2.5).padding(.horizontal, toast.more == nil ? 18 : 34).padding(.bottom, 3)
                 .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
             }
         }
