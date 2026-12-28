@@ -51,6 +51,8 @@ extension Store {
     }
 
     func lengthToPlace(_ t: PTask, on when: Date = Date()) -> Int? {
+        // A multi-day task's is for all its days: that day's share of what's left of it (Slots.swift).
+        if let left = spanLeft(t) { return Slots.dayShare(left, openDays: spanOpenDays(t), day: startOfDay(when)) }
         if let e = t.estimate { return e }
         // The day, whatever the time given: a drop at 2:15 PM and its ghost on that day agree.
         let day = startOfDay(when)

@@ -162,7 +162,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The same checks the iPhone runs against spec/fixtures (launch with -checkDays <path>,
-    /// -checkFixtures <path>, -checkReminders <path>, -checkSettle <path>): each prints its results and exits.
+    /// -checkFixtures <path>, -checkReminders <path>, -checkSettle <path>, -checkShares <path>): each prints its results and exits.
     @MainActor private func runChecks() -> Bool {
         let d = UserDefaults.standard
         var ran = false
@@ -170,6 +170,7 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
         if let f = d.string(forKey: "checkReminders") { checkReminderFixtures(f); ran = true }
         if let f = d.string(forKey: "checkDays") { checkDayFixtures(f); ran = true }
         if let f = d.string(forKey: "checkSettle") { checkSettleFixtures(f); ran = true }
+        if let f = d.string(forKey: "checkShares") { checkShareFixtures(f); ran = true }
         return ran
     }
 }

@@ -11,20 +11,34 @@ extension Store {
         if let i = events.firstIndex(where: { $0.id == id }) { change(&events[i]) }
     }
 
-    /// Skip one occurrence (by the date it first had, if it was moved).
+    /// Skip one occurrence (by the date it first had, if it was moved). With Undo.
     func skipEventDate(_ e: CalEvent) {
         guard let series = events.first(where: { $0.id == e.id }) else { return }
         let key = e.orig ?? ymd(e.start)
         let ex = Array(Set(series.exdates + [key])).sorted()
         writeEvent(e.id, ["exdates": .array(ex.map { .string($0) })]) { $0.exdates = ex }
-        say("Skipped \(e.title) on \(fmtDay(e.start))")
+        show(Toast(text: "Skipped \(e.title)", sub: fmtDay(e.start), action: "Undo", seconds: 5, bar: true)) { [weak self] in
+            guard let self, let now = self.events.first(where: { $0.id == e.id }) else { return }
+            let back = now.exdates.filter { $0 != key }
+            self.writeEvent(e.id, ["exdates": .array(back.map { .string($0) })]) { $0.exdates = back }
+        }
     }
 
     func deleteEvent(_ id: String) {
         let title = events.first { $0.id == id }?.title ?? "event"
+        show(Toast(text: "Deleted \(title)", action: "Undo", seconds: 5, bar: true), run: removeEvent(id))
+    }
+
+    /// Takes an event off the calendar; what it returns puts it back.
+    func removeEvent(_ id: String) -> () -> Void {
+        let was = events.first { $0.id == id }
         records.write("events", id, ["deletedAt": .string(ISO8601DateFormatter().string(from: Date()))])
         events.removeAll { $0.id == id }
-        say("Deleted \(title)")
+        return { [weak self] in
+            guard let self, let was else { return }
+            self.records.write("events", id, ["deletedAt": .null])
+            if !self.events.contains(where: { $0.id == id }) { self.events.append(was) }
+        }
     }
 
     /// Title, place and space, for the whole event.
@@ -50,7 +64,7 @@ func repeatWords(_ rule: String?) -> String {
     }
 }
 
-private let remindOptions: [(String?, String)] = [(nil, "Default"), ("none", "None"), ("0", "At start"), ("5", "5 min before"), ("10", "10 min before"), ("15", "15 min before"), ("30", "30 min before"), ("60", "1 hour before")]
+let remindOptions: [(String?, String)] = [(nil, "Default"), ("none", "None"), ("0", "At start"), ("5", "5 min before"), ("10", "10 min before"), ("15", "15 min before"), ("30", "30 min before"), ("60", "1 hour before")]
 
 /// Tap an event: its occurrence's time, and the event's place, space and reminder.
 struct EventDetail: View {

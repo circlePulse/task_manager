@@ -344,6 +344,9 @@ struct QuickBoxView: View {
                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
                         Text(said).lineLimit(1).foregroundStyle(Theme.ink)
                     }.allowsHitTesting(false)
+                    if let m = store.toast?.more, store.toastMore != nil {
+                        Button(m) { store.runToastMore(); self.said = store.toast?.text }.buttonStyle(.plain).foregroundStyle(Theme.accentInk)
+                    }
                     if let a = store.toast?.action, store.toastRun != nil {
                         Button(a) { store.runToast(); self.said = nil }.buttonStyle(.plain).foregroundStyle(Theme.accentInk)
                     }

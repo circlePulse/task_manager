@@ -43,6 +43,12 @@ struct TaskPage: View {
                     .sheet(item: Binding(get: { notes.linking.map(LinkQuery.init) }, set: { notes.linking = $0?.query })) { q in
                         NotesLinkSheet(selfId: id, query: q.query) { notes.insertRef($0) }
                     }
+                    // From the strip's "Change its days…": opened at its Schedule.
+                    .task {
+                        guard store.openAtSchedule else { return }
+                        store.openAtSchedule = false; open = .schedule
+                        try? await Task.sleep(for: .milliseconds(400)); proxy.scrollTo("table", anchor: .top)
+                    }
                     #if DEBUG
                     // Screenshots: -shotSchedule YES opens the Schedule row and scrolls to it.
                     .task { if UserDefaults.standard.bool(forKey: "shotSchedule") { open = .schedule; try? await Task.sleep(for: .milliseconds(400)); proxy.scrollTo("table", anchor: .top) } }
