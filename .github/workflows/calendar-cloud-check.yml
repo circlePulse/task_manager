@@ -6,16 +6,21 @@ on:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-all, cancel-in-progress: true }
+concurrency: { group: calendar-compare, cancel-in-progress: true }
 jobs:
   iphone:
     strategy:
       fail-fast: false
-      matrix: { part: [checks, drags] }
+      matrix: { part: [drags] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
+      # The live branch's app with this branch's tests: does a block drag work there?
       - uses: actions/checkout@v4
+        with: { path: mine }
+      - uses: actions/checkout@v4
+        with: { ref: 1968f565743c05d0cd12f1ffadea547869451f44, path: live, fetch-depth: 0 }
+      - run: cp mine/ios/UITests/CalendarTests.swift live/ios/UITests/ && shopt -s dotglob && mv live/* . 
       - name: Tools
         run: |
           # The simulator's clock is the Mac's: early afternoon, so the day around now has something in it.
@@ -54,9 +59,7 @@ jobs:
             xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/$t >> /tmp/out/uitest.log 2>&1 || code=1
             kill -INT $V; wait $V; sleep 1; cp /tmp/$n.mov /tmp/out/
           done
-          mv /tmp/plannercal /tmp/out/dark; xcrun simctl ui $UDID appearance light
-          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests/testGoToWeek -only-testing:PlannerUITests/CalendarTests/testChangeLength -only-testing:PlannerUITests/CalendarTests/testGoToDate >> /tmp/out/uitest.log 2>&1 || code=1
-          mv /tmp/plannercal /tmp/out/light; exit $code
+          cp -R /tmp/plannercal /tmp/out/; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "${{ matrix.part }}", path: /tmp/out }
+        with: { name: live-drags, path: /tmp/out }
