@@ -15,7 +15,7 @@ function pictureOf(el: HTMLElement): HTMLElement {
   from.forEach((a, i) => {
     const look = getComputedStyle(a), b = to[i];
     for (const at of [...b.attributes]) if (/^(id|class|title|role|tabindex|draggable|data-.*|aria-.*)$/.test(at.name)) b.removeAttribute(at.name);
-    for (const p of look) b.style.setProperty(p, look.getPropertyValue(p));
+    for (let k = 0; k < look.length; k++) b.style.setProperty(look[k], look.getPropertyValue(look[k]));
     b.style.transition = b.style.animation = b.style.pointerEvents = 'none';
   });
   return copy;
