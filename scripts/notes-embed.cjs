@@ -1,12 +1,13 @@
 // Browser check of the iPhone's notes editor (src/embed/notes.tsx, as built into the app): what the
 // app's bar puts in the notes, and where. Run `npm run build:ios-notes`, then
-// `node scripts/notes-embed.cjs`. No server needed.
+// `node scripts/notes-embed.cjs`. No server needed. OUT=<folder> saves pictures.
 const { chromium } = require('playwright');
 const path = require('path');
 const PAGE = `file://${path.resolve(__dirname, '../ios/Planner/NotesEditor/notes-embed.html')}`;
 let failed = 0;
 const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - ${m}`); if (!c) failed++; };
 const P = (t) => ({ type: 'paragraph', content: t ? [{ type: 'text', text: t }] : [] });
+const shot = (p, name) => process.env.OUT && p.waitForTimeout(150).then(() => p.screenshot({ path: `${process.env.OUT}/${name}.png` }));
 const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jpg', size: '2.0 MB', attachmentId: '2' }];
 
 (async () => {
@@ -18,6 +19,7 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
     p.on('pageerror', (e) => check(false, `no errors: ${e.message}`));
     await p.addInitScript((d) => { window.plannerLog = []; window.plannerInitial = { doc: d, tasks: [], theme: 'dark' }; }, { type: 'doc', content });
     await p.goto(PAGE);
+    await p.addStyleTag({ content: 'html { background: #121212 !important }' }); // the app's page behind it
     await p.waitForFunction(() => window.planner);
     return p;
   };
@@ -58,7 +60,6 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
   const run = (p, ...cmds) => p.evaluate((c) => c.forEach((x) => window.planner.run(x)), cmds);
   const table = (p) => p.evaluate(() => { const t = window.planner.getJSON().content.find((n) => n.type === 'table'); return t ? t.content.map((r) => r.content.map((c) => (c.type === 'tableHeader' ? '#' : '') + (c.content[0].content?.[0].text ?? '_')).join(' ')).join(' / ') : null; });
   const grid = async (p, want, m) => { const got = await table(p); check(got === want, `${m} (${got})`); };
-  const state = (p) => p.evaluate(() => window.plannerLog.filter((m) => m.type === 'state').at(-1));
 
   p = await open([P('one'), P('two')]);
   await p.click('text=one'); await run(p, 'divider');
@@ -70,23 +71,42 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
   // (the app's own WebKit is tried in ios/UITests/FilesTests.swift).
   check(await p.evaluate(() => document.querySelector('.ProseMirror').editor.state.selection.$from.index(0)) === 1, 'and the cursor on that line');
 
+  // A table's own buttons, pressed as a finger would.
+  const press = async (p, name) => { const r = await p.getByRole('button', { name, exact: true }).or(p.getByRole('menuitem', { name, exact: true })).boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); };
+  const has = (p, name) => p.getByRole('menuitem', { name, exact: true }).count();
   p = await open([P('one'), P('')]);
-  await p.click('.ProseMirror p:nth-child(2)'); await run(p, 'table'); await p.keyboard.type('H');
+  await p.click('.ProseMirror p:nth-child(2)'); await p.evaluate(() => window.planner.run('table', '3x4')); await p.keyboard.type('H');
   await is(p, 'paragraph:one table paragraph', 'a table takes the empty line, with a line after it');
-  await grid(p, '#H #_ #_ / _ _ _ / _ _ _', '3 by 3, headings on top, typing starts in its first box');
-  let s = await state(p); check(s.table && s.tableTop, 'the app hears the cursor is in a table, in its top row');
-  await run(p, 'rowBelow'); await grid(p, '#H #_ #_ / _ _ _ / _ _ _ / _ _ _', 'a row below');
-  await run(p, 'columnAfter'); await grid(p, '#H #_ #_ #_ / _ _ _ _ / _ _ _ _ / _ _ _ _', 'a column to the right');
-  await run(p, 'columnBefore'); await p.click('td >> nth=1'); await p.keyboard.type('x');
-  await grid(p, '#_ #H #_ #_ #_ / _ x _ _ _ / _ _ _ _ _ / _ _ _ _ _', 'a column to the left');
-  s = await state(p); check(s.table && !s.tableTop, 'lower down, not the top row');
-  await run(p, 'rowAbove'); await grid(p, '#_ #H #_ #_ #_ / _ _ _ _ _ / _ x _ _ _ / _ _ _ _ _ / _ _ _ _ _', 'a row above');
-  await run(p, 'deleteRow'); await grid(p, '#_ #H #_ #_ #_ / _ _ _ _ _ / _ _ _ _ _ / _ _ _ _ _', "delete the cursor's row");
-  await p.click('th >> nth=0'); await run(p, 'deleteColumn'); await grid(p, '#H #_ #_ #_ / _ _ _ _ / _ _ _ _ / _ _ _ _', 'delete a column');
-  await run(p, 'table'); check(await p.evaluate(() => window.planner.getJSON().content.filter((n) => n.type === 'table').length) === 2, 'a table added from inside one goes after it');
-  await run(p, 'deleteTable'); await grid(p, '#H #_ #_ #_ / _ _ _ _ / _ _ _ _ / _ _ _ _', 'delete a table: only the one the cursor is in');
-  await p.click('td >> nth=0'); await run(p, 'deleteRow', 'deleteRow', 'deleteRow', 'deleteRow'); await grid(p, null, 'deleting every row takes the table away');
-  s = await state(p); check(!s.table, 'and the app hears the cursor has left it');
+  await grid(p, '#H #_ #_ / _ _ _ / _ _ _ / _ _ _', '3 columns and 4 rows, headings on top, typing starts in its first box');
+  await shot(p, 'table-new');
+  await press(p, 'Add a row'); await p.keyboard.type('r'); await grid(p, '#H #_ #_ / _ _ _ / _ _ _ / _ _ _ / r _ _', 'the strip below adds a row, and typing goes in it');
+  await press(p, 'Add a column'); await p.keyboard.type('c'); await grid(p, '#H #_ #_ #_ / _ _ _ _ / _ _ _ _ / _ _ _ _ / r _ _ c', 'the strip at the side adds a column, and typing goes in it');
+  await p.click('td >> nth=1'); await p.keyboard.type('x');
+  await press(p, 'Row options'); await shot(p, 'table-row-menu');
+  check(await has(p, 'Insert row above') === 1, "a lower row's menu has Insert row above");
+  await press(p, 'Insert row above'); await p.keyboard.type('n'); await grid(p, '#H #_ #_ #_ / _ n _ _ / _ x _ _ / _ _ _ _ / _ _ _ _ / r _ _ c', 'a row above');
+  await press(p, 'Row options'); await press(p, 'Insert row below'); await grid(p, '#H #_ #_ #_ / _ n _ _ / _ _ _ _ / _ x _ _ / _ _ _ _ / _ _ _ _ / r _ _ c', 'a row below');
+  await press(p, 'Row options'); await press(p, 'Delete row'); await grid(p, '#H #_ #_ #_ / _ n _ _ / _ x _ _ / _ _ _ _ / _ _ _ _ / r _ _ c', "delete the cursor's row");
+  await press(p, 'Column options'); await shot(p, 'table-column-menu'); await press(p, 'Insert column left'); await p.keyboard.type('L'); await grid(p, '#H #_ #_ #_ #_ / _ _ n _ _ / _ L x _ _ / _ _ _ _ _ / _ _ _ _ _ / r _ _ _ c', 'a column to the left');
+  await press(p, 'Column options'); await press(p, 'Delete column'); await grid(p, '#H #_ #_ #_ / _ n _ _ / _ x _ _ / _ _ _ _ / _ _ _ _ / r _ _ c', 'delete a column');
+  await p.click('th >> nth=0'); await press(p, 'Row options'); check(await has(p, 'Insert row above') === 0, 'nothing goes above the headings');
+  await press(p, 'Row options'); check(await has(p, 'Insert row below') === 0, 'its handle closes the menu again');
+  await p.evaluate(() => window.planner.run('table')); check(await p.evaluate(() => window.planner.getJSON().content.filter((n) => n.type === 'table').length) === 2, 'a table added from inside one goes after it');
+  // The block handle's own menu moves or deletes the whole table.
+  await p.click('td >> nth=0'); await p.locator('.block-handle.touch').click(); await shot(p, 'table-block-menu');
+  await p.getByRole('menuitem', { name: 'Delete' }).click(); check(await p.evaluate(() => window.planner.getJSON().content.filter((n) => n.type === 'table').length) === 1, "its block handle's menu deletes the whole table");
+  await p.click('.ProseMirror > p >> nth=0'); check(await p.getByRole('button', { name: 'Add a row' }).count() === 0, 'its buttons go when the cursor leaves');
+
+  p = await open([P(''), P('end')]);
+  await p.click('.ProseMirror p'); await p.evaluate(() => window.planner.run('table', '2x2'));
+  for (const what of ['Row options', 'Delete row', 'Row options', 'Delete row']) await press(p, what);
+  await grid(p, null, 'deleting the last row takes the table away');
+
+  // Arabic in a table: each box lays out right to left, and the columns keep their order.
+  p = await open([P('')]);
+  await p.click('.ProseMirror p'); await p.evaluate(() => window.planner.run('table', '2x2')); await p.keyboard.insertText('باب');
+  await press(p, 'Column options'); await press(p, 'Insert column left'); await grid(p, '#_ #باب #_ / _ _ _', 'a column to the left of an Arabic one');
+  await shot(p, 'table-arabic');
 
   await b.close();
   console.log(failed ? `${failed} failed` : 'all passed');

@@ -4,7 +4,7 @@
 //   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
 //               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), insertFiles([{name, size, attachmentId}]), focus(), blur(), flush() → json
 //   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
-//               ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
+//               (caret's `moved`: by a touch in the notes), ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
 //               openTask {id}, openUrl {href}, openFile {id}
 // The bar above the keyboard is native (ios/Planner/NotesEditor.swift) and sends commands here.
 import { StrictMode, useEffect, useMemo, useRef } from 'react';
@@ -17,6 +17,7 @@ import { store } from '../data/app';
 import type { Task } from '../data/types';
 import { editorHooks, noteExtensions, refQuery, sourceOf, titleOf } from '../ui/Editor';
 import { BlockHandle, type HandleBridge } from '../ui/BlockHandle';
+import { ActiveTable, TableTools } from './TableTools';
 import { canonical as canon } from '../lib/doc';
 
 /** The notes compared by content, without the empty line the editor keeps after a last list or card. */
@@ -40,13 +41,6 @@ editorHooks.openFile = (id) => post({ type: 'openFile', id });
 /** Words chosen (not a whole card): a link goes on them. */
 const wordsChosen = (e: Editor) => e.state.selection instanceof TextSelection && !e.state.selection.empty;
 
-/** In a table's first row, where a row above would go over its headings. */
-function inTopRow(e: Editor): boolean {
-  const { $from } = e.state.selection;
-  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'tableRow') return $from.index(d - 1) === 0;
-  return false;
-}
-
 /** What the bar shows as on: the kind of block the cursor is in, and the marks there. */
 function stateOf(e: Editor): Msg {
   return {
@@ -55,17 +49,7 @@ function stateOf(e: Editor): Msg {
     bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), link: e.isActive('link'),
     checklist: e.isActive('taskList'), bullets: e.isActive('bulletList'), numbered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
     selection: wordsChosen(e),
-    table: e.isActive('table'), tableTop: inTopRow(e),
   };
-}
-
-function tableSize(e: Editor): { rows: number; columns: number } {
-  const { $from } = e.state.selection;
-  for (let d = $from.depth; d > 0; d--) {
-    const n = $from.node(d);
-    if (n.type.name === 'table') return { rows: n.childCount, columns: n.firstChild?.childCount ?? 0 };
-  }
-  return { rows: 0, columns: 0 };
 }
 
 function run(e: Editor, cmd: string, arg?: string, title?: string) {
@@ -82,21 +66,15 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
     case 'numbered': c.toggleOrderedList().run(); break;
     case 'quote': c.toggleBlockquote().run(); break;
     case 'divider': insertBlocks(e, [{ type: 'horizontalRule' }]); e.commands.focus(); break;
-    // As "/" Table makes on the laptop: 3 by 3, the first row for headings, the cursor in its first box.
+    // The size picked in the app ("3x4": 3 columns, 4 rows), the first row for headings and the
+    // cursor in its first box.
     case 'table': {
-      const row = (type: string) => ({ type: 'tableRow', content: [0, 1, 2].map(() => ({ type, content: [{ type: 'paragraph' }] })) });
-      insertBlocks(e, [{ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] }], true);
+      const [cols, rows] = (arg ?? '3x3').split('x').map((n) => Math.min(Math.max(Number(n) || 1, 1), 20));
+      const row = (type: string) => ({ type: 'tableRow', content: Array.from({ length: cols }, () => ({ type, content: [{ type: 'paragraph' }] })) });
+      insertBlocks(e, [{ type: 'table', content: Array.from({ length: rows }, (_, i) => row(i ? 'tableCell' : 'tableHeader')) }], true);
       e.commands.focus();
       break;
     }
-    case 'rowAbove': c.addRowBefore().run(); break;
-    case 'rowBelow': c.addRowAfter().run(); break;
-    case 'columnBefore': c.addColumnBefore().run(); break;
-    case 'columnAfter': c.addColumnAfter().run(); break;
-    // The last row or column goes with its table.
-    case 'deleteRow': if (tableSize(e).rows > 1) c.deleteRow().run(); else c.deleteTable().run(); break;
-    case 'deleteColumn': if (tableSize(e).columns > 1) c.deleteColumn().run(); else c.deleteTable().run(); break;
-    case 'deleteTable': c.deleteTable().run(); break;
     case 'unlink': c.extendMarkRange('link').unsetLink().run(); break;
     case 'link': {
       if (!arg) return;
@@ -152,17 +130,17 @@ function Notes({ initial }: { initial: unknown }) {
     saved.current = c;
     post({ type: 'change', doc: json });
   };
-  const caret = (e: Editor) => {
+  const caret = (e: Editor, moved = false) => {
     if (!e.isFocused) return;
     try {
       const c = e.view.coordsAtPos(e.state.selection.head);
-      post({ type: 'caret', top: c.top + window.scrollY, bottom: c.bottom + window.scrollY });
+      post({ type: 'caret', top: c.top + window.scrollY, bottom: c.bottom + window.scrollY, moved });
     } catch { /* not laid out yet */ }
   };
 
   const editor = useEditor({
     textDirection: 'auto',
-    extensions: noteExtensions('Write notes, a checklist, links…', false),
+    extensions: [...noteExtensions('Write notes, a checklist, links…', false), ActiveTable],
     content: (initial as object) ?? '',
     editorProps: { attributes: { spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' } },
     // The editor fills in defaults (a list's start number…): that's not an edit.
@@ -175,7 +153,7 @@ function Notes({ initial }: { initial: unknown }) {
       if (q && !inRef.current) post({ type: 'ref', query: q.query });
       inRef.current = !!q;
     },
-    onSelectionUpdate: ({ editor: e }) => { post(stateOf(e)); caret(e); },
+    onSelectionUpdate: ({ editor: e, transaction: t }) => { post(stateOf(e)); caret(e, !t.docChanged); },
     onTransaction: ({ editor: e }) => post(stateOf(e)),
     onFocus: ({ editor: e }) => { post({ type: 'focus', on: true }); post(stateOf(e)); setTimeout(() => caret(e), 50); },
     onBlur: ({ editor: e }) => { post({ type: 'focus', on: false }); if (saveTimer.current) save(e); },
@@ -272,6 +250,7 @@ function Notes({ initial }: { initial: unknown }) {
       <div className="editor" ref={wrap} style={{ position: 'relative' }}>
         <EditorContent editor={editor} />
         <BlockHandle editor={editor} wrap={wrap} touch bridge={bridge} />
+        <TableTools editor={editor} wrap={wrap} bridge={bridge} />
       </div>
     </div>
   );

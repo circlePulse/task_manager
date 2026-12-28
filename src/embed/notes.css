@@ -18,3 +18,26 @@ body { margin: 0; overflow: hidden; font-size: 17px; line-height: 1.45; }
 .embed .linkcard, .embed .filecard { font-size: 15px; padding: 10px 12px; border-radius: 10px; }
 .embed .taskref { font-size: 16px; }
 .embed .checkcount { font-size: 10.5px; }
+
+/* A table: room under it for its + strip while the cursor is in it, and its buttons (TableTools.tsx). */
+.embed .editor .ProseMirror td, .embed .editor .ProseMirror th { padding: 7px 8px; font-size: 15px; overflow-wrap: anywhere; }
+.embed .editor .ProseMirror td > :last-child, .embed .editor .ProseMirror th > :last-child { margin-bottom: 0; }
+.embed .editor .ProseMirror hr { border: none; border-top: 1px solid var(--line-strong); margin: 16px 0; height: 0; }
+.embed .editor .ProseMirror hr.ProseMirror-selectednode { border-top-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.embed .ProseMirror-focused .table-on { margin-bottom: 36px; }
+.embed .ProseMirror-focused .box-on { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.table-tools button { -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.table-tools .add-strip, .table-tools .grip { position: absolute; display: grid; place-items: center; border: none; padding: 0; color: var(--muted); }
+.table-tools .add-strip { background: var(--surface); border-radius: 7px; }
+.table-tools .add-strip::before { content: ''; position: absolute; inset: 0 -4px 0 -3px; }
+.table-tools .add-strip.row::before { inset: -2px 0 -12px; }
+.table-tools .add-strip:active { background: var(--raised); color: var(--ink); }
+.table-tools .grip { width: 16px; height: 26px; border-radius: 8px; background: var(--raised); box-shadow: 0 0 0 1px var(--line-strong); z-index: 5; }
+.table-tools .grip::before { content: ''; position: absolute; inset: -5px -5px -5px -14px; }
+.table-tools .grip.column { width: 30px; height: 16px; }
+.table-tools .grip.column::before { inset: -18px -8px -4px; }
+.table-tools .grip.column svg { transform: rotate(90deg); }
+.table-tools .grip[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.table-tools .table-menu { z-index: 41; }
+.table-tools .table-menu button { min-height: 42px; border-radius: 12px; padding: 0 12px; gap: 12px; font-size: 16px; }
+.table-tools .table-menu button.danger { color: var(--due); }

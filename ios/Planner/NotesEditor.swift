@@ -30,6 +30,9 @@ struct NotesState: Equatable {
     /// The Files or Photos picker is open (NoteFiles.swift).
     var pickingFile = false
     var pickingMedia = false
+    /// The + panel is in the keyboard's place (NotesPanel.swift).
+    var panel = false
+    @ObservationIgnored var keyboardHeight: CGFloat = 0
     @ObservationIgnored weak var web: WKWebView?
     /// The notes the page has now (sent to it, or received from it), so only other devices' edits are sent in.
     @ObservationIgnored var shown: JSON?
@@ -180,6 +183,7 @@ private struct NotesWebView: UIViewRepresentable {
         @objc private func keyboard(_ n: Notification) {
             guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             keyboardTop = f.minY >= (web?.window?.screen.bounds.height ?? .infinity) ? nil : f.minY
+            if keyboardTop != nil && bridge.focused && !bridge.panel { bridge.keyboardHeight = f.height }
         }
         @objc private func keyboardShown() { if let (t, b) = lastCaret, bridge.focused { reveal(t, b) } }
 
@@ -205,7 +209,10 @@ private struct NotesWebView: UIViewRepresentable {
                 if s != bridge.state { bridge.state = s }
             case "focus":
                 bridge.focused = m["on"] as? Bool ?? false
+                if !bridge.focused { bridge.closePanel() }
             case "caret":
+                // A tap in the notes: back to writing.
+                if m["moved"] as? Bool == true { bridge.closePanel() }
                 if let t = m["top"] as? Double, let b = m["bottom"] as? Double { lastCaret = (t, b); reveal(t, b, retry: true) }
             case "ref":
                 bridge.linking = m["query"] as? String ?? ""
@@ -304,6 +311,7 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     if cls == nil, let made = objc_allocateClassPair(base, name, 0) {
         let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
         class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+        addPanelSupport(to: made, base: base)
         objc_registerClassPair(made)
         cls = made
     }
@@ -362,20 +370,18 @@ private let notesCheckScript = """
 // MARK: - The bar above the keyboard
 
 /// A floating glass bar with room around it: Aa (the kind of line, and bold, italic, strikethrough,
-/// link), checklist, bullets, numbers, quote, link a task, attach, and hide the keyboard. Icons are
-/// ink; only what's on is green.
+/// link), checklist, bullets, numbers, quote, link a task, + (NotesPanel.swift), and hide the
+/// keyboard. Icons are ink; only what's on is green.
 struct NotesBar: View {
     let bridge: NotesBridge
     @State private var aa = false
-    @State private var attach = false
 
     var body: some View {
         let s = bridge.state
         VStack(alignment: .leading, spacing: 8) {
         if aa { menu(s).transition(.opacity) }
-        if attach { attachMenu.transition(.opacity).frame(maxWidth: .infinity, alignment: .trailing) }
         HStack(spacing: 1) {
-            Button { attach = false; aa.toggle() } label: {
+            Button { bridge.closePanel(); aa.toggle() } label: {
                 Text("Aa").font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 40)
                     .foregroundStyle(aa ? Theme.accentInk : Theme.ink)
                     .background(aa ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
@@ -385,21 +391,22 @@ struct NotesBar: View {
             icon("list.bullet", s.bullets, "Bulleted list") { bridge.run("bullets") }
             icon("list.number", s.numbered, "Numbered list") { bridge.run("numbered") }
             icon("text.quote", s.quote, "Quote") { bridge.run("quote") }
-            Button { closeMenus(); bridge.linking = "" } label: {
+            Button { aa = false; bridge.closePanel(); bridge.linking = "" } label: {
                 Text("[[ ]]").font(.system(size: 14, weight: .semibold, design: .monospaced)).frame(width: 46, height: 40)
             }
             .accessibilityLabel("Link a task")
-            Button { aa = false; attach.toggle() } label: {
-                Image(systemName: "paperclip").font(.system(size: 17, weight: .medium)).frame(minWidth: 34, maxWidth: 40, minHeight: 40)
-                    .foregroundStyle(attach ? Theme.accentInk : Theme.ink)
-                    .background(attach ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
+            Button { aa = false; if bridge.panel { bridge.closePanel() } else { bridge.openPanel() } } label: {
+                Image(systemName: "plus").font(.system(size: 17, weight: .medium)).frame(minWidth: 34, maxWidth: 40, minHeight: 40)
+                    .foregroundStyle(bridge.panel ? Theme.accentInk : Theme.ink)
+                    .background(bridge.panel ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
             }
-            .accessibilityLabel("Attach")
+            .accessibilityLabel("Add to the notes").accessibilityAddTraits(bridge.panel ? .isSelected : [])
             Spacer(minLength: 0)
-            Button { closeMenus(); bridge.blur() } label: {
-                Image(systemName: "keyboard.chevron.compact.down").font(.system(size: 17)).frame(width: 40, height: 40).foregroundStyle(Theme.muted)
+            // With the panel up, back to the keyboard; else the keyboard goes.
+            Button { aa = false; if bridge.panel { bridge.closePanel() } else { bridge.blur() } } label: {
+                Image(systemName: bridge.panel ? "keyboard" : "keyboard.chevron.compact.down").font(.system(size: 17)).frame(width: 40, height: 40).foregroundStyle(Theme.muted)
             }
-            .accessibilityLabel("Hide keyboard")
+            .accessibilityLabel(bridge.panel ? "Show keyboard" : "Hide keyboard")
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
@@ -407,39 +414,19 @@ struct NotesBar: View {
         .background(.ultraThinMaterial, in: Capsule()).overlay(Capsule().stroke(Theme.line))
         }
         .padding(.horizontal, 12).padding(.bottom, 8)
-        .onChange(of: bridge.focused) { _, f in if !f { closeMenus() } }
+        .onChange(of: bridge.focused) { _, f in if !f { aa = false } }
         #if DEBUG
         .onAppear { if UserDefaults.standard.bool(forKey: "shotNotesAa") { aa = true } }
         #endif
     }
 
     private func icon(_ name: String, _ on: Bool, _ label: String, _ run: @escaping () -> Void) -> some View {
-        Button { closeMenus(); run() } label: {
+        Button { aa = false; run() } label: {
             Image(systemName: name).font(.system(size: 17, weight: .medium)).frame(minWidth: 34, maxWidth: 40, minHeight: 40)
                 .foregroundStyle(on ? Theme.accentInk : Theme.ink)
                 .background(on ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
         }
         .accessibilityLabel(label).accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func closeMenus() { aa = false; attach = false }
-
-    /// The paperclip: from Photos, or from the Files app.
-    private var attachMenu: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach([("Photo or video", "photo"), ("File", "folder")], id: \.1) { name, img in
-                Button { attach = false; if img == "photo" { bridge.pickingMedia = true } else { bridge.pickingFile = true } } label: {
-                    HStack { Image(systemName: img).frame(width: 24); Text(name); Spacer() }
-                        .font(.system(size: 16)).padding(.horizontal, 14).padding(.vertical, 11).contentShape(Rectangle())
-                }
-            }
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Theme.ink)
-        .padding(4)
-        .frame(width: 210)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.line))
     }
 
     /// Aa: the kind of line (the current one ticked), then bold, italic, strikethrough and link.

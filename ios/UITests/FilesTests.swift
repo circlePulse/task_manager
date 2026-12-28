@@ -55,9 +55,10 @@ final class FilesTests: XCTestCase {
     func sees(_ text: String, _ t: TimeInterval = 8) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.waitForExistence(timeout: t) }
     var viewerDone: XCUIElement { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'close'}")).firstMatch }
     func attach(_ what: String) {
-        if !app.buttons["Attach"].firstMatch.exists { card("Write here").tap() }
-        XCTAssertTrue(app.buttons["Attach"].firstMatch.waitForExistence(timeout: 6), "the bar has the paperclip")
-        app.buttons["Attach"].firstMatch.tap(); sleep(1)
+        let add = app.buttons["Add to the notes"].firstMatch
+        if !add.exists { card("Write here").tap() }
+        XCTAssertTrue(add.waitForExistence(timeout: 6), "the bar has the + button")
+        add.tap(); sleep(1)
         shot("bar-\(what)")
         app.buttons[what].firstMatch.tap(); sleep(3)
     }

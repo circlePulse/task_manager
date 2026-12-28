@@ -272,8 +272,10 @@ You can also paste a link on an empty line to make a link card, or drop a file o
 - **Aa** sets the line to **Title**, **Heading** or **Text** (the current one is ticked) and has **Bold**, **Italic**, **Strikethrough** and **Link** (with words chosen, they become the link; with none, it adds a link card, with a title if you give one, otherwise named from the address). In a link, Link becomes **Remove link**.
 - **Checklist**, **Bulleted list**, **Numbered list** and **Quote** turn the line into one and back. What's on is green.
 - **[[ ]]** opens **Link a task**: search by title, class, space or parent; matches show their parent, class or space and day, with recent tasks below. Typing `[[` opens it too.
-- The **paperclip** attaches a **Photo or video** or a **File** (from the Files app), several at once if you like. Each gets a card where the cursor is. With no connection the card appears all the same, and the file goes to the cloud when you're back online.
+- **+** swaps the keyboard for a panel of things to add where the cursor is: a **Divider**, a **Photo** (or video), a **File** from the Files app, or a **Table**. For a table, drag over the squares until it's the size you want and let go (outside the squares adds nothing). You can choose several photos or files at once; each gets a card, with no connection too, and goes to the cloud when you're back online. **+** again, the keyboard button or a tap in the notes brings the keyboard back.
 - The keyboard button puts the keyboard away.
+
+While the cursor is in a **table**, the **+** strip below it adds a row and the one at its side adds a column. The small handles on the cursor's row and column open a menu to **insert** a row or column beside it or **delete** it. The ⋮⋮ handle under the table's corner moves, duplicates or deletes the whole table.
 
 The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green line shows where it lands), or tap it to turn the block into another kind, **Move up**, **Move down**, **Duplicate** or **Delete** it. A link card's menu has **Edit link** (its address and title), and a file card's has **Rename**. Tap a link to open it in Safari, or a task link to open that task. Tap a file card to open the file, with Share to save it or send it on; one you've opened before opens with no connection too.
 

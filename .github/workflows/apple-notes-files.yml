@@ -9,6 +9,8 @@ permissions:
 concurrency: { group: notes-files, cancel-in-progress: true }
 jobs:
   iphone:
+    # Off: Omar's own simulator is used instead, so the cloud Macs are free for the other threads.
+    if: false
     runs-on: xcode-27
     timeout-minutes: 50
     steps:
