@@ -112,6 +112,7 @@ struct RootView: View {
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
+    if d.bool(forKey: "checkEventEdits") { checkEventEdits(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
     // The calendar's hold menus: a bigger multi-day task with no time yet, and events that repeat and don't.
     if d.bool(forKey: "shotMenus") {

@@ -101,6 +101,19 @@ export function weeklyRule(days: number[], untilYmd?: string): string {
   return `FREQ=WEEKLY;BYDAY=${by}${until}`;
 }
 
+/** An event's rule with other weekdays (none: it happens once) or another end date (null: no end).
+ * What isn't changed stays: a daily or monthly rule, "every 2 weeks", the end date. */
+export function editRule(rule: string | undefined, p: { days?: number[]; until?: string | null }): string | undefined {
+  const until = p.until === null ? undefined : p.until ?? ruleUntil(rule);
+  if (p.days) {
+    if (!p.days.length) return undefined;
+    const every = /FREQ=WEEKLY/.test(rule ?? '') ? /INTERVAL=\d+/.exec(rule!)?.[0] : undefined;
+    return weeklyRule(p.days, until).replace('FREQ=WEEKLY', every ? `FREQ=WEEKLY;${every}` : 'FREQ=WEEKLY');
+  }
+  if (!rule) return undefined;
+  return rule.split(';').filter((x) => !x.startsWith('UNTIL=')).join(';') + (until ? `;UNTIL=${until.replace(/-/g, '')}T235959Z` : '');
+}
+
 /** Weekdays of a weekly rule, for editing. */
 export function ruleWeekdays(rule?: string): number[] {
   const m = /BYDAY=([A-Z,]+)/.exec(rule ?? '');

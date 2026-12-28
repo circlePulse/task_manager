@@ -187,8 +187,8 @@ function ClassesTab({ focus }: { focus?: string }) {
 function eventWhen(ev: CalEvent): string {
   const time = fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16));
   if (!ev.rrule) return `${dayNameOf(ev.start.slice(0, 10))} ${fmtMonthDay(ev.start.slice(0, 10))} · ${time}`;
-  const days = /FREQ=DAILY/.test(ev.rrule) ? 'Every day' : ruleWeekdays(ev.rrule).map((d) => WEEKDAY_SHORT[d]).join(', ');
-  return `${days} · ${time}`;
+  const weekly = /^FREQ=WEEKLY;BYDAY/.test(ev.rrule);
+  return `${weekly ? ruleWeekdays(ev.rrule).map((d) => WEEKDAY_SHORT[d]).join(', ') : describeRepeat({ recurrence: ev.rrule, doDate: ev.start.slice(0, 10) })} · ${time}`;
 }
 const dayNameOf = (d: string) => WEEKDAY_SHORT[weekday(d)];
 
@@ -543,10 +543,11 @@ function WeekGrid() {
           const ev = byKey.get(o.key);
           if (!ev) return;
           const before = { start: ev.start, end: ev.end, rrule: ev.rrule };
-          const days = [...new Set([...ruleWeekdays(ev.rrule).filter((x) => x !== o.day), day])].sort();
+          // A daily one stays daily: only its time moves.
+          const days = /FREQ=DAILY/.test(ev.rrule ?? '') ? undefined : [...new Set([...ruleWeekdays(ev.rrule).filter((x) => x !== o.day), day])].sort();
           saveSchedule(ev, { days, start: fromMinutes(Math.max(0, start)), end: fromMinutes(Math.min(end, 1439)) });
           pick(ev.id, `${ev.id}-${day}`);
-          toast(`${ev.title}: every ${WEEKDAY_SHORT[day]} ${fmtRange(fromMinutes(start), fromMinutes(Math.min(end, 1439)))}`, () => store.write('events', ev.id, before));
+          toast(`${ev.title}: ${days ? `every ${WEEKDAY_SHORT[day]}` : describeRepeat({ recurrence: ev.rrule }).toLowerCase()} ${fmtRange(fromMinutes(start), fromMinutes(Math.min(end, 1439)))}`, () => store.write('events', ev.id, before));
         }}
         aside={sel || painting ? undefined : null}
       />

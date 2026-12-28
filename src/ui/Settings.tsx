@@ -5,7 +5,8 @@ import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, use
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, openSystemNotificationSettings, permission, pushOnHere, pushSupported, refreshPermission, requestPermission, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName, weekday } from '../lib/dates';
-import { ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
+import { editRule, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
+import { describeRepeat } from '../lib/repeat';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
@@ -111,11 +112,9 @@ export function saveSchedule(ev: CalEvent, p: { date?: string; start?: string; e
   if (toMinutes(end) <= toMinutes(start)) end = fromMinutes(Math.min(toMinutes(start) + 60, 1439));
   // Events are 15 minutes at least (spec/RULES.md §13); typed minutes are kept otherwise.
   else if (toMinutes(end) - toMinutes(start) < 15) { end = fromMinutes(Math.min(toMinutes(start) + 15, 1439)); toast('Events are 15 minutes at least'); }
-  const days = p.days ?? ruleWeekdays(ev.rrule);
-  const until = p.until === null ? undefined : p.until ?? ruleUntil(ev.rrule);
   store.write('events', ev.id, {
     start: `${date}T${start}`, end: `${date}T${end}`,
-    rrule: days.length ? weeklyRule(days, until) : undefined,
+    rrule: editRule(ev.rrule, p),
   });
 }
 
@@ -124,7 +123,11 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
   const spaces = useAllSpaces();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (highlight) ref.current?.scrollIntoView({ block: 'center' }); }, [highlight]);
-  const days = ruleWeekdays(ev.rrule);
+  // Weekly ones have weekdays to pick; a daily or monthly one (made on the iPhone or in quick add) says how it repeats.
+  const weekly = /FREQ=WEEKLY/.test(ev.rrule ?? '');
+  const own = ruleWeekdays(ev.rrule);
+  const days = !weekly ? [] : own.length ? own : [weekday(ev.start.slice(0, 10))];
+  const repeats = !!ev.rrule;
   return (
     <div ref={ref} className={`subcard${highlight ? ' from-cal' : ''}`}>
       {highlight && <span className="from-cal-label">From the calendar</span>}
@@ -144,10 +147,11 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
         {/* Once or weekly, said plainly: a one-off event shows no weekdays (a class always repeats). */}
         {!ev.courseId && (
           <div className="seg" role="group" aria-label="Repeats">
-            <button type="button" aria-pressed={!days.length} onClick={() => saveSchedule(ev, { days: [] })}>Once</button>
-            <button type="button" aria-pressed={days.length > 0} onClick={() => { if (!days.length) saveSchedule(ev, { days: [weekday(ev.start.slice(0, 10))] }); }}>Weekly</button>
+            <button type="button" aria-pressed={!repeats} onClick={() => saveSchedule(ev, { days: [] })}>Once</button>
+            <button type="button" aria-pressed={weekly} onClick={() => { if (!weekly) saveSchedule(ev, { days: [weekday(ev.start.slice(0, 10))] }); }}>Weekly</button>
           </div>
         )}
+        {repeats && !weekly && <span className="muted">{describeRepeat({ recurrence: ev.rrule })}</span>}
         {(days.length > 0 || ev.courseId) && <DayPick days={days} onChange={(d) => saveSchedule(ev, { days: d })} />}
         <TimeField value={ev.start.slice(11, 16)} ariaLabel="Start" onChange={(t) => saveSchedule(ev, { start: t })} />
         <span>–</span>
@@ -155,13 +159,13 @@ export function EventRow({ ev, showTitle, highlight, skipDate, termBound }: { ev
         <input className="input" style={{ width: 120 }} placeholder="Location" value={ev.location ?? ''} onChange={(e) => store.write('events', ev.id, { location: e.target.value || undefined })} />
       </div>
       <div className="row" style={{ marginTop: 8 }}>
-        {!termBound && <span className="row muted">{days.length ? 'Starts' : 'Date'} <DateField value={ev.start.slice(0, 10)} ariaLabel={days.length ? 'Starts' : 'Date'} onChange={(d) => saveSchedule(ev, { date: d })} /></span>}
-        {days.length > 0 && !termBound && (
+        {!termBound && <span className="row muted">{repeats ? 'Starts' : 'Date'} <DateField value={ev.start.slice(0, 10)} ariaLabel={repeats ? 'Starts' : 'Date'} onChange={(d) => saveSchedule(ev, { date: d })} /></span>}
+        {repeats && !termBound && (
           <span className="row muted">Until <DateField value={ruleUntil(ev.rrule)} placeholder="No end" ariaLabel="Until" min={ev.start.slice(0, 10)} onChange={(d) => saveSchedule(ev, { until: d })} />
             {ruleUntil(ev.rrule) && <button type="button" className="btn ghost small" onClick={() => saveSchedule(ev, { until: null })}>No end</button>}</span>
         )}
         <span style={{ flex: 1 }} />
-        {skipDate && days.length > 0 && !ev.exdates?.includes(skipDate) && (
+        {skipDate && repeats && !ev.exdates?.includes(skipDate) && (
           <button className="btn small" onClick={() => { store.write('events', ev.id, { exdates: [...(ev.exdates ?? []), skipDate] }); toast(`Skipped ${dayName(skipDate)} ${fmtMonthDay(skipDate)}`); }}>Skip {dayName(skipDate)} {fmtMonthDay(skipDate)}</button>
         )}
         {!ev.courseId && <button className="btn small" title="It becomes a task with the same days and time" onClick={() => makeTaskOf(ev)}>Make it a task</button>}
