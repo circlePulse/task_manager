@@ -32,7 +32,7 @@ extension Store {
             if pendingEventMove != nil { resizing = nil }
         } else if let b = item.block {
             let undo = undoing { if let i = blocks.firstIndex(where: { $0.id == b.id }) { blocks[i].start = start; blocks[i].end = end } }
-            sayUndo("\(task(b.taskId)?.title ?? "The block") is now \(fmtRange(start, end))", undo)
+            sayUndo("\(task(b.taskId)?.title ?? "The block") is now \(fmtMinutes(e - s))", sub: fmtRange(start, end), undo)
         }
     }
 }
@@ -90,7 +90,8 @@ struct LengthHandles<G: Gesture>: View {
 
     /// Room for a finger: well outside the item, and inside it as far as the other handle leaves.
     private func handle(_ bottom: Bool) -> some View {
-        let inside = min(22, size.height / 2), outside: CGFloat = 26, shift = (outside - inside) / 2
+        // On a very short one the handles sit just outside, off its title.
+        let inside = min(22, size.height / 2), outside: CGFloat = 26, shift = (outside - inside) / 2 - (size.height < 30 ? 5 : 0)
         return Capsule().fill(Theme.accent).frame(width: max(12, min(34, size.width - 8)), height: 7).overlay(Capsule().stroke(Theme.bg, lineWidth: 1.5))
             .offset(y: bottom ? -shift : shift)
             .frame(width: size.width, height: inside + outside).contentShape(Rectangle())

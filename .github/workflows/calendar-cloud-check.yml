@@ -6,12 +6,12 @@ on:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-looks, cancel-in-progress: true }
+concurrency: { group: calendar-drags, cancel-in-progress: true }
 jobs:
   iphone:
     strategy:
       fail-fast: false
-      matrix: { part: [mocks] }
+      matrix: { part: [drags] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -40,10 +40,10 @@ jobs:
           xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/LookTests 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -30
           cp -R /tmp/plannerlooks /tmp/out/
       - name: Rule checks
-        if: matrix.part == 'checks'
+        if: matrix.part != 'mocks'
         run: |
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
-          run -checkCalendar YES; run -checkShares "$PWD/spec/fixtures/shares.json"; run -checkMenuActions YES; run -checkDayActions YES; run -checkDays "$PWD/spec/fixtures/days.json"; run -checkUndo YES
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          S="-shotSample YES"; run $S -checkCalendar YES; run $S -checkShares "$PWD/spec/fixtures/shares.json"; run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkDays "$PWD/spec/fixtures/days.json"; run -checkUndo YES
           test $(grep -ac "passed" /tmp/out/checks.txt) = 6
       - name: Calendar tests
         if: always() && matrix.part == 'checks'
@@ -51,6 +51,13 @@ jobs:
           cd ios && set -o pipefail
           code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests -only-testing:PlannerUITests/MenuTests/testClass -only-testing:PlannerUITests/MenuTests/testOneOff 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
           cp -R /tmp/plannercal /tmp/plannermenus /tmp/out/ || true; exit $code
+      - name: Block drags, filmed
+        if: always() && matrix.part == 'drags'
+        run: |
+          cd ios
+          xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/out/drags.mov & V=$!; sleep 3
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests/testMoveBlock -only-testing:PlannerUITests/CalendarTests/testLateMove > /tmp/out/uitest.log 2>&1; code=$?
+          kill -INT $V; wait $V; cp -R /tmp/plannercal /tmp/out/ || true; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "${{ matrix.part }}", path: /tmp/out }
