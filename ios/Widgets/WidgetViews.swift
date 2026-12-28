@@ -96,7 +96,10 @@ struct ListWidgetView: View {
                 Text("\(timed ? entry.glance.left ?? items.count + entry.glance.items(.today).count : items.count)").font(.system(size: 22, weight: .bold)).foregroundStyle(W.accent)
             }
             .padding(.bottom, 4)
-            if items.isEmpty {
+            if items.isEmpty && entry.glance.anyLeft {
+                RestNote(g: entry.glance, kind: entry.config.list.kind).padding(.top, 4)
+                Spacer(minLength: 0)
+            } else if items.isEmpty {
                 // S3: all done, then tomorrow's first.
                 HStack(spacing: 5) {
                     Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(W.accent)
@@ -168,10 +171,18 @@ struct ListWidgetView: View {
                 Text(entry.config.list.name).font(.system(size: 15, weight: .bold))
                     .widgetAccentable()
                 Spacer(minLength: 4)
-                if !items.isEmpty { Text("\(timed ? entry.glance.left ?? items.count : items.count) left").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).fixedSize() }
+                if !items.isEmpty || entry.glance.anyLeft { Text("\(timed || items.isEmpty ? entry.glance.left ?? items.count : items.count) left").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).fixedSize() }
             }
             // L1: nothing left.
-            if items.isEmpty { Label("All done for today", systemImage: "checkmark").font(.system(size: 15)) }
+            if items.isEmpty && entry.glance.anyLeft {
+                Text(RestNote.message(entry.config.list.kind)).font(.system(size: 15)).lineLimit(1)
+                if let t = entry.glance.upNext(room: 1).first {
+                    HStack(spacing: 4) {
+                        if let s = t.start { Text(W.time(s)).font(W.mono(13, .medium)).fixedSize() }
+                        Text(t.title).font(.system(size: 15)).lineLimit(1)
+                    }
+                }
+            } else if items.isEmpty { Label("All done for today", systemImage: "checkmark").font(.system(size: 15)) }
             ForEach(items.prefix(2)) { t in
                 HStack(spacing: 5) {
                     Button(intent: ToggleTaskIntent(id: t.id)) { Image(systemName: "circle").font(.system(size: 15)) }
@@ -192,6 +203,44 @@ struct ListWidgetView: View {
                 }
             }
         }
+    }
+}
+
+/// An empty list while something is still left today: says so, then what's next and how many are
+/// left. (Today is empty when everything left has a time.)
+struct RestNote: View {
+    let g: Glance
+    let kind: GlanceListKind
+    /// Beside Up next, which already shows what's next.
+    var short = false
+
+    static func message(_ kind: GlanceListKind) -> String {
+        switch kind {
+        case .today: "The rest is scheduled"
+        case .upNext: "Nothing scheduled"
+        case .dueSoon: "Nothing due soon"
+        case .inbox: "Inbox is empty"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(Self.message(kind)).font(.system(size: short ? 13 : 14, weight: .semibold)).foregroundStyle(short ? W.muted : W.ink)
+                .lineLimit(short ? 2 : 1).minimumScaleFactor(0.8)
+            if !short, let t = g.upNext(room: 1).first {
+                Text("NEXT").font(W.mono(10, .semibold)).foregroundStyle(W.muted).padding(.top, 14)
+                Button(intent: OpenTaskIntent(id: t.id)) {
+                    HStack(spacing: 4) {
+                        if let s = t.start { Text(W.time(s)).font(W.mono(12, .medium)).fixedSize() }
+                        Text(t.title).font(.system(size: 14)).lineLimit(1)
+                    }
+                    .foregroundStyle(W.ink)
+                }
+                .buttonStyle(.plain)
+                if let n = g.left, n > 0 { Text("\(n) left today").font(.system(size: 12)).foregroundStyle(W.muted) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -279,7 +328,7 @@ struct MediumWidgetView: View {
     var body: some View {
         // Nothing left today (on Up next or Today): every layout shows the same all-done view.
         let list = entry.config.list.kind
-        if (list == .upNext || list == .today) && g.items(list, room: 4).isEmpty && (g.left ?? 0) == 0 {
+        if (list == .upNext || list == .today) && !g.anyLeft {
             allDone
         } else {
             layout
@@ -377,7 +426,9 @@ struct MediumWidgetView: View {
                 Text(list.name).font(.system(size: 14, weight: .bold)).foregroundStyle(W.ink).lineLimit(1)
             }
             .frame(width: 76, alignment: .leading)
-            if items.isEmpty { allDone } else {
+            if items.isEmpty && g.anyLeft {
+                RestNote(g: g, kind: list.kind).frame(maxHeight: .infinity, alignment: .top)
+            } else if items.isEmpty { allDone } else {
                 VStack(spacing: 0) {
                     ForEach(items.prefix(4)) { row($0, time: timed) }
                     if items.count < 4 { ForEach(0..<(4 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
@@ -401,7 +452,10 @@ struct MediumWidgetView: View {
                 Spacer(minLength: 4)
                 Text("\(n)").font(.system(size: 17, weight: .bold)).foregroundStyle(W.accent)
             }
-            if items.isEmpty { allDone } else {
+            if items.isEmpty && g.anyLeft {
+                RestNote(g: g, kind: timed ? .upNext : .today, short: true).padding(.top, 6)
+                Spacer(minLength: 0)
+            } else if items.isEmpty { allDone } else {
                 // The same row as the small widget: parent above, time on the right, fading before it.
                 ForEach(items.prefix(3)) { row($0, size: 13, time: timed) }
                 if items.count < 3 { ForEach(0..<(3 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
