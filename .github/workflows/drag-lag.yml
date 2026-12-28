@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - name: Drag
         run: |
-          mkdir -p /tmp/drag/before /tmp/drag/after; sw_vers; git worktree add -q /tmp/before 1968f56; ln -s $PWD/node_modules /tmp/before/node_modules
+          defaults write com.apple.dock autohide -bool true; killall Dock || true; mkdir -p /tmp/drag/before /tmp/drag/after; sw_vers; git worktree add -q /tmp/before 1968f56; ln -s $PWD/node_modules /tmp/before/node_modules
           export VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY=
           (npx vite --port 5173 --strictPort > /tmp/drag/vite.log 2>&1 &)
           (cd /tmp/before && npx vite --port 5174 --strictPort --cacheDir /tmp/vc > /tmp/drag/vite2.log 2>&1 || npx vite --port 5174 --strictPort > /tmp/drag/vite2.log 2>&1) &
