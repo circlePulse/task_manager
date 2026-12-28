@@ -43,6 +43,8 @@ struct PlannerEngineApp: App {
 final class EngineDelegate: NSObject, NSApplicationDelegate {
     private var timer: Timer?
     private var tick: Timer?
+    /// The day the widgets' lists were last written for.
+    private var widgetDay = startOfDay(Date())
 
     /// As the iPhone app does on every change: edits to tasks, blocks, focus hours and the timer's
     /// settings are written back as records (reconcile), so they sync.
@@ -76,6 +78,11 @@ final class EngineDelegate: NSObject, NSApplicationDelegate {
                 Store.shared.advanceTimer()
                 // Boxes ticked and buttons pressed on a Mac widget (if a ping was missed).
                 EngineDelegate.drainWidgets()
+                // A new day: the widgets' lists are today's, even if nothing has changed.
+                if self.widgetDay != startOfDay(Date()) {
+                    self.widgetDay = startOfDay(Date())
+                    AppActions.writeGlance(Store.shared.glance)
+                }
             }
         }
         // A widget's tick or button: done right away (the widget pings; the 5 s tick is the fallback).
