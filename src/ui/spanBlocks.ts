@@ -22,6 +22,9 @@ export function slotOn(t: Task, day: string, want?: number): { s: number; e: num
   return s === undefined ? undefined : { s, e: s + len };
 }
 
+/** A multi-day task's days still without time that have room for a block: the ones worth offering. */
+export const daysWithRoom = (t: Task) => spanOpenDays(t).filter((d) => slotOn(t, d));
+
 const addBlock = (t: Task, day: string, s: number, e: number) => {
   const id = newId();
   store.write('blocks', id, { taskId: t.id, start: `${day}T${fromMinutes(s)}`, end: `${day}T${fromMinutes(e)}` });
@@ -61,7 +64,7 @@ export function blockDays(t: Task, days: string[], want?: number) {
 /** After a multi-day task is dropped on a day: say so, and offer its other days without time yet, at the same time. */
 export function offerOtherDays(t: Task, blockId: string) {
   const b = store.get('blocks', blockId)!;
-  const start = b.start.slice(11, 16), others = spanOpenDays(t), left = spanLeft(t);
+  const start = b.start.slice(11, 16), others = daysWithRoom(t), left = spanLeft(t);
   const offer = others.length > 0 && left !== 0;
   toast(`Blocked ${t.title}, ${dayName(b.start)} ${fmtRange(start, b.end.slice(11, 16))}`, () => store.remove('blocks', blockId), undefined, {
     through: true,

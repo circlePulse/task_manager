@@ -80,6 +80,9 @@ extension Store {
         return Slots.free(len: len, busy: busy(on: day), focus: focus(on: day).map { ($0.start, $0.end) }, from: from, to: to, want: want).map { ($0, $0 + len) }
     }
 
+    /// A multi-day task's days still without time that have room for a block: the ones worth offering.
+    func daysWithRoom(_ t: PTask) -> [Date] { spanOpenDays(t).filter { slot(t, on: $0) != nil } }
+
     /// "Block time today": the next free time on `day`. A one-day task with no blocks yet gets that
     /// day, as when it's dragged there.
     func blockNextFree(_ id: String, on day: Date) {
@@ -119,7 +122,7 @@ extension Store {
     /// yet, at the same time of day.
     func offerOtherDays(_ id: String, after blockId: String) {
         guard let t = task(id), let b = blocks.first(where: { $0.id == blockId }) else { return }
-        let others = spanOpenDays(t), left = spanLeft(t), offer = !others.isEmpty && left != 0
+        let others = daysWithRoom(t), left = spanLeft(t), offer = !others.isEmpty && left != 0
         let when = "\(fmtWeekday(b.start)) \(fmtRange(b.start, b.end))"
         let sub = offer ? "\(when) · \(left.map { "\(fmtMinutes($0)) left for" } ?? "no time yet on") \(dayNames(others))" : when
         show(Toast(text: "Blocked \(t.title)", sub: sub, action: "Undo", seconds: offer ? 8 : 5, bar: true,
