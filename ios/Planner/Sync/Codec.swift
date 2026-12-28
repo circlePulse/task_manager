@@ -455,7 +455,7 @@ extension Store {
             "parentId": .of(t.parentId), "createdAt": .of(t.createdAt.isEmpty ? nil : t.createdAt), "order": .number(Double(t.order)),
         ]
     }
-    private func encode(_ b: Block) -> RecordData {
+    func encode(_ b: Block) -> RecordData {
         ["taskId": .string(b.taskId), "start": .string(localDT(b.start)), "end": .string(localDT(b.end)), "doneAt": .of(b.done ? b.doneAt.map(localDT) : nil)]
     }
     private func encode(_ o: DateHours) -> RecordData {

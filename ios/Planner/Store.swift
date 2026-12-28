@@ -188,7 +188,7 @@ struct Toast: Equatable {
     /// The card's top edge on screen (for a toast just above it).
     var cardTop: CGFloat = 600
     var tab = 0
-    /// More (Routine, stats, settings, help), in its own sheet over everything, as a task opens.
+    /// More (My week, stats, settings, help), in its own sheet over everything, as a task opens.
     var showMore = false
     /// An event tapped on the calendar (its occurrence), for its sheet (EventSheets.swift).
     var openEvent: CalEvent?
@@ -292,6 +292,9 @@ struct Toast: Equatable {
         for i in events.indices where events[i].id == id { events[i].remind = v }
     }
     func course(_ id: String?) -> Course? { courses.first { $0.id == id } }
+    /// What choices offer: archived spaces and classes are left out (a task that has one still shows it).
+    var activeSpaces: [Space] { spaces.filter { !$0.archived } }
+    var activeCourses: [Course] { courses.filter { !$0.archived && space($0.spaceId)?.archived != true } }
     func task(_ id: String?) -> PTask? { tasks.first { $0.id == id } }
     func index(_ id: String) -> Int? { tasks.firstIndex { $0.id == id } }
     func subtasks(_ id: String) -> [PTask] { tasks.filter { $0.parentId == id } }
@@ -346,14 +349,16 @@ struct Toast: Equatable {
     // MARK: Lists
 
     /// The task lists, from the day model (Occur.swift): Scheduled is "On the calendar", Today is
-    /// still to do, Done is finished on the day, Later is "Coming up", Every day is "Routines".
+    /// still to do, Done is finished on the day, Later is "Coming up", Every day is "Repeating".
     struct Groups { var today: [PTask] = []; var scheduled: [PTask] = []; var done: [PTask] = []; var needsDay: [PTask] = []; var later: [PTask] = []; var inbox: [PTask] = []
         /// "Only show it on the day" tasks before their day, in a folded list.
         var everyDay: [PTask] = []
         /// Planned: covered for the day (every subtask ticked, blocked or on its own day), no later day.
         var planned: [PTask] = []
-        /// Coming up and Routines: the day each is next on.
-        var laterOn: [String: Date] = [:] }
+        /// Coming up and Repeating: the day each is next on.
+        var laterOn: [String: Date] = [:]
+        /// Rolled into today: the (last) day each was planned for.
+        var rolledFrom: [String: Date] = [:] }
 
     /// The day model's lists for `day` (in the space filter, unless `allSpaces`).
     func dayLists(_ day: Date = Date(), allSpaces: Bool = false) -> Occur.Lists {
@@ -365,6 +370,7 @@ struct Toast: Equatable {
         var g = Groups()
         g.scheduled = L.calendar.map(\.task)
         g.today = L.todo.map(\.task)
+        for i in L.calendar + L.todo { if let d = i.rolledFrom { g.rolledFrom[i.task.id] = d } }
         g.done = L.done.map(\.task)
         g.planned = L.planned.map(\.task)
         for i in L.comingUp { g.later.append(i.task); g.laterOn[i.task.id] = i.on }
@@ -653,6 +659,10 @@ struct Toast: Equatable {
         let today = startOfDay(Date())
         guard let t = task(id), t.isRepeating, let day = Occur.nextOpenDay(t, from: startOfDay(from), today: today) else { return nil }
         update(id) { $0.skipDays.insert(day) }
+        #if os(iOS)
+        // Its usual time's block on that day goes (UsualTime.swift).
+        topUpUsual()
+        #endif
         return (day, task(id).flatMap { Occur.nextOpenDay($0, from: addDays(day, 1), today: today) })
     }
 
