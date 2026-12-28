@@ -300,6 +300,8 @@ struct EventDetail: View {
                     if !occ.isClass { Button("Delete event", role: .destructive) { confirmDelete = true } }
                 }
             }
+            // Halfway up, it shows down to Repeats.
+            .listSectionSpacing(.compact)
             .navigationTitle(occ.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dropped = true; dismiss() } }

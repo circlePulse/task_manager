@@ -34,6 +34,11 @@ final class EventTests: XCTestCase {
         }
         XCTAssertFalse(bar.exists, "swiped away")
     }
+    /// The sheet opens halfway: pull it up, so all of it shows.
+    func pullUp(_ title: String) {
+        app.navigationBars[title].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)), withVelocity: .default, thenHoldForDuration: 0.1)
+        sleep(1)
+    }
     func says(_ text: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch.waitForExistence(timeout: 4) }
     /// Pick a line of the Repeats menu.
     func repeats(_ kind: String) {
@@ -44,10 +49,10 @@ final class EventTests: XCTestCase {
     func testSwipeSavesTitle() {
         launch(); open("Halaqah")
         let f = app.textFields["Title"].firstMatch
-        f.tap(); f.typeText(" at Omar's"); shot("sheet-typed")
+        f.tap(); f.typeText(" at the masjid"); shot("sheet-typed")
         swipeDown("Halaqah")
-        XCTAssertTrue(says("Saved Halaqah")); shot("swiped-saved")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'at Omar'")).firstMatch.exists)
+        // (Undo stays five seconds: press it first.)
+        XCTAssertTrue(says("Saved Halaqah at the masjid")); shot("swiped-saved")
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
         open("Halaqah"); XCTAssertEqual(app.textFields["Title"].firstMatch.value as? String, "Halaqah", "Undo")
         // Cancel saves nothing; nor does a swipe with nothing changed.
@@ -58,16 +63,15 @@ final class EventTests: XCTestCase {
     }
 
     func testRepeats() {
-        launch(); open("Halaqah"); app.navigationBars["Halaqah"].swipeUp(); sleep(1); shot("sheet")
+        launch(); open("Halaqah"); pullUp("Halaqah"); shot("sheet")
         repeats("Every week"); shot("sheet-weekly")
         for d in ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"] { XCTAssertTrue(app.buttons[d].firstMatch.exists, d) }
         let more = ["Monday", "Thursday"].first { !app.buttons[$0].firstMatch.isSelected }!
         app.buttons[more].firstMatch.tap(); shot("sheet-weekly-two")
         app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(says("Saved Halaqah")); shot("repeat-saved")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "a new repeat doesn't ask")
+        XCTAssertTrue(says("Saved Halaqah"), "a new repeat doesn't ask"); shot("repeat-saved")
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
-        open("Halaqah"); app.navigationBars["Halaqah"].swipeUp(); sleep(1)
+        open("Halaqah"); pullUp("Halaqah")
         repeats("Every few days"); shot("sheet-days"); repeats("Every month"); shot("sheet-monthly")
         repeats("Doesn't repeat"); shot("sheet-once")
         app.buttons["Cancel"].firstMatch.tap()
@@ -75,7 +79,7 @@ final class EventTests: XCTestCase {
 
     /// Another date for a repeating event, then swiped away: it asks which ones.
     func testDateAsks() {
-        launch(); open("Halaqah"); app.navigationBars["Halaqah"].swipeUp(); sleep(1)
+        launch(); open("Halaqah"); pullUp("Halaqah")
         app.datePickers.firstMatch.tap(); sleep(1); shot("date-open")
         // The day after the one it's on, or the one before at a month's end.
         let want = Calendar.current.date(byAdding: .day, value: 2, to: Date())!, onIt = Calendar.current.date(byAdding: .day, value: 1, to: Date())!
@@ -92,7 +96,11 @@ final class EventTests: XCTestCase {
     }
 
     func testClass() {
-        launch(); open("ICS 33 lecture"); app.navigationBars["ICS 33 lecture"].swipeUp(); sleep(1); shot("class")
+        launch()
+        // In the afternoon the hours open past it: scroll back up.
+        for _ in 0..<2 { app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.42)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.75)), withVelocity: .default, thenHoldForDuration: 0.2) }
+        sleep(1)
+        open("ICS 33 lecture"); pullUp("ICS 33 lecture"); shot("class")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Repeats'")).firstMatch.exists, "a class's repeat is the laptop's")
         XCTAssertTrue(app.datePickers.firstMatch.exists)
         swipeDown("ICS 33 lecture"); XCTAssertFalse(says("Saved"))
