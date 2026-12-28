@@ -243,6 +243,13 @@ private struct TimeRows: View {
 
 let remindOptions: [(String?, String)] = [(nil, "Default"), ("none", "None"), ("0", "At start"), ("5", "5 min before"), ("10", "10 min before"), ("15", "15 min before"), ("30", "30 min before"), ("60", "1 hour before")]
 
+/// A section's note; without one, no gap is left for it.
+private struct Note: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { if !text.isEmpty { Text(text) } }
+}
+
 /// Tap an event: its occurrence's date and time, how it repeats, and its place, space and reminder.
 /// Swiping it down saves, as Save does; Cancel doesn't.
 struct EventDetail: View {
@@ -278,13 +285,13 @@ struct EventDetail: View {
                         Text(repeatWords(series.rrule, from: series.start)).foregroundStyle(Theme.muted)
                     } else { TextField("Title", text: $title) }
                 }
-                Section(footer: Text(series.rrule == nil || newRepeat ? "" : occ.isClass ? "A new date or time moves just this meeting; the class's schedule is set up on the laptop." : "A new date or time asks: just this one, or all of them.")) {
+                Section(footer: Note(series.rrule == nil || newRepeat ? "" : occ.isClass ? "A new date or time moves just this meeting; the class's schedule is set up on the laptop." : "A new date or time asks: just this one, or all of them.")) {
                     DatePicker("Date", selection: $day, displayedComponents: .date)
                         .onChange(of: day) { old, new in repeats.follow(from: old, to: new, keeping: series.rrule != nil) }
                     TimeRows(start: $start, end: $end)
                 }
                 if !occ.isClass {
-                    Section(footer: Text(repeatNote(series, newRepeat))) { RepeatRows(choice: $repeats) }
+                    Section(footer: Note(repeatNote(series, newRepeat))) { RepeatRows(choice: $repeats) }
                 }
                 Section {
                     if !occ.isClass { TextField("Place", text: $place) } else if let l = occ.location { LabeledContent("Place", value: l) }
@@ -364,7 +371,7 @@ struct NewEventForm: View {
                         .onChange(of: day) { old, new in if ready { repeats.follow(from: old, to: new) } }
                     TimeRows(start: $start, end: $end, ready: ready)
                 }
-                Section(footer: Text(sameDay(first, day) ? "" : "First on \(fmtDay(first)).")) { RepeatRows(choice: $repeats) }
+                Section(footer: Note(sameDay(first, day) ? "" : "First on \(fmtDay(first)).")) { RepeatRows(choice: $repeats) }
                 Section {
                     TextField("Place", text: $place)
                     Picker("Space", selection: $spaceId) { ForEach(store.spaces.filter { !$0.archived }) { s in Text(s.name).tag(s.id) } }

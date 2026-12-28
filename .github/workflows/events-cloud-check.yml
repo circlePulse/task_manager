@@ -35,7 +35,7 @@ jobs:
         if: always()
         run: |
           cd ios && set -o pipefail
-          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/EventTests/testClass -only-testing:PlannerUITests/EventTests/testRepeats -only-testing:PlannerUITests/EventTests/testSwipeSavesTitle 2>&1 | tee /tmp/plannerevents/uitest.log | grep -E "error|passed|failed|TEST" | tail -40
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/EventTests/testNewEvent -only-testing:PlannerUITests/EventTests/testRepeats 2>&1 | tee /tmp/plannerevents/uitest.log | grep -E "error|passed|failed|TEST" | tail -40
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: events, path: /tmp/plannerevents }
