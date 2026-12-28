@@ -288,7 +288,8 @@ struct MonthGrid: View {
 
     var body: some View {
         let first = cal.date(from: cal.dateComponents([.year, .month], from: month))!
-        let lead = (cal.component(.weekday, from: first) + 5) % 7 // Monday first
+        let week = store.weekdaysInOrder
+        let lead = daysBetween(weekOf(first), first)
         let count = cal.range(of: .day, in: .month, for: first)!.count
         VStack(spacing: 6) {
             HStack {
@@ -297,7 +298,7 @@ struct MonthGrid: View {
                 Button { month = cal.date(byAdding: .month, value: 1, to: first)! } label: { Image(systemName: "chevron.right") }
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
-                ForEach((0..<7).map { "h\($0)" }, id: \.self) { h in let i = Int(h.dropFirst())!; Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.mono(10, .medium)).foregroundStyle(Theme.faint) }
+                ForEach((0..<7).map { "h\($0)" }, id: \.self) { h in let i = Int(h.dropFirst())!; Text(["S", "M", "T", "W", "T", "F", "S"][week[i]]).font(.mono(10, .medium)).foregroundStyle(Theme.faint) }
                 ForEach((0..<lead).map { "b\($0)" }, id: \.self) { _ in Color.clear.frame(height: 34) }
                 ForEach(1...count, id: \.self) { n in
                     cell(addDays(first, n - 1), n)

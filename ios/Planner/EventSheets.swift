@@ -86,7 +86,7 @@ extension Store {
             change(was, to: e)
             show(Toast(text: "Saved \(e.title)", sub: sub, action: "Undo", seconds: 5, bar: true)) { [weak self] in self?.change(e, to: was) }
         }
-        if asks { pendingEventMove = (occ.id, orig, start, end) }
+        if asks { pendingEventMove = (occ.id, orig, start, end, false) }
     }
 }
 

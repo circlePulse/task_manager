@@ -250,7 +250,7 @@ struct ScheduleEditor: View {
             HStack {
                 Text("Starts").font(.system(size: 15)).foregroundStyle(Theme.muted)
                 Spacer()
-                DatePicker("Starts", selection: Binding(get: { b.start }, set: { store.setBlock(b.id, start: $0, end: $0.addingTimeInterval(Double(len * 60))) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
+                DatePicker("Starts", selection: Binding(get: { b.start }, set: { store.setBlock(b.id, start: $0, end: min($0.addingTimeInterval(Double(len * 60)), at($0, 1439))) }), displayedComponents: [.date, .hourAndMinute]).labelsHidden()
             }
             HStack {
                 Text("Ends").font(.system(size: 15)).foregroundStyle(Theme.muted)
@@ -259,7 +259,7 @@ struct ScheduleEditor: View {
             }
             HStack(spacing: 6) {
                 ForEach([30, 45, 60, 90, 120], id: \.self) { m in
-                    Button { store.setBlock(b.id, start: b.start, end: b.start.addingTimeInterval(Double(m * 60))) } label: {
+                    Button { store.setBlock(b.id, start: b.start, end: min(b.start.addingTimeInterval(Double(m * 60)), at(b.start, 1439))) } label: {
                         Text(fmtMinutes(m)).font(.system(size: 13, weight: .medium)).foregroundStyle(len == m ? Theme.ink : Theme.muted)
                             .padding(.horizontal, 10).padding(.vertical, 6)
                             .background(len == m ? Theme.raised : .clear, in: Capsule())
@@ -314,7 +314,7 @@ struct ScheduleEditor: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("Add block")
             }
-            Text(t.isMultiDay && t.estimate != nil ? "New blocks are that day's share of what's left." : "New blocks are \(fmtMinutes(t.estimate ?? 60)).").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+            Text(t.isMultiDay && t.estimate != nil ? "New blocks are that day's share of what's left." : "New blocks are \(fmtMinutes(t.estimate ?? store.defaultBlockMinutes)).").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
         }
     }
 
@@ -363,6 +363,7 @@ struct HowLongEditor: View {
     let fromParts: Int?
     var body: some View {
         if let t = store.task(id) {
+            let standard = fmtMinutes(store.defaultBlockMinutes)
             VStack(alignment: .leading, spacing: 8) {
                 Flow(spacing: 6) {
                     if hasParts { Pill(text: "Auto", on: t.estimate == nil) { store.update(id) { $0.estimate = nil } } }
@@ -370,7 +371,7 @@ struct HowLongEditor: View {
                         Pill(text: fmtMinutes(m), on: t.estimate == m, mono: true) { store.update(id) { $0.estimate = $0.estimate == m && !hasParts ? nil : m } }
                     }
                 }
-                Text(t.estimate != nil ? (t.isMultiDay ? "Shared over its days: a new block is that day's share." : "New blocks start this long.") : hasParts ? (fromParts.map { "Auto: its parts still to place today add up to \(fmtMinutes($0))." } ?? "Auto: its parts have no lengths yet, so new blocks are 1h.") : "Not set: new blocks are 1h.")
+                Text(t.estimate != nil ? (t.isMultiDay ? "Shared over its days: a new block is that day's share." : "New blocks start this long.") : hasParts ? (fromParts.map { "Auto: its parts still to place today add up to \(fmtMinutes($0))." } ?? "Auto: its parts have no lengths yet, so new blocks are \(standard).") : "Not set: new blocks are \(standard).")
                     .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
             }
         }

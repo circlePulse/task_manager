@@ -34,9 +34,9 @@ struct SearchField: View {
                         .onChange(of: query) { _, q in
                             if mode == .add && q == ">" { mode = .command; query = ""; return }
                             // The box wraps, so Return arrives as a new line: take it as Return.
-                            if q.contains("\n") { query = q.replacingOccurrences(of: "\n", with: ""); if mode == .add { addNow() } }
+                            if q.contains("\n") { query = q.replacingOccurrences(of: "\n", with: ""); if mode == .add { addNow() } else { goNow() } }
                         }
-                        .onSubmit { if mode == .add { addNow() } }
+                        .onSubmit { if mode == .add { addNow() } else { goNow() } }
                 }
                 if !query.isEmpty || focused.wrappedValue {
                     Button { query = ""; mode = .add; focused.wrappedValue = false } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.faint) }
@@ -89,6 +89,13 @@ struct SearchField: View {
         return Text(out)
     }
 
+    /// Return on a day typed as a command: go there.
+    private func goNow() {
+        guard let d = commandDay(query) else { return }
+        query = ""; mode = .add; focused.wrappedValue = false
+        store.goTo(d)
+    }
+
     /// Add what's typed, and stay in the box for the next one.
     private func addNow() {
         let n = store.addBatch(query)
@@ -97,6 +104,11 @@ struct SearchField: View {
         query = ""
         focused.wrappedValue = true
     }
+}
+
+/// A day typed as a command, with or without "go to": "fri", "go to dec 12".
+private func commandDay(_ q: String) -> Date? {
+    readDay(q.lowercased().replacing(/^\s*go to\s+/, with: ""), Date())
 }
 
 /// Under the bar while it's in use: what Return will add and what matches it, or commands.
@@ -289,6 +301,7 @@ struct SearchResults: View {
     @ViewBuilder private var commandRows: some View {
         let all: [(String, String, () -> Void)] = [
             ("Go to today", "calendar", { store.day = startOfDay(Date()); store.weekView = false; store.tab = 0 }),
+            ("Go to date…", "arrow.right", { store.openMonth() }),
             ("Week view", "calendar.day.timeline.left", { store.weekView = true; store.tab = 0 }),
             ("Start pomodoro on…", "timer", { pickTask = true }),
             ("My week", "repeat", { store.showRoutine = true; store.showMore = true }),
@@ -297,9 +310,18 @@ struct SearchResults: View {
             ("Settings", "gearshape", { store.showMore = true }),
         ]
         let q = query.lowercased()
-        Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
-            ForEach(all.filter { q.isEmpty || $0.0.lowercased().contains(q) || ($0.0 == "My week" && "routine focus hours repeating tasks".contains(q)) }, id: \.0) { c in
-                Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
+        // A day typed: straight there.
+        if let d = commandDay(query) {
+            Section(header: SmallLabel("Go to")) {
+                Button { done(); store.goTo(d) } label: { Label(fmtGoTo(d), systemImage: "arrow.right") }
+            }
+        }
+        let found = all.filter { q.isEmpty || $0.0.lowercased().contains(q) || ($0.0 == "My week" && "routine focus hours repeating tasks".contains(q)) }
+        if !found.isEmpty {
+            Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
+                ForEach(found, id: \.0) { c in
+                    Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
+                }
             }
         }
     }
