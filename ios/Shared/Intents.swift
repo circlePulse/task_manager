@@ -4,6 +4,7 @@
 // defines (Planner/AppActions.swift); the widget extension only needs its name to compile.
 import AppIntents
 import Foundation
+import WidgetKit
 
 /// The timer's buttons run in the app: on the iPhone as Live Activity intents; on the Mac (no Live
 /// Activities) the widget leaves a note in the app group and pings the app (GlanceStore.queue).
@@ -21,6 +22,8 @@ struct ToggleTaskIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         GlanceStore.tick(id)
         GlanceStore.ping()
+        // A tick refreshes only the widget it was made on: refresh the others too.
+        WidgetCenter.shared.reloadAllTimelines()
         return .result()
     }
 }
