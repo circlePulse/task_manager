@@ -17,13 +17,16 @@ import SwiftUI
 
     func show() {
         let look = PanelLook(rawValue: UserDefaults.standard.string(forKey: "panelLook") ?? "") ?? .auto
+        // After adding, the box closes itself a moment later: only itself, not one opened meanwhile.
+        weak var own: QuickBoxPanel?
         let box = QuickBoxView(look: look,
                                onOpen: { t in QuickBox.shared.hide(); MainWindow.shared.show(task: t.id) },
-                               onClose: { QuickBox.shared.hide() })
+                               onClose: { if let own, own === QuickBox.shared.panel { QuickBox.shared.hide() } })
             .environment(Store.shared)
         panel?.orderOut(nil)
         let p = QuickBoxPanel(box)
         p.delegate = self
+        own = p
         panel = p
         p.show()
     }
