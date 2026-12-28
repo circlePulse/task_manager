@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tools
         run: |
-          sudo systemsetup -settimezone America/Los_Angeles || true; date
+          H=$(date -u +%-H); N=$(( H - 13 )); sudo systemsetup -settimezone "Etc/GMT$( [ $N -ge 0 ] && echo +$N || echo $N )" || true; date
           which xcodegen || brew install xcodegen
           mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
@@ -47,9 +47,9 @@ jobs:
           xcrun simctl install $UDID ios/build-sim/Build/Products/Debug-iphonesimulator/Planner.app
           run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
           S="-shotSample YES"; F="$PWD/spec/fixtures"
-          run $S -checkFixtures "$F/quick-add.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
-          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES
-          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -ac "passed" /tmp/out/checks.txt) = 12
+          run $S -checkFixtures "$F/quick-add.json"; run $S -checkReminders "$F/reminders.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
+          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; run -checkTimerReminders YES
+          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -ac "passed" /tmp/out/checks.txt) = 14
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: checks, path: /tmp/out }
@@ -62,7 +62,7 @@ jobs:
       matrix:
         include:
           - { part: a, hour: 13, tests: "AddTests AskTests EventTests" }
-          - { part: b, hour: 13, tests: "GapTests" }
+          - { part: b, hour: 13, tests: "GapTests ReminderTests" }
           - { part: c, hour: 9, tests: "MenuTests ToastTests" }
           # The three drags fail in the simulator on the live app too (Dec 28): the hold opens the menu.
           - { part: d, hour: 13, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
