@@ -1,4 +1,4 @@
-# Builds the iPhone and Mac apps in the cloud and draws the widgets in a simulator.
+# Builds the iPhone and Mac apps in the cloud, draws the widgets in a simulator, and tries the Mac's.
 name: Apple apps (cloud check)
 on:
   push:
@@ -6,45 +6,69 @@ on:
 permissions:
   contents: read
 jobs:
-  apps:
+  mac:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Tools
+        with: { node-version-file: .nvmrc }
+      - name: Tools and the web build it carries
         run: |
-          sw_vers; xcodebuild -version; xcrun simctl list devices available | head -40
-          which xcodegen || brew install xcodegen
+          sw_vers; xcodebuild -version
+          brew install xcodegen cliclick & (npm ci && npm run build) ; wait
           cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
-      - name: Web build (the Mac app carries it)
-        run: npm ci && npm run build
         env:
           ALLOW_LOCAL_ONLY: '1'
       - name: Mac app
         run: |
           cd ios && set -o pipefail
-          xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*(Widget|Glance)|BUILD|appintents" | tail -40
+          xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | tee /tmp/mac-build.log | grep -E "error:|BUILD" | tail -40
       - name: What the Mac widget tells macOS about its settings
         if: always()
         run: |
           cd ios
-          find build-mac -name '*.appex' -o -name 'Metadata.appintents' | head
-          for f in $(find build-mac/Build/Products -path '*PlannerMacWidgets.appex*' -name 'extract.actionsdata' | head -1); do python3 -m json.tool "$f" | head -400; done
-      - name: iPhone app and checks
+          f=$(find build-mac/Build/Products -path '*PlannerMacWidgets.appex*' -name 'extract.actionsdata' | head -1); echo "$f"
+          python3 -m json.tool "$f" > /tmp/metadata.json; wc -l /tmp/metadata.json
+          python3 -c "import json; d=json.load(open('/tmp/metadata.json')); print(list(d)); print(json.dumps(d['actions'].get('ListConfig'),indent=1)); print(json.dumps(d.get('enums'),indent=1))" | head -300
+      - name: Try the widgets on this Mac's desktop
+        if: always()
+        run: |
+          mkdir -p /tmp/shots; cd ios
+          APP="$PWD/build-mac/Build/Products/Debug/Planner Native.app"
+          codesign -dv --entitlements - "$APP/Contents/PlugIns/PlannerMacWidgets.appex" 2>&1 | tail -20
+          open "$APP" --args -shotSample YES; sleep 12
+          pluginkit -mAvvv -p com.apple.widgetkit-extension | grep -A6 circlepulse || echo "not registered"
+          screencapture -x /tmp/shots/1-launched.png || echo "no screen capture"
+          osascript -e 'tell application "Planner Native" to quit' || true
+          osascript -e 'tell application "System Events" to get name of every process whose visible is true' || echo "no accessibility"
+          osascript -e 'tell application "Finder" to get bounds of window of desktop' || true
+          cliclick rc:300,500 && sleep 2; screencapture -x /tmp/shots/2-menu.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: "/tmp/shots\n/tmp/metadata.json\n/tmp/mac-build.log" }
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: iPhone app
         run: |
           cd ios && set -o pipefail
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=sorted(k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k]))[-1]; print(next(x['udid'] for x in d[r] if 'iPhone' in x['name'] and 'Pro' in x['name']))")
-          echo "UDID=$UDID" >> $GITHUB_ENV
-          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | grep -E "error:|BUILD|TEST BUILD" | tail -40
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/ios-build.log | grep -E "error:|BUILD" | tail -40
+          xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
-          xcrun simctl spawn $UDID true
-          (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -checkDayActions YES > /tmp/checks.txt 2>&1 &) ; sleep 15; grep -a "DAY ACTION" /tmp/checks.txt
+      - name: Rule checks
+        run: |
+          (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -checkDayActions YES > /tmp/checks.txt 2>&1 &) ; sleep 20; cat /tmp/checks.txt | tail -5; grep -a "DAY ACTIONS: all passed" /tmp/checks.txt
       - name: Widget pictures
         if: always()
         run: |
@@ -59,10 +83,8 @@ jobs:
       - name: Widget gallery and Home Screen
         if: always()
         run: |
-          cd ios
+          cd ios && set -o pipefail
           xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/WidgetTests 2>&1 | tee /tmp/plannerwidgets/uitest.log | grep -E "WIDGET GALLERY|error|passed|failed|TEST" | tail -30
       - uses: actions/upload-artifact@v4
         if: always()
-        with:
-          name: widgets
-          path: /tmp/plannerwidgets
+        with: { name: iphone, path: "/tmp/plannerwidgets\n/tmp/ios-build.log\n/tmp/checks.txt" }
