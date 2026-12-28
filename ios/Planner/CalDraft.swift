@@ -230,9 +230,9 @@ struct DraftComposer: View {
                     }
                     Spacer(minLength: 0)
                     Button { if !store.saveDraft() { focused = true } } label: {
-                        Text("Add").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color(hex: 0x06281A))
+                        Text("Add").font(.system(size: 14, weight: .semibold)).foregroundStyle(p.title.isEmpty ? Theme.accentInk : Theme.onAccent)
                             .padding(.horizontal, 14).padding(.vertical, 6)
-                            .background(p.title.isEmpty ? Theme.accent.opacity(0.4) : Theme.accent, in: RoundedRectangle(cornerRadius: 8))
+                            .background(p.title.isEmpty ? Theme.accent.opacity(0.16) : Theme.badge, in: RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain).accessibilityIdentifier("draft-add")
                 }
