@@ -38,7 +38,7 @@ struct TodayView: View {
         .overlay { if CalMock.on("goA") { Color.black.opacity(0.35).ignoresSafeArea() } }
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) { header; if CalMock.on("goC") { MockWeekStrip(open: CalMock.name == "goCo") } }
-                .overlay(alignment: .bottom) { if CalMock.on("goA") { MockDropDown().alignmentGuide(.bottom) { $0[.top] } } }
+                .overlay(alignment: .top) { GeometryReader { g in if CalMock.on("goA") { MockDropDown().frame(width: g.size.width).fixedSize(horizontal: false, vertical: true).offset(y: g.size.height) } } }
         }
         // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }

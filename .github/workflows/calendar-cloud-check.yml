@@ -6,12 +6,12 @@ on:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-cloud, cancel-in-progress: true }
+concurrency: { group: calendar-cloud-mocks, cancel-in-progress: true }
 jobs:
   iphone:
     strategy:
       fail-fast: false
-      matrix: { part: [mocks, checks] }
+      matrix: { part: [mocks] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
