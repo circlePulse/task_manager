@@ -158,16 +158,14 @@ extension Store {
         guard !p.title.isEmpty else { draftNudge += 1; return false }
         let start = at(d.day, d.s), end = at(d.day, d.e)
         let spaceId = draftSpace(d, p), kind = draftKind(d, p)
-        let range = "\(fmtTime(start))–\(fmtTime(end))"
         switch kind {
         case .task:
             var q = p
             q.doDate = d.day; q.doEnd = nil; q.blockStart = nil; q.usualAt = nil
             if q.spaceId == nil, q.courseId == nil { q.spaceId = spaceId }
             if q.estimate == nil { q.estimate = d.e - d.s }
-            let id = add(q)
-            blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: id, start: start, end: end))
-            show(Toast(text: "Added task \"\(q.title)\" · \(range)", action: "Undo", seconds: 5)) { [weak self] in self?.delete(id) }
+            let undo = undoing { blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: add(q), start: start, end: end)) }
+            sayUndo("Added task \"\(q.title)\"", sub: "\(fmtWeekday(d.day)) \(fmtRange(start, end))", undo)
         case .event, .routine:
             guard let sp = spaceId else { say("Add a space first"); return false }
             let wd = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"][cal.component(.weekday, from: d.day) - 1]

@@ -23,6 +23,8 @@ func parseLocal(_ s: String?) -> Date? {
     if s.count == 10 { return ymdF.date(from: s) }
     return dtF.date(from: String(s.prefix(16)))
 }
+/// With its seconds, when it has them (tracked time).
+func parseLocalS(_ s: String?) -> Date? { if let s, s.count >= 19 { dtsF.date(from: String(s.prefix(19))) } else { parseLocal(s) } }
 private func minutes(_ hhmm: String?) -> Int? {
     guard let p = hhmm?.split(separator: ":"), p.count >= 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
     return h * 60 + m
@@ -199,13 +201,14 @@ extension Store {
     }
 
     /// Move one occurrence of a repeating event (or a class meeting), by the date it first had.
-    /// Moving it back where it was removes the move. As the laptop (src/data/app.ts).
-    func moveEventOccurrence(_ id: String, orig: String, start: Date, end: Date) {
-        guard let i = events.firstIndex(where: { $0.id == id }) else { return }
+    /// Moving it back where it was removes the move. Returns its Undo. As the laptop (src/data/app.ts).
+    @discardableResult func moveEventOccurrence(_ id: String, orig: String, start: Date, end: Date) -> () -> Void {
+        guard let i = events.firstIndex(where: { $0.id == id }) else { return {} }
         let e = events[i]
         var moved = e.moved
         if minutesOf(start) == minutesOf(e.start) && minutesOf(end) == minutesOf(e.end) && ymd(start) == orig { moved[orig] = nil } else { moved[orig] = EventMove(start: start, end: end) }
         setMoved(id, moved)
+        return { [weak self] in self?.setMoved(id, e.moved) }
     }
     func setMoved(_ id: String, _ moved: [String: EventMove]) {
         guard let i = events.firstIndex(where: { $0.id == id }) else { return }
@@ -214,9 +217,9 @@ extension Store {
     }
 
     /// Move a whole event to where one occurrence was dropped: shifted by the same amount (its
-    /// weekdays too, if it moved to another day). As the laptop.
-    func moveEventSeries(_ id: String, orig: String, start: Date, end: Date) {
-        guard let i = events.firstIndex(where: { $0.id == id }), let o = parseYMD(orig) else { return }
+    /// weekdays too, if it moved to another day). Returns its Undo. As the laptop.
+    @discardableResult func moveEventSeries(_ id: String, orig: String, start: Date, end: Date) -> () -> Void {
+        guard let i = events.firstIndex(where: { $0.id == id }), let o = parseYMD(orig) else { return {} }
         let e = events[i]
         let shift = daysBetween(o, start)
         let s = at(addDays(startOfDay(e.start), shift), minutesOf(start))
@@ -227,8 +230,13 @@ extension Store {
             let days = r[range].dropFirst(6).split(separator: ",").map { c in codes[((codes.firstIndex(of: String(c.suffix(2))) ?? 0) + shift % 7 + 7) % 7] }
             rule = r.replacingCharacters(in: range, with: "BYDAY=" + days.joined(separator: ","))
         }
-        events[i].start = s; events[i].end = en; events[i].rrule = rule
-        records.write("events", id, ["start": .string(localDT(s)), "end": .string(localDT(en)), "rrule": .of(rule)])
+        setTimes(id, s, en, rule)
+        return { [weak self] in self?.setTimes(id, e.start, e.end, e.rrule) }
+    }
+    private func setTimes(_ id: String, _ start: Date, _ end: Date, _ rule: String?) {
+        guard let i = events.firstIndex(where: { $0.id == id }) else { return }
+        events[i].start = start; events[i].end = end; events[i].rrule = rule
+        records.write("events", id, ["start": .string(localDT(start)), "end": .string(localDT(end)), "rrule": .of(rule)])
     }
 
     /// An event dropped on the calendar: a one-off moves; a class meeting, just that one (a class's
@@ -237,10 +245,17 @@ extension Store {
         let end = newEnd ?? start.addingTimeInterval(e.end.timeIntervalSince(e.start))
         let orig = e.orig ?? ymd(e.start)
         guard let series = events.first(where: { $0.id == e.id }) else { return }
-        if series.rrule == nil { moveEventSeries(e.id, orig: orig, start: start, end: end) }
-        else if series.isClass { moveEventOccurrence(e.id, orig: orig, start: start, end: end) }
-        else { pendingEventMove = (e.id, orig, start, end); return }
-        say("Moved \(e.title) to \(fmtTime(start))")
+        if series.rrule != nil, !series.isClass { pendingEventMove = (e.id, orig, start, end); return }
+        let undo = series.rrule == nil ? moveEventSeries(e.id, orig: orig, start: start, end: end) : moveEventOccurrence(e.id, orig: orig, start: start, end: end)
+        sayUndo("\(e.title) moved", sub: movedTo(start, end, from: e.start), undo)
+    }
+    /// The answer to "just this one, or all of them?".
+    func movePendingEvent(all: Bool) {
+        defer { pendingEventMove = nil }
+        guard let m = pendingEventMove, let e = events.first(where: { $0.id == m.id }) else { return }
+        let undo = all ? moveEventSeries(m.id, orig: m.orig, start: m.start, end: m.end) : moveEventOccurrence(m.id, orig: m.orig, start: m.start, end: m.end)
+        let times = fmtRange(m.start, m.end), newDay = ymd(m.start) != m.orig
+        sayUndo("\(e.title) moved", sub: all ? "All of them: \(newDay ? fmtWeekday(m.start) + ", " : "")\(times)" : "Just this one: \(newDay ? fmtDay(m.start) + ", " : "")\(times)", undo)
     }
 }
 
@@ -339,8 +354,8 @@ extension Store {
         }
         entries = r.live("entries").compactMap { rec in
             let d = rec.data
-            guard let s = parseLocal(d["start"]?.string) else { return nil }
-            return Entry(id: rec.id, taskId: d["taskId"]?.string, courseId: d["courseId"]?.string, spaceId: d["spaceId"]?.string, start: s, end: parseLocal(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false)
+            guard let s = parseLocalS(d["start"]?.string) else { return nil }
+            return Entry(id: rec.id, taskId: d["taskId"]?.string, courseId: d["courseId"]?.string, spaceId: d["spaceId"]?.string, start: s, end: parseLocalS(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false, blockId: d["blockId"]?.string)
         }
         if let f = r.get("focus", "singleton"), !f.deleted { focus = weekdayRanges(f.data["ranges"]) } else { focus = [:] }
         dateHours = r.live("overrides").compactMap { rec in
@@ -564,7 +579,7 @@ extension Store {
         guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string == nil else { return }
         closeEntry(t["entryId"]?.string, at: now)
         records.write("timer", "singleton", ["pausedAt": .string(Stamp.nowISO()), "elapsedBeforeMs": .number(elapsedMs(t, at: now).rounded()), "entryId": .null])
-        loadTimer()
+        loadTimer(); load()
     }
     func timerResume() {
         let t = timerRec
@@ -572,7 +587,7 @@ extension Store {
         let working = t["mode"]?.string == "stopwatch" || t["phase"]?.string == "work"
         records.write("timer", "singleton", ["pausedAt": .null, "phaseStartedAt": .string(Stamp.nowISO()),
                                              "entryId": working ? openEntry(for: t, at: Date()) : .null])
-        loadTimer()
+        loadTimer(); load()
     }
     /// Skip the current break and start the next work phase now.
     func timerSkipBreak() {

@@ -29,18 +29,6 @@ extension Store {
         show(Toast(text: "Deleted \(title)", action: "Undo", seconds: 5, bar: true), run: removeEvent(id))
     }
 
-    /// Takes an event off the calendar; what it returns puts it back.
-    func removeEvent(_ id: String) -> () -> Void {
-        let was = events.first { $0.id == id }
-        records.write("events", id, ["deletedAt": .string(ISO8601DateFormatter().string(from: Date()))])
-        events.removeAll { $0.id == id }
-        return { [weak self] in
-            guard let self, let was else { return }
-            self.records.write("events", id, ["deletedAt": .null])
-            if !self.events.contains(where: { $0.id == id }) { self.events.append(was) }
-        }
-    }
-
     /// Title, place and space, for the whole event.
     func updateEvent(_ id: String, title: String, location: String, spaceId: String) {
         let place = location.trimmingCharacters(in: .whitespaces)
