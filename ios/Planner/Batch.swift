@@ -52,7 +52,7 @@ extension Store {
     /// Quick add with "@": an event at the time typed (9 AM without one), a routine when it repeats.
     /// As the laptop (src/data/convert.ts). False when there's no space to put it in.
     @discardableResult func addEvent(_ p: Parsed) -> Bool {
-        guard let sp = p.spaceId ?? (spaces.first { $0.name.lowercased().contains("personal") } ?? spaces.first)?.id else { say("Add a space first"); return false }
+        guard let sp = p.spaceId ?? (activeSpaces.first { $0.name.lowercased().contains("personal") } ?? activeSpaces.first)?.id else { say("Add a space first"); return false }
         // A routine starts on the first of its days, whatever day was typed with it.
         let day = p.recurrence.map { firstOccurrence($0, nil, from: p.doDate ?? startOfDay(Date())) } ?? p.doDate ?? startOfDay(Date())
         let s = p.blockStart.map(minutesOf) ?? p.usualAt ?? 9 * 60

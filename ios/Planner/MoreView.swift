@@ -1,5 +1,5 @@
-// More: search on top, Routine, stats and review, the Settings sections, and Help.
-// Routine is the phone version: focus hours as a list of days (no painting), hours for specific
+// More: search on top, My week, stats and review, the Settings sections, and Help.
+// My week is the phone version: focus hours as a list of days (no painting), hours for specific
 // dates, repeating tasks, and the week's classes and events to look at.
 import SwiftUI
 
@@ -23,7 +23,7 @@ struct MoreView: View {
                     }
                 }
                 Section {
-                    NavigationLink { RoutineView() } label: { Label("Routine", systemImage: "calendar.day.timeline.left") }
+                    NavigationLink { RoutineView() } label: { Label("My week", systemImage: "calendar.day.timeline.left") }
                     NavigationLink { Placeholder(text: "Today so far and this week: focus hours, blocks, tracked time, pomodoros.") } label: { Label("Stats", systemImage: "chart.bar") }
                     NavigationLink { Placeholder(text: "What you planned, what you did, and what to move.") } label: { Label("End-of-day review", systemImage: "checklist") }
                     Button { store.newEventAt = nil; store.showMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.showNewEvent = true } } label: { Label("Add event", systemImage: "calendar.badge.plus").foregroundStyle(Theme.ink) }
@@ -58,7 +58,7 @@ struct Placeholder: View {
     var body: some View { Text(text).foregroundStyle(.secondary).padding().multilineTextAlignment(.center) }
 }
 
-// MARK: - Routine
+// MARK: - My week
 
 private let weekOrder = [2, 3, 4, 5, 6, 7, 1] // Mon … Sun
 private let dayNames = [1: "Sun", 2: "Mon", 3: "Tue", 4: "Wed", 5: "Thu", 6: "Fri", 7: "Sat"]
@@ -128,9 +128,9 @@ struct RoutineView: View {
                         newRepeat = ""
                     }
             }
-            Section { NavigationLink("Your week") { WeekList() } } footer: { Text("Classes and terms are edited on the laptop.") }
+            Section { NavigationLink("Day by day") { WeekList() } } footer: { Text("Classes and terms are edited on the laptop.") }
         }
-        .navigationTitle("Routine")
+        .navigationTitle("My week")
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); HideKeyboardButton() } }
         .sheet(item: Binding(get: { editingDay.map { DayRef(id: "\($0)") } }, set: { editingDay = $0.flatMap { Int($0.id) } })) { ref in
             let wd = Int(ref.id)!
@@ -211,6 +211,6 @@ struct WeekList: View {
                 }
             }
         }
-        .navigationTitle("Your week")
+        .navigationTitle("Day by day")
     }
 }

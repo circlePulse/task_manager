@@ -242,6 +242,8 @@ struct TaskLists: View {
     /// The day the lists show: the calendar's (the card has no day of its own).
     private var listDay: Date { startOfDay(store.day) }
     private var isToday: Bool { sameDay(store.day, Date()) }
+    /// The tasks that keep rolling over, being looked at (Rolled.swift).
+    @State private var reviewing = false
 
     var body: some View {
         let g = store.groups(listDay)
@@ -255,7 +257,7 @@ struct TaskLists: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     chip("All", nil, nil)
-                    ForEach(store.spaces) { chip($0.name, $0.id, $0.color) }
+                    ForEach(store.activeSpaces) { chip($0.name, $0.id, $0.color) }
                 }
             }
             // Grows in with the card: height, fade and a slight drop, all from `chips`.
@@ -266,11 +268,11 @@ struct TaskLists: View {
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
             // The lists are the calendar's day's (in week view, the day in focus).
-            section("scheduled", "On the calendar", "by time", g.scheduled)
-            section("today", store.listTitle(listDay), "", g.today)
+            section("scheduled", "On the calendar", "by time", g.scheduled, rolled: g.rolledFrom)
+            section("today", store.listTitle(listDay), "", g.today, rolled: g.rolledFrom, stale: g.stale.count)
             // On another day, Done shows only once something's in it.
             section("doneToday", "Done", g.done.isEmpty ? "" : isToday ? "today" : "that day", g.done, empty: isToday ? "Nothing done yet today." : nil)
-            // Planned: covered for the day, and no later day to come up on (repeats wait in Routines).
+            // Planned: covered for the day, and no later day to come up on (repeats wait in Repeating).
             section("planned", "Planned", "all covered", g.planned)
             if showAll {
                 // A repeating or multi-day task done that day shows here too, on its next day.
@@ -278,19 +280,23 @@ struct TaskLists: View {
                 if listDay >= startOfDay(Date()) { section("later", "Coming up", isToday ? "" : "after \(fmtWeekday(listDay))", g.later, on: g.laterOn) }
                 // Due soon (Settings → Calendar on the laptop sets how soon): a red edge, and the count in the heading.
                 section("inbox", "Inbox", "no day yet", g.needsDay + g.inbox, flag: { Occur.isDueSoon($0, today: Date(), days: store.dueSoonDays) })
-                // Folded at first: routines that only show on their day, here to plan ahead.
-                section("everyDay", "Routines", "\(g.everyDay.count) to plan ahead", g.everyDay, on: g.laterOn)
+                // Folded at first: repeating tasks waiting for their next day, here to plan ahead.
+                section("everyDay", "Repeating", "\(g.everyDay.count) to plan ahead", g.everyDay, on: g.laterOn)
             }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
+        // The space being shown was archived or deleted: its chip is gone, so show them all.
+        .onChange(of: store.activeSpaces.map(\.id), initial: true) { _, ids in if let f = store.filter, !ids.contains(f) { store.filter = nil } }
+        .sheet(isPresented: $reviewing) { RolledReview().environment(store).tint(Theme.accent).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
     }
 
     /// A group: its heading folds and unfolds it (a chevron before the name, turned down when open).
     /// `empty`: show the group even with nothing in it, with this line (Done: "Nothing done yet today.").
-    /// `on`: the day each is next on (Coming up, Routines): its row is that day's.
-    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil, on: [String: Date]? = nil, flag: ((PTask) -> Bool)? = nil) -> some View {
+    /// `on`: the day each is next on (Coming up, Repeating): its row is that day's.
+    /// `rolled`: the day each came from, if it rolled into today; `stale`: how many keep doing so.
+    @ViewBuilder private func section(_ id: String, _ title: String, _ note: String, _ items: [PTask], empty: String? = nil, on: [String: Date]? = nil, rolled: [String: Date] = [:], stale: Int = 0, flag: ((PTask) -> Bool)? = nil) -> some View {
         if !items.isEmpty || empty != nil {
             let folded = store.foldedGroups.contains(id)
             let flagged = flag.map { f in items.filter(f).count } ?? 0
@@ -298,9 +304,10 @@ struct TaskLists: View {
                 if !folded, items.isEmpty, let empty {
                     Text(empty).font(.system(size: 14)).foregroundStyle(Theme.faint).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
+                if !folded, stale > 0 { RolledNote(count: stale) { reviewing = true } }
                 if !folded { ForEach(items) { t in
                     let day = on?[t.id]
-                    TaskRow(task: t, on: day, listDay: listDay, dueSoon: flag?(t) ?? false).listRowBackground(RunningRowBG(task: t)).listRowSeparatorTint(Theme.line)
+                    TaskRow(task: t, on: day, listDay: listDay, rolledFrom: rolled[t.id], dueSoon: flag?(t) ?? false).listRowBackground(RunningRowBG(task: t)).listRowSeparatorTint(Theme.line)
                     // Its parts on that day, when opened: open ones first, then ticked ones.
                     if store.openParts.contains(t.id) && !t.isPart {
                         // The day you're looking at (what was ticked and blocked then, as on the

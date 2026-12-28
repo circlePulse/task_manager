@@ -214,6 +214,8 @@ struct ScheduleEditor: View {
                 }
             }
             .tint(Theme.accent)
+            Divider()
+            UsualTimeRow(id: id)
         }
     }
 
@@ -235,6 +237,8 @@ struct ScheduleEditor: View {
             $0.recurrence = recurrence; $0.repeatAfter = repeatAfter; $0.doEnd = nil
             $0.doDate = firstOccurrence(recurrence, repeatAfter, from: from)
         }
+        // Its usual time's blocks follow the new days.
+        store.topUpUsual()
     }
 
     // MARK: Blocks
