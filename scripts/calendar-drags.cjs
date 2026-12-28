@@ -152,6 +152,16 @@ async function run(browser, view) {
     await p.locator('.toast').getByText('Undo').click(); await p.waitForTimeout(80);
     check(await get('d') === '15T16:00-18:00' && await p.evaluate(async () => (await import('/src/data/app.ts')).store.get('tasks', 'd').doDate) === DAY, 'Undo brings its task\'s day back too'); await reset();
   }
+  // A multi-day task keeps its bar on a day it also has a time block.
+  await p.evaluate(async ([day, next]) => {
+    const { store } = await import('/src/data/app.ts');
+    store.write('tasks', 'm', { createdAt: '2027-01-01T00:00:00Z', title: 'Paper', status: 'open', spaceId: store.all('spaces')[0].id, order: 1, doDate: day, doEnd: next });
+    store.write('blocks', 'b-m', { createdAt: '2027-01-01T00:00:00Z', taskId: 'm', start: `${day}T08:00`, end: `${day}T09:00` });
+  }, [DAY, NEXT]);
+  await p.waitForTimeout(120);
+  const bars = await p.locator(view === 'Day' ? '.dh-span' : '.span-chip', { hasText: 'Paper' }).count();
+  check(bars === 1 && await col().locator('.item', { hasText: 'Paper' }).count() === 1, `a multi-day task with a time block keeps its bar (${bars})`);
+  await reset();
   // A task without a time, dragged in from above the hours.
   const chip = p.locator(view === 'Day' ? '.dh-chip' : '.day-chip', { hasText: 'Loose' }).first();
   const c0 = await chip.boundingBox(); r = await box('Beta');

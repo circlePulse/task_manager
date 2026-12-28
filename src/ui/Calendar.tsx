@@ -3,7 +3,7 @@ import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate,
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, daysBetween, hasTime, fmtTimeFull } from '../lib/dates';
-import { firstBlockOn, isPart, unscheduledOn } from '../lib/group';
+import { isPart, spansOn, unscheduledOn } from '../lib/group';
 import { dayLists, kindOf } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
 import { freeFocusMinutes } from '../lib/focus';
@@ -779,7 +779,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   const todo = unscheduledOn(tasks, blocksByTask, date, today, filter);
   // To place: everything in the day's list, multi-day tasks too (by their subtasks not yet planned).
   const listed = dayLists(tasks, blocksByTask, date, today, { spaceFilter: filter }).todo.map((i) => i.task);
-  const spans = tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, date) && (!filter || t.spaceId === filter) && !firstBlockOn(t.id, date, blocksByTask));
+  const spans = spansOn(tasks, date, filter);
   const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
   // Tasks without an estimate count at the default block length (what dragging one makes).
   // A parent sized by its parts counts only the parts still to place (nothing once all are blocked).
@@ -798,13 +798,11 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   const past = date < today;
   const free = past ? 0 : freeFocusMinutes(focus, busy, date === today ? at.getHours() * 60 + at.getMinutes() : 0);
   const over = toPlace > free && free > 0;
-  const rel = date === today ? 'Today' : date === addDays(today, -1) ? 'Yesterday' : date === addDays(today, 1) ? 'Tomorrow' : '';
   return (
     <div className="day-head">
       <div className={`dh-date${date === today ? ' today' : ''}`} title={summary}>
         <span className="wd">{dayName(date)}</span>
         <b>{+date.slice(8)}</b>
-        {rel && <span className="tag">{rel}</span>}
       </div>
       <div className="dh-body">
         <div className="dh-plan">
@@ -814,7 +812,9 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
             : <span className="dh-label">{spans.length || due.length ? 'Nothing else to place' : 'Nothing left to place'}</span>}
           <span className="grow" />
           <span className={`dh-nums${over ? ' over' : ''}`} title={over ? `${fmtMinutes(toPlace - free)} more than the free focus time` : unestimated ? `${unestimated} task${unestimated > 1 ? 's' : ''} without an estimate counted at ${fmtMinutes(defaultLen)}` : undefined}>
-            {[toPlace > 0 ? `${fmtMinutes(toPlace)} to place` : '', !past && focus.length > 0 ? `${fmtMinutes(free)} free in focus hours` : ''].filter(Boolean).join(' · ')}
+            {toPlace > 0 && `${fmtMinutes(toPlace)} to place`}
+            {toPlace > 0 && !past && focus.length > 0 && ' · '}
+            {!past && focus.length > 0 && <>{fmtMinutes(free)} free<span className="dh-long"> in focus hours</span></>}
           </span>
           <ZoomControl current={hourH} />
         </div>

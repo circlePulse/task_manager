@@ -192,7 +192,7 @@ All of these read the lists in section 5:
   - D's list items without a time (one-day tasks, repeating tasks, subtasks with their own day);
   - due markers.
 
-  Anything covered or on the calendar isn't in the strip. The iPhone's Day view has the same strip; its last line (to place, focus time free) folds it.
+  Of D's list items, anything covered or on the calendar isn't in the strip. A multi-day bar stays on every one of its days, even one with its own block. The iPhone's Day view has the same strip; its last line (to place, focus time free) folds it.
 - **Needs a day** (Week view) is the Inbox.
 - **Repeating tasks ahead:** on days after today they appear in the strip only if the task's **Show on days ahead** setting is on. It's off by default, and it replaces "Only show it on the day".
 
