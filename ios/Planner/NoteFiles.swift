@@ -150,12 +150,19 @@ struct FileCard: Equatable {
         guard var top = view.window?.rootViewController else { return }
         while let p = top.presentedViewController, !p.isBeingDismissed { top = p }
         guard !((top as? UINavigationController)?.viewControllers.first is QLPreviewController) else { return }
-        let me = FilePreview(url), c = QLPreviewController()
+        // A copy of its own (it takes no space): the file itself moves once it's in the cloud.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true), copy = dir.appendingPathComponent(url.lastPathComponent)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
+        let me = FilePreview(copied ? copy : url), c = QLPreviewController()
         c.dataSource = me
         current = me
         // In a bar of our own: shown by itself, a photo opens with no buttons at all until it's tapped.
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak top] _ in
-            top?.dismiss(animated: true) { if current === me { current = nil } }
+            top?.dismiss(animated: true) {
+                if current === me { current = nil }
+                try? FileManager.default.removeItem(at: dir)
+            }
         })
         let page = UINavigationController(rootViewController: c)
         page.modalPresentationStyle = .fullScreen

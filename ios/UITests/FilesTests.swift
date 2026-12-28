@@ -53,7 +53,12 @@ final class FilesTests: XCTestCase {
     func card(_ name: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
     /// Any text on screen, in the viewer too.
     func sees(_ text: String, _ t: TimeInterval = 25) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.waitForExistence(timeout: t) }
-    var viewerDone: XCUIElement { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'close'}")).firstMatch }
+    /// The viewer's close button (in the bar with the file's name: the page has a Close of its own).
+    func shut(_ name: String) -> XCUIElement { app.navigationBars[name].buttons["close"].firstMatch }
+    func close(_ name: String) {
+        shut(name).tap()
+        XCTAssertTrue(shut(name).waitForNonExistence(timeout: 10), "\(name) closes"); sleep(1)
+    }
     func attach(_ what: String) {
         let add = app.buttons["Add to the notes"].firstMatch
         if !add.exists { card("Write here").tap() }
@@ -92,11 +97,11 @@ final class FilesTests: XCTestCase {
         card("الطهارة").tap()
         XCTAssertTrue(sees("Opened from the cloud"), "the file shows"); shot("1-open")
         XCTAssertFalse(app.buttons["Markup"].exists, "no marking up")
-        viewerDone.tap(); sleep(1)
+        close("كتاب الطهارة")
         cloud("down")
         card("الطهارة").tap()
         XCTAssertTrue(sees("Opened from the cloud"), "and again with no connection")
-        cloud("up")
+        close("كتاب الطهارة"); cloud("up")
     }
 
     func test2Photo() {
@@ -109,9 +114,11 @@ final class FilesTests: XCTestCase {
         let p = path(of: ".jp") { !$0.hasPrefix("local/") }
         XCTAssertNotNil(p.flatMap { state?.files[$0] }, "it's in the cloud, where its record says (\(p ?? "no record"))")
         card(".jp").tap()
-        XCTAssertTrue(viewerDone.waitForExistence(timeout: 25), "it opens"); sleep(4); shot("2-open")
-        XCTAssertTrue(viewerDone.exists, "its close button stays")
-        viewerDone.tap(); XCTAssertTrue(card(".jp").waitForExistence(timeout: 10) && viewerDone.waitForNonExistence(timeout: 5), "and closes it")
+        let name = "IMG_0111"
+        XCTAssertTrue(shut(name).waitForExistence(timeout: 25), "it opens"); shot("2-open-first")
+        let shown = app.images["QLImageItemViewControllerImageViewAccessibilityIdentifier"].firstMatch
+        XCTAssertTrue(shown.waitForExistence(timeout: 20) && shown.frame.width > 200, "the photo shows"); sleep(4); shot("2-open"); sleep(8); shot("2-open-later")
+        XCTAssertTrue(shut(name).exists, "its close button stays"); close(name); shot("2-closed")
     }
 
     /// Attached with no connection: there at once, opens, and goes to the cloud when it's back.
@@ -120,13 +127,13 @@ final class FilesTests: XCTestCase {
         pickFile("Lab notes")
         XCTAssertTrue(card("Lab notes").waitForExistence(timeout: 15), "its card is in the notes"); shot("3-card")
         card("Lab notes").tap()
-        XCTAssertTrue(sees("Buffers and titration"), "it opens from the phone"); shot("3-open"); viewerDone.tap(); sleep(1)
+        XCTAssertTrue(sees("Buffers and titration"), "it opens from the phone"); shot("3-open"); close("Lab notes")
         XCTAssertNil(state?.attachments.last { $0.name.contains("Lab notes") }, "nothing reached the cloud")
         cloud("up")
         XCUIDevice.shared.press(.home); sleep(2); app.activate()
         let p = path(of: "Lab notes") { !$0.hasPrefix("local/") }
         XCTAssertNotNil(p.flatMap { state?.files[$0] }, "sent once it's back (\(p ?? "no record"))")
-        card("Lab notes").tap(); XCTAssertTrue(sees("Buffers and titration"), "and still opens"); viewerDone.tap(); sleep(1)
+        card("Lab notes").tap(); XCTAssertTrue(sees("Buffers and titration"), "and still opens"); close("Lab notes")
         app.terminate(); launch()
         XCTAssertTrue(card("Lab notes").exists && card(".jp").exists, "the notes kept both cards"); shot("3-after")
     }
