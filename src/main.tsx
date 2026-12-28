@@ -9,6 +9,7 @@ import './styles/app.css';
 import { store } from './data/app';
 import { initAuth } from './data/auth';
 import { App } from './ui/App';
+import { installLiveDrag } from './ui/liveDrag';
 import { ErrorBoundary } from './ui/ErrorBoundary';
 import { toast } from './ui/state';
 
@@ -21,6 +22,7 @@ async function boot() {
     seedSample(store);
   }
   await initAuth();
+  installLiveDrag();
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
