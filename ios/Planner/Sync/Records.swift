@@ -95,6 +95,9 @@ enum Stamp {
     nonisolated(unsafe) static let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
     nonisolated(unsafe) static let isoPlain: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f }()
 
+    /// Older than any edit: for records every device makes the same (a usual time's blocks).
+    static let oldest = "1970-01-01T00:00:00.000Z"
+
     static func setServerSkew(_ ms: Double) { skew = abs(ms) < 2000 ? 0 : ms.rounded() }
     static func next() -> String {
         let now = max(Date().timeIntervalSince1970 * 1000 + skew, last + 1)
@@ -142,9 +145,10 @@ enum Stamp {
     func get(_ kind: String, _ id: String) -> WireRecord? { recs["\(kind):\(id)"] }
 
     /// A local edit: every changed field gets the same new stamp, and the record joins the outbox.
-    func write(_ kind: String, _ id: String, _ patch: RecordData) {
+    /// `at`: another stamp (Stamp.oldest, for what any real edit should win over).
+    func write(_ kind: String, _ id: String, _ patch: RecordData, at stamp: String? = nil) {
         guard !patch.isEmpty else { return }
-        let ts = Stamp.next()
+        let ts = stamp ?? Stamp.next()
         var r = recs["\(kind):\(id)"] ?? WireRecord(kind: kind, id: id, data: [:], clock: [:])
         for (k, v) in patch { r.data[k] = v; r.clock[k] = ts }
         recs[r.key] = r

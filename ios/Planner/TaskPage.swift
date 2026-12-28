@@ -28,6 +28,7 @@ struct TaskPage: View {
                             if t.parentId == nil { subtasks(t) }
                             SmallLabel("Notes")
                             NotesEditor(id: id, bridge: notes).id("notes")
+                            ReferencedBy(id: id)
                             Color.clear.frame(height: 200)
                         }
                         .padding(.horizontal, 20).padding(.top, 4)
@@ -148,11 +149,13 @@ struct TaskPage: View {
     @ViewBuilder private func table(_ t: PTask) -> some View {
         VStack(spacing: 0) {
             row(.space, "Space", Text(store.space(t.spaceId).map { "● \($0.name)" } ?? "None").foregroundStyle(store.space(t.spaceId)?.color ?? .secondary)) {
-                chips(store.spaces.map { ($0.id as String?, $0.name) } + [(nil, "None")], t.spaceId) { v in store.update(id) { $0.spaceId = v; if store.course($0.courseId)?.spaceId != v { $0.courseId = nil } }; open = nil }
+                // Archived ones aren't offered; the one it has stays, so what's set can be seen.
+                chips(store.spaces.filter { !$0.archived || $0.id == t.spaceId }.map { ($0.id as String?, $0.name) } + [(nil, "None")], t.spaceId) { v in store.update(id) { $0.spaceId = v; if store.course($0.courseId)?.spaceId != v { $0.courseId = nil } }; open = nil }
             }
             Divider()
             row(.course, "Class", Text(store.course(t.courseId)?.name ?? "None")) {
-                chips(store.courses.filter { t.spaceId == nil || $0.spaceId == t.spaceId }.map { ($0.id as String?, $0.name) } + [(nil, "None")], t.courseId) { v in
+                let offered = Set(store.activeCourses.map(\.id))
+                chips(store.courses.filter { ($0.id == t.courseId || offered.contains($0.id)) && (t.spaceId == nil || $0.spaceId == t.spaceId) }.map { ($0.id as String?, $0.name) } + [(nil, "None")], t.courseId) { v in
                     store.update(id) { $0.courseId = v; if let c = store.course(v) { $0.spaceId = c.spaceId } }; open = nil
                 }
             }
@@ -262,10 +265,11 @@ struct TaskPage: View {
         var parts: [String] = []
         if t.isPart, let p = store.task(t.parentId) {
             parts.append(t.partDaysLabel(parent: p).map { "\($0) only" } ?? "Same as \(p.title)")
-        } else if let r = t.repeats { parts.append(r); if let d = store.nextDay(t) { parts.append("next \(doLabel(d).lowercased())") } }
+        } else if let r = t.repeats { parts.append(r); if let m = t.usualMinutes { parts.append("at \(fmtTime(at(Date(), m)))") }; if let d = store.nextDay(t) { parts.append("next \(doLabel(d).lowercased())") } }
         else if t.isMultiDay { parts.append("\(fmtDay(t.doDate!)) – \(fmtDay(t.doEnd!))"); if let sd = t.spanDay(Date()) { parts.append("day \(sd.n)/\(sd.of)") } }
         else if let d = t.doDate { parts.append(fmtDay(d)) } else { parts.append("Not planned") }
-        let n = store.blocks(of: t.id).count
+        // With a usual time every day ahead has a block: no count, as on the laptop.
+        let n = t.isRepeating && t.usualAt != nil ? 0 : store.blocks(of: t.id).count
         if n > 0 { parts.append("\(n) block\(n > 1 ? "s" : "")") }
         return parts.joined(separator: " · ")
     }
@@ -314,7 +318,7 @@ struct MonthGrid: View {
             ZStack {
                 Text("\(n)").font(.mono(14, picked ? .bold : .regular)).foregroundStyle(picked ? Theme.onAccent : missed ? Theme.due : Theme.ink).strikethrough(missed)
                 if done { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(Theme.accentInk).offset(x: 11, y: -10) }
-                if hasBlock { Circle().fill(Theme.accent).frame(width: 4, height: 4).offset(y: 12) }
+                if hasBlock { Circle().fill(picked ? Theme.onAccent : Theme.accent).frame(width: 4, height: 4).offset(y: 12) }
                 if isDue { Image(systemName: "flag.fill").font(.system(size: 7)).foregroundStyle(Theme.due).offset(x: 11, y: 10) }
             }
             .frame(maxWidth: .infinity, minHeight: 34)

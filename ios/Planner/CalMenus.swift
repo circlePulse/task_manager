@@ -220,10 +220,10 @@ struct StripMenuItems: View {
         if !t.isPart {
             if t.isRepeating {
                 Button {
-                    if let r = store.skipOccurrence(t.id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
+                    store.skip(t.id)
                 } label: { Label("Skip this one", systemImage: "forward.end") }
             } else if kind == .todo, !multi, t.doDate != nil {
-                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say("Back to Inbox") } label: { Label("Remove its day", systemImage: "tray") }
+                Button { store.removeDay(t.id) } label: { Label("Remove its day", systemImage: "tray") }
             }
         }
         Divider()
@@ -304,10 +304,12 @@ private struct ChangeTimeSheet: View {
 }
 
 /// "Pick a day…" and "Change due date…" (its time stays).
-private struct DayPickSheet: View {
+struct DayPickSheet: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let pick: DayPick
+    /// What Move does, when it isn't the plain move (Rolled.swift).
+    var move: ((Date) -> Void)?
     @State private var day = Date()
     var body: some View {
         let t = store.task(pick.id)
@@ -323,12 +325,17 @@ private struct DayPickSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(pick.due ? "Save" : "Move") {
                         dismiss()
-                        if pick.due { store.changeDue(pick.id, to: startOfDay(day)) } else { store.moveTo(pick.id, startOfDay(day)) }
+                        if pick.due { store.changeDue(pick.id, to: startOfDay(day)) } else if let move { move(startOfDay(day)) } else { store.moveTo(pick.id, startOfDay(day)) }
                     }
                 }
             }
         }
-        .onAppear { day = (pick.due ? t?.due : t?.doDate.map { max($0, startOfDay(Date())) }) ?? Date() }
+        .onAppear {
+            let today = startOfDay(Date())
+            // A repeating task moves its next day (its do day is only where the series starts).
+            let planned = t.flatMap { $0.isRepeating ? Occur.nextOpenDay($0, from: today, today: today) : $0.doDate }
+            day = (pick.due ? t?.due : planned.map { max($0, today) }) ?? Date()
+        }
     }
 }
 

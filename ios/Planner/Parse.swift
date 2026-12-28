@@ -44,8 +44,8 @@ struct QACtx {
     var spaces: [(id: String, name: String, tag: String)]
     var courses: [(id: String, alias: String, spaceId: String?, name: String)]
     @MainActor init(_ store: Store) {
-        spaces = store.spaces.map { ($0.id, $0.name, $0.tag) }
-        courses = store.courses.map { ($0.id, $0.alias, $0.spaceId, $0.name) }
+        spaces = store.activeSpaces.map { ($0.id, $0.name, $0.tag) }
+        courses = store.activeCourses.map { ($0.id, $0.alias, $0.spaceId, $0.name) }
     }
     init(spaces: [(id: String, name: String, tag: String)], courses: [(id: String, alias: String, spaceId: String?, name: String)]) { self.spaces = spaces; self.courses = courses }
 }
@@ -480,8 +480,8 @@ private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensi
     let prev = parts.dropLast().last { !$0.isEmpty }?.lowercased() ?? ""
     if word.hasPrefix("#") {
         let q = String(word.dropFirst())
-        return store.spaces.filter { q.isEmpty || $0.tag.hasPrefix(q) || fold($0.name).hasPrefix(q) }
-            .filter { "#" + $0.tag != word || store.spaces.count > 1 }
+        return store.activeSpaces.filter { q.isEmpty || $0.tag.hasPrefix(q) || fold($0.name).hasPrefix(q) }
+            .filter { "#" + $0.tag != word || store.activeSpaces.count > 1 }
             .map { Suggestion(insert: "#" + $0.tag, detail: $0.name, kind: .space) }
     }
     if ["do", "due", "by"].contains(prev) {
@@ -496,7 +496,7 @@ private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensi
     guard let c0 = word.first, !"\"“”".contains(c0) else { return [] }
     // A word starting with a digit is only a class when an alias starts that way ("33"): otherwise
     // it's a length or a time being typed.
-    if c0.isNumber && !store.courses.contains(where: { $0.alias.lowercased().hasPrefix(word) }) { return [] }
+    if c0.isNumber && !store.activeCourses.contains(where: { $0.alias.lowercased().hasPrefix(word) }) { return [] }
     func named(_ c: Course, words: Int = 1) -> Suggestion {
         Suggestion(insert: c.name, detail: c.alias + (store.space(c.spaceId).map { " · \($0.name)" } ?? ""), kind: .cls, replaceWords: words)
     }
@@ -507,14 +507,14 @@ private func fold(_ s: String) -> String { s.folding(options: [.diacriticInsensi
     if !text.hasSuffix(" ") {
         for k in stride(from: min(4, typed.count), through: 2, by: -1) {
             let phrase = foldText(typed.suffix(k).joined(separator: " "))
-            let hits = store.courses.filter { c in let n = foldText(c.name); return n != phrase && (n.hasPrefix(phrase) || n.contains(" " + phrase)) }
+            let hits = store.activeCourses.filter { c in let n = foldText(c.name); return n != phrase && (n.hasPrefix(phrase) || n.contains(" " + phrase)) }
             if !hits.isEmpty { return hits.prefix(6).map { named($0, words: k) } }
         }
     }
 
     var seen = Set<String>()
     var hits: [Suggestion] = []
-    for c in store.courses {
+    for c in store.activeCourses {
         let alias = c.alias.lowercased()
         if seen.contains(alias) { continue }
         let byAlias = alias.hasPrefix(word)
