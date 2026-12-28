@@ -52,18 +52,16 @@ enum W {
 
 // MARK: - The list widget
 
-struct ListConfig: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Planner list"
-    static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
-    @Parameter(title: "List", default: .today) var list: GlanceList
-    /// Only the medium size uses it.
-    @Parameter(title: "Medium layout", default: .count) var layout: MediumLayout
-}
-
 struct ListEntry: TimelineEntry {
     let date: Date
     let glance: Glance
-    let config: ListConfig
+    let list: GlanceList
+    /// Only the medium size uses it.
+    let layout: MediumLayout
+
+    init(date: Date, glance: Glance, list: GlanceList, layout: MediumLayout = .count) {
+        self.date = date; self.glance = glance; self.list = list; self.layout = layout
+    }
 }
 
 struct ListWidgetView: View {
@@ -78,7 +76,7 @@ struct ListWidgetView: View {
         false
         #endif
     }
-    private var items: [GlanceTask] { entry.glance.items(entry.config.list.kind, room: isLock ? 2 : 3) }
+    private var items: [GlanceTask] { entry.glance.items(entry.list.kind, room: isLock ? 2 : 3) }
 
     var body: some View {
         Group {
@@ -93,14 +91,14 @@ struct ListWidgetView: View {
     private var small: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                Text(entry.config.list.name).font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
+                Text(entry.list.name).font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
                 Spacer(minLength: 4)
                 // Up next counts everything left today: its scheduled tasks plus those in Today.
                 Text("\(timed ? entry.glance.left ?? items.count + entry.glance.items(.today).count : items.count)").font(.system(size: 22, weight: .bold)).foregroundStyle(W.accent)
             }
             .padding(.bottom, 4)
-            if items.isEmpty && entry.glance.anyLeft {
-                RestNote(g: entry.glance, kind: entry.config.list.kind).padding(.top, 4)
+            if items.isEmpty && !entry.glance.allDone(entry.list.kind) {
+                RestNote(g: entry.glance, kind: entry.list.kind).padding(.top, 4)
                 Spacer(minLength: 0)
             } else if items.isEmpty {
                 // S3: all done, then tomorrow's first.
@@ -130,7 +128,7 @@ struct ListWidgetView: View {
 
     /// A circle in the space's colour, then the title with the whole width (no time: the Home
     /// Screen widget is for what's left, the calendar says when).
-    private var timed: Bool { entry.config.list.kind == .upNext }
+    private var timed: Bool { entry.list.kind == .upNext }
 
     private func row(_ t: GlanceTask) -> some View {
         HStack(spacing: 10) {
@@ -171,14 +169,14 @@ struct ListWidgetView: View {
         VStack(alignment: .leading, spacing: 1) {
             // The list's name, and on its right how many are left today (as the app counts them).
             HStack(alignment: .firstTextBaseline) {
-                Text(entry.config.list.name).font(.system(size: 15, weight: .bold))
+                Text(entry.list.name).font(.system(size: 15, weight: .bold))
                     .widgetAccentable()
                 Spacer(minLength: 4)
                 if !items.isEmpty || entry.glance.anyLeft { Text("\(timed || items.isEmpty ? entry.glance.left ?? items.count : items.count) left").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary).fixedSize() }
             }
             // L1: nothing left.
-            if items.isEmpty && entry.glance.anyLeft {
-                Text(RestNote.message(entry.config.list.kind)).font(.system(size: 15)).lineLimit(1)
+            if items.isEmpty && !entry.glance.allDone(entry.list.kind) {
+                Text(RestNote.message(entry.list.kind)).font(.system(size: 15)).lineLimit(1)
                 if let t = entry.glance.upNext(room: 1).first {
                     HStack(spacing: 4) {
                         if let s = t.start { Text(W.time(s)).font(W.mono(13, .medium)).fixedSize() }
@@ -325,13 +323,22 @@ struct MediumWidgetView: View {
     private var g: Glance { entry.glance }
     private var now: Date { entry.date }
     /// Up next, filled from Today up to the rows this layout shows.
-    private var next: [GlanceTask] { g.upNext(room: [MediumLayout.count: 4, .twoLists: 3, .nextBig: 5, .dayStrip: 2][entry.config.layout] ?? 4) }
+    private var next: [GlanceTask] { g.upNext(room: [MediumLayout.count: 4, .twoLists: 3, .nextBig: 5, .dayStrip: 2][entry.layout] ?? 4) }
     private var today: [GlanceTask] { g.items(.today) }
+    /// What this widget is called when its layout doesn't say (all done).
+    private var name: String {
+        switch entry.layout {
+        case .count: entry.list.name
+        case .twoLists: "Both lists"
+        case .nextBig: "Next task"
+        case .dayStrip: "Day strip"
+        }
+    }
 
     var body: some View {
-        // Nothing left today (on Up next or Today): every layout shows the same all-done view.
-        let list = entry.config.list.kind
-        if (list == .upNext || list == .today) && !g.anyLeft {
+        // Nothing left today (on Up next or Today): every layout shows the all-done view, under its
+        // own name.
+        if g.allDone(entry.list.kind) {
             allDone
         } else {
             layout
@@ -339,7 +346,7 @@ struct MediumWidgetView: View {
     }
 
     @ViewBuilder private var layout: some View {
-        switch entry.config.layout {
+        switch entry.layout {
         case .count: count
         case .twoLists: twoLists
         case .nextBig: nextBig
@@ -390,6 +397,7 @@ struct MediumWidgetView: View {
     private var allDone: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
+                Text(name.uppercased()).font(W.mono(10, .semibold)).foregroundStyle(W.muted).lineLimit(1).minimumScaleFactor(0.7)
                 Image(systemName: "checkmark").font(.system(size: 28, weight: .bold)).foregroundStyle(W.accent)
                 Text("All done").font(.system(size: 15, weight: .bold)).foregroundStyle(W.ink)
                 if let d = g.done, d > 0 { Text("\(d) today").font(.system(size: 12)).foregroundStyle(W.muted) }
@@ -417,7 +425,7 @@ struct MediumWidgetView: View {
 
     // A · How many are left on the left, four of the chosen list on the right.
     private var count: some View {
-        let list = entry.config.list
+        let list = entry.list
         let items = g.items(list.kind, room: 4)
         let timed = list.kind == .upNext
         return HStack(spacing: 14) {
@@ -429,9 +437,9 @@ struct MediumWidgetView: View {
                 Text(list.name).font(.system(size: 14, weight: .bold)).foregroundStyle(W.ink).lineLimit(1)
             }
             .frame(width: 76, alignment: .leading)
-            if items.isEmpty && g.anyLeft {
+            if items.isEmpty {
                 RestNote(g: g, kind: list.kind).frame(maxHeight: .infinity, alignment: .top)
-            } else if items.isEmpty { allDone } else {
+            } else {
                 VStack(spacing: 0) {
                     ForEach(items.prefix(4)) { row($0, time: timed) }
                     if items.count < 4 { ForEach(0..<(4 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
@@ -455,10 +463,10 @@ struct MediumWidgetView: View {
                 Spacer(minLength: 4)
                 Text("\(n)").font(.system(size: 17, weight: .bold)).foregroundStyle(W.accent)
             }
-            if items.isEmpty && g.anyLeft {
+            if items.isEmpty {
                 RestNote(g: g, kind: timed ? .upNext : .today, short: true).padding(.top, 6)
                 Spacer(minLength: 0)
-            } else if items.isEmpty { allDone } else {
+            } else {
                 // The same row as the small widget: parent above, time on the right, fading before it.
                 ForEach(items.prefix(3)) { row($0, size: 13, time: timed) }
                 if items.count < 3 { ForEach(0..<(3 - items.count), id: \.self) { _ in Color.clear.frame(maxHeight: .infinity) } }
@@ -576,6 +584,10 @@ extension Glance {
     /// lists from the app are shown as they are: everything is done.
     var shown: Glance { written ? self : .sample }
 
+    /// Whether a widget on this list says "All done": nothing is left today. Due soon and Inbox
+    /// aren't about today, so an empty one says so in its own words (RestNote).
+    func allDone(_ kind: GlanceListKind) -> Bool { !anyLeft && (kind == .today || kind == .upNext) }
+
     /// For the widget gallery, and until the app has first written its lists to the app group.
     /// Every list has at least three, so each shows full.
     static var sample: Glance {
@@ -592,8 +604,15 @@ extension Glance {
                   GlanceTask(id: "t9", title: "Call home", hex: me),
                   GlanceTask(id: "t10", title: "Renew library book", hex: me),
                   GlanceTask(id: "t11", title: "Book dentist", hex: me)]
-        return Glance(tasks: ts, lists: ["today": ["t5", "t2", "t9"], "upNext": ["t4", "t12", "t1"],
-                                         "dueSoon": ["t6", "t7", "t8"], "inbox": ["t9", "t10", "t11"]], made: now)
+        // The day strip's blocks: a usual day, the morning's done.
+        let midnight = Calendar.current.startOfDay(for: now)
+        func block(_ from: Double, _ to: Double, _ hex: UInt32, done: Bool = false) -> GlanceBlock {
+            GlanceBlock(start: midnight.addingTimeInterval(from * 3600), end: midnight.addingTimeInterval(to * 3600), hex: hex, done: done)
+        }
+        return Glance(tasks: ts, lists: ["today": ["t5", "t2", "t9"], "upNext": ["t4", "t12", "t1"], "upNextFill": ["t2", "t9"],
+                                         "dueSoon": ["t6", "t7", "t8"], "inbox": ["t9", "t10", "t11"]], made: now, left: 6,
+                      blocks: [block(9, 10, iok, done: true), block(10.5, 12, uci, done: true), block(14, 15, uci), block(15.5, 16.5, iok), block(18, 20, uci)],
+                      planned: 240)
     }
 }
 

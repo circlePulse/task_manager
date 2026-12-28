@@ -285,8 +285,7 @@ struct NotifyMock: View {
               GlanceTask(id: "c", title: "Anki", hex: 0xE6BF5C, start: nil, due: nil, multiDay: false, parent: nil, end: nil, repeats: true, label: nil)]
     var g = Glance(); g.made = startOfDay(Date()); g.left = 0; g.done = 5; g.tomorrow = tm
     g.lists = ["today": [], "upNext": [], "upNextFill": [], "dueSoon": [], "inbox": []]
-    let cfg: ListConfig = { let c = ListConfig(); c.list = .upNext; return c }()
-    let e = ListEntry(date: .now, glance: g, config: cfg)
+    let e = ListEntry(date: .now, glance: g, list: .upNext)
     // The small widget with the gap after "All done today" as now, +4 and +8: one picture each, side by side.
     var shots: [UIImage] = []
     for gap: CGFloat in [14, 18, 22] {
