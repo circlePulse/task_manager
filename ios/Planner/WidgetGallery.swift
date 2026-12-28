@@ -6,10 +6,12 @@ import SwiftUI
 import WidgetKit
 
 /// The app's lists; with -shotAllDone YES, as they are once everything is ticked, and with
-/// -shotNextMorning YES, those same lists read the morning after.
+/// -shotNextMorning YES, those same lists read the morning after. -shotTimedOnly YES: everything
+/// left has a time, so Today's own list is empty.
 @MainActor private func galleryGlance(_ store: Store) -> Glance {
     let d = UserDefaults.standard
     var g = store.glance
+    if d.bool(forKey: "shotTimedOnly") { g.lists["today"] = []; g.lists["upNextFill"] = []; g.left = g.lists["upNext"]?.count; return g }
     guard d.bool(forKey: "shotAllDone") || d.bool(forKey: "shotNextMorning") else { return g }
     g.tasks = []; g.lists = [:]; g.left = 0; g.done = 6
     let morning = at(addDays(startOfDay(.now), 1), 7 * 60)
@@ -147,7 +149,7 @@ private struct MediumGallery: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach([(MediumLayout.count, "Count and list"), (.twoLists, "Up next and Today"), (.nextBig, "Next, with Start"), (.dayStrip, "Day strip")], id: \.0) { layout, name in
-                let c: ListConfig = { let c = ListConfig(); c.list = .upNext; c.layout = layout; return c }()
+                let c: ListConfig = { let c = ListConfig(); c.list = UserDefaults.standard.bool(forKey: "shotTimedOnly") ? .today : .upNext; c.layout = layout; return c }()
                 VStack(alignment: .leading, spacing: 5) {
                     ListWidgetView(entry: ListEntry(date: .now, glance: galleryGlance(store), config: c), family: .systemMedium)
                         .padding(16).frame(width: 360, height: 170)

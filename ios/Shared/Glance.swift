@@ -78,6 +78,16 @@ struct Glance: Codable, Equatable {
     /// The timer running (or paused) on a task, so the medium widget shows it in place of Start.
     var timer: GlanceTimer?
 
+    /// Something is still to do today, with a time or without one. A list can be empty while this
+    /// is true (Today holds only the tasks without a time), so "All done" asks this, not the list.
+    var anyLeft: Bool { (left ?? 0) > 0 || !items(.today).isEmpty || !items(.upNext).isEmpty }
+
+    /// Takes a ticked task off every list, and off the number left today.
+    mutating func take(_ id: String) {
+        if (lists["today"] ?? []).contains(id) || (lists["upNext"] ?? []).contains(id) { left = left.map { max(0, $0 - 1) } }
+        for k in lists.keys { lists[k]?.removeAll { $0 == id } }
+    }
+
     /// Whether the app has ever written its lists.
     var written: Bool { made != .distantPast }
 
@@ -86,7 +96,7 @@ struct Glance: Codable, Equatable {
     /// as today's instead.
     func on(_ now: Date) -> Glance {
         let day = Calendar.current.startOfDay(for: now)
-        guard written, made < day, let next = tomorrow, !next.isEmpty, (left ?? 0) == 0, items(.today).isEmpty, items(.upNext).isEmpty else { return self }
+        guard written, made < day, let next = tomorrow, !next.isEmpty, !anyLeft else { return self }
         // A time still counts only on its own day.
         let today = next.map { t in
             var t = t
@@ -143,7 +153,7 @@ enum GlanceStore {
     /// the app to mark it done (or done for today) when it next opens.
     static func tick(_ id: String) {
         var g = read()
-        for k in g.lists.keys { g.lists[k]?.removeAll { $0 == id } }
+        g.take(id)
         write(g)
         var ids = pending()
         ids.append(id)

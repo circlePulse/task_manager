@@ -406,6 +406,10 @@ enum Occur {
     expect(late.items(.upNext).isEmpty && late.items(.today).map(\.id) == ["a", "b"], "widgets: days later, the tasks without their old times")
     g.lists["today"] = ["c"]; g.tasks = [GlanceTask(id: "c", title: "Left", hex: 0)]; g.left = 1
     expect(g.on(noon) == g, "widgets: a day with tasks left stays as written")
+    g = Glance(tasks: [timed], lists: ["today": [], "upNext": ["a"]], made: today, left: 1)
+    expect(g.items(.today).isEmpty && g.anyLeft, "widgets: Today is empty but a timed task is left, so not all done")
+    g.take("a")
+    expect(g.left == 0 && !g.anyLeft, "widgets: ticking the last one leaves nothing")
 }
 
 /// Checks the store's day actions on sample tasks (launch with -shotSample YES -checkDayActions YES).
