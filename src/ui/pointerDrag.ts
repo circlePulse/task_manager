@@ -14,6 +14,8 @@ interface Follow {
   el: HTMLElement;
   cursor: 'ns-resize' | 'grabbing';
   slip?: number;
+  /** It's a drag already, and the pointer has got this far. */
+  from?: { clientX: number; clientY: number };
   /** What the pointer is over, when that can be outside `el`: the area it's in is the one that scrolls. */
   over?: () => Element | null;
   /** The pointer moved, the calendar scrolled under it, or ⌥ went up or down. */
@@ -65,8 +67,11 @@ export function followPointer(down: { pointerId: number; clientX: number; client
     // Let go where the page couldn't see it.
     if (e.pointerType === 'mouse' && e.buttons === 0) { release(); end(); return; }
     x = e.clientX; y = e.clientY; alt = e.altKey;
+    if (!moved && Math.hypot(x - down.clientX, y - down.clientY) < slip) return;
+    go();
+  };
+  const go = () => {
     if (!moved) {
-      if (Math.hypot(x - down.clientX, y - down.clientY) < slip) return;
       moved = true;
       following = true;
       document.body.classList.add('cal-drag', f.cursor);
@@ -115,4 +120,5 @@ export function followPointer(down: { pointerId: number; clientX: number; client
   addEventListener('keyup', key, true);
   addEventListener('blur', cancel);
   addEventListener('scroll', scrolled, true);
+  if (f.from) { x = f.from.clientX; y = f.from.clientY; go(); }
 }

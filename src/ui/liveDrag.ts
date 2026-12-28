@@ -8,7 +8,7 @@ import { followPointer } from './pointerDrag';
 
 const KINDS = ['text/task-id', 'text/block-id', 'text/event-id'];
 
-/** A still picture of an element, as it looks now, wherever it's put. */
+/** A still picture of an element, as it looks now, wherever it's put. The pointer goes through it. */
 function pictureOf(el: HTMLElement): HTMLElement {
   const copy = el.cloneNode(true) as HTMLElement;
   const from = [el, ...el.querySelectorAll<HTMLElement>('*')], to = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
@@ -16,7 +16,7 @@ function pictureOf(el: HTMLElement): HTMLElement {
     const look = getComputedStyle(a), b = to[i];
     for (const at of [...b.attributes]) if (/^(id|class|title|role|tabindex|draggable|data-.*|aria-.*)$/.test(at.name)) b.removeAttribute(at.name);
     for (const p of look) b.style.setProperty(p, look.getPropertyValue(p));
-    b.style.transition = b.style.animation = 'none';
+    b.style.transition = b.style.animation = b.style.pointerEvents = 'none';
   });
   return copy;
 }
@@ -31,15 +31,16 @@ function carry(source: HTMLElement, x: number, y: number): HTMLElement | null {
   Object.assign(pic.style, {
     position: 'fixed', left: `${left}px`, top: `${top}px`, right: 'auto', bottom: 'auto', margin: '0', zIndex: '9999',
     width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px`, boxSizing: 'border-box',
-    opacity: '.7', pointerEvents: 'none', willChange: 'transform',
+    opacity: '.7', willChange: 'transform',
   });
   document.body.append(pic);
   return pic;
 }
 
 export function installLiveDrag() {
-  let down: PointerEvent | undefined;
-  addEventListener('pointerdown', (e) => { down = e; }, true);
+  let down: PointerEvent | undefined, last: PointerEvent | undefined;
+  addEventListener('pointerdown', (e) => { down = last = e; }, true);
+  addEventListener('pointermove', (e) => { last = e; }, { capture: true, passive: true });
   // (after the item's own dragstart, which says what is being dragged)
   addEventListener('dragstart', (e) => {
     const source = e.target as HTMLElement, given = e.dataTransfer;
@@ -73,9 +74,9 @@ export function installLiveDrag() {
       endDrag();
     };
     followPointer(down, {
-      el: source, cursor: 'grabbing', slip: 0,
+      el: source, cursor: 'grabbing', from: last,
       over: () => over,
-      onMove: move, onEnd: (moved) => end(moved), onCancel: () => end(false),
+      onMove: move, onEnd: () => end(true), onCancel: () => end(false),
     });
   });
 }
