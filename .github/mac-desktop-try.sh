@@ -41,6 +41,8 @@ cliclick m:520,128 m:530,131; sleep 0.4; cliclick c:530,131; sleep 5; shot 6-edi
 cliclick c:671,187; sleep 2; shot 7-choices
 cliclick m:705,245 m:714,251; sleep 0.4; cliclick c:714,251; sleep 3; shot 8-chosen
 cliclick c:676,90; sleep 8; shot 9-after
+/usr/bin/log show --last 14s --info --debug --style compact --predicate 'process IN {"NotificationCenter","chronod","linkd","PlannerMacWidgets","WorkflowUIServices","WidgetConfigurationExtension","siriactionsd","BackgroundShortcutRunner"} OR subsystem CONTAINS "appintents" OR subsystem CONTAINS "chrono" OR eventMessage CONTAINS "ListConfig"' | cut -c1-700 > $S/after-done.txt
+cliclick rc:460,120; sleep 2; cliclick m:520,128 m:530,131; sleep 0.4; cliclick c:530,131; sleep 5; shot 10-edit-again
 /usr/bin/log show --last 60s --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "circlepulse"' | cut -c1-400 > $S/chronod.txt
 /usr/bin/log show --last 60s --style compact --predicate 'process == "PlannerMacWidgets" OR (process == "linkd" AND eventMessage CONTAINS "circlepulse")' | cut -c1-400 > $S/ext.txt
 wc -l $S/*.txt
