@@ -80,7 +80,7 @@ struct RootView: View {
             // Pulled back up by hand while it was down for a drag: it stays where it was put.
             .onChange(of: store.detent) { _, d in if d != .height(140) { store.peekOverridden() } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
-            .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerTask) { AppActions.syncActivity(store); Notifier.reschedule(store) }
             .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
@@ -118,6 +118,8 @@ struct RootView: View {
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
     if let f = d.string(forKey: "checkBlockTime") { checkBlockTimeFixtures(f) }
     if d.bool(forKey: "checkUndo") { checkUndo() }
+    if d.bool(forKey: "checkTimerReminders") { checkTimerReminders(store) }
+    if let t = d.string(forKey: "shotBlockReminder") { shotBlockReminder(store, t, timer: d.bool(forKey: "shotBlockTimer")) }
     // -shotTracked YES: a block that ended a minute ago with nearly all of it tracked, which the app
     // asks about. (Its own id each time: a block is asked about once.)
     if d.bool(forKey: "shotTracked") {

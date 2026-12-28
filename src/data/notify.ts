@@ -128,7 +128,7 @@ export function checkReminders() {
   last = { date, minutes: minutes + 1 };
   if (permission() !== 'granted' || pushOnHere()) return;
   const data = reminderData(date);
-  data.timer = undefined; // the timer announces its own phase changes while the app is open
+  data.prefs = { ...data.prefs, timer: false }; // the timer announces its own phase changes while the app is open
   const due = dueReminders(data, date, from, at.getTime(), minutes + 1 - from);
   if (!due.length) return;
   const sent = sentKeys();

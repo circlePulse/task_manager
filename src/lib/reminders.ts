@@ -155,6 +155,19 @@ export function parseRemind(r?: string): { none: true } | { before: number } | {
 }
 
 /**
+ * The block a timer has already begun: the next one left on `date` for the timer's task (or, on a
+ * subtask, its parent), running or paused. You're on it, so it needs no "it's starting".
+ */
+function begunBlock(data: ReminderData, date: string, minutes: number): string | undefined {
+  const on = data.timer?.mode !== 'idle' ? data.timer?.taskId : undefined;
+  if (!on) return undefined;
+  const parent = data.tasks.find((t) => t.id === on)?.parentId;
+  return data.blocks
+    .filter((b) => !b.deletedAt && !b.doneAt && (b.taskId === on || b.taskId === parent) && b.start.slice(0, 10) === date && toMin(b.start.slice(11, 16)) >= minutes)
+    .sort((a, b) => a.start.localeCompare(b.start))[0]?.id;
+}
+
+/**
  * Reminders whose moment falls in [minutes, minutes + windowMin) on `date` (the device's local
  * date and time). `nowMs` is the current instant (for the running timer).
  */
@@ -182,13 +195,14 @@ export function dueReminders(data: ReminderData, date: string, minutes: number, 
   }
 
   // Time blocks (a task's own "minutes before" wins over the device's)
+  const begun = begunBlock(data, date, minutes);
   for (const b of data.blocks) {
     if (b.deletedAt || b.doneAt) continue;
     const t = tasks.get(b.taskId);
     if (!t || !heard(t)) continue;
     const own = parseRemind(t.remind);
     const lead = own && 'before' in own ? own.before : p.blocks.lead;
-    if (p.blocks.on || (own && 'before' in own)) {
+    if (b.id !== begun && (p.blocks.on || (own && 'before' in own))) {
       const s = shift(b.start, -lead);
       if (hit(s.date, s.min)) out.push({ kind: 'block', taskId: t.id, key: `block:${b.id}:${b.start}`, title: lead ? `${leadText(lead)}: ${t.title}` : `Now: ${t.title}`, body: `${hm(toMin(b.start.slice(11, 16)))}–${hm(toMin(b.end.slice(11, 16)))}`, url: `/?task=${t.id}` });
     }

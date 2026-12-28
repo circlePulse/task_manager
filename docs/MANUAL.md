@@ -457,7 +457,7 @@ The timer syncs: start it on your laptop and it's running on your phone.
 
 What each device can remind you about, each switched on and off on its own:
 
-- **Time blocks**: at the start or 5 to 30 minutes before; tick **Also when a block ends** for a nudge at its end. Tap the notification to open the task.
+- **Time blocks**: at the start or 5 to 30 minutes before; tick **Also when a block ends** for a nudge at its end. Tap the notification to open the task. **Already started it?** With a timer on the task (or on one of its subtasks), its next block that day doesn't remind you that it's starting, whichever device you started the timer on, and even while the timer is paused. Stop the timer before the block's time and the reminder is back.
 - **Events & classes**: at the start or up to an hour before; choose which kinds: **Classes**, **Routines**, **One-off events** (routines are off to start).
 - **Focus hours starting**: at the start or a few minutes before.
 - **Due dates** with a time: **at the due time**, **1 hour before** and/or **1 day before**.
