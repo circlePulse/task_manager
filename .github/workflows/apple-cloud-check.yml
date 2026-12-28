@@ -1,0 +1,68 @@
+# Builds the iPhone and Mac apps in the cloud and draws the widgets in a simulator.
+name: Apple apps (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-x9on21]
+permissions:
+  contents: read
+jobs:
+  apps:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Tools
+        run: |
+          sw_vers; xcodebuild -version; xcrun simctl list devices available | head -40
+          which xcodegen || brew install xcodegen
+          cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+      - name: Web build (the Mac app carries it)
+        run: npm ci && npm run build
+        env:
+          ALLOW_LOCAL_ONLY: '1'
+      - name: Mac app
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|warning: .*(Widget|Glance)|BUILD|appintents" | tail -40
+      - name: What the Mac widget tells macOS about its settings
+        if: always()
+        run: |
+          cd ios
+          find build-mac -name '*.appex' -o -name 'Metadata.appintents' | head
+          for f in $(find build-mac/Build/Products -path '*PlannerMacWidgets.appex*' -name 'extract.actionsdata' | head -1); do python3 -m json.tool "$f" | head -400; done
+      - name: iPhone app and checks
+        run: |
+          cd ios && set -o pipefail
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; r=sorted(k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k]))[-1]; print(next(x['udid'] for x in d[r] if 'iPhone' in x['name'] and 'Pro' in x['name']))")
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | grep -E "error:|BUILD|TEST BUILD" | tail -40
+          xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
+          xcrun simctl spawn $UDID true
+          (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -checkDayActions YES > /tmp/checks.txt 2>&1 &) ; sleep 15; grep -a "DAY ACTION" /tmp/checks.txt
+      - name: Widget pictures
+        if: always()
+        run: |
+          mkdir -p /tmp/plannerwidgets
+          for look in light dark; do
+            xcrun simctl ui $UDID appearance $look
+            for a in "" "-shotAllDone" "-shotTimedOnly"; do for m in "" "-shotMedium"; do
+              xcrun simctl launch --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -shotWidgets YES ${a:+$a YES} ${m:+$m YES} > /dev/null; sleep 5
+              xcrun simctl io $UDID screenshot /tmp/plannerwidgets/views-$look$a$m.png
+            done; done
+          done
+      - name: Widget gallery and Home Screen
+        if: always()
+        run: |
+          cd ios
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/WidgetTests 2>&1 | tee /tmp/plannerwidgets/uitest.log | grep -E "WIDGET GALLERY|error|passed|failed|TEST" | tail -30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widgets
+          path: /tmp/plannerwidgets

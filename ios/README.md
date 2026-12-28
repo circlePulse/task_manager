@@ -39,7 +39,7 @@ bottom bar). Then
 
 ## Widgets and the Live Activity
 
-`Widgets/` is the widget extension: the list widget (small Home Screen and the Lock Screen's wide
-one) and the timer's Live Activity. The app writes its lists to the shared app group
+`Widgets/` is the widget extension: one widget for each list and layout (`PlannerWidgets.swift`; the
+first, `PlannerList`, keeps its settings for ones already placed) and the timer's Live Activity. The app writes its lists to the shared app group
 (`Shared/Glance.swift`); boxes ticked on a widget are applied when the app next opens. Launch a
 debug build with `-shotWidgets YES` to see them drawn in the app.

@@ -1,5 +1,5 @@
-// The widget extension: the list widget (small Home Screen and the Lock Screen's wide one) and the
-// timer's Live Activity.
+// The widget extension: the widgets in the gallery (one for each list and layout) and the timer's
+// Live Activity.
 import SwiftUI
 import WidgetKit
 import AppIntents
@@ -16,26 +16,84 @@ struct PlannerWidgets: WidgetBundle {
         #endif
     }
     var body: some Widget {
+        // In the gallery's order.
+        UpNextWidget()
+        NextTaskWidget()
         ListWidget()
+        BothListsWidget()
+        DayStripWidget()
+        DueSoonWidget()
+        InboxWidget()
         #if os(iOS)
         TimerLiveActivity()
         #endif
     }
 }
 
+// One widget for each thing to show, so choosing one is picking its picture in the gallery, with
+// no settings to change afterwards.
+
+/// The first widget Planner had. It keeps its kind and its settings (which list, which layout), so
+/// ones already placed carry on as they were; a new one is Today.
 struct ListWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "PlannerList", intent: ListConfig.self, provider: ListProvider()) { entry in
             FamilyReader { family in ListWidgetView(entry: entry, family: family) }
         }
-        .configurationDisplayName("Planner")
-        .description("Today's tasks, or another list. Tick to mark done; tap to open.")
-        .supportedFamilies(families)
+        .configurationDisplayName("Today")
+        .description("Today's tasks that don't have a time.")
+        .supportedFamilies(listFamilies)
     }
 }
 
+struct UpNextWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerUpNext", .upNext, name: "Up next", about: "What's on your calendar today, in order, then today's other tasks.", families: listFamilies)
+    }
+}
+
+struct NextTaskWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerNextTask", .upNext, .nextBig, name: "Next task", about: "The next thing to do, large, with a Start button.", families: [.systemMedium])
+    }
+}
+
+struct BothListsWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerBothLists", .upNext, .twoLists, name: "Up next and Today", about: "Both lists, side by side.", families: [.systemMedium])
+    }
+}
+
+struct DayStripWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerDayStrip", .upNext, .dayStrip, name: "Day strip", about: "Your day as a bar, with the time now and what's next.", families: [.systemMedium])
+    }
+}
+
+struct DueSoonWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerDueSoon", .dueSoon, name: "Due soon", about: "Open tasks, the nearest due date first.", families: listFamilies)
+    }
+}
+
+struct InboxWidget: Widget {
+    var body: some WidgetConfiguration {
+        fixedWidget("PlannerInbox", .inbox, name: "Inbox", about: "Tasks you haven't given a date.", families: listFamilies)
+    }
+}
+
+/// A widget that always shows one list in one layout.
+@MainActor private func fixedWidget(_ kind: String, _ list: GlanceList, _ layout: MediumLayout = .count, name: String, about: String, families: [WidgetFamily]) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: FixedProvider(list: list, layout: layout)) { entry in
+        FamilyReader { family in ListWidgetView(entry: entry, family: family) }
+    }
+    .configurationDisplayName(name)
+    .description(about)
+    .supportedFamilies(families)
+}
+
 /// Small and medium on both; the Lock Screen's wide one on the iPhone.
-private var families: [WidgetFamily] {
+private var listFamilies: [WidgetFamily] {
     #if os(iOS)
     [.systemSmall, .systemMedium, .accessoryRectangular]
     #else
@@ -50,17 +108,39 @@ struct FamilyReader<Content: View>: View {
     var body: some View { content(family) }
 }
 
+/// What every widget shows now. In the gallery, the samples: its picture says what the widget is,
+/// also on a day with nothing left.
+private func entryNow(_ list: GlanceList, _ layout: MediumLayout, preview: Bool) -> ListEntry {
+    ListEntry(date: .now, glance: preview ? .sample : GlanceStore.read().shown, list: list, layout: layout)
+}
+
+/// The app reloads widgets whenever its lists change; this also refreshes now and then so
+/// "Up next" drops blocks that have ended.
+private func timelineNow(_ list: GlanceList, _ layout: MediumLayout) -> Timeline<ListEntry> {
+    let g = GlanceStore.read()
+    GlanceStore.noteSeen(g)
+    return Timeline(entries: [ListEntry(date: .now, glance: g.shown, list: list, layout: layout)], policy: .after(.now.addingTimeInterval(15 * 60)))
+}
+
 struct ListProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> ListEntry { ListEntry(date: .now, glance: .sample, config: ListConfig()) }
+    func placeholder(in context: Context) -> ListEntry { entryNow(.today, .count, preview: true) }
     func snapshot(for configuration: ListConfig, in context: Context) async -> ListEntry {
-        ListEntry(date: .now, glance: GlanceStore.read().shown, config: configuration)
+        entryNow(configuration.list, configuration.layout, preview: context.isPreview)
     }
     func timeline(for configuration: ListConfig, in context: Context) async -> Timeline<ListEntry> {
-        // The app reloads widgets whenever its lists change; this also refreshes now and then
-        // so "Up next" drops blocks that have ended.
-        let g = GlanceStore.read()
-        GlanceStore.noteSeen(g)
-        return Timeline(entries: [ListEntry(date: .now, glance: g.shown, config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
+        timelineNow(configuration.list, configuration.layout)
+    }
+}
+
+struct FixedProvider: TimelineProvider {
+    let list: GlanceList
+    let layout: MediumLayout
+    func placeholder(in context: Context) -> ListEntry { entryNow(list, layout, preview: true) }
+    func getSnapshot(in context: Context, completion: @escaping (ListEntry) -> Void) {
+        completion(entryNow(list, layout, preview: context.isPreview))
+    }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<ListEntry>) -> Void) {
+        completion(timelineNow(list, layout))
     }
 }
 
