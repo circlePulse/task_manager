@@ -1,4 +1,5 @@
-// A press followed until it's let go: the calendar's own drags (an edge, a new range, a draft).
+// A press followed until it's let go: the calendar's own drags (an edge, a new range, a draft) and
+// anything dragged onto it (ui/liveDrag.ts).
 // The same for all of them: a small slip of the hand is still a click; the pointer keeps its look
 // and selects no text on the way; near the top or bottom of the calendar it scrolls; Esc puts
 // things back.
@@ -13,8 +14,10 @@ interface Follow {
   el: HTMLElement;
   cursor: 'ns-resize' | 'grabbing';
   slip?: number;
-  /** The pointer moved, or the calendar scrolled under it. */
-  onMove: (x: number, y: number) => void;
+  /** What the pointer is over, when that can be outside `el`: the area it's in is the one that scrolls. */
+  over?: () => Element | null;
+  /** The pointer moved, the calendar scrolled under it, or ⌥ went up or down. */
+  onMove: (x: number, y: number, alt: boolean) => void;
   /** Let go. `moved` is false for a click. */
   onEnd: (moved: boolean) => void;
   /** Esc, or the press was taken away (a scroll on a touch screen, another window). */
@@ -25,15 +28,15 @@ let following = false;
 /** Whether a drag of this kind is under way. */
 export const isFollowing = () => following;
 
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let p: Element | null = el; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p as HTMLElement;
   return null;
 }
 
 export function followPointer(down: { pointerId: number; clientX: number; clientY: number }, f: Follow) {
-  const scroller = scrollerOf(f.el);
+  let scroller = scrollerOf(f.el);
   const slip = f.slip ?? SLIP;
-  let x = down.clientX, y = down.clientY, moved = false, over = false, raf = 0;
+  let x = down.clientX, y = down.clientY, alt = false, moved = false, over = false, raf = 0;
 
   // The hours on show: the scrolling area, less the header that stays at its top.
   const edges = () => {
@@ -43,6 +46,11 @@ export function followPointer(down: { pointerId: number; clientX: number; client
   };
   const tick = () => {
     raf = 0;
+    if (f.over) {
+      // (over the days' names, which stay put, nothing scrolls)
+      const at = f.over();
+      scroller = at && !at.closest('.day-head, .week-head') ? scrollerOf(at) : null;
+    }
     if (!scroller || !moved || over) return;
     const { top, bottom } = edges();
     const past = y > bottom - SCROLL_ZONE ? y - (bottom - SCROLL_ZONE) : y < top + SCROLL_ZONE ? y - (top + SCROLL_ZONE) : 0;
@@ -56,17 +64,17 @@ export function followPointer(down: { pointerId: number; clientX: number; client
     if (e.pointerId !== down.pointerId) return;
     // Let go where the page couldn't see it.
     if (e.pointerType === 'mouse' && e.buttons === 0) { release(); end(); return; }
-    x = e.clientX; y = e.clientY;
+    x = e.clientX; y = e.clientY; alt = e.altKey;
     if (!moved) {
       if (Math.hypot(x - down.clientX, y - down.clientY) < slip) return;
       moved = true;
       following = true;
       document.body.classList.add('cal-drag', f.cursor);
     }
-    f.onMove(x, y);
+    f.onMove(x, y, alt);
     if (!raf) raf = requestAnimationFrame(tick);
   };
-  const scrolled = () => { if (moved && !over) f.onMove(x, y); };
+  const scrolled = () => { if (moved && !over) f.onMove(x, y, alt); };
   const finish = () => {
     if (over) return false;
     over = true;
@@ -75,8 +83,9 @@ export function followPointer(down: { pointerId: number; clientX: number; client
     document.body.classList.remove('cal-drag', f.cursor);
     removeEventListener('pointermove', move);
     removeEventListener('keydown', key, true);
+    removeEventListener('keyup', key, true);
     removeEventListener('blur', cancel);
-    scroller?.removeEventListener('scroll', scrolled);
+    removeEventListener('scroll', scrolled, true);
     return true;
   };
   // The click a browser sends after a drag isn't a click on what's under it.
@@ -94,7 +103,8 @@ export function followPointer(down: { pointerId: number; clientX: number; client
   const end = () => { if (finish()) f.onEnd(moved); };
   const cancel = () => { if (finish()) f.onCancel(); };
   const key = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !moved) return;
+    if (e.key === 'Alt') { alt = e.type === 'keydown'; scrolled(); return; }
+    if (e.type === 'keyup' || e.key !== 'Escape' || !moved) return;
     e.preventDefault(); e.stopPropagation();
     cancel();
   };
@@ -102,6 +112,7 @@ export function followPointer(down: { pointerId: number; clientX: number; client
   addEventListener('pointerup', up);
   addEventListener('pointercancel', cancel);
   addEventListener('keydown', key, true);
+  addEventListener('keyup', key, true);
   addEventListener('blur', cancel);
-  scroller?.addEventListener('scroll', scrolled);
+  addEventListener('scroll', scrolled, true);
 }

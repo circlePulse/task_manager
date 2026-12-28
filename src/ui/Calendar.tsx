@@ -156,9 +156,11 @@ if (typeof window !== 'undefined') window.addEventListener('scroll', () => { scr
  * items' outlines where they'd land, whichever day that is. */
 /** Dragging a selection: no picture of the item follows the pointer; only the outlines move. */
 const blank = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }) : null;
-function hideIfGroup(e: React.DragEvent, key: string) {
+function hideIfGroup(e: React.DragEvent, key: string): { picture?: null } {
   const sel = getUI().calSel ?? [];
-  if (blank && sel.length > 1 && sel.includes(key)) e.dataTransfer.setDragImage(blank, 0, 0);
+  if (sel.length < 2 || !sel.includes(key)) return {};
+  if (blank) e.dataTransfer.setDragImage(blank, 0, 0);
+  return { picture: null };
 }
 
 /** How far the selection has moved: whole days, and minutes within the day. */
@@ -546,8 +548,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               onDragStart={(d) => {
                 const rect = d.currentTarget.getBoundingClientRect();
                 d.dataTransfer.setData('text/event-id', ev.id);
-                hideIfGroup(d, evKey);
-                startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
+                startDrag({ ...hideIfGroup(d, evKey), eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
               onDragEnd={() => { endDrag(); setGhost(null); setGroupShift(null); }}
               onClick={open} onContextMenu={menu}
@@ -588,8 +589,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               setTools(null);
               const rect = ev.currentTarget.getBoundingClientRect();
               ev.dataTransfer.setData('text/block-id', b.id);
-              hideIfGroup(ev, `b|${b.id}`);
-              startDrag({ blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
+              startDrag({ ...hideIfGroup(ev, `b|${b.id}`), blockId: b.id, minutes: minutesOf(b.end) - minutesOf(b.start), grabOffset: ev.clientY - rect.top, from: b.start, key: `b|${b.id}` });
             }}
             onDragEnd={() => { endDrag(); setGhost(null); setGroupShift(null); }}
             onClick={open} title={`${t.title} ${time}`}>

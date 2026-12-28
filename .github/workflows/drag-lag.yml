@@ -12,16 +12,21 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version-file: .nvmrc }
       - run: npm ci
       - name: Drag
         run: |
-          mkdir -p /tmp/drag; sw_vers
-          (VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5173 > /tmp/drag/vite.log 2>&1 &)
+          mkdir -p /tmp/drag/before /tmp/drag/after; sw_vers; git worktree add -q /tmp/before 1968f56; ln -s $PWD/node_modules /tmp/before/node_modules
+          export VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY=
+          (npx vite --port 5173 --strictPort > /tmp/drag/vite.log 2>&1 &)
+          (cd /tmp/before && npx vite --port 5174 --strictPort --cacheDir /tmp/vc > /tmp/drag/vite2.log 2>&1 || npx vite --port 5174 --strictPort > /tmp/drag/vite2.log 2>&1) &
           swiftc -O -swift-version 5 .github/drag/probe.swift -o /tmp/probe
-          sleep 3; curl -s -o /dev/null http://localhost:5173/
-          perl -e 'alarm 240; exec @ARGV' /tmp/probe /tmp/drag "http://localhost:5173/?seed=sample&now=2027-01-15T15:10" 2>&1 | tee /tmp/drag/out.txt
+          for p in 5174 5173; do curl -s --retry 10 --retry-connrefused -o /dev/null http://localhost:$p/; done
+          for v in before:5174 after:5173; do
+            perl -e 'alarm 200; exec @ARGV' /tmp/probe /tmp/drag/${v%:*} "http://localhost:${v#*:}/?seed=sample&now=2027-01-15T15:10" 2>&1 | tee /tmp/drag/${v%:*}/out.txt
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: drag, path: /tmp/drag }
