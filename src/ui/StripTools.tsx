@@ -78,7 +78,7 @@ export function stripBar(t: Task, day: string) {
       document.body.append(tag);
       e.dataTransfer.setDragImage(tag, -10, -6);
       setTimeout(() => tag.remove());
-      startDrag({ taskId: t.id, minutes: blockLength(t.id, day) });
+      startDrag({ taskId: t.id, minutes: blockLength(t.id, day), picture: tag });
     },
     onDragEnd: endDrag,
   };
