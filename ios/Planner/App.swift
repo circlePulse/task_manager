@@ -112,6 +112,7 @@ struct RootView: View {
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
+    if d.bool(forKey: "checkEventEdits") { checkEventEdits(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
     if let f = d.string(forKey: "checkBlockTime") { checkBlockTimeFixtures(f) }
     if d.bool(forKey: "checkUndo") { checkUndo() }

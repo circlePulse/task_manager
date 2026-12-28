@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { courseById, spaceById, store, useStore } from '../data/app';
-import { WEEKDAY_SHORT, fmtLongDate, fmtMonthDay, fmtRange } from '../lib/dates';
-import { ruleUntil, ruleWeekdays } from '../lib/recur';
+import { fmtLongDate, fmtMonthDay, fmtRange } from '../lib/dates';
+import { ruleUntil } from '../lib/recur';
+import { describeRepeat } from '../lib/repeat';
 import { sc, useDialogFocus } from './common';
 import { Bell, Clock, MapPin, Pencil, Repeat, SkipForward, Trash2, X, ic } from './icons';
 import { RemindEditor, remindSummary } from './Remind';
@@ -31,11 +32,8 @@ function EventPopoverBody() {
   const date = eventPop.date;
   const space = spaceById(ev.spaceId);
   const course = courseById(ev.courseId);
-  const days = ruleWeekdays(ev.rrule);
   const until = ruleUntil(ev.rrule);
-  const repeat = !ev.rrule ? 'Does not repeat'
-    : /FREQ=DAILY/.test(ev.rrule) || days.length === 7 ? 'Every day'
-    : `Every ${days.map((d) => WEEKDAY_SHORT[d]).join(', ')}`;
+  const repeat = ev.rrule ? describeRepeat({ recurrence: ev.rrule, doDate: ev.start.slice(0, 10) }) : 'Does not repeat';
   // One moved on its own is skipped by the date it was meant for.
   const orig = Object.entries(ev.moved ?? {}).find(([, m]) => m.start.slice(0, 10) === date)?.[0] ?? date ?? '';
   const skipped = date && ev.exdates?.includes(orig);
