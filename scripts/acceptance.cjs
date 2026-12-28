@@ -175,7 +175,9 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   await p.getByRole('button', { name: 'Today', exact: true }).first().click();
   await p.waitForTimeout(300);
   const focusStat = await p.locator('.dpanel-today .stats li', { hasText: 'Focus hours' }).innerText().catch(() => 'none');
-  assert(await p.locator('.cal .focus-band').count() === 1 && focusStat.includes('2h 00m'), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
+  // The dates start from that weekday's weekly hours: on a Monday, the 3:00–5:30 painted at the start is there too.
+  const [bands, total] = now.wd === 1 ? [2, '4h 30m'] : [1, '2h 00m'];
+  assert(await p.locator('.cal .focus-band').count() === bands && focusStat.includes(total), `a date override paints today's focus band, 11:00–1:00 (${focusStat.replace(/\s+/g, ' ')})`);
 
   // A multi-day task (spec/RULES.md §3): "Done for today" on its page marks today only, and it stays
   // open for its other days; its checkbox finishes it outright.
