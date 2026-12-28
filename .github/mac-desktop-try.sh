@@ -17,7 +17,8 @@ function run(a) {
 }
 J
 }
-cp -R "$APP" /Applications/; APP="/Applications/Planner Native.app"; rm -rf /tmp/app
+[ "$PLACE" = project ] && PLACE="$HOME/task_manager/ios/build-mac/Build/Products/Debug"; mkdir -p "$PLACE"
+cp -R "$APP" "$PLACE/"; APP="$PLACE/Planner Native.app"; rm -rf /tmp/app
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f -R "$APP"
 open "$APP" --args -shotSample YES; sleep 15
 /usr/bin/log show --last 40s --info --style compact --predicate 'process == "linkd"' | cut -c1-500 > $S/linkd.txt; wc -l $S/linkd.txt
@@ -36,7 +37,10 @@ drag() { cliclick -e 60 m:$1,$2 dd:$1,$2 dm:$(( ($1+$3)/2 )),$(( ($2+$4)/2 )) dm
 drag 752 592 480 120; shot 3-today-placed
 sleep 4; cliclick c:835,737; sleep 8; shot 4-done
 cliclick rc:460,120; sleep 2; shot 5-menu
-cliclick kp:arrow-down; sleep 0.3; cliclick kp:return; sleep 5; shot 6-edit; tree NotificationCenter tree-edit
+cliclick kp:arrow-down; sleep 0.3; cliclick kp:return; sleep 5; shot 6-edit
+cliclick c:671,187; sleep 2; shot 7-choices
+cliclick kp:arrow-down; sleep 0.3; cliclick kp:return; sleep 2; shot 8-chosen
+cliclick c:676,90; sleep 6; shot 9-after
 /usr/bin/log show --last 60s --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "circlepulse"' | cut -c1-400 > $S/chronod.txt
 /usr/bin/log show --last 60s --style compact --predicate 'process == "PlannerMacWidgets" OR (process == "linkd" AND eventMessage CONTAINS "circlepulse")' | cut -c1-400 > $S/ext.txt
 wc -l $S/*.txt

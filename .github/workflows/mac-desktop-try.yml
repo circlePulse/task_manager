@@ -11,18 +11,27 @@ jobs:
   desktop:
     runs-on: xcode-27
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # before: only the widget extension has the settings; after: the app has them too.
+          - { name: before-applications, run: 52238663636, place: /Applications }
+          - { name: before-project, run: 52238663636, place: project }
+          - { name: after-applications, run: 52240947494, place: /Applications }
+          - { name: after-project, run: 52240947494, place: project }
     steps:
       - uses: actions/checkout@v4
       - name: Try
         run: |
           mkdir -p /tmp/shots /tmp/app
           brew install cliclick > /dev/null &
-          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?branch=claude/project-thread-x9on21&per_page=50" --jq '[.workflow_runs[]|select(.name=="Apple apps (cloud check)")|.id][]' | while read r; do gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts" --jq '.artifacts[]|select(.name=="mac" and .size_in_bytes>1000000)|.workflow_run.id'; done | head -1)
-          echo "app from run $RUN"; gh run download $RUN -n mac -D /tmp/app
+          gh run download ${{ matrix.run }} -n mac -D /tmp/app
           tar xzf /tmp/app/planner-mac.tgz -C /tmp/app; wait
           bash .github/mac-desktop-try.sh
         env:
+          PLACE: ${{ matrix.place }}
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: desktop, path: /tmp/shots }
+        with: { name: "desktop-${{ matrix.name }}", path: /tmp/shots }
