@@ -301,7 +301,10 @@ struct Toast: Equatable {
 
     func say(_ text: String) { show(Toast(text: text)) }
     /// Show a toast; `run` is its button's action. It goes by itself after its time.
-    func show(_ t: Toast, run: (() -> Void)? = nil, more: (() -> Void)? = nil) {
+    func show(_ t: Toast, run: (() -> Void)? = nil) { show(t, run: run, more: nil) }
+    /// With a second button (Toast.more). Its own function, so that `show(…) { }` is always the first
+    /// button's action: with both optional in one, Swift gives the closure to the last.
+    func show(_ t: Toast, run: (() -> Void)?, more: (() -> Void)?) {
         toast = t; toastRun = run; toastMore = more
         DispatchQueue.main.asyncAfter(deadline: .now() + t.seconds) { if self.toast?.id == t.id { self.toast = nil; self.toastRun = nil; self.toastMore = nil } }
     }
