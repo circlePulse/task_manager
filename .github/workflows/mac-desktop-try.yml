@@ -15,11 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # before: only the widget extension has the settings; after: the app has them too.
-          - { name: before-again, run: 52238663636, place: project }
-          - { name: before-project, run: 52238663636, place: project }
-          - { name: after-again, run: 52240947494, place: project }
-          - { name: after-project, run: 52240947494, place: project }
+          - { name: top, run: 52240947494, place: project }
+          - { name: more, run: 52240947494, place: project }
     steps:
       - uses: actions/checkout@v4
       - name: Try
@@ -31,6 +28,7 @@ jobs:
           bash .github/mac-desktop-try.sh
         env:
           PLACE: ${{ matrix.place }}
+          PART: ${{ matrix.name }}
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v4
         if: always()

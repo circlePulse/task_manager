@@ -34,15 +34,14 @@ ps -axo pid,command | grep -iE "notificationcenter|chronod|usernoted" | grep -v 
 cliclick rc:300,500; sleep 1.5; cliclick m:350,500 m:360,516; sleep 0.5; cliclick c:360,516; sleep 6; shot 1-gallery
 osascript -e 'tell application "System Events" to keystroke "Planner"'; sleep 6; shot 2-search
 drag() { cliclick -e 60 m:$1,$2 dd:$1,$2 dm:$(( ($1+$3)/2 )),$(( ($2+$4)/2 )) dm:$3,$4 dm:$3,$4 w:400 du:$3,$4; sleep 2; }
-drag 752 592 480 120; shot 3-today-placed
-sleep 7; cliclick c:835,737; sleep 8; shot 4-done
-cliclick rc:460,120; sleep 2; shot 5-menu
-cliclick m:520,128 m:530,131; sleep 0.4; cliclick c:530,131; sleep 5; shot 6-edit
-cliclick c:671,187; sleep 2; shot 7-choices
-cliclick m:705,245 m:714,251; sleep 0.4; cliclick c:714,251; sleep 3; shot 8-chosen
-cliclick c:676,90; sleep 8; shot 9-after
-/usr/bin/log show --last 14s --info --debug --style compact --predicate 'process IN {"NotificationCenter","chronod","linkd","PlannerMacWidgets","WorkflowUIServices","WidgetConfigurationExtension","siriactionsd","BackgroundShortcutRunner"} OR subsystem CONTAINS "appintents" OR subsystem CONTAINS "chrono" OR eventMessage CONTAINS "ListConfig"' | cut -c1-700 > $S/after-done.txt
-cliclick rc:460,120; sleep 2; cliclick m:520,128 m:530,131; sleep 0.4; cliclick c:530,131; sleep 5; shot 10-edit-again
-/usr/bin/log show --last 60s --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "circlepulse"' | cut -c1-400 > $S/chronod.txt
-/usr/bin/log show --last 60s --style compact --predicate 'process == "PlannerMacWidgets" OR (process == "linkd" AND eventMessage CONTAINS "circlepulse")' | cut -c1-400 > $S/ext.txt
-wc -l $S/*.txt
+scroll() { osascript -l JavaScript -e "ObjC.import('CoreGraphics'); for (let i=0;i<$1;i++) { const e=\$.CGEventCreateScrollWheelEvent(null,0,1,-60); \$.CGEventPost(0,e); delay(0.05) }"; sleep 2; }
+# Two rounds of the gallery: the top of the list, or further down.
+if [ "$PART" = top ]; then
+  drag 495 378 480 120; sleep 6; shot 3-a
+  drag 495 593 730 120; sleep 6; shot 3-b
+  drag 752 378 730 300; sleep 6; shot 3-c
+else
+  cliclick m:620,500; scroll 6; shot 3-scroll-1; scroll 6; shot 3-scroll-2; scroll 20; shot 3-scroll-3
+fi
+cliclick kp:esc; sleep 6; shot 4-done
+/usr/bin/log show --last 90s --style compact --predicate 'process == "PlannerMacWidgets"' | grep -E "Request|rror" | cut -c1-300 > $S/ext.txt; wc -l $S/ext.txt
