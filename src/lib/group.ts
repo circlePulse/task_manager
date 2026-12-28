@@ -1,7 +1,7 @@
 // The task rail groups (spec §3.3). Lists are organised by do day.
 import type { Task } from '../data/types';
 import { addDays, weekday } from './dates';
-import { doneOnDay, isMultiDay } from './span';
+import { doneOnDay, isMultiDay, onDoDay } from './span';
 import { nextDate } from './recur';
 import { dayLists, kindOf, leftOn, type DayItem } from './occur';
 
@@ -83,6 +83,15 @@ export function splitScheduled(items: RailItem[], blocks: Blocks, today: string)
 export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today: string, spaceFilter?: string): Task[] {
   return dayLists(tasks, blocks, day, today, { spaceFilter }).todo.map((i) => i.task)
     .filter((t) => kindOf(t) !== 'span' && !(kindOf(t) === 'repeat' && !t.showAhead && day > today));
+}
+
+/**
+ * The multi-day bars at the top of a day: every open multi-day task with this among its days, even
+ * one with a time block that day (its bar would break off there), in Week view's order.
+ */
+export function spansOn(tasks: Task[], day: string, spaceFilter?: string): Task[] {
+  return tasks.filter((t) => t.status === 'open' && !t.deletedAt && isMultiDay(t) && onDoDay(t, day) && (!spaceFilter || t.spaceId === spaceFilter))
+    .sort((a, b) => a.doDate!.localeCompare(b.doDate!) || a.id.localeCompare(b.id));
 }
 
 // ---------- parts: subtasks that follow their parent's days ----------
