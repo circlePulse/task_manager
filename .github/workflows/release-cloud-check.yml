@@ -1,0 +1,81 @@
+# Temporary, for this branch only: builds the combined iPhone and Mac apps in the cloud and runs the
+# rule checks and touch tests. Taken out before anything goes live.
+name: Release (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-xik49e]
+permissions:
+  contents: read
+concurrency: { group: release-cloud, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac app and quick box compile
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen && set -o pipefail
+          for s in PlannerMac QuickBoxLab; do
+            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
+          done
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo systemsetup -settimezone America/Los_Angeles || true; date
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: Build
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          tar -C build-sim/Build -czf /tmp/products.tgz Products
+      - uses: actions/upload-artifact@v4
+        with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
+      - name: Rule checks
+        run: |
+          xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID ios/build-sim/Build/Products/Debug-iphonesimulator/Planner.app
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          S="-shotSample YES"; F="$PWD/spec/fixtures"
+          run $S -checkFixtures "$F/quick-add.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
+          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run -checkUndo YES
+          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -ac "passed" /tmp/out/checks.txt) = 11
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: checks, path: /tmp/out }
+  taps:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: a, tests: "AddTests AskTests EventTests" }
+          - { part: b, tests: "GapTests" }
+          - { part: c, tests: "MenuTests ToastTests" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: products }
+      - name: Taps
+        run: |
+          sudo systemsetup -settimezone America/Los_Angeles || true; date
+          tar -xzf products.tgz; mkdir -p /tmp/out /tmp/planneradd /tmp/plannerask /tmp/plannerevents /tmp/plannergaps /tmp/plannermenus /tmp/plannertoast
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          ONLY=(); for t in ${{ matrix.tests }}; do ONLY+=("-only-testing:PlannerUITests/$t"); done
+          set -o pipefail; code=0
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" "${ONLY[@]}" 2>&1 | tee /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -60 || code=$?
+          cp -R /tmp/planner* /tmp/out/ || true; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "taps-${{ matrix.part }}", path: /tmp/out }
