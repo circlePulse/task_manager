@@ -53,16 +53,14 @@ struct FamilyReader<Content: View>: View {
 struct ListProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ListEntry { ListEntry(date: .now, glance: .sample, config: ListConfig()) }
     func snapshot(for configuration: ListConfig, in context: Context) async -> ListEntry {
-        let g = GlanceStore.read()
-        return ListEntry(date: .now, glance: g.tasks.isEmpty ? .sample : g, config: configuration)
+        ListEntry(date: .now, glance: GlanceStore.read().shown, config: configuration)
     }
     func timeline(for configuration: ListConfig, in context: Context) async -> Timeline<ListEntry> {
         // The app reloads widgets whenever its lists change; this also refreshes now and then
         // so "Up next" drops blocks that have ended.
-        // Before the app has written anything, show sample tasks.
         let g = GlanceStore.read()
         GlanceStore.noteSeen(g)
-        return Timeline(entries: [ListEntry(date: .now, glance: g.tasks.isEmpty ? .sample : g, config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
+        return Timeline(entries: [ListEntry(date: .now, glance: g.shown, config: configuration)], policy: .after(.now.addingTimeInterval(15 * 60)))
     }
 }
 

@@ -515,6 +515,10 @@ struct MediumWidgetView: View {
 }
 
 extension Glance {
+    /// What a widget shows: these lists, or the samples if the app has never written any. Empty
+    /// lists from the app are shown as they are: everything is done.
+    var shown: Glance { written ? self : .sample }
+
     /// For the widget gallery, and until the app has first written its lists to the app group.
     /// Every list has at least three, so each shows full.
     static var sample: Glance {

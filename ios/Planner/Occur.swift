@@ -392,10 +392,27 @@ enum Occur {
     print(failed == 0 ? "SETTLE FIXTURES: all \(cases.count) passed" : "SETTLE FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 
+/// Checks what the widgets show with nothing left, and the morning after (part of checkDayActions).
+@MainActor private func checkGlance(_ expect: (Bool, String) -> Void) {
+    let today = startOfDay(Date()), tmr = addDays(today, 1), noon = at(tmr, 720)
+    var g = Glance()
+    expect(!g.written && g.on(noon) == g, "widgets: nothing written yet stays unwritten")
+    let timed = GlanceTask(id: "a", title: "Read", hex: 0, start: at(tmr, 780), end: at(tmr, 840)), loose = GlanceTask(id: "b", title: "Anki", hex: 0)
+    g = Glance(made: today, left: 0, done: 3, tomorrow: [timed, loose])
+    expect(g.written && g.on(at(today, 1400)) == g, "widgets: all done stays all done that day")
+    let m = g.on(noon)
+    expect(m.items(.upNext).map(\.id) == ["a"] && m.items(.today).map(\.id) == ["b"] && m.left == 2 && m.planned == 60 && m.tomorrow == nil, "widgets: the next morning shows that day's tasks")
+    let late = g.on(addDays(noon, 1))
+    expect(late.items(.upNext).isEmpty && late.items(.today).map(\.id) == ["a", "b"], "widgets: days later, the tasks without their old times")
+    g.lists["today"] = ["c"]; g.tasks = [GlanceTask(id: "c", title: "Left", hex: 0)]; g.left = 1
+    expect(g.on(noon) == g, "widgets: a day with tasks left stays as written")
+}
+
 /// Checks the store's day actions on sample tasks (launch with -shotSample YES -checkDayActions YES).
 @MainActor func checkDayActions(_ s: Store) {
     var failed = 0
     func expect(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("DAY ACTION FAILED: \(what)") } }
+    checkGlance(expect)
     let today = startOfDay(Date()), tmr = addDays(today, 1)
     var q = PTask(id: "q", title: "Quran", doDate: addDays(today, -10)); q.recurrence = "FREQ=DAILY"
     var juz = PTask(id: "juz", title: "Juz"); juz.parentId = "q"
