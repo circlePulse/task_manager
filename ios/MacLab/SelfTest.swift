@@ -326,6 +326,7 @@ final class TestPanel: QuickBoxPanel {
             await press(from.mid, to: p)
             shot("dragging-\(v.rawValue)")
             let shown = tree().contains { $0.text.contains("5:00 PM–6:00 PM") } || greener(CGPoint(x: p.x + 60, y: p.y - 34), than: before)
+            expect(panel?.moving == nil, "\(v.label): dragging a task doesn't take hold of the box")
             await release(p)
             expect(shown, "\(v.label): dragging shows the time it would land on")
             expect(isAt(block("Laundry"), hm(17), hm(18)), "\(v.label): dropped on 5 PM, it's blocked there for its hour", when(block("Laundry")))
@@ -438,6 +439,11 @@ final class TestPanel: QuickBoxPanel {
         // Left at the edge in the narrow view, the wide one still opens on the screen.
         let edge = BoxSpot(x: 1, top: 0.9).place(NSSize(width: BoxView.both.width, height: QuickBoxPanel.dayHeight), in: a)
         expect(edge.x + BoxView.both.width / 2 <= a.maxX && edge.y - QuickBoxPanel.dayHeight >= a.minY, "kept at an edge, the wide view is still all on the screen", "\(edge)")
+        let low = BoxSpot(x: 0.5, top: 0.95).place(NSSize(width: BoxView.list.width, height: 420), in: a)
+        BoxSpot.saved = BoxSpot(x: 0.5, top: 0.95)
+        await open(.list)
+        let foot2 = tree().first { $0.text == "esc" }?.rect
+        expect(abs((panel?.frame.maxY ?? 0) - QuickBoxPanel.room - low.y) < 1.5 && (panel?.frame.minY ?? 0) + (foot2?.minY ?? -999) >= a.minY, "kept near the bottom, the list opens with all its rows on the screen", "\(String(describing: foot2)) \(String(describing: panel?.frame))")
         BoxSpot.saved = BoxSpot()
     }
 

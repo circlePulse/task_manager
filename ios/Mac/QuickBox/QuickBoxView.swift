@@ -452,18 +452,21 @@ class QuickBoxPanel: NSPanel {
     /// Where it's kept, and the drag that's moving it (BoxPlace.swift).
     var spot = BoxSpot.saved
     var moving: BoxMove?
+    /// The screen it was opened on or last dragged on (it can lie across two).
+    private var on: NSScreen?
     /// The pointer, and the part of a screen the box can be on: the one with `p` on it, or the one it's
     /// on (opening: the one in use). The off-screen test has its own.
     var pointer: NSPoint { NSEvent.mouseLocation }
     func area(at p: NSPoint?) -> NSRect? {
-        let on = p.flatMap { p in NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } }
-        return (on ?? (isVisible ? screen : nil) ?? NSScreen.main)?.visibleFrame
+        if let p, let s = NSScreen.screens.first(where: { NSMouseInRect(p, $0.frame, false) }) { on = s }
+        else if !isVisible { on = NSScreen.main }
+        return (on ?? screen ?? NSScreen.main)?.visibleFrame
     }
 
     /// Another view: the window follows, its top edge and middle where they're kept (and on the screen).
     func fit(_ v: BoxView) {
         guard let a = area(at: nil) else { return }
-        let s = Self.size(v), box = NSSize(width: v.width, height: v == .list ? 200 : Self.dayHeight)
+        let s = Self.size(v), box = NSSize(width: v.width, height: v == .list ? 420 : Self.dayHeight) // the list with all its rows
         let at = spot.place(box, in: a)
         setFrame(NSRect(x: at.x - s.width / 2, y: at.y + Self.room - s.height, width: s.width, height: s.height), display: true)
     }
