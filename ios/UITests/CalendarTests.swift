@@ -94,6 +94,15 @@ final class CalendarTests: XCTestCase {
         shot("late-1")
     }
 
+    /// Held still, a block still only opens its menu (dragging it is testMoveBlock).
+    func testHoldStillIsTheMenu() {
+        launch(["-shotDayOffset", "1", "-shotZoom", "34"])
+        let b = app.staticTexts["Final Paper"].firstMatch
+        b.press(forDuration: 1.2); sleep(1)
+        XCTAssertTrue(app.buttons["Change length"].firstMatch.exists, "held still, it's the menu")
+        shot("move-menu")
+    }
+
     // MARK: Change length (the hold menu)
 
     func handle(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
@@ -107,10 +116,10 @@ final class CalendarTests: XCTestCase {
         shot("length-menu"); line.tap(); sleep(1)
         XCTAssertTrue(handle("length-end").exists && handle("length-start").exists, "handles on both edges")
     }
-    func pull(_ id: String, _ dy: CGFloat, hold: TimeInterval = 0.5) {
+    func pull(_ id: String, _ dy: CGFloat, hold: TimeInterval = 0.5, wait: UInt32 = 1) {
         let c = handle(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .slow, thenHoldForDuration: hold)
-        sleep(1)
+        sleep(wait)
     }
 
     /// A block: both edges, Undo, then a tap elsewhere puts the handles away without opening anything.
@@ -118,11 +127,13 @@ final class CalendarTests: XCTestCase {
         launch(["-shotDayOffset", "1", "-shotZoom", "60"])
         changeLength(of: "Final Paper"); shot("length-handles")
         let end = handle("length-end").value as? String, start = handle("length-start").value as? String
-        pull("length-end", 60)
-        XCTAssertNotEqual(handle("length-end").value as? String, end, "the end moved"); XCTAssertEqual(handle("length-start").value as? String, start)
+        // (Undo's message stays 5 seconds, which is soon gone on a slow Mac: nothing in between.)
+        pull("length-end", 60, wait: 0)
         XCTAssertTrue(says("Final Paper is now")); shot("length-longer")
         app.buttons["Undo"].firstMatch.tap(); sleep(1)
         XCTAssertEqual(handle("length-end").value as? String, end, "Undo")
+        pull("length-end", 60); XCTAssertNotEqual(handle("length-end").value as? String, end, "the end moved"); XCTAssertEqual(handle("length-start").value as? String, start)
+        pull("length-end", -60)
         pull("length-start", 30)
         XCTAssertNotEqual(handle("length-start").value as? String, start, "the start moved"); XCTAssertEqual(handle("length-end").value as? String, end)
         shot("length-later")

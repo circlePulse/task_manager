@@ -65,6 +65,13 @@ import SwiftUI
     undo("move one day"); expect(s.task("q")!.movedDays.isEmpty, "Undo: that day where it was")
     s.toggle("q"); synced(); s.setDayDone("q", yesterday, true)
     undo("tick a day"); expect(s.task("q")!.doneDays == [yesterday], "Undo unticks today and leaves yesterday")
+    // Skipping a day takes its usual time's block along (UsualTime.swift): Undo brings both back.
+    s.setUsual("q", at: 990); synced()
+    let usual = s.blocks(of: "q").count
+    s.skip("q"); synced(); expect(s.blocks(of: "q").count == usual - 1 && !s.blocks(of: "q").contains { sameDay($0.start, today) }, "a skipped day loses its usual time's block")
+    undo("skip a day with a usual time"); s.topUpUsual(); synced()
+    expect(s.blocks(of: "q").filter { sameDay($0.start, today) }.count == 1 && s.blocks(of: "q").count == usual, "Undo: its block is back, once")
+    s.setUsual("q", at: nil); synced(); expect(s.blocks(of: "q").isEmpty, "no usual time: no blocks")
     s.tasks.append(PTask(id: "m", title: "Project", doDate: yesterday, doEnd: d1)); synced()
     s.tomorrow("m"); synced(); expect(s.task("m")!.doEnd.map(ymd) == ymd(addDays(today, 2)), "the rest of a multi-day task pushed back")
     undo("push back"); expect(s.task("m")!.doEnd.map(ymd) == ymd(d1), "Undo: its old end")

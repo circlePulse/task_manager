@@ -192,8 +192,8 @@ struct SearchResults: View {
         let q = query.trimmingCharacters(in: .whitespaces)
         if q.isEmpty || showAll {
             Section {
-                cheat("Class", store.courses.map(\.alias), .cls)
-                cheat("Space", store.spaces.map { "#" + $0.tag }, .space)
+                cheat("Class", store.activeCourses.map(\.alias), .cls)
+                cheat("Space", store.activeSpaces.map { "#" + $0.tag }, .space)
                 cheat("Do", ["do fri", "do mon to wed", "fri 7pm", "3:30pm"], .when)
                 cheat("Due", ["due tue", "due fri 5pm"], .due)
                 cheat("How long", ["for 30m", "for 2h"], .length)
@@ -250,7 +250,7 @@ struct SearchResults: View {
                 // The laptop's "Also:" line: a few things not used yet, then every option.
                 if !showAll {
                     let also: [(String, MarkKind, Bool)] = [("due tue 5pm", .due, p.due == nil), ("every mon wed", .repeats, p.repeats == nil), ("for 1h", .length, p.estimate == nil),
-                                ("#" + (store.spaces.first?.tag ?? "space"), .space, p.spaceId == nil), ("\"quoted title\"", .quote, true)].filter { $0.2 }
+                                ("#" + (store.activeSpaces.first?.tag ?? "space"), .space, p.spaceId == nil), ("\"quoted title\"", .quote, true)].filter { $0.2 }
                     Flow(spacing: 6) {
                         Text("Also:").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.vertical, 5)
                         ForEach(also, id: \.0) { a in
@@ -275,12 +275,12 @@ struct SearchResults: View {
             // Match on the title part, so "read ch 3 do fri wr39" still finds "Read ch. 3"; with no
             // title left (just "wr39"), match what was typed.
             let term = p.title.isEmpty ? q : p.title
-            let tasks = store.tasks.filter { !$0.done && (matches($0.title, term) || matches($0.notes, term)) }
-            let classes = store.courses.filter { matches($0.name, term) || matches($0.alias, term) }
-            let events = store.events.filter { matches($0.title, term) && !$0.isClass }
-            if !tasks.isEmpty { Section(header: SmallLabel("Already there")) { ForEach(tasks.prefix(8)) { t in Button { store.openTask = t.id; done() } label: { row(t.title, store.meta(t)) } } } }
-            if !classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(classes) { c in row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } }
-            if !events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(events) { e in row(e.title, "\(fmtDay(e.start)) · \(fmtTime(e.start))") } } }
+            let found = store.find(term)
+            if !found.open.isEmpty { Section(header: SmallLabel("Already there")) { ForEach(found.open) { t in Button { go { store.openTask = t.id } } label: { row(t.title, store.meta(t)) } } } }
+            // A class opens its next meeting, an event its next date, on the calendar.
+            if !found.classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(found.classes) { c in Button { go { store.showClass(c) } } label: { row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } } }
+            if !found.events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(found.events) { e in Button { go { store.showEvent(e) } } label: { row(e.title, "\(e.rrule == nil ? fmtDay(e.start) : repeatWords(e.rrule)) · \(fmtTime(e.start))") } } } }
+            if !found.finished.isEmpty { Section(header: SmallLabel("Finished")) { ForEach(found.finished) { t in Button { go { store.openTask = t.id } } label: { row(t.title, store.finishedMeta(t), done: true) } } } }
         }
     }
 
@@ -304,7 +304,7 @@ struct SearchResults: View {
             ("Go to date…", "arrow.right", { store.openMonth() }),
             ("Week view", "calendar.day.timeline.left", { store.weekView = true; store.tab = 0 }),
             ("Start pomodoro on…", "timer", { pickTask = true }),
-            ("Routine", "repeat", { store.showRoutine = true; store.showMore = true }),
+            ("My week", "repeat", { store.showRoutine = true; store.showMore = true }),
             ("Add class…", "book", { store.say("Add class asks its questions here (not in the prototype yet)") }),
             ("Add event…", "calendar.badge.plus", { store.newEventAt = nil; store.showMore = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { store.showNewEvent = true } }),
             ("Settings", "gearshape", { store.showMore = true }),
@@ -316,7 +316,7 @@ struct SearchResults: View {
                 Button { done(); store.goTo(d) } label: { Label(fmtGoTo(d), systemImage: "arrow.right") }
             }
         }
-        let found = all.filter { q.isEmpty || $0.0.lowercased().contains(q) }
+        let found = all.filter { q.isEmpty || $0.0.lowercased().contains(q) || ($0.0 == "My week" && "routine focus hours repeating tasks".contains(q)) }
         if !found.isEmpty {
             Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
                 ForEach(found, id: \.0) { c in
@@ -326,19 +326,17 @@ struct SearchResults: View {
         }
     }
 
-    /// Every typed word appears in the text, ignoring case, accents and punctuation, so "read ch 3"
-    /// finds "Read ch. 3" and "tahara" finds "Ṭahārah".
-    private func matches(_ text: String, _ term: String) -> Bool {
-        func words(_ s: String) -> String {
-            String(s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).map { $0.isLetter || $0.isNumber ? $0 : " " })
-        }
-        let hay = words(text)
-        let needles = words(term).split(separator: " ")
-        return !needles.isEmpty && needles.allSatisfy { hay.contains($0) }
+    /// Leaves search for what was tapped. From More's search, More closes first: a sheet can't open
+    /// over the calendar while it's up.
+    private func go(_ open: @escaping () -> Void) {
+        done()
+        guard store.showMore else { open(); return }
+        store.showMore = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: open)
     }
 
-    private func row(_ title: String, _ sub: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(title).foregroundStyle(Theme.ink); Text(sub).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
+    private func row(_ title: String, _ sub: String, done: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) { Text(title).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink); Text(sub).font(.system(size: 12.5)).foregroundStyle(Theme.muted) }
     }
 
     private func cheat(_ label: String, _ items: [String], _ kind: MarkKind) -> some View {

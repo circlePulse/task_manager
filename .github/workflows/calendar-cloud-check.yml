@@ -1,26 +1,21 @@
-# Temporary, for this branch only: builds the iPhone app in the cloud, draws the mock-ups and tries
-# the calendar in a simulator. Taken out before anything goes live.
+# Temporary, for this branch only: builds the iPhone and Mac apps in the cloud, runs the rule checks
+# and tries the calendar in a simulator. Taken out before anything goes live.
 name: iPhone calendar (cloud check)
 on:
   push:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-compare, cancel-in-progress: true }
+concurrency: { group: calendar-all, cancel-in-progress: true }
 jobs:
   iphone:
     strategy:
       fail-fast: false
-      matrix: { part: [drags] }
+      matrix: { part: [drags, checks, mac] }
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
-      # The live branch's app with this branch's tests: does a block drag work there?
       - uses: actions/checkout@v4
-        with: { path: mine }
-      - uses: actions/checkout@v4
-        with: { ref: 1968f565743c05d0cd12f1ffadea547869451f44, path: live, fetch-depth: 0 }
-      - run: cp mine/ios/UITests/CalendarTests.swift live/ios/UITests/ && shopt -s dotglob && mv live/* . 
       - name: Tools
         run: |
           # The simulator's clock is the Mac's: early afternoon, so the day around now has something in it.
@@ -28,10 +23,18 @@ jobs:
           which xcodegen || brew install xcodegen
           mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
+      - name: Mac app and quick box compile
+        if: matrix.part == 'mac'
+        run: |
+          cd ios && set -o pipefail
+          for s in PlannerMac QuickBoxLab; do
+            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40 | tee -a /tmp/out/checks.txt
+          done
+      - name: Build
+        if: matrix.part != 'mac'
+        run: |
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
           xcrun simctl boot $UDID
-      - name: Build
-        run: |
           cd ios && set -o pipefail
           xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
           xcrun simctl bootstatus $UDID -b
@@ -41,25 +44,29 @@ jobs:
       - name: Rule checks
         if: matrix.part == 'checks'
         run: |
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
-          S="-shotSample YES"; run $S -checkCalendar YES; run $S -checkShares "$PWD/spec/fixtures/shares.json"; run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkDays "$PWD/spec/fixtures/days.json"; run -checkUndo YES
-          test $(grep -ac "passed" /tmp/out/checks.txt) = 6
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; echo "== $1 $2 $3" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          S="-shotSample YES"; F="$PWD/spec/fixtures"
+          run $S -checkCalendar YES; run $S -checkShares "$F/shares.json"; run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkDays "$F/days.json"; run $S -checkFixtures "$F/quick-add.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkBlockTime "$F/block-time.json"; run $S -checkEventEdits YES; run $S -checkGaps YES; run -checkUndo YES
+          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -ac "passed" /tmp/out/checks.txt) = 11
       - name: Calendar tests
         if: always() && matrix.part == 'checks'
         run: |
           cd ios && set -o pipefail
           code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests -skip-testing:PlannerUITests/CalendarTests/testMoveBlock -skip-testing:PlannerUITests/CalendarTests/testLateMove -skip-testing:PlannerUITests/CalendarTests/testMoveEvent -only-testing:PlannerUITests/MenuTests/testClass -only-testing:PlannerUITests/MenuTests/testOneOff 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
           cp -R /tmp/plannercal /tmp/plannermenus /tmp/out/ || true; exit $code
-      - name: Block drags, filmed
+      - name: Drags, filmed, then adding by a hold
         if: always() && matrix.part == 'drags'
         run: |
-          cd ios; set +e; code=0
-          for t in CalendarTests/testMoveBlock CalendarTests/testLateMove CalendarTests/testMoveEvent MenuTests/testDragBar; do
+          cd ios; set +e; code=0; T="xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination id=$UDID -derivedDataPath build-sim"
+          for t in CalendarTests/testMoveBlock CalendarTests/testLateMove CalendarTests/testMoveEvent AddTests/testHoldAndDrag; do
             n=${t#*/}; xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/$n.mov & V=$!; sleep 2
-            xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/$t >> /tmp/out/uitest.log 2>&1 || code=1
+            $T -only-testing:PlannerUITests/$t >> /tmp/out/uitest.log 2>&1 || code=1
             kill -INT $V; wait $V; sleep 1; cp /tmp/$n.mov /tmp/out/
           done
-          cp -R /tmp/plannercal /tmp/out/; exit $code
+          $T -only-testing:PlannerUITests/AddTests -skip-testing:PlannerUITests/AddTests/testHoldAndDrag -only-testing:PlannerUITests/MenuTests/testDragBar >> /tmp/out/uitest.log 2>&1 || code=1
+          mv /tmp/plannercal /tmp/out/dark; xcrun simctl ui $UDID appearance light
+          $T -only-testing:PlannerUITests/CalendarTests/testGoToWeek -only-testing:PlannerUITests/CalendarTests/testChangeLength -only-testing:PlannerUITests/CalendarTests/testMoveBlock >> /tmp/out/uitest.log 2>&1 || code=1
+          mv /tmp/plannercal /tmp/out/light; cp -R /tmp/planneradd /tmp/out/; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: live-drags, path: /tmp/out }
+        with: { name: "${{ matrix.part }}", path: /tmp/out }

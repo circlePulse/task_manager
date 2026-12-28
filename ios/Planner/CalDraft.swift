@@ -225,7 +225,7 @@ struct DraftComposer: View {
                     } else {
                         Menu {
                             if kind == .task { Button("No space") { store.calDraft?.spaceId = nil } }
-                            ForEach(store.spaces) { s in Button(s.name) { store.calDraft?.spaceId = s.id } }
+                            ForEach(store.activeSpaces) { s in Button(s.name) { store.calDraft?.spaceId = s.id } }
                         } label: { chip(space?.name ?? "No space", dot: space?.color) }
                     }
                     Spacer(minLength: 0)

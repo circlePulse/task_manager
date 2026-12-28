@@ -52,7 +52,7 @@ struct RootView: View {
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
             .onAppear { sync.start(store.records) }
-            .onChange(of: store.tasks) { store.reconcile(); Notifier.reschedule(store) }
+            .onChange(of: store.tasks) { store.topUpUsual(); store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.blocks) { store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.events) { Notifier.reschedule(store) }
             .onChange(of: store.focus) { Notifier.reschedule(store) }
@@ -70,7 +70,7 @@ struct RootView: View {
             .onChange(of: phase) { _, p in
                 if p == .background { wasAway = true }
                 if p == .active && wasAway { wasAway = false; store.toNewDay() }
-                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); Notifier.reschedule(store); PushDevice.shared.update() } }
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); store.topUpUsual(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
@@ -114,6 +114,9 @@ struct RootView: View {
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
+    if d.bool(forKey: "checkEventEdits") { checkEventEdits(store) }
+    if d.bool(forKey: "checkGaps") { checkGaps(store) }
+    if d.bool(forKey: "shotGaps") { gapsSample(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
     if d.bool(forKey: "checkCalendar") { checkCalendarRules(store) }
     // -shotBlockMinutes <n>, -shotWeekStart <0|1>: those two settings, as synced from the laptop.
@@ -267,10 +270,12 @@ struct CheckButton: View {
 struct TaskRow: View {
     @Environment(Store.self) private var store
     let task: PTask
-    /// Listed in Coming up or Routines: the day it's next on. The row is that day's.
+    /// Listed in Coming up or Repeating: the day it's next on. The row is that day's.
     var on: Date? = nil
     /// The day of the list it's in (the calendar's day); today when not given.
     var listDay: Date? = nil
+    /// Rolled into today: the day it came from.
+    var rolledFrom: Date? = nil
     /// In the Inbox, due soon: a red edge.
     var dueSoon = false
     var body: some View {
@@ -296,10 +301,10 @@ struct TaskRow: View {
                 }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
                 let meta = [store.meta(task, today: listDay ?? Date(), on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !meta.isEmpty {
+                if !meta.isEmpty || rolledFrom != nil {
                     HStack(spacing: 6) {
                         Dot(color: store.color(of: task), size: 7)
-                        Text(meta).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                        RolledText(meta: meta, from: rolledFrom).font(.system(size: 12.5)).lineLimit(2)
                     }
                 }
             }
@@ -406,6 +411,7 @@ struct TaskMenuItems: View {
                 Button { store.moveTo(t.id, today) } label: { Label("Do today", systemImage: "calendar") }
             }
             Button { store.tomorrow(t.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
+            Button { store.dayPick = DayPick(id: t.id) } label: { Label("Pick a day…", systemImage: "calendar.badge.clock") }
             if t.isRepeating {
                 Button {
                     store.skip(t.id)
@@ -542,8 +548,10 @@ struct ToastLayer: View {
                     Group {
                         if place == "card" { ToastPill(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) } else { ToastView(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) }
                     }
-                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
-                    .onDisappear { ToastWindow.hot = .zero }
+                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in if store.toast?.id == t.id { ToastWindow.hot = f } } })
+                    // One that's still fading out as the next arrives mustn't take the next one's
+                    // touches away: its buttons wouldn't answer, and what's under them would.
+                    .onDisappear { if store.toast == nil { ToastWindow.hot = .zero } }
                     .modifier(ToastSwipe(id: t.id, edge: place == "card" ? 1 : -1, screen: g.size))
                     .transition(.move(edge: place == "card" ? .bottom : .top).combined(with: .opacity))
                 }

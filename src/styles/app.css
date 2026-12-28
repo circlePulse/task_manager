@@ -1380,6 +1380,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .sch-ck { position: absolute; right: 2px; top: 1px; display: flex; color: var(--accent-ink); }
 .sch-d.pick .sch-ck { color: var(--on-accent); }
 .sch-bd { position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.sch-d.pick .sch-bd { background: var(--on-accent); }
 .sch-due { position: absolute; right: 1px; bottom: 0; display: flex; color: var(--due-ink); }
 .sch-aside { flex: 1; min-width: 170px; display: flex; flex-direction: column; gap: 6px; }
 .sch-big { font-size: 14px; font-weight: 500; }
