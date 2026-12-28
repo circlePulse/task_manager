@@ -33,16 +33,22 @@ struct PlannerWidgets: WidgetBundle {
 // One widget for each thing to show, so choosing one is picking its picture in the gallery, with
 // no settings to change afterwards.
 
-/// The first widget Planner had. It keeps its kind and its settings (which list, which layout), so
-/// ones already placed carry on as they were; a new one is Today.
+/// The first widget Planner had, so it keeps its kind. On the iPhone it keeps its settings too (which
+/// list, which layout), so ones already placed carry on as they were; a new one is Today. On the Mac
+/// it has none: macOS 27 sends the widget what you choose, but App Intents fails to decode an
+/// AppEnum there and hands over the default, so the widget showed Today whatever you picked.
 struct ListWidget: Widget {
     var body: some WidgetConfiguration {
+        #if os(iOS)
         AppIntentConfiguration(kind: "PlannerList", intent: ListConfig.self, provider: ListProvider()) { entry in
             FamilyReader { family in ListWidgetView(entry: entry, family: family) }
         }
         .configurationDisplayName("Today")
         .description("Today's tasks that don't have a time.")
         .supportedFamilies(listFamilies)
+        #else
+        fixedWidget("PlannerList", .today, name: "Today", about: "Today's tasks that don't have a time.", families: listFamilies)
+        #endif
     }
 }
 
@@ -122,6 +128,16 @@ private func timelineNow(_ list: GlanceList, _ layout: MediumLayout) -> Timeline
     return Timeline(entries: [ListEntry(date: .now, glance: g.shown, list: list, layout: layout)], policy: .after(.now.addingTimeInterval(15 * 60)))
 }
 
+#if os(iOS)
+/// ListWidget's settings on the iPhone.
+struct ListConfig: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Planner list"
+    static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
+    @Parameter(title: "List", default: .today) var list: GlanceList
+    /// Only the medium size uses it.
+    @Parameter(title: "Medium layout", default: .count) var layout: MediumLayout
+}
+
 struct ListProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ListEntry { entryNow(.today, .count, preview: true) }
     func snapshot(for configuration: ListConfig, in context: Context) async -> ListEntry {
@@ -131,6 +147,7 @@ struct ListProvider: AppIntentTimelineProvider {
         timelineNow(configuration.list, configuration.layout)
     }
 }
+#endif
 
 struct FixedProvider: TimelineProvider {
     let list: GlanceList

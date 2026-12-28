@@ -62,9 +62,6 @@ struct ListEntry: TimelineEntry {
     init(date: Date, glance: Glance, list: GlanceList, layout: MediumLayout = .count) {
         self.date = date; self.glance = glance; self.list = list; self.layout = layout
     }
-    init(date: Date, glance: Glance, config: ListConfig) {
-        self.init(date: date, glance: glance, list: config.list, layout: config.layout)
-    }
 }
 
 struct ListWidgetView: View {
