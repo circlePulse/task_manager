@@ -16,9 +16,9 @@ jobs:
       matrix:
         include:
           # before: only the widget extension has the settings; after: the app has them too.
-          - { name: before-applications, run: 52238663636, place: /Applications }
+          - { name: before-again, run: 52238663636, place: project }
           - { name: before-project, run: 52238663636, place: project }
-          - { name: after-applications, run: 52240947494, place: /Applications }
+          - { name: after-again, run: 52240947494, place: project }
           - { name: after-project, run: 52240947494, place: project }
     steps:
       - uses: actions/checkout@v4
