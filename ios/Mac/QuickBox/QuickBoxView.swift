@@ -438,7 +438,9 @@ struct QuickBoxView: View {
 /// its app forward. BoxPlace.swift has where it goes and how it's dragged.
 /// (Not final: the off-screen test makes one that can't take the keyboard.)
 class QuickBoxPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !leaving }
+    /// Closing: it fades as macOS fades it in, but the keys and clicks are no longer its own.
+    private(set) var leaving = false
     /// The one on screen, to fit it to the view chosen.
     static weak var shown: QuickBoxPanel?
 
@@ -479,6 +481,7 @@ class QuickBoxPanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false
+        animationBehavior = .utilityWindow // macOS fades it in and out
         let host = NSHostingView(rootView: content.padding(Self.room).frame(maxHeight: .infinity, alignment: .top))
         host.wantsLayer = true
         host.layer?.backgroundColor = .clear
@@ -495,6 +498,17 @@ class QuickBoxPanel: NSPanel {
         for ms in [30, 120, 300] { DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.focusField() } }
     }
 
+    /// Close it. Taken off the screen at once, so the app underneath has the keyboard straight away,
+    /// while macOS fades what was showing: the window has to outlive that, or it just vanishes.
+    func leave() {
+        guard !leaving else { return }
+        leaving = true
+        ignoresMouseEvents = true
+        if Self.shown === self { Self.shown = nil }
+        orderOut(nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(self) {} }
+    }
+
     /// esc while something's being dragged lets go of it, whatever has the keys during the drag.
     override func sendEvent(_ e: NSEvent) {
         if e.type == .keyDown, e.keyCode == 53, let d = DayDrag.current, d.what != nil { d.cancel(d.pressed); return }
@@ -507,7 +521,7 @@ class QuickBoxPanel: NSPanel {
     func tap() { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
 
     private func focusField() {
-        guard isVisible, let field = Self.textField(in: contentView) else { return }
+        guard isVisible, !leaving, let field = Self.textField(in: contentView) else { return }
         if !isKeyWindow { makeKey() }
         if field.currentEditor() == nil { makeFirstResponder(field) }
     }

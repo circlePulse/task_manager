@@ -29,9 +29,10 @@ import SwiftUI
     }
 
     func hide() {
-        panel?.delegate = nil
-        panel?.orderOut(nil)
+        guard let p = panel else { return }
+        p.delegate = nil
         panel = nil
+        p.leave()
     }
 
     /// Clicked somewhere else: it goes, like Spotlight.

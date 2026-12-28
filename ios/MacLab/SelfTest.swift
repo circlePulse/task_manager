@@ -223,7 +223,7 @@ final class TestPanel: QuickBoxPanel {
     static func run() async {
         if CommandLine.arguments.contains("-tree") { await open(.both); for f in tree() { print(f.role, f.text, f.rect.integral) }; shot("tree"); return }
         // One part (-part dragging), or all of them.
-        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("moving", moving), ("choosing", choosing), ("days", days), ("pictures", pictures)]
+        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("moving", moving), ("closing", closing), ("choosing", choosing), ("days", days), ("pictures", pictures)]
         let a = CommandLine.arguments, only = a.firstIndex(of: "-part").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil }
         if let only, ["views", "dragging", "clicking", "days"].contains(only) { await findWay() }
         for (n, f) in parts where only == nil || only == n { await f() }
@@ -445,6 +445,35 @@ final class TestPanel: QuickBoxPanel {
         let foot2 = tree().first { $0.text == "esc" }?.rect
         expect(abs((panel?.frame.maxY ?? 0) - QuickBoxPanel.room - low.y) < 1.5 && (panel?.frame.minY ?? 0) + (foot2?.minY ?? -999) >= a.minY, "kept near the bottom, the list opens with all its rows on the screen", "\(String(describing: foot2)) \(String(describing: panel?.frame))")
         BoxSpot.saved = BoxSpot()
+    }
+
+    /// How see-through macOS is showing a window, every 10 ms: nil once it's off the list on screen.
+    static func watch(_ n: Int, for ms: Int) async -> [Double?] {
+        var out: [Double?] = []
+        let until = ProcessInfo.processInfo.systemUptime + Double(ms) / 1000
+        while ProcessInfo.processInfo.systemUptime < until {
+            let w = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(n)) as? [[String: Any]])?.first
+            out.append(w?[kCGWindowIsOnscreen as String] as? Bool == true ? w?[kCGWindowAlpha as String] as? Double : nil)
+            await wait(10)
+        }
+        return out
+    }
+    static func curve(_ a: [Double?]) -> String { a.map { $0.map { String(format: "%.2f", $0) } ?? "–" }.joined(separator: " ") }
+
+    static func closing() async {
+        print("— Opening and closing")
+        await open(.both)
+        guard let p = panel else { return }
+        p.orderOut(nil); await wait(600)
+        p.orderBack(nil)
+        print("opening: " + curve(await watch(p.windowNumber, for: 400)))
+        p.leave()
+        expect(NSApp.keyWindow == nil && !p.canBecomeKey && p.ignoresMouseEvents, "closing, it gives up the keys and clicks at once")
+        let out = await watch(p.windowNumber, for: 600)
+        print("closing: " + curve(out))
+        expect(out.contains { $0.map { $0 > 0.05 && $0 < 0.95 } ?? false }, "it fades away")
+        expect(out.last == .some(nil), "and it's gone after", curve(out.suffix(3)))
+        expect(QuickBoxPanel.shown == nil, "and forgotten")
     }
 
     static func choosing() async {
