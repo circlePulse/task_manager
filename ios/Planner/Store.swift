@@ -148,7 +148,11 @@ struct Toast: Equatable {
     var filter: String?
 
     // UI state shared across tabs
-    var day = startOfDay(Date())
+    var day = startOfDay(Date()) { didSet { dayWasToday = sameDay(day, Date()) ? day : nil } }
+    /// The day shown, if it was today when it was picked or last looked at (toNewDay).
+    @ObservationIgnored private var dayWasToday: Date? = startOfDay(Date())
+    /// Goes up when the calendar moves to a new day by itself: its hours open at now again.
+    var newDays = 0
     var weekView = false
     var showRoutine = false
     var openTask: String?
@@ -326,6 +330,23 @@ struct Toast: Equatable {
         g.inbox = L.inbox.map(\.task).filter { $0.due == nil }
         return g
     }
+
+    /// Back in the app: a calendar left on today is on the new today; one left on another day stays
+    /// there (the laptop's ui/newDay.ts). A draft being added keeps its day on screen.
+    func toNewDay() {
+        let today = startOfDay(Date())
+        if sameDay(day, today) { dayWasToday = day; return }
+        guard let was = dayWasToday, sameDay(day, was) else { return }
+        #if os(iOS)
+        if calDraft != nil { return }
+        #endif
+        day = today
+        newDays += 1
+    }
+    #if DEBUG
+    /// As if the app was last used yesterday, on today (the simulator's clock is the Mac's).
+    func pretendLeftYesterday() { day = addDays(startOfDay(Date()), -1); dayWasToday = day }
+    #endif
 
     /// The day in focus when the week starting `start` is shown: today in its own week, else the
     /// same weekday as the day in focus now (as the laptop's stepWeek).

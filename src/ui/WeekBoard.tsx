@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { DayColumn, HourLabels, hoursWindow, spanOf, useDayData, useRange, type Frame } from './Calendar';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 import { startDrag, endDrag } from './drag';
+import { BAR_TYPE, stripBar, stripItem } from './StripTools';
 import { sc } from './common';
 import { Check, ic } from './icons';
 import { setUI, useUI } from './state';
@@ -57,7 +58,8 @@ export function WeekBoard() {
 
   const dropOnDay = (e: React.DragEvent, d: string) => {
     const id = e.dataTransfer.getData('text/task-id');
-    if (!id) return;
+    // A multi-day bar let go of up here is just let go of: its days change by its task's page or menu.
+    if (!id || e.dataTransfer.types.includes(BAR_TYPE)) return;
     e.preventDefault();
     // A part follows its parent's days; give it time on the day's calendar instead.
     const t = store.get('tasks', id);
@@ -85,7 +87,7 @@ export function WeekBoard() {
             const todo = unscheduledOn(tasks, blocksByTask, d, today, filter);
             return (
               <div key={d} className={`week-head${d === today ? ' today' : ''}`}
-                onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id')) e.preventDefault(); }}
+                onDragOver={(e) => { if (e.dataTransfer.types.includes('text/task-id') && !e.dataTransfer.types.includes(BAR_TYPE)) e.preventDefault(); }}
                 onDrop={(e) => dropOnDay(e, d)}>
                 <div className="wd">{dayName(d)}</div>
                 {/* The date puts the day in focus (the task lists follow it); double-click opens it. */}
@@ -99,7 +101,7 @@ export function WeekBoard() {
                   const ok = doneOnDay(t, d), missed = !ok && d < today;
                   return (
                     <span key={t.id} className={`span-chip${s.n === 1 ? ' first' : ''}${s.n === s.of ? ' last' : ''}${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceColor(t.spaceId))}
-                      onClick={() => setUI({ openTask: t.id })} title={`${t.title}: day ${s.n} of ${s.of}${ok ? ', done' : missed ? ', missed' : ''}`}>
+                      onClick={() => setUI({ openTask: t.id })} {...stripItem(t, d, 'span')} {...stripBar(t, d)} title={`${t.title}: day ${s.n} of ${s.of}${ok ? ', done' : missed ? ', missed' : ''}`}>
                       {ok && <Check {...ic} size={11} />}{/* The first piece in view names it; every piece says which day of it this is. */}
                       {s.n === 1 || d === days[0] ? `${t.title} · ${s.n}/${s.of}` : <span className="span-n">{s.n}/{s.of}</span>}
                     </span>
@@ -107,7 +109,7 @@ export function WeekBoard() {
                 })}
                 {todo.length > 0 && <span className="day-cap">No time · {todo.length}</span>}
                 {todo.slice(0, todo.length > MAX_TOP ? MAX_TOP - 1 : MAX_TOP).map((t) => (
-                  <span key={t.id} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
+                  <span key={t.id} {...stripItem(t, d, 'todo')} className="day-chip" style={sc(spaceColor(t.spaceId))} draggable role="button" tabIndex={0}
                     title={`${t.title}: drag onto a time to block it`}
                     onClick={() => setUI({ openTask: t.id })} onKeyDown={(e) => { if (e.key === 'Enter') setUI({ openTask: t.id }); }}
                     onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.setData('text/from-day', d); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }}
@@ -119,7 +121,7 @@ export function WeekBoard() {
                   <button className="day-more" onClick={() => setUI({ date: d, view: 'day' })}>+{todo.length - MAX_TOP + 1} more</button>
                 )}
                 {due.map((t) => (
-                  <span key={t.id} className="due-chip" onClick={() => setUI({ openTask: t.id })} title={`${dueLabel(t.dueAt!, today)}: ${t.title}`}>Due: {t.title}</span>
+                  <span key={t.id} {...stripItem(t, d, 'due')} className="due-chip" onClick={() => setUI({ openTask: t.id })} title={`${dueLabel(t.dueAt!, today)}: ${t.title}`}>Due: {t.title}</span>
                 ))}
               </div>
             );

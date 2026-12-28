@@ -8,7 +8,8 @@ import {
 import { addDays, daysBetween, fromMinutes, localDT, minutesOf, weekday, ymd } from '../lib/dates';
 
 import { focusOn } from '../lib/focus';
-import { lastDoDay, moveSpan, onDoDay, startedSpan } from '../lib/span';
+import { isMultiDay, lastDoDay, moveSpan, onDoDay, spanDays, startedSpan } from '../lib/span';
+import { dayShare, workLeft } from '../lib/slots';
 import { isRepeating } from '../lib/repeat';
 import { doneDaysOf, hasDayMarks, isCyclic, isDoneOn, isPlaced, kindOf, nextOpenDay, partOnDay } from '../lib/occur';
 import { backlinkIndex } from '../lib/refs';
@@ -38,12 +39,14 @@ if (import.meta.env.DEV && typeof location !== 'undefined') {
 }
 export const now = () => new Date(Date.now() + clockOffset);
 
-/** Re-renders every `ms` with the current time. */
+/** Re-renders every `ms` with the current time, and at once when the page is back on screen. */
 export function useNow(ms = 20000): Date {
   const [t, setT] = useState(now);
   useEffect(() => {
     const id = setInterval(() => setT(now()), ms);
-    return () => clearInterval(id);
+    const back = () => { if (!document.hidden) setT(now()); };
+    document.addEventListener('visibilitychange', back);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', back); };
   }, [ms]);
   return t;
 }
@@ -167,12 +170,30 @@ export const roundUpQuarter = (m: number) => Math.max(MIN_BLOCK, Math.ceil(m / 1
 /** An end at least 15 minutes after the start (minutes since midnight). */
 export const atLeastQuarter = (s: number, e: number) => Math.min(Math.max(e, s + MIN_BLOCK), 1439);
 
+/** A multi-day task's days from today on that have no time yet and aren't marked done. */
+export function spanOpenDays(t: Task, s: Store = store): string[] {
+  const today = ymd(now()), taken = new Set((byTask('blocks', s).get(t.id) ?? []).map((b) => b.start.slice(0, 10)));
+  return spanDays(t).filter((d) => d >= today && !taken.has(d) && !doneDaysOf(t).has(d));
+}
+
+/** What's left of a multi-day task's estimate, in minutes, after the work done and the blocks to come. */
+export function spanLeft(t: Task, s: Store = store): number | undefined {
+  if (!t.estimate) return undefined;
+  const today = ymd(now()), ids = new Set([t.id, ...subtasksOf(t.id, s).map((k) => k.id)]);
+  const blocks = [...ids].flatMap((id) => byTask('blocks', s).get(id) ?? []);
+  const minutes = (list: TimeBlock[]) => list.reduce((n, b) => n + minutesOf(b.end) - minutesOf(b.start), 0);
+  const tracked = Math.round(trackedMs(undefined, now(), s.all('entries').filter((e) => !!e.taskId && ids.has(e.taskId))) / 60000);
+  return workLeft(t.estimate, { tracked, ticked: minutes(blocks.filter((b) => b.doneAt)) }, minutes(blocks.filter((b) => !b.doneAt && b.start.slice(0, 10) >= today)));
+}
+
 /**
- * How much of a task is still to place on `day`, in minutes: its own length if it has one; for a
+ * How much of a task is still to place on `day`, in minutes: its own length if it has one (a multi-day
+ * task's is for all its days, so that day's share of what's left of it: spec/RULES.md §13); for a
  * parent whose length comes from its parts, the open parts not yet blocked that day, added up
  * (0 once they're all blocked or done). Undefined when it has no length of either kind.
  */
 export function lengthToPlace(t: Task, day: string, s: Store = store): number | undefined {
+  if (t.estimate && isMultiDay(t)) return dayShare(spanLeft(t, s)!, spanOpenDays(t, s), day);
   if (t.estimate) return t.estimate;
   const today = ymd(now());
   const parts = partsOn(t, subtasksOf(t.id, s), day, today);

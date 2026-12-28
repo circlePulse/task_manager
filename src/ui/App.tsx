@@ -19,6 +19,7 @@ import { Dock, DockResize, PanelBars, useDocked, useDockWidths } from './Panels'
 import { setZoom } from './zoom';
 import { SearchDialog, useSearchShortcut } from './Search';
 import { useSwipeNav } from './swipe';
+import { useNewDay } from './newDay';
 import { WeekBoard } from './WeekBoard';
 import { MonthView } from './MonthView';
 import { YearView } from './YearView';
@@ -26,6 +27,8 @@ import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
 import { BlockChecker } from './BlockTools';
 import { TaskMenuHost } from './TaskTools';
+import { EventMenuHost } from './EventMenu';
+import { StripHost } from './StripTools';
 import { AppBadge } from './LeftToday';
 
 function useTheme() {
@@ -138,6 +141,8 @@ export function App() {
   useSearchShortcut();
   // A two-finger sideways swipe on the calendar moves a day or a week (ui/swipe.ts).
   useSwipeNav();
+  // Left on today and opened another day: it's on the new today (ui/newDay.ts).
+  useNewDay();
   const phone = useMedia('(max-width: 760px)');
   const { openTask, date, routine } = useUI();
   const session = useSession();
@@ -173,6 +178,8 @@ export function App() {
       <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />
       <TaskMenuHost />
+      <EventMenuHost />
+      <StripHost />
       <SearchDialog />
       <Review />
       <Toast />

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, spanLeft, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, daysBetween, hasTime, fmtTimeFull } from '../lib/dates';
@@ -22,6 +22,8 @@ import { followPointer, isFollowing } from './pointerDrag';
 import { dragEdge, dropStart, edgeStrips, groupShift } from '../lib/edges';
 import { getUI, setUI, toast, useUI, justDismissed } from './state';
 import { dropEvent } from './eventMove';
+import { offerOtherDays } from './spanBlocks';
+import { stripBar, stripItem } from './StripTools';
 import { ensureUsualBlocks } from '../data/usual';
 import { ZoomControl, useAvailableHeight, useHourHeight, useWheelZoom } from './zoom';
 
@@ -363,8 +365,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // An event: one-off moves; a class meeting, just that one; a repeating one asks (ui/eventMove.ts).
       dropEvent(eventId, moving.orig, `${date}T${fromMinutes(m)}`, `${date}T${fromMinutes(Math.min(m + moving.minutes, 1439))}`);
     } else if (taskId) {
-      const len = blockLength(taskId, date);
-      store.write('blocks', newId(), { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
+      const len = blockLength(taskId, date), id = newId();
+      store.write('blocks', id, { taskId, start: `${date}T${fromMinutes(m)}`, end: `${date}T${fromMinutes(Math.min(m + len, 1439))}` });
       const t = store.get('tasks', taskId);
       // The first block plans the task for that day. If it already has a block on its do day,
       // this one just adds time, and the do day stays.
@@ -375,6 +377,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       // A part follows its parent's days: blocking it never gives it a day of its own.
       // A multi-day task's range never moves with a block (spec/RULES.md §9).
       if (t && !isPart(t) && !isMultiDay(t) && !onDoDay(t, date) && !planned && !ahead) updateTask(taskId, { doDate: date }, { keepBlocks: true });
+      // A multi-day task: one block a drop, then its other days on offer (spec/RULES.md §9).
+      else if (t && isMultiDay(t)) offerOtherDays(t, id);
       // Time added on the day after a one-day task's blocks (no gap): offer to make it span those
       // days. Nothing changes unless you press it (spec/RULES.md §9).
       else if (t && planned && kindOf(t) === 'oneoff' && !isPart(t) && t.doDate && date > t.doDate) {
@@ -455,7 +459,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   if (ghost) {
     const busy = dayBlocks.filter((b) => b.id !== drag.blockId).map((b) => [minutesOf(b.start), minutesOf(b.end)] as [number, number]);
     const left = focusLeft(focusRanges, busy, ghost.s, ghost.e);
-    if (left !== null) ghostNote = left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
+    const of = drag.taskId && !drag.blockId ? store.get('tasks', drag.taskId) : undefined, toDo = of && isMultiDay(of) ? spanLeft(of) : undefined;
+    if (toDo) ghostNote = `${fmtMinutes(ghost.e - ghost.s)} of ${fmtMinutes(toDo)} left`;
+    else if (left !== null) ghostNote = left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
   }
 
   return (
@@ -530,6 +536,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           const orig = item.occ.orig ?? item.occ.date;
           const evKey = `e|${ev.id}|${orig}|${item.occ.start.slice(0, 16)}|${item.occ.end.slice(0, 16)}`;
           const open = (c: React.MouseEvent) => { if (!pick(c, evKey)) setUI({ eventPop: { id: ev.id, date: item.occ.date } }); };
+          const menu = (c: React.MouseEvent) => { c.preventDefault(); setUI({ eventMenu: { id: ev.id, orig, start: item.occ.start, end: item.occ.end, x: c.clientX + 4, y: c.clientY + 4 } }); };
           return (
             <Fragment key={`${ev.id}-${item.occ.date}`}>
             <div className={`item ${ev.kind}${dim ? ' dim' : ''}${calSel?.includes(evKey) ? ' picked' : ''}${pulled ? ' resizing' : ''}`} style={{ ...base, ...sc(space?.color) }}
@@ -543,7 +550,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
                 startDrag({ eventId: ev.id, orig, minutes: minutesOf(item.occ.end) - minutesOf(item.occ.start), grabOffset: d.clientY - rect.top, from: item.occ.start, key: evKey });
               }}
               onDragEnd={() => { endDrag(); setGhost(null); setGroupShift(null); }}
-              onClick={open}
+              onClick={open} onContextMenu={menu}
               onKeyDown={(k) => { if (k.key === 'Enter') setUI({ eventPop: { id: ev.id, date: item.occ.date } }); }}
               title={`${ev.title} ${time}`}>
               {/* An event (not a class): a dot in its space's colour. */}
@@ -551,7 +558,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
               {showTime && <small>{compact ? tight(time) : time.replace(/ [AP]M$/, '')}{ev.location ? ` · ${ev.location}` : ''}</small>}
             </div>
             {edgesOf(i, {
-              key: itemKey, color: space?.color, onClick: open,
+              key: itemKey, color: space?.color, onClick: open, onContextMenu: menu,
               save: (a, z) => void dropEvent(ev.id, orig, `${date}T${fromMinutes(a)}`, `${date}T${fromMinutes(z)}`, 'resize'),
             })}
             </Fragment>
@@ -816,7 +823,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
           const ok = doneOnDay(t, date), missed = !ok && date < today;
           return (
             <button key={t.id} className={`dh-span${ok ? ' done' : ''}${missed ? ' missed' : ''}`} style={sc(spaceById(t.spaceId)?.color)} onClick={() => setUI({ openTask: t.id })}
-              draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+              {...stripItem(t, date, 'span')} {...stripBar(t, date)}>
               <span dir="auto">{t.title}</span><small>{ok ? '✓ done' : missed ? 'missed' : `day ${sd.n} of ${sd.of}`}</small>
             </button>
           );
@@ -825,8 +832,8 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
           <div className="dh-chips">
             {todo.map((t) => (
               <button key={t.id} className="dh-chip" style={sc(spaceById(t.spaceId)?.color)} title={`${t.title}: drag onto a time to block it`}
-                onClick={() => setUI({ openTask: t.id })}
-                draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id) }); }} onDragEnd={endDrag}>
+                onClick={() => setUI({ openTask: t.id })} {...stripItem(t, date, 'todo')}
+                draggable onDragStart={(e) => { e.dataTransfer.setData('text/task-id', t.id); e.dataTransfer.effectAllowed = 'copyMove'; startDrag({ taskId: t.id, minutes: blockLength(t.id, date) }); }} onDragEnd={endDrag}>
                 <span dir="auto">{t.title}</span><small>{lenOf(t) === 0 ? 'parts placed' : fmtMinutes(lenOf(t) ?? defaultLen)}</small>{isRepeating(t) && <Repeat {...ic} size={11} />}
               </button>
             ))}
@@ -834,7 +841,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
         )}
         {due.length > 0 && (
           <div className="dh-due">
-            {due.map((t) => <button key={t.id} onClick={() => setUI({ openTask: t.id })}>Due{t.dueAt!.length > 10 ? ` ${fmtTime(t.dueAt!.slice(11, 16))}` : ''}: <span dir="auto">{t.title}</span></button>)}
+            {due.map((t) => <button key={t.id} {...stripItem(t, date, 'due')} onClick={() => setUI({ openTask: t.id })}>Due{t.dueAt!.length > 10 ? ` ${fmtTime(t.dueAt!.slice(11, 16))}` : ''}: <span dir="auto">{t.title}</span></button>)}
           </div>
         )}
       </div>
@@ -856,7 +863,7 @@ function useElementHeight(root: React.RefObject<HTMLElement | null>, selector: s
 }
 
 export function DayView() {
-  const { date } = useUI();
+  const { date, newDayN } = useUI();
   const data = useDayData(date, date);
   const scroller = useRef<HTMLDivElement>(null);
   const wide = hoursWindow(date, useSettings().weekStart);
@@ -874,14 +881,14 @@ export function DayView() {
   const count = data.occ.length + dayBlocks.length;
   const summary = count ? `${count} item${count > 1 ? 's' : ''}${blockedMin ? ` · ${fmtDuration(blockedMin * 60000)} blocked` : ''}` : 'Nothing scheduled';
   useEffect(() => {
-    // Scroll so the current hour is in view, when the calendar opens; moving a day keeps the
-    // scroll where it is, so the hours stay put.
+    // Scroll so the current hour is in view, when the calendar opens or a new day has
+    // come; moving a day keeps the scroll where it is, so the hours stay put.
     const el = scroller.current;
     if (!el) return;
     const n = now();
     const m = n.getHours() * 60 + n.getMinutes();
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [newDayN]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal" ref={scroller} aria-label="Day calendar">
       <DayHeader date={date} data={data} hourH={hourH} summary={summary} />

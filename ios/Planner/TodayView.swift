@@ -593,6 +593,7 @@ struct DayCalendar: View {
                     .onEnded { _ in pinch = nil; store.saveZoom() }
             )
             .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
+            .onChange(of: store.newDays) { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
             // A draft opened low on the screen would be under the keyboard: bring it up.
             .onChange(of: store.calDraft == nil) { _, none in
                 guard !none, let d = store.calDraft, sameDay(d.day, day) else { return }

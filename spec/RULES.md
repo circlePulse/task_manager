@@ -229,6 +229,8 @@ Each is a different input to the rules above, never a rule of its own:
 3. **Typed times keep their minutes**: 1:32–1:57 stays 1:32–1:57. **A time typed with no day is today's** ("call the dentist 3:30pm", "due 5pm"), on every client; on the calendar, it's the day being added to. When a day stands elsewhere in the line, nothing is guessed: both stay in the title. Such a time doesn't narrow a repeating parent's subtask to a weekday.
 4. **A length the app works out rounds up to the next quarter**: an estimate, or a parent's parts still to place (2h 06m places a 2h 15m block). Estimates themselves stay as typed.
 5. **A task dragged onto a day is as long as what's left of it on that day** (its parts not yet ticked or placed that day), not today's; nothing left is a 15-minute block. The drop ghost changes size from day to day as you drag.
+6. **A multi-day task's block is that day's share.** What's left of its estimate (less the time tracked or in ticked blocks, whichever is more, and less the blocks still to come) is split equally over its days from today on that have no block and aren't marked done, counting the day dropped on. Without an estimate, the default block length. One drop makes one block; the message offers the other days, at the same time of day or the nearest free one, and nothing more is made unless you press it. (`src/lib/slots.ts`; cases in `spec/fixtures/shares.json`. The iPhone doesn't do this yet: it places the whole estimate.)
+7. **"Block time" picks the first free time that fits inside focus hours**, else the first free one, from now on, on a quarter hour, clear of blocks and events.
 
 ## Build plan
 

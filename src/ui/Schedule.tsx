@@ -108,7 +108,7 @@ export function HowLong({ task, defaultLen, fromParts, hasParts }: { task: Task;
           <span className="muted">minutes</span><button className="btn small">Set</button>
         </form>
       )}
-      <p className="hint">{task.estimate ? 'New blocks start this long.' : hasParts ? (fromParts !== undefined ? `Auto: its parts still to place today add up to ${fmtMinutes(fromParts)}.` : `Auto: its parts have no lengths yet, so new blocks are ${fmtMinutes(defaultLen)}.`) : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
+      <p className="hint">{task.estimate ? (isMultiDay(task) ? `For all its days: what’s left is shared out, so a new block is ${fmtMinutes(blockLength(task.id))}.` : 'New blocks start this long.') : hasParts ? (fromParts !== undefined ? `Auto: its parts still to place today add up to ${fmtMinutes(fromParts)}.` : `Auto: its parts have no lengths yet, so new blocks are ${fmtMinutes(defaultLen)}.`) : `Not set: new blocks are ${fmtMinutes(defaultLen)}.`}</p>
     </div>
   );
 }
@@ -222,7 +222,7 @@ function Blocks({ task, today, blocks, len: given, onDays }: { task: Task; today
   const [day, setDay] = useState(days.includes(today) ? today : days[0]);
   const [time, setTime] = useState('');
   // A new block is the task's length on the chosen day, in quarter hours (spec/RULES.md §13).
-  const len = task.estimate ? roundUpQuarter(given) : blockLength(task.id, day);
+  const len = task.estimate && !isMultiDay(task) ? roundUpQuarter(given) : blockLength(task.id, day);
   useEffect(() => { if (!days.includes(day)) setDay(days.includes(today) ? today : days[0]); }, [days.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (d: string) => `${dayName(d)} ${+d.slice(8)}${d === today ? ' · today' : ''}`;
   // The block whose editor is open: one at a time; "Edit time…" on the calendar opens one here.

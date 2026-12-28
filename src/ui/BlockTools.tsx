@@ -38,16 +38,44 @@ function wordsIn(item: Element): Box[] {
   return out;
 }
 
+/** The element whose scrolling moves the calendar's hours. */
+export function scrollerOf(el: HTMLElement): HTMLElement | null {
+  let p = el.parentElement;
+  while (p && !/(auto|scroll)/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
+  return p;
+}
+const HEADS = '.cal-head, .day-head, .week-head';
+/** What shows of a scroller, less its scrollbars; `hours`: less the heading stuck to its top too. */
+export function barView(scroller: HTMLElement, hours: boolean): Box {
+  const s = scroller.getBoundingClientRect(), heads = hours ? [...scroller.querySelectorAll(HEADS)].map((e) => e.getBoundingClientRect().bottom) : [];
+  return { left: s.left, right: s.left + scroller.clientWidth, top: Math.max(s.top, ...heads), bottom: s.top + scroller.clientHeight };
+}
+const DIGITS = 3 * WORDS; // a day's number or a bar's 3/6: little ink that says a lot
+/** What a toolbar beside `own`, something in the strip above the hours, could hide: the strip's own words and buttons, then what's on the hours below it. */
+export function coversIn(scroller: HTMLElement, own: HTMLElement): Cover[] {
+  const covers: Cover[] = [], under = barView(scroller, true).top;
+  const add = (r: Box, weight: number) => covers.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, weight });
+  for (const el of scroller.querySelectorAll('.day-head :is(.dh-label, .dh-nums, .dh-span, .dh-chip, .dh-due button), .week-head :is(.wd, .dn, .day-cap, .day-more, .span-chip:not(.gap), .day-chip, .due-chip)')) {
+    // A multi-day bar's own other days only count along (4/6, 5/6): the best thing to lie on.
+    if (el !== own && own.dataset.strip && (el as HTMLElement).dataset.strip === own.dataset.strip) continue;
+    const r = el.getBoundingClientRect(), range = document.createRange();
+    if (el !== own) add(r, BODY);
+    range.selectNodeContents(el);
+    const w = range.getBoundingClientRect();
+    add({ left: Math.max(w.left, r.left), right: Math.min(w.right, r.right), top: r.top, bottom: r.bottom }, el.matches('.dn, .span-chip') ? DIGITS : WORDS);
+  }
+  for (const el of scroller.querySelectorAll('.day-head .zoom')) add(el.getBoundingClientRect(), WORDS);
+  for (const el of scroller.querySelectorAll('.col .item')) if (el.getBoundingClientRect().top >= under) for (const w of wordsIn(el)) add(w, WORDS);
+  return covers;
+}
+
 /** The best place now for a block's toolbar, in its column's own coordinates. */
 function placeToolbar(col: HTMLElement, bar: HTMLElement, blockId: string): CSSProperties | null {
   const block = [...col.querySelectorAll<HTMLElement>('[data-block-id]')].find((e) => e.dataset.blockId === blockId);
-  let scroller = col.parentElement;
-  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  const scroller = scrollerOf(col);
   if (!block || !scroller) return null;
   // What shows of the hours: the scroller, less its scrollbars and the heading stuck to its top.
-  const s = scroller.getBoundingClientRect();
-  const heads = [...scroller.querySelectorAll('.cal-head, .day-head, .week-head')].map((e) => e.getBoundingClientRect().bottom);
-  const view: Box = { left: s.left, right: s.left + scroller.clientWidth, top: Math.max(s.top, ...heads), bottom: s.top + scroller.clientHeight };
+  const view = barView(scroller, true);
   const covers: Cover[] = [];
   for (const el of scroller.querySelectorAll('.col .item, .hours div')) {
     const r = el.getBoundingClientRect();

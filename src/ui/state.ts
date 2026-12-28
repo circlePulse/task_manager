@@ -1,6 +1,8 @@
 // View state that isn't synced: which day, which view, which task is open.
 import { useSyncExternalStore } from 'react';
 import { schoolYearOf } from '../lib/month';
+import type { EventMenuAt } from './EventMenu';
+import type { StripMenuAt } from './StripTools';
 
 /** Panels in the bars on either side of the desktop layout (see Panels.tsx). */
 export type PanelId = 'tasks' | 'deadlines' | 'classes' | 'done' | 'timer' | 'upnext' | 'today' | 'timelog' | 'week';
@@ -15,6 +17,10 @@ export type YearLayout = (typeof YEAR_LAYOUTS)[number];
 
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
+  /** Goes up each time a day is picked, the same one again included. */
+  dateN: number;
+  /** Goes up when the calendar moves to a new day by itself (ui/newDay.ts). */
+  newDayN: number;
   view: View;
   /** Month view: the month on screen (YYYY-MM); it follows the scroll. The day in focus stays `date`. */
   monthAt: string;
@@ -49,6 +55,9 @@ export interface UIState {
   widths: { left?: number; right?: number };
   /** A task's action card (TaskTools.tsx), at a point on screen. */
   taskMenu?: { id: string; x: number; y: number };
+  /** The right-click menu of a class or an event (EventMenu.tsx), or of something in the strip above the calendar (StripTools.tsx). */
+  eventMenu?: EventMenuAt;
+  stripMenu?: StripMenuAt;
   /** The Help window (the manual). */
   help: boolean;
   /** The task search box. */
@@ -68,12 +77,12 @@ export interface UIState {
   fullPage: boolean;
   settings?: string; // open settings section
   review: boolean;
-  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string; through?: boolean };
+  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string; through?: boolean; more?: { label: string; run: () => void } };
   phoneTab: 'today' | 'week' | 'tasks' | 'stats';
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', monthAt: '', yearAt: 0, yearLayout: 'grid', showTracked: true, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
+let state: UIState = { date: '', dateN: 0, newDayN: 0, view: 'day', monthAt: '', yearAt: 0, yearLayout: 'grid', showTracked: true, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
@@ -84,7 +93,7 @@ try {
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
-  state = { ...state, ...patch, pickedAt: patch.pickedAt ?? (patch.date ? undefined : state.pickedAt) };
+  state = { ...state, ...patch, dateN: state.dateN + (patch.date ? 1 : 0), pickedAt: patch.pickedAt ?? (patch.date ? undefined : state.pickedAt) };
   // Any jump to a day (Today, the date picker, search) takes Month and Year there too.
   const go = patch.goTo ?? patch.date;
   if (go && !patch.pickedAt) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
@@ -98,6 +107,18 @@ export const getUI = () => state;
 
 /** Month view: put a day in focus (the task lists follow it) without moving the calendar under the pointer. */
 export const pickDay = (date: string) => setUI({ date, pickedAt: state.monthAt || date.slice(0, 7) });
+
+/**
+ * A new day has come: the day in focus goes from the old today to the new one. Month and Year only
+ * move if they were showing the old one's month or year and the new one is in the next.
+ */
+export function toNewDay(today: string) {
+  const { view, date, monthAt, yearAt, newDayN } = state;
+  const moves = view === 'month' ? monthAt === date.slice(0, 7) && monthAt !== today.slice(0, 7)
+    : view === 'year' ? yearAt === schoolYearOf(date) && yearAt !== schoolYearOf(today) : true;
+  if (!moves) state = { ...state, date: today, dateN: state.dateN + 1, pickedAt: undefined };
+  setUI({ newDayN: newDayN + 1, ...(moves ? { date: today } : {}) });
+}
 
 /** Year view's next layout: Grid, Rows, Timeline, and round again. */
 export const nextYearLayout = () => setUI({ yearLayout: YEAR_LAYOUTS[(YEAR_LAYOUTS.indexOf(state.yearLayout) + 1) % YEAR_LAYOUTS.length] });
@@ -120,10 +141,11 @@ export function setView(view: View, today: string) {
  * second, quieter line. It goes after 5 seconds (a bar drains under it; the pointer over it holds
  * it), except a custom action, which stays until dismissed unless `sticky` is false. `through`:
  * the pointer reaches what's under its words (after a drag on the calendar, where the next one may be).
+ * `more`: a further step on offer, before Undo.
  */
-export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean; through?: boolean } = {}) {
+export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean; through?: boolean; more?: { label: string; run: () => void } } = {}) {
   const sticky = opts.sticky ?? !!action;
-  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub, through: opts.through } });
+  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub, through: opts.through, more: opts.more } });
 }
 
 /**

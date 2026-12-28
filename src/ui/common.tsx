@@ -57,6 +57,7 @@ export function Toast() {
   return (
     <div className={`toast${toast.through ? ' through' : ''}`} role="status" key={toast.id} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
       <span className="toast-text">{toast.text}{toast.sub && <small>{toast.sub}</small>}</span>
+      {toast.more && <button className="toast-more" onClick={() => { const { run } = toast.more!; setUI({ toast: undefined }); run(); }}>{toast.more.label}</button>}
       {toast.undo && <button onClick={() => { toast.undo!(); setUI({ toast: undefined }); }}>{toast.action ?? 'Undo'}</button>}
       <button aria-label="Dismiss" onClick={() => setUI({ toast: undefined })} style={{ color: 'inherit', opacity: .6, display: 'flex' }}><X {...ic} /></button>
       {!toast.sticky && <i className="toast-bar" style={{ animationDuration: `${TOAST_MS}ms`, animationPlayState: held ? 'paused' : 'running' }} />}
