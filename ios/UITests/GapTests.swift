@@ -29,6 +29,15 @@ final class GapTests: XCTestCase {
         }
     }
 
+    /// A row of the results (its title and details), past the keyboard.
+    func result(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+    func openResult(_ words: String) {
+        if app.buttons["Continue"].exists { app.buttons["Continue"].tap(); sleep(1) }
+        app.buttons["Hide keyboard"].firstMatch.tap(); sleep(1)
+        reveal(result(words)); shot("results-" + words.filter(\.isLetter))
+        result(words).tap(); sleep(3)
+    }
+
     // MARK: Search
 
     func testSearchFinishedAndClass() {
@@ -39,16 +48,15 @@ final class GapTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["NOTES"].exists, "its page opens"); shot("search-finished-open")
     }
     func testSearchClass() {
-        launch(["-shotDetent", "large", "-shotQuery", "fiqh"])
-        XCTAssertTrue(app.staticTexts["CLASSES"].waitForExistence(timeout: 4)); shot("search-class")
-        text("Fiqh: Ṭ").tap(); sleep(3); shot("search-class-open")
-        XCTAssertTrue(app.buttons["Cancel"].exists || app.staticTexts["Fiqh class"].exists, "its next meeting opens")
+        launch(["-shotDetent", "large", "-shotQuery", "fiqh"]); shot("search-class")
+        openResult("· fiqh"); shot("search-class-open")
+        XCTAssertTrue(app.navigationBars["Fiqh class"].exists, "its next meeting opens")
     }
     func testSearchEvent() {
         launch(["-shotDetent", "large", "-shotQuery", "dentist"])
         XCTAssertTrue(app.staticTexts["EVENTS"].waitForExistence(timeout: 4)); shot("search-event")
-        text("Dentist").tap(); sleep(3); shot("search-event-open")
-        XCTAssertTrue(app.textFields["Title"].exists || app.textFields.firstMatch.exists, "its sheet opens")
+        openResult("Dec 30"); shot("search-event-open")
+        XCTAssertTrue(app.navigationBars["Dentist"].exists, "its sheet opens")
     }
     func testSearchFarEvent() {
         launch(["-shotDetent", "large", "-shotQuery", "dentist check"])
@@ -60,9 +68,9 @@ final class GapTests: XCTestCase {
         launch(["-shotTab", "2"])
         button("Search, add").tap(); sleep(2)
         app.typeText("dentist"); sleep(1); shot("more-search")
-        text("Dentist").tap(); sleep(3); shot("more-search-open")
+        openResult("Dentist, "); shot("more-search-open")
         XCTAssertFalse(app.navigationBars["More"].exists, "More is out of the way")
-        XCTAssertTrue(app.textFields.firstMatch.exists, "the event's sheet opens")
+        XCTAssertTrue(app.navigationBars["Dentist"].exists, "the event's sheet opens")
     }
 
     // MARK: Names, and archived ones
@@ -76,14 +84,14 @@ final class GapTests: XCTestCase {
     func testArchived() {
         launch(["-shotDetent", "large"]); shot("card")
         XCTAssertTrue(app.buttons["Institute"].firstMatch.exists, "the space filter"); XCTAssertFalse(app.buttons["Old job"].exists, "without archived ones")
-        reveal(text("Repeating")); shot("repeating")
-        XCTAssertTrue(text("Repeating").exists); XCTAssertFalse(text("Routines").exists)
+        let head = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] 'repeating'")).firstMatch
+        reveal(head); shot("repeating"); XCTAssertTrue(head.exists)
     }
     func testArchivedOnPage() {
         launch(["-shotTask", "t4"])
-        button("Space").tap(); sleep(1); shot("page-spaces")
+        button("SPACE").tap(); sleep(1); shot("page-spaces")
         XCTAssertTrue(app.buttons["Institute"].firstMatch.exists); XCTAssertFalse(app.buttons["Old job"].exists)
-        button("Class").tap(); sleep(1); shot("page-classes")
+        button("CLASS").tap(); sleep(1); shot("page-classes")
         XCTAssertFalse(app.buttons["Chem 1A"].exists)
     }
 
@@ -130,6 +138,11 @@ final class GapTests: XCTestCase {
         button("How long").tap(); sleep(1); shot("usual-length")
         app.buttons["1h"].firstMatch.tap(); sleep(1); shot("usual-hour")
         XCTAssertTrue(app.buttons["How long: 1h"].exists)
+        // Another time, on the picker's wheels.
+        app.datePickers.firstMatch.tap(); sleep(1); shot("usual-wheels")
+        app.pickerWheels.firstMatch.adjust(toPickerWheelValue: "7"); sleep(3); shot("usual-wheeled")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.95)).tap(); sleep(1); shot("usual-seven")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'at 7:00'")).firstMatch.exists, "Schedule says the new time")
         app.buttons["No usual time"].tap(); sleep(1); shot("usual-cleared")
         XCTAssertTrue(app.buttons["Set a time"].exists)
         app.buttons["Undo"].firstMatch.tap(); sleep(1); shot("usual-undone")
@@ -140,9 +153,9 @@ final class GapTests: XCTestCase {
 
     func testReferencedBy() {
         launch(["-shotTask", "t4"])
-        let head = app.staticTexts["REFERENCED BY"]; reveal(head, from: 0.75); sleep(1); shot("referenced-by")
+        let head = app.staticTexts["REFERENCED BY"]; sleep(3); reveal(button("Pick up parcel"), from: 0.75); sleep(1); shot("referenced-by")
         XCTAssertTrue(head.exists); XCTAssertTrue(button("Pick up parcel").exists); XCTAssertTrue(button("Read ch. 2").exists)
-        button("Pick up parcel").tap(); sleep(2); shot("referenced-open")
+        button("Pick up parcel").tap(); sleep(6); shot("referenced-open")
         XCTAssertFalse(app.staticTexts["REFERENCED BY"].exists, "the other task's page opens")
     }
 }

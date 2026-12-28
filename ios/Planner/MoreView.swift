@@ -47,7 +47,8 @@ struct MoreView: View {
             .navigationDestination(isPresented: $store.showRoutine) { RoutineView() }
             .fullScreenCover(isPresented: $searching) {
                 SearchScreen().environment(store)
-                    .overlay(alignment: .topTrailing) { Button("Close") { searching = false }.padding() }
+                    // Above the bar, clear of its ✕.
+                    .safeAreaInset(edge: .top, spacing: 0) { HStack { Spacer(); Button("Close") { searching = false }.padding(.horizontal).padding(.vertical, 8) } }
             }
         }
     }

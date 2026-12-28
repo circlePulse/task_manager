@@ -528,8 +528,10 @@ struct ToastLayer: View {
                     Group {
                         if place == "card" { ToastPill(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) } else { ToastView(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) }
                     }
-                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
-                    .onDisappear { ToastWindow.hot = .zero }
+                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in if store.toast?.id == t.id { ToastWindow.hot = f } } })
+                    // One that's still fading out as the next arrives mustn't take the next one's
+                    // touches away: its buttons wouldn't answer, and what's under them would.
+                    .onDisappear { if store.toast == nil { ToastWindow.hot = .zero } }
                     .modifier(ToastSwipe(id: t.id, edge: place == "card" ? 1 : -1, screen: g.size))
                     .transition(.move(edge: place == "card" ? .bottom : .top).combined(with: .opacity))
                 }

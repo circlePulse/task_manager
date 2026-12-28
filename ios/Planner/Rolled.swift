@@ -70,15 +70,17 @@ extension Store {
     }
     func rolledToTomorrow(_ ids: [String]) {
         let one = ids.count == 1 ? task(ids[0]) : nil
-        changeRolled(ids, one.map { $0.isMultiDay ? "One more day for \($0.title)" : "Moved \($0.title) to tomorrow" } ?? "Moved \(ids.count) tasks to tomorrow") { ids.forEach(rollOn) }
+        // The title has a line of its own, so that a long one doesn't cut off what happened.
+        changeRolled(ids, one?.title ?? "Moved \(ids.count) tasks to tomorrow", sub: one.map { $0.isMultiDay ? "One more day, through tomorrow" : "Moved to tomorrow" }) { ids.forEach(rollOn) }
     }
     func rolledTo(_ id: String, _ day: Date) {
         guard let t = task(id) else { return }
-        changeRolled([id], "Moved \(t.title) to \(sameDay(day, Date()) ? "today" : fmtDay(day))") { moveTo(id, day) }
+        let n = daysBetween(Date(), day)
+        changeRolled([id], t.title, sub: "Moved to \(n == 0 ? "today" : n == 1 ? "tomorrow" : fmtDay(day))") { moveTo(id, day) }
     }
     func rolledToInbox(_ id: String) {
         guard let t = task(id) else { return }
-        changeRolled([id], "\(t.title) is back in the Inbox") { update(id) { $0.doDate = nil; $0.doEnd = nil } }
+        changeRolled([id], t.title, sub: "Back in the Inbox") { update(id) { $0.doDate = nil; $0.doEnd = nil } }
     }
 }
 
