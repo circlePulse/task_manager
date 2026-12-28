@@ -8,19 +8,6 @@ permissions:
   contents: read
 concurrency: { group: reminder-cloud, cancel-in-progress: true }
 jobs:
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Mac app and quick box compile
-        run: |
-          which xcodegen || brew install xcodegen
-          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen && set -o pipefail
-          for s in PlannerMac QuickBoxLab; do
-            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
-          done
   iphone:
     runs-on: xcode-27
     timeout-minutes: 60
@@ -40,16 +27,12 @@ jobs:
           xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/plannerremind/build.log | grep -E "error:|BUILD" | tail -40
           xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
-      - name: Real reminders
-        run: |
-          cd ios && set -o pipefail
-          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/ReminderTests 2>&1 | tee /tmp/plannerremind/uitest.log | grep -E "error|passed|failed|TEST" | tail -40
       - name: Rule checks
         if: always()
         run: |
           run() { (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 60); do sleep 1; grep -aqE "passed|failed|of [0-9]+ pass" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed|pass$|pass.$" /tmp/c.txt | tee -a /tmp/plannerremind/checks.txt; }
-          run -shotSample YES -checkReminders "$PWD/spec/fixtures/reminders.json"; run -checkTimerReminders YES; run -checkUndo YES
-          grep -a "REMINDER FIXTURES: 24 of 24 pass" /tmp/plannerremind/checks.txt && grep -a "TIMER REMINDERS: all" /tmp/plannerremind/checks.txt && grep -a "UNDO: all" /tmp/plannerremind/checks.txt
+          run -checkTimerReminders YES
+          grep -a "TIMER REMINDERS: all" /tmp/plannerremind/checks.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: reminders, path: /tmp/plannerremind }

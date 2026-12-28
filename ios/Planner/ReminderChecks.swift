@@ -15,7 +15,7 @@ import UserNotifications
         NotifyPrefs().save()
         center.removeAllPendingNotificationRequests()
         s.records.wipe(); s.load()
-        s.tasks = [PTask(id: "a", title: "Essay", doDate: today), PTask(id: "a1", title: "Outline", parentId: "a"), PTask(id: "b", title: "Anki", doDate: today)]
+        s.tasks = [PTask(id: "a", title: "Essay", doDate: today), PTask(id: "a1", title: "Outline", parentId: "a"), PTask(id: "a2", title: "Draft", parentId: "a"), PTask(id: "b", title: "Anki", doDate: today)]
         func block(_ id: String, _ task: String, _ day: Date, _ min: Int) -> Block { Block(id: id, taskId: task, start: at(day, min), end: at(day, min + 30)) }
         s.blocks = [block("a-soon", "a", today, m + 30), block("b-soon", "b", today, m + 60), block("a-later", "a", today, m + 120), block("a-tomorrow", "a", addDays(today, 1), 600)]
         s.reconcile()
