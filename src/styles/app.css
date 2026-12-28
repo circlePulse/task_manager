@@ -1420,8 +1420,8 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .item.block.bdone { opacity: .55; }
 .item.block.bdone b { text-decoration: line-through; }
 .item.block .bdone-ck { color: var(--accent-ink); margin-right: 4px; vertical-align: -1px; flex: none; }
-.btools { position: absolute; z-index: 25; display: flex; justify-content: flex-end; pointer-events: none; }
-.btools-bar { pointer-events: auto; display: inline-flex; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; background: var(--card); border: 1px solid var(--line-strong); box-shadow: var(--shadow-window); white-space: nowrap; }
+.btools { position: absolute; z-index: 25; pointer-events: none; }
+.btools-bar { pointer-events: auto; display: flex; width: max-content; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; background: var(--card); border: 1px solid var(--line-strong); box-shadow: var(--shadow-window); white-space: nowrap; }
 .btools-bar button { display: inline-flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 5px; cursor: pointer; }
 .btools-bar button:hover { background: var(--raised); }
 .btools-bar button.go { color: var(--accent-ink); }

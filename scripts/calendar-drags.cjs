@@ -102,15 +102,26 @@ async function run(browser, view) {
   await p.getByRole('button', { name: 'Just this one' }).click(); await p.locator('.toast', { hasText: 'Gym' }).waitFor().catch(() => {});
   check((await toast()).includes('Gym is now 9:00–10:30 PM'), 'just this one'); await reset();
 
-  // ---- the toolbar: at once, and always the same distance from its block ----
-  const gapOver = async (t) => { const i = await box(t), k = await p.locator('.btools-bar').boundingBox({ timeout: 800 }).catch(() => null); return k ? +(i.top - k.y - k.height).toFixed(1) : NaN; };
-  const gaps = [];
-  for (const t of ['Beta', 'Odd', 'Late']) { r = await box(t); await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(60); gaps.push(await gapOver(t)); if (t === 'Beta') await shot('2-toolbar'); await reset(); await p.waitForTimeout(300); }
-  check(gaps.every((x) => Math.abs(x - 4) < 0.6), `hovering a block shows its toolbar at once, 4px above it whatever is there (${gaps})`);
-  // Straight on up, before the toolbar catches the pointer: the block it covers gets its own.
+  // ---- the toolbar: at once, touching distance from its block, wholly in view, off the words ----
+  // How far it is from the block, on whichever side; NaN when it's missing or cut off.
+  const gapTo = async (t) => {
+    const i = await col().locator('.item', { hasText: t }).first().boundingBox(), k = await p.locator('.btools-bar').boundingBox({ timeout: 800 }).catch(() => null);
+    const v = await p.locator(view === 'Day' ? 'section.cal' : '.week-scroll').boundingBox();
+    if (!k || k.x < v.x || k.y < v.y || k.x + k.width > v.x + v.width || k.y + k.height > v.y + v.height) return NaN;
+    return +Math.max(i.y - k.y - k.height, k.y - i.y - i.height, i.x - k.x - k.width, k.x - i.x - i.width).toFixed(1);
+  };
+  const hidden = () => p.evaluate(() => {
+    const k = document.querySelector('.btools-bar').getBoundingClientRect();
+    return [...document.querySelectorAll('.col .item b, .col .item small')].filter((e) => { const g = document.createRange(); g.selectNodeContents(e); const x = g.getBoundingClientRect(), o = e.closest('.item').getBoundingClientRect(); return Math.min(x.right, o.right, k.right) - Math.max(x.left, k.left) > 1 && Math.min(x.bottom, o.bottom, k.bottom) - Math.max(x.top, k.top) > 1; }).map((e) => e.textContent);
+  });
+  const gaps = [], covered = [];
+  for (const t of ['Beta', 'Short', 'Odd', 'Late']) { r = await box(t); await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(60); gaps.push(await gapTo(t)); covered.push(...await hidden()); if (t === 'Beta') await shot('2-toolbar'); await reset(); await p.waitForTimeout(300); }
+  check(gaps.every((x) => Math.abs(x - 4) < 0.6), `hovering a block shows its toolbar at once, 4px from it (${gaps})`);
+  check(covered.length === 0, `and it hides no titles or times (${covered})`);
+  // Straight on up, before the toolbar catches the pointer: the block above gets its own.
   r = await box('Beta'); const a = await box('Alpha');
   await p.mouse.move(r.x, r.top + r.h / 2); await p.mouse.move(a.x, a.bot - 18); await p.waitForTimeout(60);
-  check(Math.abs(await gapOver('Alpha') - 4) < 0.6, 'sweeping up to the block above shows that one\'s toolbar'); await reset(); await p.waitForTimeout(300);
+  check(Math.abs(await gapTo('Alpha') - 4) < 0.6 && await p.locator('.btools').count() === 1, 'sweeping up to the block above shows that one\'s toolbar, alone'); await reset(); await p.waitForTimeout(300);
   // The edge above can still be caught in the gap, without the toolbar moving out of the way.
   await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(420);
   for (const dx of [-30, 0, 30]) check(await at(a.x + dx, a.bot - 1) === 'end', `the edge above it can be caught (${await at(a.x + dx, a.bot - 1)})`);
@@ -194,7 +205,7 @@ async function run(browser, view) {
   r = await box('Late'); await shot('8-zoomed');
   // Blocks passing under a still pointer while it scrolls show no toolbar; the one it rests on does.
   await p.mouse.move(r.x, sb.y + sb.height / 2); await p.waitForTimeout(500);
-  await p.evaluate(() => { window.seenTools = new Set(); window.watchTools = setInterval(() => { const e = document.querySelector('.btools'); if (e) window.seenTools.add(e.style.top); }, 5); });
+  await p.evaluate(() => { window.seenTools = new Set(); window.watchTools = setInterval(() => { const e = document.querySelector('.btools'); if (e) window.seenTools.add(`${e.style.top} ${e.style.left}${e.style.right}`); }, 5); });
   for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, -40); await p.waitForTimeout(30); }
   await p.waitForTimeout(500);
   const seen = await p.evaluate(() => { clearInterval(window.watchTools); return window.seenTools.size; });

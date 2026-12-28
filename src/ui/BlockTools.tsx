@@ -1,7 +1,7 @@
 // Hovering a time block on the calendar shows a small toolbar (Start, Pomodoro, Done, Remove, ⋯); ⋯ or a
 // right-click opens a card with the task's details and every action. While hovering a block,
 // S starts its timer, D ticks it off and Backspace removes it.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { courseById, getTimer, now, spaceById, store, trackedMs, useStore, useTimer } from '../data/app';
 import { askConfirm, asking } from './dialog';
 import { isRunning } from '../data/timer';
@@ -9,6 +9,7 @@ import type { TimeBlock } from '../data/types';
 import { dueLabel, fmtDuration, localDTs, ymd } from '../lib/dates';
 import { trackedIn } from '../lib/blocks';
 import { isRepeating } from '../lib/repeat';
+import { BODY, toolbarSpot, WORDS, type Box, type Cover } from '../lib/toolbarSpot';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { blockTime, blockToTomorrow, duplicateBlock, removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
 import { sc } from './common';
@@ -24,22 +25,70 @@ function useTimerLabel(taskId: string): { label: string; Icon: typeof Play } {
   return isRunning(timer) ? { label: 'Pause', Icon: Pause } : { label: 'Resume', Icon: Play };
 }
 
-export function BlockToolbar({ b, compact, style, onEnter, onLeave, onMore }: {
-  b: TimeBlock; compact: boolean; style: CSSProperties; onEnter: () => void; onLeave: () => void; onMore: (x: number, y: number) => void;
+/** The words in an item, as drawn: a title's own width, not its line's. */
+function wordsIn(item: Element): Box[] {
+  const own = item.getBoundingClientRect(), out: Box[] = [];
+  for (const el of item.querySelectorAll('b, small, .bparent')) {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const r = range.getBoundingClientRect();
+    const box = { left: Math.max(r.left, own.left), right: Math.min(r.right, own.right), top: Math.max(r.top, own.top), bottom: Math.min(r.bottom, own.bottom) };
+    if (box.right > box.left && box.bottom > box.top) out.push(box);
+  }
+  return out;
+}
+
+/** The best place now for a block's toolbar, in its column's own coordinates. */
+function placeToolbar(col: HTMLElement, bar: HTMLElement, blockId: string): CSSProperties | null {
+  const block = [...col.querySelectorAll<HTMLElement>('[data-block-id]')].find((e) => e.dataset.blockId === blockId);
+  let scroller = col.parentElement;
+  while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+  if (!block || !scroller) return null;
+  // What shows of the hours: the scroller, less its scrollbars and the heading stuck to its top.
+  const s = scroller.getBoundingClientRect();
+  const heads = [...scroller.querySelectorAll('.cal-head, .day-head, .week-head')].map((e) => e.getBoundingClientRect().bottom);
+  const view: Box = { left: s.left, right: s.left + scroller.clientWidth, top: Math.max(s.top, ...heads), bottom: s.top + scroller.clientHeight };
+  const covers: Cover[] = [];
+  for (const el of scroller.querySelectorAll('.col .item, .hours div')) {
+    const r = el.getBoundingClientRect();
+    if (r.bottom < view.top || r.top > view.bottom) continue;
+    if (!el.matches('.item')) { covers.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, weight: WORDS }); continue; }
+    if (el !== block) covers.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom, weight: BODY });
+    for (const w of wordsIn(el)) covers.push({ ...w, weight: WORDS });
+  }
+  const width = bar.offsetWidth, spot = toolbarSpot(block.getBoundingClientRect(), { width, height: bar.offsetHeight }, view, covers);
+  if (!spot) return null;
+  const c = col.getBoundingClientRect();
+  return { top: spot.top - c.top, ...(spot.anchor === 'left' ? { left: spot.left - c.left } : { right: c.right - spot.left - width }) };
+}
+
+export function BlockToolbar({ b, compact, col, placeKey, onEnter, onLeave, onMore }: {
+  b: TimeBlock; compact: boolean; /** The day's column, which it's drawn in. */ col: RefObject<HTMLDivElement | null>; /** Changes when the block moves or the hours zoom. */ placeKey: string; onEnter: () => void; onLeave: () => void; onMore: (x: number, y: number) => void;
 }) {
   const { label, Icon } = useTimerLabel(b.taskId);
   // It shows at once, but for a moment lets the pointer through: sweeping up a stack of short blocks
   // reaches each one, instead of catching on the toolbar that covers the next.
   const [ready, setReady] = useState(false);
   useEffect(() => { const id = setTimeout(() => setReady(true), 150); return () => clearTimeout(id); }, []);
+  // Hidden until it's measured and placed, before anything is painted; placed again after a scroll.
+  const bar = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    const place = () => { if (col.current && bar.current) setStyle(placeToolbar(col.current, bar.current, b.id)); };
+    place();
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => { clearTimeout(rest); rest = setTimeout(place, 120); };
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => { clearTimeout(rest); window.removeEventListener('scroll', onScroll, { capture: true }); };
+  }, [col, b.id, placeKey]);
   const btn = (text: string, icon: React.ReactNode, run: () => void, cls = '') => (
     <button type="button" className={cls} title={text} aria-label={text} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); run(); }}>
       {icon}{!compact && <span>{text}</span>}
     </button>
   );
   return (
-    <div className="btools" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={(e) => e.stopPropagation()} role="toolbar" aria-label="Block actions">
-      <div className="btools-bar" style={ready ? undefined : { pointerEvents: 'none' }}>
+    <div className="btools" style={style ?? { visibility: 'hidden', left: 0, top: 0 }} onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={(e) => e.stopPropagation()} role="toolbar" aria-label="Block actions">
+      <div ref={bar} className="btools-bar" style={ready ? undefined : { pointerEvents: 'none' }}>
         {btn(label, <Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(b.taskId), 'go')}
         {label === 'Start' && <button type="button" className="go" title="Start a pomodoro" aria-label="Start a pomodoro" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); startPomodoro(b.taskId); }}><TimerIcon {...ic} size={13} /></button>}
         {b.doneAt ? btn('Not done', <RotateCcw {...ic} size={13} />, () => untickBlock(b)) : btn('Done', <Check {...ic} size={13} />, () => tickBlock(b))}
