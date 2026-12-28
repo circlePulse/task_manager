@@ -55,8 +55,7 @@ final class CalendarTests: XCTestCase {
         at(0.85, 0.5).press(forDuration: 0.02, thenDragTo: at(0.1, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
         sleep(1); shot("week-sunday-next")
         launch(["-shotWeek", "YES", "-shotWeekStart", "1"]); shot("week-monday")
-        launch(["-shotWeekStart", "0", "-shotTask", "t3"])
-        app.staticTexts.matching(NSPredicate(format: "label ==[c] 'schedule'")).firstMatch.tap(); sleep(2); shot("task-month-sunday")
+        launch(["-shotWeekStart", "0", "-shotTask", "t3", "-shotSchedule", "YES"]); sleep(1); shot("task-month-sunday")
     }
 
     func testTapUsesDefaultLength() {
