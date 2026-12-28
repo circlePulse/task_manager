@@ -30,6 +30,7 @@ jobs:
         if: always()
         run: |
           cd ios
+          for m in "Planner Native.app/Contents/Resources" "Planner Native.app/Contents/PlugIns/PlannerMacWidgets.appex/Contents/Resources"; do echo "$m"; python3 -c "import json,sys; print(sorted(json.load(open(sys.argv[1]))['actions']))" "build-mac/Build/Products/Debug/$m/Metadata.appintents/extract.actionsdata"; done
           f=$(find build-mac/Build/Products -path '*PlannerMacWidgets.appex*' -name 'extract.actionsdata' | head -1); echo "$f"
           python3 -m json.tool "$f" > /tmp/metadata.json; wc -l /tmp/metadata.json
           python3 -c "import json; d=json.load(open('/tmp/metadata.json')); print(list(d)); print(json.dumps(d['actions'].get('ListConfig'),indent=1)); print(json.dumps(d.get('enums'),indent=1))" | head -300

@@ -94,6 +94,17 @@ enum AppActions {
 }
 #endif
 
+/// The first widget's settings (ListWidget). Here, not beside the widget: macOS looks a widget's
+/// settings up in the app as well as in the extension, and when the app doesn't have them it drops
+/// what you choose, so the widget always shows the defaults (Today).
+struct ListConfig: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "Planner list"
+    static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
+    @Parameter(title: "List", default: .today) var list: GlanceList
+    /// Only the medium size uses it.
+    @Parameter(title: "Medium layout", default: .count) var layout: MediumLayout
+}
+
 /// The widgets' "which list" setting.
 enum GlanceList: String, AppEnum {
     case today, upNext, dueSoon, inbox

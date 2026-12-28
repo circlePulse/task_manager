@@ -52,14 +52,6 @@ enum W {
 
 // MARK: - The list widget
 
-struct ListConfig: WidgetConfigurationIntent {
-    static var title: LocalizedStringResource = "Planner list"
-    static var description = IntentDescription("Tasks from one of your lists. Tick one to mark it done; tap one to open it.")
-    @Parameter(title: "List", default: .today) var list: GlanceList
-    /// Only the medium size uses it.
-    @Parameter(title: "Medium layout", default: .count) var layout: MediumLayout
-}
-
 struct ListEntry: TimelineEntry {
     let date: Date
     let glance: Glance
