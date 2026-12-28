@@ -38,12 +38,14 @@ if (import.meta.env.DEV && typeof location !== 'undefined') {
 }
 export const now = () => new Date(Date.now() + clockOffset);
 
-/** Re-renders every `ms` with the current time. */
+/** Re-renders every `ms` with the current time, and at once when the page is back on screen. */
 export function useNow(ms = 20000): Date {
   const [t, setT] = useState(now);
   useEffect(() => {
     const id = setInterval(() => setT(now()), ms);
-    return () => clearInterval(id);
+    const back = () => { if (!document.hidden) setT(now()); };
+    document.addEventListener('visibilitychange', back);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', back); };
   }, [ms]);
   return t;
 }

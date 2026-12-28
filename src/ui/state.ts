@@ -15,6 +15,10 @@ export type YearLayout = (typeof YEAR_LAYOUTS)[number];
 
 export interface UIState {
   date: string; // YYYY-MM-DD shown in the calendar
+  /** Goes up each time a day is picked, the same one again included. */
+  dateN: number;
+  /** Goes up when the calendar moves to a new day by itself (ui/newDay.ts). */
+  newDayN: number;
   view: View;
   /** Month view: the month on screen (YYYY-MM); it follows the scroll. The day in focus stays `date`. */
   monthAt: string;
@@ -73,7 +77,7 @@ export interface UIState {
   sheet: boolean; // phone quick-add sheet
 }
 
-let state: UIState = { date: '', view: 'day', monthAt: '', yearAt: 0, yearLayout: 'grid', showTracked: true, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
+let state: UIState = { date: '', dateN: 0, newDayN: 0, view: 'day', monthAt: '', yearAt: 0, yearLayout: 'grid', showTracked: true, goTo: '', goN: 0, showRepeats: true, showHijri: true, showFocus: true, sideOpen: false, dock: DEFAULT_DOCK, widths: {}, search: false, help: false, routine: false, routineSel: 'weekly', fullPage: false, review: false, phoneTab: 'tasks', sheet: false };
 try {
   const saved = JSON.parse(localStorage.getItem('ui') ?? '{}');
   const dock = saved.dock && Array.isArray(saved.dock.left) && Array.isArray(saved.dock.right) ? saved.dock as Docked : DEFAULT_DOCK;
@@ -84,7 +88,7 @@ try {
 
 const subs = new Set<() => void>();
 export function setUI(patch: Partial<UIState>) {
-  state = { ...state, ...patch, pickedAt: patch.pickedAt ?? (patch.date ? undefined : state.pickedAt) };
+  state = { ...state, ...patch, dateN: state.dateN + (patch.date ? 1 : 0), pickedAt: patch.pickedAt ?? (patch.date ? undefined : state.pickedAt) };
   // Any jump to a day (Today, the date picker, search) takes Month and Year there too.
   const go = patch.goTo ?? patch.date;
   if (go && !patch.pickedAt) state = { ...state, goTo: go, goN: state.goN + 1, monthAt: patch.monthAt ?? go.slice(0, 7), yearAt: patch.yearAt ?? schoolYearOf(go) };
@@ -98,6 +102,18 @@ export const getUI = () => state;
 
 /** Month view: put a day in focus (the task lists follow it) without moving the calendar under the pointer. */
 export const pickDay = (date: string) => setUI({ date, pickedAt: state.monthAt || date.slice(0, 7) });
+
+/**
+ * A new day has come: the day in focus goes from the old today to the new one. Month and Year only
+ * move if they were showing the old one's month or year and the new one is in the next.
+ */
+export function toNewDay(today: string) {
+  const { view, date, monthAt, yearAt, newDayN } = state;
+  const moves = view === 'month' ? monthAt === date.slice(0, 7) && monthAt !== today.slice(0, 7)
+    : view === 'year' ? yearAt === schoolYearOf(date) && yearAt !== schoolYearOf(today) : true;
+  if (!moves) state = { ...state, date: today, dateN: state.dateN + 1, pickedAt: undefined };
+  setUI({ newDayN: newDayN + 1, ...(moves ? { date: today } : {}) });
+}
 
 /** Year view's next layout: Grid, Rows, Timeline, and round again. */
 export const nextYearLayout = () => setUI({ yearLayout: YEAR_LAYOUTS[(YEAR_LAYOUTS.indexOf(state.yearLayout) + 1) % YEAR_LAYOUTS.length] });
