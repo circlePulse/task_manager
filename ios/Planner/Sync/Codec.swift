@@ -476,10 +476,12 @@ extension Store {
         for (key, fields) in current {
             let old = shadow[key]
             let changed = fields.filter { k, v in old?[k] != v }
-            // A new record: write all its fields except empty ones.
-            let patch = old == nil ? fields.filter { $0.value != .null } : changed
+            let p = key.split(separator: ":", maxSplits: 1)
+            // A new record: write all its fields except empty ones. One that was deleted and is back
+            // (Undo): every field, and it's no longer deleted, or the next sync would drop it again.
+            var patch = old == nil ? fields.filter { $0.value != .null } : changed
+            if old == nil, records.get(String(p[0]), String(p[1]))?.deleted == true { patch = fields; patch["deletedAt"] = .null }
             if !patch.isEmpty {
-                let p = key.split(separator: ":", maxSplits: 1)
                 records.write(String(p[0]), String(p[1]), patch)
             }
             shadow[key] = fields
