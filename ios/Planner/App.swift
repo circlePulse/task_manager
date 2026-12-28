@@ -51,7 +51,9 @@ struct RootView: View {
                     .interactiveDismissDisabled()
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
-            .onAppear { sync.start(store.records) }
+            .onAppear { store.records.onWipe = { NoteFiles.shared.wipe() }; sync.start(store.records) }
+            // Files attached to notes go to the cloud after each sync (NoteFiles.swift).
+            .onChange(of: sync.lastSynced) { Task { await NoteFiles.shared.sendWaiting(store) } }
             .onChange(of: store.tasks) { store.topUpUsual(); store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.blocks) { store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.events) { Notifier.reschedule(store) }

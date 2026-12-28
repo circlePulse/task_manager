@@ -119,6 +119,8 @@ enum Stamp {
     var onRemoteChange: (() -> Void)?
     /// Called after a local write, so sync can push.
     var onLocalWrite: (() -> Void)?
+    /// Called when another account takes over this device.
+    var onWipe: (() -> Void)?
 
     private struct Saved: Codable { var records: [WireRecord]; var outbox: [String]; var cursor: Int; var userId: String? }
     private var saveTask: Task<Void, Never>?
@@ -175,7 +177,7 @@ enum Stamp {
     }
 
     /// A different account signed in on this device: start clean.
-    func wipe() { recs = [:]; outbox = []; cursor = 0; save(); onRemoteChange?() }
+    func wipe() { recs = [:]; outbox = []; cursor = 0; save(); onWipe?(); onRemoteChange?() }
 
     func save() {
         saveTask?.cancel()

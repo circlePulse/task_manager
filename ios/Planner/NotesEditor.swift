@@ -27,6 +27,12 @@ struct NotesState: Equatable {
     var askingLink = false
     /// A card's Edit link or Rename, from its block menu (where it is, and what it says now).
     var editingCard: CardEdit?
+    /// The Files or Photos picker is open (NoteFiles.swift).
+    var pickingFile = false
+    var pickingMedia = false
+    /// The + panel is in the keyboard's place (NotesPanel.swift).
+    var panel = false
+    @ObservationIgnored var keyboardHeight: CGFloat = 0
     @ObservationIgnored weak var web: WKWebView?
     /// The notes the page has now (sent to it, or received from it), so only other devices' edits are sent in.
     @ObservationIgnored var shown: JSON?
@@ -41,6 +47,12 @@ struct NotesState: Equatable {
         if let title { o["title"] = .string(title) }
         if let name { o["name"] = .string(name) }
         call("planner.setCard(\(pos), \(jsonText(.object(o))))")
+    }
+    /// Cards for attached files, where the cursor is. False: the page has closed.
+    func insertFiles(_ cards: [FileCard]) -> Bool {
+        guard web != nil else { return false }
+        call("planner.insertFiles(\(jsonText(.array(cards.map(\.json)))))")
+        return true
     }
     func insertRef(_ t: PTask) { call("planner.insertRef(\(jsString(t.id)), \(jsString(t.title)))") }
     func blur() { call("planner.blur()"); hideKeyboard() }
@@ -171,6 +183,7 @@ private struct NotesWebView: UIViewRepresentable {
         @objc private func keyboard(_ n: Notification) {
             guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
             keyboardTop = f.minY >= (web?.window?.screen.bounds.height ?? .infinity) ? nil : f.minY
+            if keyboardTop != nil && bridge.focused && !bridge.panel { bridge.keyboardHeight = f.height }
         }
         @objc private func keyboardShown() { if let (t, b) = lastCaret, bridge.focused { reveal(t, b) } }
 
@@ -196,8 +209,14 @@ private struct NotesWebView: UIViewRepresentable {
                 if s != bridge.state { bridge.state = s }
             case "focus":
                 bridge.focused = m["on"] as? Bool ?? false
+                if !bridge.focused { bridge.closePanel() }
             case "caret":
+                // A tap in the notes: back to writing.
+                if m["moved"] as? Bool == true { bridge.closePanel() }
                 if let t = m["top"] as? Double, let b = m["bottom"] as? Double { lastCaret = (t, b); reveal(t, b, retry: true) }
+            case "tap":
+                // So is one where the cursor already was.
+                bridge.closePanel()
             case "ref":
                 bridge.linking = m["query"] as? String ?? ""
             case "holding":
@@ -212,7 +231,9 @@ private struct NotesWebView: UIViewRepresentable {
                 bridge.editingCard = CardEdit(pos: pos, isLink: m["kind"] as? String == "link",
                                               href: m["href"] as? String ?? "", title: m["title"] as? String ?? "", name: m["name"] as? String ?? "")
             case "openFile":
-                store?.say("Attached files open on the laptop for now.")
+                guard let id = m["id"] as? String, let store, let web else { return }
+                bridge.blur()
+                Task { await NoteFiles.shared.open(id, store, over: web) }
             case "error":
                 print("notes editor:", m["message"] ?? "")
             #if DEBUG
@@ -293,6 +314,7 @@ private final class WeakHandler: NSObject, WKScriptMessageHandler {
     if cls == nil, let made = objc_allocateClassPair(base, name, 0) {
         let none: @convention(block) (AnyObject) -> UIView? = { _ in nil }
         class_addMethod(made, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(none), "@@:")
+        addPanelSupport(to: made, base: base)
         objc_registerClassPair(made)
         cls = made
     }
@@ -351,8 +373,8 @@ private let notesCheckScript = """
 // MARK: - The bar above the keyboard
 
 /// A floating glass bar with room around it: Aa (the kind of line, and bold, italic, strikethrough,
-/// link), checklist, bullets, numbers, quote, link a task, and hide the keyboard. Icons are ink;
-/// only what's on is green.
+/// link), checklist, bullets, numbers, quote, link a task, + (NotesPanel.swift), and hide the
+/// keyboard. Icons are ink; only what's on is green.
 struct NotesBar: View {
     let bridge: NotesBridge
     @State private var aa = false
@@ -361,9 +383,9 @@ struct NotesBar: View {
         let s = bridge.state
         VStack(alignment: .leading, spacing: 8) {
         if aa { menu(s).transition(.opacity) }
-        HStack(spacing: 4) {
-            Button { aa.toggle() } label: {
-                Text("Aa").font(.system(size: 18, weight: .semibold)).frame(width: 48, height: 40)
+        HStack(spacing: 1) {
+            Button { bridge.closePanel(); aa.toggle() } label: {
+                Text("Aa").font(.system(size: 18, weight: .semibold)).frame(width: 46, height: 40)
                     .foregroundStyle(aa ? Theme.accentInk : Theme.ink)
                     .background(aa ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
             }
@@ -372,15 +394,22 @@ struct NotesBar: View {
             icon("list.bullet", s.bullets, "Bulleted list") { bridge.run("bullets") }
             icon("list.number", s.numbered, "Numbered list") { bridge.run("numbered") }
             icon("text.quote", s.quote, "Quote") { bridge.run("quote") }
-            Button { aa = false; bridge.linking = "" } label: {
-                Text("[[ ]]").font(.system(size: 15, weight: .semibold, design: .monospaced)).frame(width: 50, height: 40)
+            Button { aa = false; bridge.closePanel(); bridge.linking = "" } label: {
+                Text("[[ ]]").font(.system(size: 14, weight: .semibold, design: .monospaced)).frame(width: 46, height: 40)
             }
             .accessibilityLabel("Link a task")
-            Spacer(minLength: 0)
-            Button { aa = false; bridge.blur() } label: {
-                Image(systemName: "keyboard.chevron.compact.down").font(.system(size: 17)).frame(width: 44, height: 40).foregroundStyle(Theme.muted)
+            Button { aa = false; if bridge.panel { bridge.closePanel() } else { bridge.openPanel() } } label: {
+                Image(systemName: "plus").font(.system(size: 17, weight: .medium)).frame(minWidth: 34, maxWidth: 40, minHeight: 40)
+                    .foregroundStyle(bridge.panel ? Theme.accentInk : Theme.ink)
+                    .background(bridge.panel ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
             }
-            .accessibilityLabel("Hide keyboard")
+            .accessibilityLabel("Add to the notes").accessibilityAddTraits(bridge.panel ? .isSelected : [])
+            Spacer(minLength: 0)
+            // With the panel up, back to the keyboard; else the keyboard goes.
+            Button { aa = false; if bridge.panel { bridge.closePanel() } else { bridge.blur() } } label: {
+                Image(systemName: bridge.panel ? "keyboard" : "keyboard.chevron.compact.down").font(.system(size: 17)).frame(width: 40, height: 40).foregroundStyle(Theme.muted)
+            }
+            .accessibilityLabel(bridge.panel ? "Show keyboard" : "Hide keyboard")
         }
         .buttonStyle(.plain)
         .foregroundStyle(Theme.ink)
@@ -396,7 +425,7 @@ struct NotesBar: View {
 
     private func icon(_ name: String, _ on: Bool, _ label: String, _ run: @escaping () -> Void) -> some View {
         Button { aa = false; run() } label: {
-            Image(systemName: name).font(.system(size: 17, weight: .medium)).frame(width: 42, height: 40)
+            Image(systemName: name).font(.system(size: 17, weight: .medium)).frame(minWidth: 34, maxWidth: 40, minHeight: 40)
                 .foregroundStyle(on ? Theme.accentInk : Theme.ink)
                 .background(on ? Theme.accent.opacity(0.16) : .clear, in: Capsule())
         }

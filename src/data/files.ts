@@ -3,12 +3,21 @@ import { newId, store } from './app';
 import { currentUserId } from './auth';
 import { BUCKET, supabase } from './supabase';
 
+/**
+ * A file's name as the cloud takes it: it refuses Arabic, accents, and the odd space in a Mac
+ * screenshot's name. The record keeps the real name. As NoteFiles.cloudName on the iPhone.
+ */
+export function cloudName(name: string): string {
+  const out = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._ ()-]+/g, '_').slice(-150);
+  return out.replace(/[_. ]/g, '') ? out : 'file';
+}
+
 export async function uploadAttachment(taskId: string, file: File): Promise<string> {
   const id = newId();
   const uid = currentUserId();
   let path: string;
   if (supabase && uid) {
-    path = `${uid}/${id}/${file.name}`;
+    path = `${uid}/${id}/${cloudName(file.name)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type || undefined });
     if (error) throw error;
   } else {
@@ -24,7 +33,7 @@ export async function openAttachment(id: string) {
   if (!a) throw new Error('This file is no longer available.');
   if (a.path.startsWith('local/')) {
     const blob = await store.getBlob(a.path);
-    if (!blob) throw new Error('This file was added on another device before sign-in, so it is only stored there.');
+    if (!blob) throw new Error('This file is only on the device it was added on so far. Open the app there, signed in and online, and it uploads.');
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
@@ -53,7 +62,7 @@ export async function uploadLocalAttachments(uid: string) {
     if (!a.path.startsWith('local/')) continue;
     const blob = await store.getBlob(a.path);
     if (!blob) continue; // added on another device: only that device has the file
-    const path = `${uid}/${a.id}/${a.name}`;
+    const path = `${uid}/${a.id}/${cloudName(a.name)}`;
     const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: a.mime || undefined, upsert: true });
     if (error) continue;
     store.write('attachments', a.id, { path });

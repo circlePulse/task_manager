@@ -41,6 +41,7 @@ struct TaskPage: View {
                     // The bar above the keyboard while you write notes.
                     .safeAreaInset(edge: .bottom) { if notes.focused { NotesBar(bridge: notes).transition(.opacity) } }
                     .modifier(NotesLinkPrompt(bridge: notes))
+                    .modifier(NotesFilePicker(id: id, bridge: notes))
                     .sheet(item: Binding(get: { notes.linking.map(LinkQuery.init) }, set: { notes.linking = $0?.query })) { q in
                         NotesLinkSheet(selfId: id, query: q.query) { notes.insertRef($0) }
                     }

@@ -128,7 +128,9 @@ export function BlockHandle({ editor, wrap, touch = false, bridge }: { editor: E
       const pos = blockAt(view.state.doc, view.state.selection.from);
       const dom = pos === null ? null : view.nodeDOM(pos);
       if (pos === null || !(dom instanceof HTMLElement)) { setAt(null); return; }
-      const top = dom.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      // A table has row handles at its side (embed/TableTools.tsx): this one goes under them, by its + strip.
+      const table = dom.querySelector(':scope > table');
+      const top = (table ? table.getBoundingClientRect().bottom + 3 : dom.getBoundingClientRect().top) - el.getBoundingClientRect().top;
       setAt((a) => (a && a.pos === pos && a.top === top ? a : { pos, top }));
     };
     const blur = () => setTimeout(place, 0);
