@@ -13,7 +13,7 @@ import { nextOpenDay } from '../lib/occur';
 import { isPart } from '../lib/group';
 import { doneOnDay, isMultiDay, onDoDay, spanDay, startedSpan } from '../lib/span';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
-import { sc } from './common';
+import { CardHead } from './common';
 import { useDismiss } from './DatePicker';
 import { ArrowRight, ArrowUpRight, CalendarRange, Check, Inbox, Pause, Play, RotateCcw, SkipForward, TimerIcon, Trash2, ic } from './icons';
 import { DateField } from './Pickers';
@@ -135,8 +135,7 @@ function TaskMenu({ id, x, y }: { id: string; x: number; y: number }) {
   const when = t.doDate ? (isMultiDay(t) ? `${doLabel(t.doDate, today)} – ${doLabel(t.doEnd!, today)}` : doLabel(t.doDate, today)) : 'No day';
   return (
     <div ref={ref} className="bcard tcard" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
-      <div className="bcard-h" style={sc(space?.color)}><i className="dot" /><b dir="auto">{t.title}</b>{t.status === 'done' && <span className="bcard-done"><Check {...ic} size={12} /> done</span>}</div>
-      <div className="bcard-m">{[course?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', isRepeating(t) ? describeRepeat(t) : ''].filter(Boolean).join(' · ')}</div>
+      <CardHead title={t.title} color={space?.color} done={t.status === 'done'} details={[course?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', isRepeating(t) ? describeRepeat(t) : '']} />
       <div className="bcard-m">
         {[total > 60000 ? `Tracked ${fmtDuration(total)}` : 'Nothing tracked yet', kids.length ? `${kidsDone}/${kids.length} subtasks` : ''].filter(Boolean).join(' · ')}
         {t.dueAt && open && <> · <span className="due">{dueLabel(t.dueAt, today)}</span></>}

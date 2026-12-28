@@ -14,7 +14,7 @@ import { doneOnDay, isMultiDay, spanDay } from '../lib/span';
 import { toolbarSpot } from '../lib/toolbarSpot';
 import { startPomodoro, toggleBlockTimer } from './blockActions';
 import { barView, coversIn, scrollerOf } from './BlockTools';
-import { sc } from './common';
+import { CardHead } from './common';
 import { drag, endDrag, startDrag } from './drag';
 import { ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, Flag, Inbox, RotateCcw, SkipForward, TimerIcon, Trash2, ic } from './icons';
 import { DateField } from './Pickers';
@@ -163,8 +163,7 @@ function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
   const when = !t.doDate ? 'No day yet' : multi ? `${date(t.doDate)} – ${date(t.doEnd!)}` : doLabel(t.doDate, today);
   return (
     <PlainMenu label={t.title} x={x} y={y} onClose={close} head={<>
-      <div className="bcard-h" style={sc(space?.color)}><i className="dot" /><b dir="auto">{t.title}</b></div>
-      <div className="bcard-m">{[courseById(t.courseId)?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', !multi && t.estimate ? fmtMinutes(t.estimate) : '', isRepeating(t) ? describeRepeat(t) : ''].filter(Boolean).join(' · ')}</div>
+      <CardHead title={t.title} color={space?.color} details={[courseById(t.courseId)?.name ?? space?.name, when, sd ? `Day ${sd.n} of ${sd.of}` : '', !multi && t.estimate ? fmtMinutes(t.estimate) : '', isRepeating(t) ? describeRepeat(t) : '']} />
       <div className="bcard-m">
         {[total > 60000 ? `Tracked ${fmtDuration(total)}` : toPlace ? '' : 'Nothing tracked yet', toPlace ? `${fmtMinutes(toPlace)} left` : ''].filter(Boolean).join(' · ')}
         {t.dueAt && <> · <span className="due">{dueLabel(t.dueAt, today).split(' · ')[0]}</span></>}

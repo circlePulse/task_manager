@@ -104,9 +104,9 @@ const addClassFlow = (): Flow => ({
     const alias = String(v.alias ?? (step.key === 'alias' ? draft : '') ?? '');
     return (
       <Card head="New class">
-        <div className="pal-card-t" style={sc(sp?.color)}><i className="dot" /><b dir="auto">{name}</b>
-          {alias && <span className="muted"> · alias <code>{alias}</code></span>}
-          {sp && <span className="muted"> · {sp.name}{term ? ` · ${term.name}` : ''}</span>}</div>
+        <div className="pal-card-t" style={sc(sp?.color)}><b dir="auto">{name}</b>
+          {sp && <span className="muted"><i className="dot" /> {sp.name}{term ? ` · ${term.name}` : ''}</span>}
+          {alias && <span className="muted">{sp && '· '}alias <code>{alias}</code></span>}</div>
         {(times.length > 0 || live) && <div className="pal-chips">{times.map((w, i) => <Chip key={i}><CalendarDays {...ic} size={12} />{whenLabel(w)}</Chip>)}{live && live.days.length > 0 && <Chip><CalendarDays {...ic} size={12} /><span className="muted">{whenLabel(live)}</span></Chip>}</div>}
       </Card>
     );
@@ -140,7 +140,7 @@ const addEventFlow = (): Flow => ({
     const sp = spaceById(v.space as string);
     return (
       <Card head="New event">
-        <div className="pal-card-t" style={sc(sp?.color)}><i className="dot" /><b dir="auto">{String(v.title ?? (step.key === 'title' ? draft : '')) || 'New event'}</b>{sp && <span className="muted"> · {sp.name}</span>}</div>
+        <div className="pal-card-t" style={sc(sp?.color)}><b dir="auto">{String(v.title ?? (step.key === 'title' ? draft : '')) || 'New event'}</b>{sp && <span className="muted"><i className="dot" /> {sp.name}</span>}</div>
         {w && <div className="pal-chips"><Chip><CalendarDays {...ic} size={12} />{w.weekly ? `Every ${whenLabel(w)}` : whenLabel(w, true)}</Chip></div>}
       </Card>
     );

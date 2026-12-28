@@ -12,7 +12,7 @@ import { isRepeating } from '../lib/repeat';
 import { BODY, toolbarSpot, WORDS, type Box, type Cover } from '../lib/toolbarSpot';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
 import { blockTime, blockToTomorrow, duplicateBlock, removeBlock, startPomodoro, tickBlock, toggleBlockTimer, untickBlock } from './blockActions';
-import { sc } from './common';
+import { CardHead } from './common';
 import { useDismiss } from './DatePicker';
 import { ArrowRight, ArrowUpRight, Check, Clock, Copy, Pause, Play, RotateCcw, TimerIcon, X, ic } from './icons';
 import { setUI } from './state';
@@ -159,8 +159,7 @@ export function BlockCard({ blockId, x, y, onClose }: { blockId: string; x: numb
   const multiDay = isMultiDay(t) && onDoDay(t, day) && day !== t.doEnd && t.status === 'open';
   return (
     <div ref={ref} className="bcard" style={{ left: pos.left, top: pos.top }} role="dialog" aria-label={`${t.title} ${blockTime(b)}`} onClick={(e) => e.stopPropagation()}>
-      <div className="bcard-h" style={sc(space?.color)}><i className="dot" /><b dir="auto">{t.title}</b>{b.doneAt && <span className="bcard-done"><Check {...ic} size={12} /> done</span>}</div>
-      <div className="bcard-m">{[course?.name ?? space?.name, blockTime(b), sd ? `Day ${sd.n} of ${sd.of}` : '', isRepeating(t) ? 'repeats' : ''].filter(Boolean).join(' · ')}</div>
+      <CardHead title={t.title} color={space?.color} done={!!b.doneAt} details={[course?.name ?? space?.name, blockTime(b), sd ? `Day ${sd.n} of ${sd.of}` : '', isRepeating(t) ? 'repeats' : '']} />
       <div className="bcard-m">
         {[inBlock > 60000 ? `${fmtDuration(inBlock)} tracked in this block` : total > 60000 ? `Tracked ${fmtDuration(total)}` : 'Nothing tracked yet', kids.length ? `${kidsDone}/${kids.length} subtasks` : ''].filter(Boolean).join(' · ')}
         {t.dueAt && <> · <span className="due">{dueLabel(t.dueAt, today)}</span></>}

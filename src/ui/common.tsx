@@ -1,12 +1,20 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { setUI, useUI } from './state';
 import { useSpaces } from '../data/app';
 import { darkOf } from './colors';
-import { Calendar, X, ic } from './icons';
+import { Calendar, Check as Tick, X, ic } from './icons';
 
 /** Space-colour CSS variables; the stylesheet picks the light or dark version per theme. */
 export const sc = (color?: string) =>
   (color ? { '--sc-l': color, '--sc-d': darkOf(color) } : {}) as CSSProperties;
+
+/** The top of a task's card (the Tasks list's, the strip's, a time block's): its title, then the space's dot beside the details, which break onto a new row between one another. */
+export function CardHead({ title, color, done, details }: { title: string; color?: string; done?: boolean; details: (string | undefined)[] }) {
+  return <>
+    <div className="bcard-h"><b dir="auto" title={title}>{title}</b>{done && <span className="bcard-done"><Tick {...ic} size={12} /> done</span>}</div>
+    <div className="bcard-m bcard-where" style={sc(color)}><i className="dot" /><span>{details.filter(Boolean).map((d, i, all) => <Fragment key={i}><span>{d}{i < all.length - 1 && ' ·'}</span> </Fragment>)}</span></div>
+  </>;
+}
 
 export function useMedia(q: string) {
   const [m, setM] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches);

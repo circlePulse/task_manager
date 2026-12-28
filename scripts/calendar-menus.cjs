@@ -126,6 +126,19 @@ async function strip(b, view) {
   await p.press(/Block each day/); await p.shot('blocked-each');
   say((await p.blocks('paper')).join() === '11T13:00-15:00,13T19:30-21:30,14T19:45-21:45,15T19:30-21:30,16T19:30-21:30', `each day left is blocked: ${(await p.blocks('paper')).join()} (${(await p.toast()).replace(/\n/g, ' / ')})`);
   await p.undo(); say((await p.blocks('paper')).length === 1, 'one Undo takes them all back');
+  // ---- long titles ----
+  const was = (await p.get('tasks', 'vocab')).title;
+  for (const [what, title] of [['a title too long for the card', 'Vocabulary cards: a) write the new words b) sort them by root c) test on the old ones d) mark the hard ones e) put those in a pile of their own'], ['a long link', 'Vocabulary https://example.com/lessons/2027/01/the-hundred-words-everyone-learns-first.html']]) {
+    await p.evaluate(async ([id, title]) => { const { store } = await import('/src/data/app.ts'); store.write('tasks', id, { title }); }, ['vocab', title]);
+    await p.menu(chip('Vocabulary'));
+    const at = await p.locator('.pmenu').evaluate((el) => {
+      const b = el.querySelector('.bcard-h b'), w = el.querySelector('.bcard-where'), d = w.querySelector('.dot').getBoundingClientRect(), t = w.querySelector('span').getClientRects()[0];
+      return { rows: Math.round(b.clientHeight / parseFloat(getComputedStyle(b).lineHeight)), inside: el.scrollWidth <= el.clientWidth && b.scrollWidth <= b.clientWidth, level: Math.abs(d.top + d.height / 2 - (t.top + t.height / 2)) <= 1 };
+    });
+    say(at.rows <= 3 && at.inside && at.level, `${what}: at most three rows, inside the card, the dot level with the class (${JSON.stringify(at)})`);
+    await p.keyboard.press('Escape');
+  }
+  await p.evaluate(async (title) => { const { store } = await import('/src/data/app.ts'); store.write('tasks', 'vocab', { title }); }, was);
   await p.menu(chip('Vocabulary')); await p.shot('menu-chip'); console.log(`       ${(await p.rows()).join('|')}`);
   await p.press(/Block time today/); say((await p.blocks('vocab')).join() === '13T16:00-16:45', `Block time today takes the next free focus time (${await p.toast()})`); await p.undo();
   await p.menu(chip('Vocabulary')); await p.locator('.pmenu-pick button', { hasText: 'Pick a day' }).click(); await p.waitForTimeout(150); await p.shot('menu-pick');
