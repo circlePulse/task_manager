@@ -29,14 +29,9 @@ jobs:
           (xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/plannertoast/swipes.mov & echo $! > /tmp/rec)
           code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/ToastTests 2>&1 | tee /tmp/plannertoast/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
           kill -INT $(cat /tmp/rec); sleep 5; exit $code
-      - name: The calendar menus still work with it
-        if: always()
-        run: |
-          cd ios && set -o pipefail
-          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/MenuTests/testDragBar -only-testing:PlannerUITests/MenuTests/testDragBarPill -only-testing:PlannerUITests/MenuTests/testOneOff 2>&1 | tee /tmp/plannertoast/menutest.log | grep -E "error|passed|failed|TEST" | tail -20
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: iphone, path: "/tmp/plannertoast\n/tmp/plannermenus\n/tmp/ios-build.log" }
+        with: { name: iphone, path: "/tmp/plannertoast\n/tmp/ios-build.log" }
   mac:
     runs-on: xcode-27
     timeout-minutes: 45

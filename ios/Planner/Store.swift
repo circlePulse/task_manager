@@ -180,7 +180,7 @@ struct Toast: Equatable {
     /// A finger is on it (ToastSwipe.swift): its time stands still, with `toastLeft` seconds to go.
     private(set) var toastHeld = false
     @ObservationIgnored private(set) var toastLeft = 0.0
-    @ObservationIgnored private var toastEnds = Date()
+    @ObservationIgnored private(set) var toastEnds = Date()
     /// The card's top edge on screen (for a toast just above it).
     var cardTop: CGFloat = 600
     var tab = 0

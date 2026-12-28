@@ -28,6 +28,8 @@ struct ToastSwipe: ViewModifier {
             .contentShape(Rectangle())
             // Before the buttons: a swipe can start on one without pressing it.
             .highPriorityGesture(swipe)
+            // One piece: without this the green line runs ahead of the rest as it flies.
+            .geometryGroup()
             .opacity(gone && (still || axis == .along) ? 0 : 1)
             .offset(x: axis == .across ? off : 0, y: axis == .along ? off : 0)
             .onChange(of: swiping) { _, on in if !on { if held == id && !gone { back(0) }; held = nil } }
@@ -88,19 +90,16 @@ struct ToastSwipe: ViewModifier {
     }
 }
 
-/// The green line that runs down until the message goes. It stands still while the message is swiped.
+/// The green line that runs down until the message goes. It stands still while the message is
+/// swiped. Drawn from the clock rather than animated: an animation can't be stopped midway without a flash.
 struct ToastBar<S: Shape>: View {
     @Environment(Store.self) private var store
     let seconds: Double
     let shape: S
-    @State private var full = 1.0
     var body: some View {
-        GeometryReader { g in shape.fill(Theme.accent).frame(width: g.size.width * full) }
-            .onAppear { withAnimation(.linear(duration: seconds)) { full = 0 } }
-            .onChange(of: store.toastHeld) { _, held in
-                var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { full = min(1, store.toastLeft / seconds) }
-                if !held { withAnimation(.linear(duration: store.toastLeft)) { full = 0 } }
-            }
+        TimelineView(.animation(paused: store.toastHeld)) { ctx in
+            let left = store.toastHeld ? store.toastLeft : store.toastEnds.timeIntervalSince(ctx.date)
+            GeometryReader { g in shape.fill(Theme.accent).frame(width: g.size.width * max(0, min(1, left / seconds))) }
+        }
     }
 }
