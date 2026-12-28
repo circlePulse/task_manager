@@ -1,0 +1,27 @@
+# Temporary, for this branch only: how far the calendar's shadow trails a real mouse in WebKit.
+name: Drag lag (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-s6oxhf]
+permissions:
+  contents: read
+concurrency: { group: drag-lag, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: npm ci
+      - name: Drag
+        run: |
+          mkdir -p /tmp/drag; sw_vers
+          (VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5173 > /tmp/drag/vite.log 2>&1 &)
+          swiftc -O -swift-version 5 .github/drag/probe.swift -o /tmp/probe
+          sleep 3; curl -s -o /dev/null http://localhost:5173/
+          perl -e 'alarm 240; exec @ARGV' /tmp/probe /tmp/drag "http://localhost:5173/?seed=sample" 2>&1 | tee /tmp/drag/out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: drag, path: /tmp/drag }
