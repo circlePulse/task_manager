@@ -431,7 +431,7 @@ enum Occur {
     s.normalizeDays()
     expect(s.task("o")!.done == false && s.task("o")!.doneDays == [addDays(today, -1)], "an old part done for good becomes done that day")
     s.toggle("juz")
-    expect(s.task("juz")!.doneDays == [today] && s.toast?.action == nil, "a part ticks for today; others left, so nothing rolls up")
+    expect(s.task("juz")!.doneDays == [today] && s.toast?.text == "Done: Juz", "a part ticks for today; others left, so nothing rolls up")
     s.toggle("o")
     expect(s.isDone(s.task("q")!, on: today) && s.toast?.action == "Undo", "the last part: the parent is done for today, with Undo")
     s.runToast()

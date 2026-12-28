@@ -50,7 +50,7 @@ struct RootView: View {
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
             .onAppear { sync.start(store.records) }
-            .onChange(of: store.tasks) { store.reconcile(); Notifier.reschedule(store) }
+            .onChange(of: store.tasks) { store.topUpUsual(); store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.blocks) { store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.events) { Notifier.reschedule(store) }
             .onChange(of: store.focus) { Notifier.reschedule(store) }
@@ -62,17 +62,17 @@ struct RootView: View {
             .onChange(of: store.timerCourse) { AppActions.syncActivity(store) }
             .onChange(of: store.timerSpace) { AppActions.syncActivity(store) }
             .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
-            .onReceive(tick) { _ in store.advanceTimer() }
+            .onReceive(tick) { _ in store.advanceTimer(); Asker.checkBlocks(store) }
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
             .onChange(of: phase) { _, p in
                 if p == .background { wasAway = true }
                 if p == .active && wasAway { wasAway = false; store.toNewDay() }
-                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); Notifier.reschedule(store); PushDevice.shared.update() } }
+                if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); store.topUpUsual(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
-            .onChange(of: store.timerPhase) { AppActions.syncActivity(store); Notifier.reschedule(store) }
+            .onChange(of: store.timerPhase) { AppActions.syncActivity(store); Notifier.reschedule(store); Asker.checkBlocks(store) }
             .onChange(of: store.timerEnds) { Notifier.reschedule(store) }
             .onChange(of: sync.userId) { PushDevice.shared.update() }
             // Pulling the sheet all the way down closes the Timer or More: the small sheet is Today's.
@@ -112,7 +112,20 @@ struct RootView: View {
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
     if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
+    if d.bool(forKey: "checkEventEdits") { checkEventEdits(store) }
+    if d.bool(forKey: "checkGaps") { checkGaps(store) }
+    if d.bool(forKey: "shotGaps") { gapsSample(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
+    if let f = d.string(forKey: "checkBlockTime") { checkBlockTimeFixtures(f) }
+    if d.bool(forKey: "checkUndo") { checkUndo() }
+    // -shotTracked YES: a block that ended a minute ago with nearly all of it tracked, which the app
+    // asks about. (Its own id each time: a block is asked about once.)
+    if d.bool(forKey: "shotTracked") {
+        let end = Date().addingTimeInterval(-60), start = end.addingTimeInterval(-1800)
+        store.blocks.removeAll { $0.taskId == "t4" }
+        store.blocks.append(Block(id: UUID().uuidString, taskId: "t4", start: start, end: end))
+        store.entries.append(Entry(id: "tracked", taskId: "t4", start: start.addingTimeInterval(120), end: end))
+    }
     // The calendar's hold menus: a bigger multi-day task with no time yet, and events that repeat and don't.
     if d.bool(forKey: "shotMenus") {
         let day = startOfDay(Date())
@@ -217,8 +230,8 @@ struct SheetRoot: View {
         #endif
         // A repeating event dropped somewhere new: just this one, or all of them? (Always asked.)
         .alert("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
-            Button("Just this one") { if let m = store.pendingEventMove { store.moveEventOccurrence(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
-            Button("All of them") { if let m = store.pendingEventMove { store.moveEventSeries(m.id, orig: m.orig, start: m.start, end: m.end); store.say("Moved all to \(fmtTime(m.start))") }; store.pendingEventMove = nil }
+            Button("Just this one") { store.movePendingEvent(all: false) }
+            Button("All of them") { store.movePendingEvent(all: true) }
             Button("Cancel", role: .cancel) { store.pendingEventMove = nil }
         } message: { Text("It repeats.") }
         // Where the card's top edge is, for toasts above it (More → Look).
@@ -248,10 +261,12 @@ struct CheckButton: View {
 struct TaskRow: View {
     @Environment(Store.self) private var store
     let task: PTask
-    /// Listed in Coming up or Routines: the day it's next on. The row is that day's.
+    /// Listed in Coming up or Repeating: the day it's next on. The row is that day's.
     var on: Date? = nil
     /// The day of the list it's in (the calendar's day); today when not given.
     var listDay: Date? = nil
+    /// Rolled into today: the day it came from.
+    var rolledFrom: Date? = nil
     /// In the Inbox, due soon: a red edge.
     var dueSoon = false
     var body: some View {
@@ -277,10 +292,10 @@ struct TaskRow: View {
                 }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
                 let meta = [store.meta(task, today: listDay ?? Date(), on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
-                if !meta.isEmpty {
+                if !meta.isEmpty || rolledFrom != nil {
                     HStack(spacing: 6) {
                         Dot(color: store.color(of: task), size: 7)
-                        Text(meta).font(.system(size: 12.5)).foregroundStyle(Theme.muted).lineLimit(2)
+                        RolledText(meta: meta, from: rolledFrom).font(.system(size: 12.5)).lineLimit(2)
                     }
                 }
             }
@@ -387,12 +402,13 @@ struct TaskMenuItems: View {
                 Button { store.moveTo(t.id, today) } label: { Label("Do today", systemImage: "calendar") }
             }
             Button { store.tomorrow(t.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
+            Button { store.dayPick = DayPick(id: t.id) } label: { Label("Pick a day…", systemImage: "calendar.badge.clock") }
             if t.isRepeating {
                 Button {
-                    if let r = store.skipOccurrence(t.id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
+                    store.skip(t.id)
                 } label: { Label("Skip this one", systemImage: "forward.end") }
             } else if t.doDate != nil {
-                Button { store.update(t.id) { $0.doDate = nil; $0.doEnd = nil }; store.say("Back to Inbox") } label: { Label("Remove its day", systemImage: "tray") }
+                Button { store.removeDay(t.id) } label: { Label("Remove its day", systemImage: "tray") }
             }
         }
         Divider()
@@ -523,8 +539,10 @@ struct ToastLayer: View {
                     Group {
                         if place == "card" { ToastPill(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) } else { ToastView(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) }
                     }
-                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
-                    .onDisappear { ToastWindow.hot = .zero }
+                    .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in if store.toast?.id == t.id { ToastWindow.hot = f } } })
+                    // One that's still fading out as the next arrives mustn't take the next one's
+                    // touches away: its buttons wouldn't answer, and what's under them would.
+                    .onDisappear { if store.toast == nil { ToastWindow.hot = .zero } }
                     .modifier(ToastSwipe(id: t.id, edge: place == "card" ? 1 : -1, screen: g.size))
                     .transition(.move(edge: place == "card" ? .bottom : .top).combined(with: .opacity))
                 }

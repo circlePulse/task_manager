@@ -201,10 +201,10 @@ struct QuickBoxView: View {
         guard let l = store.landing(drag, on: shownDay) else { return }
         let start = at(shownDay, l.s)
         switch drag.what {
-        case .task(let id): store.placeTask(id, at: start); say(store.toast?.text ?? "Blocked \(l.title)")
+        case .task(let id): store.placeTask(id, at: start); say(store.toast?.line ?? "Blocked \(l.title)")
         case .block(let id):
             guard let b = store.blocks.first(where: { $0.id == id }), b.start != start else { return }
-            store.moveBlock(id, to: start); say("Moved \(l.title) to \(fmtTime(start))")
+            store.dropBlock(id, at: start); say(store.toast?.line ?? "Moved \(l.title)")
         case nil: return
         }
         selection = -1
@@ -416,6 +416,7 @@ struct QuickBoxView: View {
             let on = typedDay
             let n = store.addBatch(text)
             guard let first = n.first else { return }
+            store.sayAdded(n)
             if let on { day = on }
             text = ""
             say(n.tasks + n.parts == 1 ? "Added \u{201C}\(first)\u{201D}" : "Added \(n.tasks) task\(n.tasks == 1 ? "" : "s")\(n.parts > 0 ? " and \(n.parts) part\(n.parts == 1 ? "" : "s")" : "")")
@@ -429,7 +430,7 @@ struct QuickBoxView: View {
         guard let c = chosen else { return }
         let t = c.task
         // A block on the hours is ticked as Done on the calendar does; a task, as its checkbox does.
-        if let b = c.block { store.tickBlock(b.id); say(store.toast?.text ?? "Done: \(t.title)"); return }
+        if let b = c.block { store.tickBlock(b.id); say(store.toast?.line ?? "Done: \(t.title)"); return }
         let on = view == .list ? Date() : shownDay
         store.toggle(t.id, on: on)
         say(store.task(t.id).map { store.isDone($0, on: on) } ?? true ? "Done: \(t.title)" : "Not done: \(t.title)")
