@@ -151,6 +151,18 @@ final class GapTests: XCTestCase {
 
     // MARK: Referenced by
 
+    /// A task opened from another's page, and one opened on its own, both show their notes.
+    func testNotesShow() {
+        let see = NSPredicate(format: "label CONTAINS 'See'")
+        launch(["-shotTask", "g1"])
+        XCTAssertTrue(app.webViews.staticTexts.matching(see).firstMatch.waitForExistence(timeout: 20), "opened on its own"); sleep(1); shot("notes-alone")
+        launch(["-shotTask", "t4"])
+        sleep(3); reveal(button("Pick up parcel"), from: 0.75)
+        app.swipeUp(); sleep(1); shot("referenced-rows")
+        button("Pick up parcel").tap()
+        XCTAssertTrue(app.webViews.staticTexts.matching(see).firstMatch.waitForExistence(timeout: 20), "opened from another"); sleep(1); shot("notes-switched")
+    }
+
     func testReferencedBy() {
         launch(["-shotTask", "t4"])
         let head = app.staticTexts["REFERENCED BY"]; sleep(3); reveal(button("Pick up parcel"), from: 0.75); sleep(1); shot("referenced-by")
