@@ -39,6 +39,8 @@ describe('where an item\'s edges can be caught', () => {
 });
 
 describe('dragging an edge', () => {
+  // Shared cases: spec/fixtures/shares.json (spec/RULES.md §13).
+  for (const c of cases.edges) it(c.name, () => expect(dragEdge({ s: toMinutes(c.from), e: toMinutes(c.to) }, c.edge as 'start' | 'end', c.at)).toEqual({ s: toMinutes(c.start), e: toMinutes(c.end) }));
   it('snaps to quarter hours, at least 15 minutes long, within the day', () => {
     expect(dragEdge({ s: 600, e: 660 }, 'end', 703)).toEqual({ s: 600, e: 705 });
     expect(dragEdge({ s: 600, e: 660 }, 'end', 500)).toEqual({ s: 600, e: 615 });

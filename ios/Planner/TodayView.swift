@@ -43,6 +43,12 @@ struct TodayView: View {
         // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }
         .sensoryFeedback(.selection, trigger: store.day)
+        // Going anywhere else puts the length handles away (CalLength.swift).
+        .onChange(of: store.day) { store.resizing = nil }
+        .onChange(of: store.weekView) { store.resizing = nil }
+        .onChange(of: store.openTask) { store.resizing = nil }
+        .onChange(of: store.openEvent) { store.resizing = nil }
+        .onChange(of: store.calDraft == nil) { store.resizing = nil }
     }
 
     // Green while today is the day shown (in week view, the day in focus).
@@ -401,6 +407,13 @@ struct DayCalendar: View {
     @State private var viewHeight: CGFloat = 0
     @State private var edgeArmed = false
     @State private var scrollDir = 0
+    /// A handle being pulled to change a length (CalLength.swift). `touching` ends with the touch,
+    /// however it ends, so a pull iOS takes away leaves nothing behind.
+    @State private var pull: EdgePull?
+    @GestureState private var touching = false
+    private func pulled(_ p: EdgePull) -> (s: Int, e: Int) { p.times(offsetY, hourH: hourH, from: firstHour * 60) }
+    /// The top of what's in view, in the hours' space.
+    private var visibleTop: CGFloat { offsetY + insetTop - topPad }
 
     /// The block's start for a finger at `yy` (in the hours' space): its top a little above the
     /// finger, to the quarter hour, within the day.
@@ -457,13 +470,16 @@ struct DayCalendar: View {
                                 .frame(width: geo.size.width - 50, height: y(r.end) - y(r.start))
                                 .offset(x: 48, y: y(r.start))
                         }
-                        ForEach(layout(), id: \.id) { item in
+                        let items = layout()
+                        ForEach(items, id: \.id) { stored in
+                            // One whose edge is being pulled shows its new times; the others stay put.
+                            let live = stored.key == store.resizing ? pull.map { pulled($0) } : nil
+                            let item = live.map { stored.at(at(day, $0.s), at(day, $0.e)) } ?? stored
                             let w = (geo.size.width - 54) / CGFloat(item.lanes)
                             ItemView(item: item)
                                 .frame(width: w - 3, height: max(12, y(item.end) - y(item.start) - 2))
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .overlay { if CalMock.on("rz") { MockResize(item: item, hourH: hourH) } }
-                                .zIndex(CalMock.on("rz") && item.id == "pull" ? 5 : 0)
+                                .zIndex(live == nil ? 0 : 5)
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
                         // Tracked time: a bar per session in its space's colour; close sessions join (Track.swift).
@@ -524,12 +540,19 @@ struct DayCalendar: View {
                             Text(fmtTime(Date()).replacingOccurrences(of: " ", with: "")).font(.mono(9, .semibold)).foregroundStyle(Theme.due)
                                 .padding(.horizontal, 3).background(Theme.bg).offset(x: 0, y: ny - 6)
                         }
+                        // "Change length": handles on that one, over everything; a tap anywhere else is done.
+                        if let item = items.first(where: { $0.key == store.resizing }) {
+                            Color.clear.contentShape(Rectangle()).onTapGesture { store.resizing = nil }
+                                .accessibilityElement().accessibilityLabel("Done changing the length").accessibilityAddTraits(.isButton)
+                            lengthHandles(item, width: geo.size.width - 54)
+                        }
                     }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
                     // A drag let go off both the calendar and the card leaves no word: a tap clears it.
                     if store.draggingTask { store.restorePeek(); return }
+                    if store.resizing != nil { store.resizing = nil; return }
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     // A draft with a title stays (a haptic says so); an empty one gives way to this one.
                     if store.draftMayGiveWay() { store.openDraft(day: day, s: max(firstHour * 60, m / 15 * 15)) }
@@ -541,7 +564,7 @@ struct DayCalendar: View {
                     began: { p in
                         let m = minuteAt(p.y), a = Int(m)
                         // Not over a block or event (holding one moves it), nor during a task's drag.
-                        guard !store.draggingTask, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
+                        guard !store.draggingTask, store.resizing == nil, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
                         holdFrom = m
                         let r = dragRange(m, m, lo: firstHour * 60, hi: dayEnd)
                         span = (r.s, r.s + 15)
@@ -606,11 +629,14 @@ struct DayCalendar: View {
             // about), the ghost goes and the scrolling stops.
             .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0; edgeArmed = false } }
             .task(id: scrollDir) {
-                while scrollDir != 0 && store.draggingTask && !Task.isCancelled {
-                    position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * 14))
+                while scrollDir != 0 && (store.draggingTask || pull != nil) && !Task.isCancelled {
+                    position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * (pull == nil ? 14 : 5)))
                     try? await Task.sleep(for: .milliseconds(30))
                 }
             }
+            .onChange(of: touching) { _, on in if !on, pull != nil { pull = nil; scrollDir = 0 } }
+            // A tap of the haptic engine at each quarter hour.
+            .sensoryFeedback(.selection, trigger: pull.map { let t = pulled($0); return t.s * 1440 + t.e })
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, i in insetTop = i }
             // Pinch to zoom the hours, as in Calendar: the time between your fingers stays where it
             // is and the hours above and below it stretch or squeeze.
@@ -702,6 +728,41 @@ struct DayCalendar: View {
             }
             .offset(x: 50, y: y(d.s))
             .accessibilityIdentifier("draft-block")
+    }
+
+    /// The handles on the block or event whose length is being changed.
+    private func lengthHandles(_ item: Item, width: CGFloat) -> some View {
+        let live = pull.map { pulled($0) }, s = live?.s ?? minutesOf(item.start), e = live?.e ?? minutesOf(item.end)
+        let w = width / CGFloat(item.lanes), top = y(s)
+        // The tag sits above it; with no room there, just inside what's in view (clear of the finger).
+        let above = top - 40 >= visibleTop + 4
+        let tagY: CGFloat = above ? -40 : pull?.end == true ? visibleTop + 8 - top : 34
+        return LengthHandles(start: at(day, s), end: at(day, e), size: CGSize(width: w - 3, height: max(12, y(e) - top - 2)),
+                             pulling: pull?.end, was: (pull.map { y($0.end ? $0.e : $0.s) } ?? top) - top, tagY: tagY,
+                             gesture: { end in edgeGesture(item, end: end) },
+                             nudge: { end, by in
+                                 let r = dragEdge(s, e, end: end, at: Double((end ? e : s) + by), from: firstHour * 60)
+                                 store.saveLength(item, r.s, r.e)
+                             })
+            .offset(x: 50 + w * CGFloat(item.lane), y: top)
+    }
+    private func edgeGesture(_ item: Item, end: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
+            .onChanged { v in
+                if pull == nil { pull = EdgePull(end: end, s: minutesOf(item.start), e: minutesOf(item.end), fromY: v.startLocation.y, fromOffset: offsetY, nowY: v.location.y) }
+                guard let p = pull, p.end == end else { return }
+                pull?.nowY = v.location.y
+                // Held near the top, or just above the card, after moving that way: keep scrolling.
+                let by = v.location.y - p.fromY, onScreen = y(end ? p.e : p.s) + by + offsetY - p.fromOffset - visibleTop
+                scrollDir = onScreen < 40 && by < -12 ? -1 : onScreen > viewHeight - insetTop - store.cardCoverExtra - 40 && by > 12 ? 1 : 0
+            }
+            .onEnded { _ in
+                guard let p = pull, p.end == end else { return }
+                let r = pulled(p)
+                pull = nil; scrollDir = 0
+                store.saveLength(item, r.s, r.e)
+            }
     }
 
     /// The minute at a height in the hours, not rounded.
@@ -841,7 +902,7 @@ struct ItemView: View {
                     Button { store.toggle(t.id) } label: { Label(t.done ? "Reopen" : "Finish task", systemImage: "checkmark.seal") }
                 }
                 Divider()
-                if CalMock.on("rzB") { Button {} label: { Label("Change length", systemImage: "arrow.up.and.down") } }
+                Button { store.changeLength(ofBlock: b.id) } label: { Label("Change length", systemImage: "arrow.up.and.down") }
                 Button { store.blockTomorrow(b.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
                 Button { store.duplicateBlock(b.id) } label: { Label("Duplicate block", systemImage: "plus.square.on.square") }
                 Button { store.openTask = t.id } label: { Label("Open task", systemImage: "arrow.up.right") }

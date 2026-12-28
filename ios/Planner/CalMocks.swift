@@ -1,6 +1,5 @@
-// Mock-ups only, on this branch until Omar picks: going to a date (B3) and changing how long a block
-// or an event is (B8), drawn over the real app with a made-up day. Launch with
-// -shotSample YES -mock <goA|goAw|goB|goBw|goC|goCo|rzA1|rzA2|rzB1|rzB2|rzC1|rzC2>.
+// Mock-ups only, on this branch until Omar picks: going to a date (B3), drawn over the real app with a made-up day. Launch with
+// -shotSample YES -mock <goA|goAw|goB|goBw|goC|goCo>.
 import SwiftUI
 
 @MainActor enum CalMock {
@@ -39,14 +38,12 @@ import SwiftUI
             PTask(id: "quiz", title: "Lab 2 quiz", spaceId: "uci", courseId: "ics", due: t(17, 30), order: 10),
             PTask(id: "midterm", title: "Midterm review", spaceId: "uci", courseId: "ics", doDate: addDays(d, 1), estimate: 90, order: 11),
         ]
-        // Mid-drag, the block is as long as it has been pulled.
-        let end = on("rz") && name.hasSuffix("2") ? t(17, 30) : t(17)
         s.blocks = [
             Block(id: "b1", taskId: "anki", start: t(9), end: t(9, 30), done: true),
             Block(id: "b2", taskId: "ps4", start: t(11), end: t(11, 45), done: true),
             Block(id: "b3", taskId: "read", start: t(13), end: t(14, 15)),
             Block(id: "b4", taskId: "sources", start: t(14, 30), end: t(15, 30)),
-            Block(id: "pull", taskId: "workout", start: t(16), end: end),
+            Block(id: "pull", taskId: "workout", start: t(16), end: t(17)),
             Block(id: "b6", taskId: "midterm", start: at(addDays(d, 1), 900), end: at(addDays(d, 1), 990)),
             Block(id: "b7", taskId: "paper", start: at(addDays(d, 2), 780), end: at(addDays(d, 2), 900)),
             Block(id: "b8", taskId: "lab", start: at(addDays(d, 2), 960), end: at(addDays(d, 2), 1080)),
@@ -165,59 +162,4 @@ struct MockWeekStrip: View {
         .background(Theme.bg)
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
-}
-
-// MARK: - B8: change how long it is
-
-/// What each option draws on an item, over its block.
-struct MockResize: View {
-    let item: DayCalendar.Item
-    let hourH: CGFloat
-    private var mine: Bool { item.id == "pull" }
-    private var tall: Bool { item.end.timeIntervalSince(item.start) >= 1500 }
-    var body: some View {
-        let live = CalMock.name.hasSuffix("2")
-        ZStack {
-            // A: a small grip at the foot of everything.
-            if CalMock.on("rzA"), tall, !(mine && live) {
-                VStack { Spacer(); Capsule().fill(Theme.ink.opacity(0.32)).frame(width: 24, height: 3).padding(.bottom, 3) }
-            }
-            if mine, live || CalMock.on("rzC") {
-                RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, lineWidth: 1.5)
-                VStack {
-                    if CalMock.on("rzA") { Spacer() } else { handle.offset(y: -7); Spacer() }
-                    handle.offset(y: 7)
-                }
-            }
-            if mine, live {
-                // Where it ended before, the new times, and the finger.
-                VStack(spacing: 0) {
-                    Color.clear.frame(height: hourH - 2)
-                    Line().stroke(Theme.accent.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [4, 3])).frame(height: 1)
-                    Spacer(minLength: 0)
-                }
-                VStack { Spacer(); Circle().fill(.white.opacity(0.28)).overlay(Circle().stroke(.white.opacity(0.5))).frame(width: 46, height: 46).offset(y: 24) }
-            }
-        }
-        .overlay(alignment: .top) { if mine, live { times.offset(y: -40) } }
-        .overlay(alignment: .topTrailing) { if mine, CalMock.name == "rzC1" { bar.offset(y: -50) } }
-        .allowsHitTesting(false)
-    }
-    private var handle: some View {
-        Capsule().fill(Theme.accent).frame(width: 34, height: 7).overlay(Capsule().stroke(Theme.bg, lineWidth: 1.5)).frame(height: 14)
-    }
-    private var times: some View {
-        Text("\(fmtRange(item.start, item.end)) · \(fmtMinutes(minutesOf(item.end) - minutesOf(item.start)))").font(.mono(13, .semibold)).foregroundStyle(Theme.onAccent)
-            .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.accent, in: Capsule()).fixedSize()
-    }
-    private var bar: some View {
-        HStack(spacing: 0) {
-            ForEach(["play.fill", "timer", "checkmark", "arrow.right", "arrow.up.right", "ellipsis"], id: \.self) { i in
-                Image(systemName: i).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.ink).frame(width: 42, height: 40)
-            }
-        }
-        .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.lineStrong))
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4).fixedSize()
-    }
-    private struct Line: Shape { func path(in r: CGRect) -> Path { Path { $0.move(to: CGPoint(x: 0, y: r.midY)); $0.addLine(to: CGPoint(x: r.width, y: r.midY)) } } }
 }

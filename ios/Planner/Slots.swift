@@ -37,6 +37,13 @@ enum Slots {
 /// Ending at midnight itself is drawn and kept as 11:59 PM.
 func dropStart(_ m: Int, _ len: Int) -> Int { max(0, min(m, max(0, (1440 - len) / 15 * 15))) }
 
+/// An edge pulled to minute `at`: on a quarter hour, at least 15 minutes from the other edge, within
+/// the day (src/lib/edges.ts dragEdge). `first`: the first minute the calendar shows.
+func dragEdge(_ s: Int, _ e: Int, end: Bool, at: Double, from first: Int = 0) -> (s: Int, e: Int) {
+    let m = Int((at / 15).rounded()) * 15
+    return end ? (s, min(max(m, s + 15), 1439)) : (max(min(m, e - 15), min(first, s)), e)
+}
+
 /// "7:30–9:30 PM", or "11:30 AM–1:00 PM".
 func fmtRange(_ a: Date, _ b: Date) -> String {
     let x = fmtTime(a), y = fmtTime(b)
@@ -141,7 +148,7 @@ extension Store {
 /// Checks spec/fixtures/shares.json (launch with -checkShares <path>); prints and exits.
 @MainActor func checkShareFixtures(_ path: String) {
     guard let data = FileManager.default.contents(atPath: path), let fx = try? JSONDecoder().decode(JSON.self, from: data),
-          let shares = fx["shares"]?.array, let slots = fx["slots"]?.array, let drops = fx["drops"]?.array else { print("SHARE FIXTURES: can't read \(path)"); exit(1) }
+          let shares = fx["shares"]?.array, let slots = fx["slots"]?.array, let drops = fx["drops"]?.array, let edges = fx["edges"]?.array else { print("SHARE FIXTURES: can't read \(path)"); exit(1) }
     var failed = 0
     func expect(_ got: Int?, _ want: Int?, _ c: JSON) {
         if got != want { failed += 1; print("SHARE FIXTURE FAILED: \(c["name"]?.string ?? "")\n  got  \(got.map(String.init) ?? "none")\n  want \(want.map(String.init) ?? "none")") }
@@ -161,6 +168,10 @@ extension Store {
         expect(Slots.free(len: c["len"]?.int ?? 0, busy: pairs(c["busy"]), focus: pairs(c["focus"]), from: mins(c["from"]) ?? 0, to: mins(c["to"]) ?? 0, want: mins(c["want"])), mins(c["at"]), c)
     }
     for c in drops { expect(dropStart(mins(c["at"]) ?? 0, c["len"]?.int ?? 0), mins(c["start"]), c) }
-    print(failed == 0 ? "SHARE FIXTURES: all \(shares.count + slots.count + drops.count) passed" : "SHARE FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+    for c in edges {
+        let r = dragEdge(mins(c["from"]) ?? 0, mins(c["to"]) ?? 0, end: c["edge"]?.string == "end", at: Double(c["at"]?.int ?? 0))
+        expect(r.s, mins(c["start"]), c); expect(r.e, mins(c["end"]), c)
+    }
+    print(failed == 0 ? "SHARE FIXTURES: all \(shares.count + slots.count + drops.count + edges.count) passed" : "SHARE FIXTURES: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

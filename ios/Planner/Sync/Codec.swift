@@ -241,12 +241,13 @@ extension Store {
 
     /// An event dropped on the calendar: a one-off moves; a class meeting, just that one (a class's
     /// schedule changes on the laptop, in Settings → Classes); a repeating one asks first.
-    func dropEvent(_ e: CalEvent, start: Date, end newEnd: Date? = nil) {
+    func dropEvent(_ e: CalEvent, start: Date, end newEnd: Date? = nil, resized: Bool = false) {
         let end = min(newEnd ?? start.addingTimeInterval(e.end.timeIntervalSince(e.start)), at(start, 1439))
         let orig = e.orig ?? ymd(e.start)
         guard let series = events.first(where: { $0.id == e.id }) else { return }
-        if series.rrule != nil, !series.isClass { pendingEventMove = (e.id, orig, start, end); return }
+        if series.rrule != nil, !series.isClass { pendingEventMove = (e.id, orig, start, end, resized); return }
         let undo = series.rrule == nil ? moveEventSeries(e.id, orig: orig, start: start, end: end) : moveEventOccurrence(e.id, orig: orig, start: start, end: end)
+        if resized { sayUndo("\(e.title) is now \(fmtRange(start, end))", undo); return }
         sayUndo("\(e.title) moved", sub: movedTo(start, end, from: e.start), undo)
     }
     /// The answer to "just this one, or all of them?".
@@ -255,6 +256,7 @@ extension Store {
         guard let m = pendingEventMove, let e = events.first(where: { $0.id == m.id }) else { return }
         let undo = all ? moveEventSeries(m.id, orig: m.orig, start: m.start, end: m.end) : moveEventOccurrence(m.id, orig: m.orig, start: m.start, end: m.end)
         let times = fmtRange(m.start, m.end), newDay = ymd(m.start) != m.orig
+        if m.resized { sayUndo("\(e.title) is now \(times)", sub: all ? "All of them" : "Just this one", undo); return }
         sayUndo("\(e.title) moved", sub: all ? "All of them: \(newDay ? fmtWeekday(m.start) + ", " : "")\(times)" : "Just this one: \(newDay ? fmtDay(m.start) + ", " : "")\(times)", undo)
     }
 }

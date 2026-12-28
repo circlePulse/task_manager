@@ -76,7 +76,77 @@ final class CalendarTests: XCTestCase {
         XCTAssertTrue(b.waitForExistence(timeout: 5))
         shot("late-0")
         b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: at(0.6, 0.76), withVelocity: .slow, thenHoldForDuration: 2.5)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Moved Final Paper to 10:00'")).firstMatch.waitForExistence(timeout: 3), "it stops at 10 PM")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '10:00–11:59'")).firstMatch.waitForExistence(timeout: 3), "it stops at 10 PM")
         shot("late-1")
+    }
+
+    // MARK: Change length (the hold menu)
+
+    func handle(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+    func says(_ part: String) -> Bool { app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch.waitForExistence(timeout: 3) }
+    func changeLength(of title: String) {
+        let b = app.staticTexts[title].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "\(title) is on the calendar")
+        b.press(forDuration: 1.2); sleep(1)
+        let line = app.buttons["Change length"].firstMatch
+        XCTAssertTrue(line.exists, "the menu has Change length")
+        shot("length-menu"); line.tap(); sleep(1)
+        XCTAssertTrue(handle("length-end").exists && handle("length-start").exists, "handles on both edges")
+    }
+    func pull(_ id: String, _ dy: CGFloat, hold: TimeInterval = 0.5) {
+        let c = handle(id).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        c.press(forDuration: 0.1, thenDragTo: c.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .slow, thenHoldForDuration: hold)
+        sleep(1)
+    }
+
+    /// A block: both edges, Undo, then a tap elsewhere puts the handles away without opening anything.
+    func testChangeLength() {
+        launch(["-shotDayOffset", "1", "-shotZoom", "60"])
+        changeLength(of: "Final Paper"); shot("length-handles")
+        let end = handle("length-end").value as? String, start = handle("length-start").value as? String
+        pull("length-end", 60)
+        XCTAssertNotEqual(handle("length-end").value as? String, end, "the end moved"); XCTAssertEqual(handle("length-start").value as? String, start)
+        XCTAssertTrue(says("Final Paper is now")); shot("length-longer")
+        app.buttons["Undo"].firstMatch.tap(); sleep(1)
+        XCTAssertEqual(handle("length-end").value as? String, end, "Undo")
+        pull("length-start", 30)
+        XCTAssertNotEqual(handle("length-start").value as? String, start, "the start moved"); XCTAssertEqual(handle("length-end").value as? String, end)
+        shot("length-later")
+        // As short as it goes, then the handles still work.
+        pull("length-end", -400); shot("length-shortest")
+        pull("length-end", 45); shot("length-from-shortest")
+        at(0.5, 0.25).tap(); sleep(1)
+        XCTAssertFalse(handle("length-end").exists, "a tap elsewhere is done")
+        XCTAssertFalse(app.buttons["draft-time"].exists, "and adds nothing"); shot("length-done")
+    }
+
+    /// Held just above the card, the calendar scrolls and the end goes on with it.
+    func testChangeLengthScrolls() {
+        launch(["-shotDayOffset", "1", "-shotZoom", "90"])
+        changeLength(of: "Final Paper")
+        let h = handle("length-end"), to = app.frame.height * 0.8 - h.frame.midY
+        pull("length-end", to, hold: 3); shot("length-scrolled")
+        XCTAssertTrue(says("Final Paper is now"))
+    }
+
+    /// A repeating event asks: just this one, or all of them.
+    func testChangeLengthOfRepeating() {
+        launch(["-shotMenus", "YES", "-shotDayOffset", "1", "-shotZoom", "44"])
+        changeLength(of: "Halaqah"); pull("length-end", 24)
+        XCTAssertTrue(app.alerts["Change Halaqah?"].waitForExistence(timeout: 3)); shot("length-asks")
+        app.alerts.buttons["Just this one"].tap()
+        XCTAssertTrue(says("Halaqah is now")); shot("length-event")
+        XCTAssertFalse(handle("length-end").exists)
+    }
+
+    /// While the handles are out: scrolling still works, and another day puts them away.
+    func testChangeLengthThenSwipe() {
+        launch(["-shotDayOffset", "1", "-shotZoom", "60"])
+        changeLength(of: "Final Paper")
+        let y = handle("length-end").frame.midY
+        at(0.5, 0.6).press(forDuration: 0.02, thenDragTo: at(0.5, 0.5), withVelocity: .slow, thenHoldForDuration: 0.3); sleep(1)
+        XCTAssertNotEqual(handle("length-end").frame.midY, y, accuracy: 20, "the hours still scroll")
+        app.buttons["Next day"].tap(); sleep(1); app.buttons["Previous day"].tap(); sleep(1)
+        XCTAssertFalse(handle("length-end").exists, "another day puts them away")
     }
 }

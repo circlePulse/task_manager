@@ -6,12 +6,25 @@ on:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-cloud-mocks, cancel-in-progress: true }
+concurrency: { group: calendar-cloud-2, cancel-in-progress: true }
 jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac app and quick box compile
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen && set -o pipefail
+          for s in PlannerMac QuickBoxLab; do
+            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
+          done
   iphone:
     strategy:
       fail-fast: false
-      matrix: { part: [mocks] }
+      matrix: { part: [checks] }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -43,14 +56,14 @@ jobs:
         if: matrix.part == 'checks'
         run: |
           run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
-          run -checkCalendar YES; run -checkShares "$PWD/spec/fixtures/shares.json"; run -checkMenuActions YES; run -checkDayActions YES; run -checkDays "$PWD/spec/fixtures/days.json"
-          test $(grep -ac "passed" /tmp/out/checks.txt) = 5
+          run -checkCalendar YES; run -checkShares "$PWD/spec/fixtures/shares.json"; run -checkMenuActions YES; run -checkDayActions YES; run -checkDays "$PWD/spec/fixtures/days.json"; run -checkUndo YES
+          test $(grep -ac "passed" /tmp/out/checks.txt) = 6
       - name: Calendar tests
         if: always() && matrix.part == 'checks'
         run: |
           cd ios && set -o pipefail
-          code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
-          cp -R /tmp/plannercal /tmp/out/ || true; exit $code
+          code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests -only-testing:PlannerUITests/MenuTests/testClass -only-testing:PlannerUITests/MenuTests/testOneOff 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
+          cp -R /tmp/plannercal /tmp/plannermenus /tmp/out/ || true; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "${{ matrix.part }}", path: /tmp/out }

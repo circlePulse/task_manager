@@ -41,6 +41,39 @@ import Foundation
     s.addBlock("b", start: at(d1, 1400))
     expect(s.blocks[0].end == at(d1, 1439), "a block added late on the task page ends by 11:59 PM")
 
+    // "Change length": each pull saves, with Undo; a repeating event asks; only the pulled edge moves.
+    let item = { (e: CalEvent) in DayCalendar.Item(id: e.id, start: e.start, end: e.end, event: e, block: nil) }
+    s.events = []; s.blocks = [Block(id: "x", taskId: "b", start: at(d1, 607), end: at(d1, 660))]
+    let bx = s.blocks[0]
+    s.changeLength(ofBlock: "x")
+    s.saveLength(DayCalendar.Item(id: "x", start: bx.start, end: bx.end, event: nil, block: bx), 607, 675)
+    expect(s.blocks[0].start == at(d1, 607) && s.blocks[0].end == at(d1, 675) && s.resizing == "b|x", "a block's end pulled: its start stays, and so do the handles")
+    expect(s.toast?.text == "Essay is now \(fmtRange(at(d1, 607), at(d1, 675)))" && s.toast?.action == "Undo", "the message says its new times")
+    s.runToast(); expect(s.blocks[0].end == at(d1, 660), "Undo: its old length")
+    let pull = EdgePull(end: true, s: 607, e: 660, fromY: 300, fromOffset: 0, nowY: 302)
+    expect(pull.times(0, hourH: 60, from: 420) == (607, 660), "a press that hardly moves changes nothing")
+    expect(pull.times(28, hourH: 60, from: 420) == (607, 690), "the calendar scrolling under the finger counts")
+    s.events = [CalEvent(id: "o", title: "Dentist", start: at(d1, 600), end: at(d1, 660), isClass: false, spaceId: "me"),
+                CalEvent(id: "r", title: "Halaqah", start: at(d1, 1140), end: at(d1, 1200), isClass: false, spaceId: "me", routine: true, rrule: "FREQ=DAILY"),
+                CalEvent(id: "c", title: "ICS 33", start: at(d1, 720), end: at(d1, 770), isClass: true, spaceId: "me", rrule: "FREQ=DAILY")]
+    let on = { (id: String, d: Date) in s.events(on: d).first { $0.id == id }! }, d2 = addDays(d1, 1)
+    let range = { (e: CalEvent) in [minutesOf(e.start), minutesOf(e.end)] }
+    s.changeLength(of: on("o", d1)); s.saveLength(item(on("o", d1)), 585, 660)
+    expect(range(on("o", d1)) == [585, 660] && s.pendingEventMove == nil, "a one-off event's start pulled")
+    s.runToast(); expect(range(on("o", d1)) == [600, 660], "Undo: its old start")
+    s.changeLength(of: on("c", d1)); s.saveLength(item(on("c", d1)), 720, 780)
+    expect(range(on("c", d1)) == [720, 780] && range(on("c", d2)) == [720, 770], "a class: just that meeting")
+    s.changeLength(of: on("c", d1)); s.saveLength(item(on("c", d1)), 720, 795)
+    expect(range(on("c", d1)) == [720, 795] && s.resizing == item(on("c", d1)).key, "pulled again, it's still the same one")
+    s.changeLength(of: on("r", d2)); s.saveLength(item(on("r", d2)), 1140, 1230)
+    expect(s.pendingEventMove?.resized == true && s.resizing == nil && range(on("r", d2)) == [1140, 1200], "a repeating event asks first")
+    s.movePendingEvent(all: false)
+    expect(range(on("r", d2)) == [1140, 1230] && range(on("r", d1)) == [1140, 1200] && s.toast?.sub == "Just this one", "just this one")
+    s.runToast(); expect(range(on("r", d2)) == [1140, 1200], "Undo: as long as the others")
+    s.saveLength(item(on("r", d2)), 1140, 1230); s.movePendingEvent(all: true)
+    expect(range(on("r", d1)) == [1140, 1230] && range(on("r", d2)) == [1140, 1230], "all of them")
+    s.runToast(); expect(range(on("r", d1)) == [1140, 1200], "Undo: all as they were")
+
     // The day a week starts on: Settings', not the phone's region.
     for (start, first) in [(1, 2), (0, 1)] {
         s.weekStart = start

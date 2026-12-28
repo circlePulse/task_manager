@@ -234,7 +234,7 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotNotify"))) { NavigationStack { NotificationsView() }.environment(store) }
         #endif
         // A repeating event dropped somewhere new: just this one, or all of them? (Always asked.)
-        .alert("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
+        .alert("\(store.pendingEventMove?.resized == true ? "Change" : "Move") \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
             Button("Just this one") { store.movePendingEvent(all: false) }
             Button("All of them") { store.movePendingEvent(all: true) }
             Button("Cancel", role: .cancel) { store.pendingEventMove = nil }

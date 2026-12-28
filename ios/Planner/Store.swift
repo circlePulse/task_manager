@@ -774,7 +774,8 @@ struct Toast: Equatable {
     func dropBlock(_ id: String, at start: Date) {
         guard let b = blocks.first(where: { $0.id == id }), start != b.start else { return }
         let undo = undoing { moveBlock(id, to: start) }
-        sayUndo("\(blockTitle(b)) moved", sub: movedTo(start, start.addingTimeInterval(b.end.timeIntervalSince(b.start)), from: b.start), undo)
+        guard let now = blocks.first(where: { $0.id == id }) else { return }
+        sayUndo("\(blockTitle(b)) moved", sub: movedTo(now.start, now.end, from: b.start), undo)
     }
     /// Another block of the same length right after it, that day.
     func duplicateBlock(_ id: String) {
@@ -883,7 +884,10 @@ struct Toast: Equatable {
     /// card lowered) once it moves over the calendar: dragMoved.
     func beginEventDrag(_ e: CalEvent) { draggedEvent = e; draggedBlockId = nil; draggedTaskId = nil }
     /// A repeating event dropped somewhere new: the UI asks "Just this one" or "All of them".
-    var pendingEventMove: (id: String, orig: String, start: Date, end: Date)?
+    /// `resized`: its length was changed, rather than its time.
+    var pendingEventMove: (id: String, orig: String, start: Date, end: Date, resized: Bool)?
+    /// The block or event on the calendar with handles to change its length (CalLength.swift).
+    var resizing: String?
     func beginBlockDrag(_ id: String) { draggedBlockId = id; draggedEvent = nil; draggedTaskId = nil }
     /// A lifted block or event moved over the calendar: now it's a drag.
     func dragMoved() {
