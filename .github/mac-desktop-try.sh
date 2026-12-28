@@ -17,7 +17,10 @@ function run(a) {
 }
 J
 }
-open "$APP" --args -shotSample YES; sleep 10
+cp -R "$APP" /Applications/; APP="/Applications/Planner Native.app"; rm -rf /tmp/app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f -R "$APP"
+open "$APP" --args -shotSample YES; sleep 15
+/usr/bin/log show --last 40s --info --style compact --predicate 'process == "linkd"' | cut -c1-500 > $S/linkd.txt; wc -l $S/linkd.txt
 osascript -e 'tell application "Planner Native" to quit'; sleep 1
 pluginkit -mA -p com.apple.widgetkit-extension | grep circlepulse
 launchctl print-disabled gui/$(id -u) | grep -iE "notif|chrono|widget"
