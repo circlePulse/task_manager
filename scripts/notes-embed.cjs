@@ -68,7 +68,7 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
   await p.click('.ProseMirror'); await run(p, 'divider');
   await is(p, 'horizontalRule paragraph', 'a divider in empty notes, with a line after it');
   // Where the cursor is, not by typing: Chromium types above a divider that was only just added
-  // (the app's own WebKit is tried in ios/UITests/FilesTests.swift).
+  // (the app's own WebKit is tried in ios/UITests/NotesTests.swift).
   check(await p.evaluate(() => document.querySelector('.ProseMirror').editor.state.selection.$from.index(0)) === 1, 'and the cursor on that line');
 
   // A table's own buttons, pressed as a finger would.
