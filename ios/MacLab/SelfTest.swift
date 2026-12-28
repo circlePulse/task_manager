@@ -36,6 +36,7 @@ final class TestPanel: QuickBoxPanel {
     override func area(at p: NSPoint?) -> NSRect? { Self.pretend }
     override func tap() { Self.taps += 1 }
     override func becomeKey() { SelfTest.quit("the box was given the keyboard") }
+    override func giveUpKeys() { SelfTest.quit("the box thought it had the keyboard") }
 }
 
 @MainActor enum SelfTest {

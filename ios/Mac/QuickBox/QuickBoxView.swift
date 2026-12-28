@@ -525,12 +525,15 @@ class QuickBoxPanel: NSPanel {
             c.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 0
         } completionHandler: { [self] in MainActor.assumeIsolated { orderOut(nil) } } // kept alive until then
+        // Should the fade never say it's done, it still goes.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.leaveTime * 3) { [self] in if isVisible { orderOut(nil) } }
     }
     static let leaveTime = 0.2
 
     /// The keys go back to another app when the window that has them leaves the screen. So that the box
     /// can stay for its fade, it hands them to a window no one sees, and that one leaves.
-    private func giveUpKeys() {
+    /// (Not private: the off-screen test makes sure it's never reached there.)
+    func giveUpKeys() {
         let w = KeyHolder(contentRect: NSRect(origin: frame.origin, size: NSSize(width: 1, height: 1)), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         w.alphaValue = 0
         w.ignoresMouseEvents = true

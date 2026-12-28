@@ -39,7 +39,12 @@ import SwiftUI
     }
 
     /// Clicked somewhere else: it goes, like Spotlight.
-    func windowDidResignKey(_ n: Notification) { hide() }
+    /// Not until macOS is done moving the keys: until then the box may still seem to have them, and
+    /// handing them on (QuickBoxPanel.leave) could take them from what was clicked.
+    func windowDidResignKey(_ n: Notification) {
+        let p = n.object as? QuickBoxPanel
+        DispatchQueue.main.async { if let p, p === self.panel, !p.isKeyWindow { self.hide() } }
+    }
 
     // MARK: The shortcut (⌥Space), through Carbon's hot keys: no Accessibility permission needed.
 
