@@ -28,6 +28,9 @@ enum W {
     static let accent = Color(lightHex: 0x1C9A62, darkHex: 0x3ECF8E)
     static let accentInk = Color(lightHex: 0x0B7A4B, darkHex: 0x3ECF8E)
     static let btn = Color(hex: 0x0B7A4B)
+    /// The quieter buttons beside a green one: a grey fill and its icon, readable in light and dark.
+    static let chip = Color(lightHex: 0xE4E4E4, darkHex: 0x3C3C3C)
+    static let chipInk = Color(lightHex: 0x171717, darkHex: 0xFFFFFF)
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .custom("JetBrains Mono", size: size).weight(weight) }
     /// "2:00", the way the laptop writes times in lists.
     static func time(_ d: Date) -> String { d.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()) }
@@ -273,7 +276,7 @@ struct RoundIcon: View {
     var body: some View {
         let img = Image(systemName: icon).font(.system(size: 13, weight: .semibold)).frame(width: 29, height: 29)
         Group {
-            if mode == .fullColor { img.foregroundStyle(.white).background(Color.white.opacity(0.16), in: Circle()) }
+            if mode == .fullColor { img.foregroundStyle(W.chipInk).background(W.chip, in: Circle()) }
             else { img.foregroundStyle(.primary).overlay(Circle().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
         }
         .accessibilityLabel(label)
@@ -291,7 +294,7 @@ struct SmallPill: View {
     var body: some View {
         let label = Label(text, systemImage: icon).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
             .padding(.horizontal, 9).padding(.vertical, 6)
-        if mode == .fullColor { label.foregroundStyle(.white).background(filled ? W.btn : Color.white.opacity(0.16), in: Capsule()) }
+        if mode == .fullColor { label.foregroundStyle(filled ? .white : W.chipInk).background(filled ? W.btn : W.chip, in: Capsule()) }
         else { label.foregroundStyle(.primary).overlay(Capsule().stroke(.primary, lineWidth: 1.5)).widgetAccentable() }
     }
 }
