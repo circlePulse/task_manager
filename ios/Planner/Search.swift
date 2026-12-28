@@ -316,9 +316,12 @@ struct SearchResults: View {
                 Button { done(); store.goTo(d) } label: { Label(fmtGoTo(d), systemImage: "arrow.right") }
             }
         }
-        Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
-            ForEach(all.filter { q.isEmpty || $0.0.lowercased().contains(q) }, id: \.0) { c in
-                Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
+        let found = all.filter { q.isEmpty || $0.0.lowercased().contains(q) }
+        if !found.isEmpty {
+            Section(header: SmallLabel(q.isEmpty ? "Commands" : "Matching")) {
+                ForEach(found, id: \.0) { c in
+                    Button { c.2(); if c.0 != "Start pomodoro on…" { done() } } label: { Label(c.0, systemImage: c.1) }
+                }
             }
         }
     }
