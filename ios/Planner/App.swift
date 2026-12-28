@@ -152,6 +152,7 @@ struct RootView: View {
         }
     }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
+    if d.bool(forKey: "shotMonth") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.openMonth() } }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
     // Back in time: its own argument, since a value can't start with "-".
     if d.integer(forKey: "shotDaysBack") > 0 { store.day = addDays(startOfDay(Date()), -d.integer(forKey: "shotDaysBack")) }

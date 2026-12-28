@@ -78,11 +78,7 @@ struct TodayView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Button { toggleMonth() } label: {
-                HStack(spacing: 5) {
-                    title
-                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).rotationEffect(.degrees(store.showMonth ? 180 : 0))
-                }
-                .contentShape(Rectangle())
+                dateLook.contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityHint("Goes to a date").accessibilityIdentifier("calendar-date")
             .layoutPriority(1)
@@ -119,6 +115,24 @@ struct TodayView: View {
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 
+    /// Temporary: three looks for the date as a button (-dateLook 1|2|3), for Omar to compare.
+    private var look: Int { max(1, UserDefaults.standard.integer(forKey: "dateLook")) }
+    @ViewBuilder private var dateLook: some View {
+        switch look {
+        case 2:
+            HStack(spacing: 7) {
+                title
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy)).foregroundStyle(store.showMonth ? Theme.accentInk : Theme.muted)
+                    .rotationEffect(.degrees(store.showMonth ? 180 : 0)).frame(width: 20, height: 20).background(Theme.raised, in: Circle())
+            }
+        case 3:
+            title.padding(.horizontal, 9).padding(.vertical, 3)
+                .background(store.showMonth ? Theme.raised : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.line)).padding(.leading, -4)
+        default: title
+        }
+    }
+
     private func toggleMonth() { withAnimation(.snappy(duration: 0.25)) { store.showMonth.toggle() } }
 
     private func arrow(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
@@ -153,7 +167,12 @@ struct TodayView: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             Text(main).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
-            Text(sub).font(.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
+            // The chevron ends the date's own line, in its size and colour: it reads as part of it.
+            HStack(spacing: 4) {
+                Text(sub).font(.mono(11)).lineLimit(1).minimumScaleFactor(0.75)
+                if look == 1 { Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).rotationEffect(.degrees(store.showMonth ? 180 : 0)).accessibilityHidden(true) }
+            }
+            .foregroundStyle(store.showMonth ? Theme.accentInk : Theme.muted)
         }
         .accessibilityElement(children: .combine)
     }
