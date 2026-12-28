@@ -7,7 +7,7 @@
 #   sh scripts/quick-box-test.sh [folder] [part…]
 out="${1:-$(mktemp -d)}"
 [ $# -gt 0 ] && shift
-[ $# -eq 0 ] && set -- idle views typing dragging clicking choosing days pictures
+[ $# -eq 0 ] && set -- idle views typing dragging clicking moving choosing days pictures
 app="$(cd "$(dirname "$0")/../ios" && pwd)/build-mac/Build/Products/Debug/Quick Box Lab.app"
 h=$(date -u +%H); h=$(( 13 - ${h#0} ))
 [ $h -gt 12 ] && h=$(( h - 24 ))
@@ -34,13 +34,5 @@ one quiet; r=$?; show quiet
 pids=""
 for p in "$@"; do one "$p" & pids="$pids $!"; done
 bad=0; for i in $pids; do wait "$i" || bad=1; done
-# Moving the box: begun once by its field and once by its foot, and never while dragging a task.
-moves() { grep -c 'Window move completed' "$out/$1.log"; }
-for p in "$@"; do
-  show "$p" | grep -v 'Window move completed'
-  case $p in
-    clicking) [ "$(moves $p)" = 2 ] && echo "ok    a drag on the field, and on the foot, starts moving the box" || { echo "FAIL  the box moves by its field and its foot ($(moves $p) of 2)"; bad=1; } ;;
-    dragging) [ "$(moves $p)" = 0 ] && echo "ok    dragging a task never moves the box" || { echo "FAIL  dragging a task moved the box"; bad=1; } ;;
-  esac
-done
+for p in "$@"; do show "$p"; done
 exit $bad

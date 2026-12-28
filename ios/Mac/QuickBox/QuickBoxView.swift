@@ -27,6 +27,8 @@ struct QuickBoxView: View {
     /// ("3") doesn't send them off to 3 in the morning.
     @State private var settled: (day: Date, blocks: [TypedBlock]) = (.distantPast, [])
 
+    private static let radius: CGFloat = 22
+
     var body: some View {
         // One field for every view, so switching keeps the line and the caret.
         VStack(spacing: 0) {
@@ -41,7 +43,7 @@ struct QuickBoxView: View {
             .overlay(alignment: .topLeading) { dragged }
             .coordinateSpace(boxSpace)
             .environment(\.panelLook, look.resolved(scheme))
-            .modifier(PanelBackground(look: look.resolved(scheme), framed: true, radius: 22))
+            .modifier(PanelBackground(look: look.resolved(scheme), framed: true, radius: Self.radius))
             .shadow(color: .black.opacity(0.28), radius: 28, y: 12)
             .onChange(of: text) {
                 // Emptied by adding: what was added is still being said.
@@ -137,7 +139,8 @@ struct QuickBoxView: View {
             Divider().opacity(0.5)
             BoxDay(day: shown, typed: !trimmed.isEmpty && settled.day == shown ? settled.blocks : [], chosen: c?.block?.id, drag: drag, onOpen: onOpen, onDrop: drop)
         }
-        .background(Theme.bg.opacity(0.35))
+        // Shapes of their own: a plain colour behind a view takes the box's rounded corners.
+        .background { Rectangle().fill(Theme.bg.opacity(0.35)) }
     }
 
     /// Both: what the line adds and finds, then the day's tasks without a time, to drag onto one.
@@ -255,7 +258,7 @@ struct QuickBoxView: View {
 
     /// The box moves by its field and its foot (not by its rows and hours, which are dragged): by the
     /// room behind what's in them, so the switch and Undo keep their clicks.
-    private var mover: some View { Color.clear.contentShape(Rectangle()).gesture(WindowDragGesture()) }
+    private var mover: some View { BoxMover() }
 
     /// What the line will add, as the laptop's ⌘K preview: each task with its chips, its parts
     /// (after ->) indented under it, "Title needed" where a piece has no title yet.
@@ -360,7 +363,7 @@ struct QuickBoxView: View {
         .foregroundStyle(Theme.faint)
         .padding(.horizontal, 18).padding(.vertical, 9)
         .background { mover }
-        .background(Theme.field.opacity(0.5))
+        .background { UnevenRoundedRectangle(bottomLeadingRadius: Self.radius, bottomTrailingRadius: Self.radius, style: .continuous).fill(Theme.field.opacity(0.5)) }
     }
 
     // MARK: Lists and keys
@@ -430,8 +433,9 @@ struct QuickBoxView: View {
     }
 }
 
-/// The quick box's window: borderless and see-through, floating over every app and Space, centred
-/// in the upper part of the screen, taking typing without bringing its app forward.
+/// The quick box's window: borderless and see-through, floating over every app and Space, where it
+/// was last left (at first, centred in the upper part of the screen), taking typing without bringing
+/// its app forward. BoxPlace.swift has where it goes and how it's dragged.
 /// (Not final: the off-screen test makes one that can't take the keyboard.)
 class QuickBoxPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -441,14 +445,27 @@ class QuickBoxPanel: NSPanel {
     /// How tall the box is with the day in it: about ten hours, less on a small screen.
     static var dayHeight: CGFloat { min(600, max(420, (NSScreen.main?.visibleFrame.height ?? 900) * 0.88 - 90)) }
     /// The window's size for a view: the box, and room for its shadow.
-    private static func size(_ v: BoxView) -> NSSize { NSSize(width: v.width + 80, height: v == .list ? 560 : dayHeight + 80) }
+    private static func size(_ v: BoxView) -> NSSize { NSSize(width: v.width + room * 2, height: v == .list ? 560 : dayHeight + room * 2) }
+    /// The room around the box, for its shadow.
+    nonisolated static let room: CGFloat = 40
 
-    /// Another view: the window follows, its top edge and middle where they were (and on the screen).
+    /// Where it's kept, and the drag that's moving it (BoxPlace.swift).
+    var spot = BoxSpot.saved
+    var moving: BoxMove?
+    /// The pointer, and the part of a screen the box can be on: the one with `p` on it, or the one it's
+    /// on (opening: the one in use). The off-screen test has its own.
+    var pointer: NSPoint { NSEvent.mouseLocation }
+    func area(at p: NSPoint?) -> NSRect? {
+        let on = p.flatMap { p in NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) } }
+        return (on ?? (isVisible ? screen : nil) ?? NSScreen.main)?.visibleFrame
+    }
+
+    /// Another view: the window follows, its top edge and middle where they're kept (and on the screen).
     func fit(_ v: BoxView) {
-        let s = Self.size(v)
-        var f = NSRect(x: frame.midX - s.width / 2, y: frame.maxY - s.height, width: s.width, height: s.height)
-        if let v = (screen ?? NSScreen.main)?.visibleFrame { f.origin.x = max(v.minX - 40, min(f.minX, v.maxX + 40 - f.width)) }
-        setFrame(f, display: true)
+        guard let a = area(at: nil) else { return }
+        let s = Self.size(v), box = NSSize(width: v.width, height: v == .list ? 200 : Self.dayHeight)
+        let at = spot.place(box, in: a)
+        setFrame(NSRect(x: at.x - s.width / 2, y: at.y + Self.room - s.height, width: s.width, height: s.height), display: true)
     }
 
     init<Content: View>(_ content: Content) {
@@ -459,16 +476,14 @@ class QuickBoxPanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false
-        let host = NSHostingView(rootView: content.padding(40).frame(maxHeight: .infinity, alignment: .top))
+        let host = NSHostingView(rootView: content.padding(Self.room).frame(maxHeight: .infinity, alignment: .top))
         host.wantsLayer = true
         host.layer?.backgroundColor = .clear
         contentView = host
     }
 
-    func showCentred() {
-        if let s = NSScreen.main?.visibleFrame {
-            setFrameOrigin(NSPoint(x: s.midX - frame.width / 2, y: s.maxY - frame.height - s.height * 0.12))
-        }
+    func show() {
+        fit(.saved)
         Self.shown = self
         makeKeyAndOrderFront(nil)
         // The field can be made before the box is key (or SwiftUI lays it out a beat later): put the
@@ -484,6 +499,9 @@ class QuickBoxPanel: NSPanel {
     }
 
     override func becomeKey() { super.becomeKey(); focusField() }
+
+    /// The trackpad's tap when a dragged box meets the middle or its first place.
+    func tap() { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
 
     private func focusField() {
         guard isVisible, let field = Self.textField(in: contentView) else { return }

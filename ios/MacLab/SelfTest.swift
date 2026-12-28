@@ -29,6 +29,12 @@ final class TestPanel: QuickBoxPanel {
     override func orderFront(_ sender: Any?) {}
     override func orderFrontRegardless() {}
     override func constrainFrameRect(_ r: NSRect, to screen: NSScreen?) -> NSRect { r }
+    /// A pretend screen far below the real ones, a pretend pointer, and taps that are only counted.
+    static let pretend = NSRect(x: 0, y: -21000, width: 1440, height: 875)
+    static var at = NSPoint.zero, taps = 0
+    override var pointer: NSPoint { Self.at }
+    override func area(at p: NSPoint?) -> NSRect? { Self.pretend }
+    override func tap() { Self.taps += 1 }
     override func becomeKey() { SelfTest.quit("the box was given the keyboard") }
 }
 
@@ -217,7 +223,7 @@ final class TestPanel: QuickBoxPanel {
     static func run() async {
         if CommandLine.arguments.contains("-tree") { await open(.both); for f in tree() { print(f.role, f.text, f.rect.integral) }; shot("tree"); return }
         // One part (-part dragging), or all of them.
-        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("choosing", choosing), ("days", days), ("pictures", pictures)]
+        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("moving", moving), ("choosing", choosing), ("days", days), ("pictures", pictures)]
         let a = CommandLine.arguments, only = a.firstIndex(of: "-part").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil }
         if let only, ["views", "dragging", "clicking", "days"].contains(only) { await findWay() }
         for (n, f) in parts where only == nil || only == n { await f() }
@@ -372,15 +378,65 @@ final class TestPanel: QuickBoxPanel {
         await click(find("Laundry", left: true)?.mid); expect(opened == ["Laundry"], "a click on a row opens it", "\(opened)")
         opened = []; if let a = y(hm(16, 30)) { await click(CGPoint(x: hoursX, y: a)) }; expect(opened == ["Workout"], "a click on a block opens its task", "\(opened)")
         opened = []; await click(find("Final Paper day", left: false)?.mid ?? find("Final Paper", left: false)?.mid); expect(opened == ["Final Paper"], "a click on a multi-day bar opens it", "\(opened)")
-        // Moving the box follows the real pointer, so here it's only begun, once by each: macOS logs a line
-        // for it, which scripts/quick-box-test.sh counts. That it really moves has to be tried by hand.
-        let h = panel!.frame.height
-        await press(CGPoint(x: 62, y: h - 70), to: CGPoint(x: 92, y: h - 90)); await release(CGPoint(x: 92, y: h - 90))
-        await press(CGPoint(x: 700, y: 54), to: CGPoint(x: 730, y: 74)); await release(CGPoint(x: 730, y: 74))
         await open(.day)
         await click(find("Laundry")?.mid); expect(opened == ["Laundry"], "a click on a chip opens it", "\(opened)")
         await open(.list)
         await click(find("Workout")?.mid); expect(opened == ["Workout"], "List: a click on a row opens it, as before", "\(opened)")
+    }
+
+    /// The box on a pretend screen of its own, far below the real ones.
+    static func moving() async {
+        print("— Moving the box")
+        BoxSpot.saved = BoxSpot()
+        await open(.both)
+        guard let p = panel else { return }
+        let a = TestPanel.pretend, home = BoxSpot.home(a)
+        func top() -> NSPoint { NSPoint(x: p.frame.midX, y: p.frame.maxY - QuickBoxPanel.room) }
+        /// Take hold at a point of the window and move by steps of the pointer, keeping hold.
+        func drag(_ from: CGPoint, _ by: [(CGFloat, CGFloat)]) async {
+            let o = p.frame.origin
+            TestPanel.at = NSPoint(x: o.x + from.x, y: o.y + from.y)
+            mouse(.leftMouseDown, from); await wait(30)
+            for (dx, dy) in by {
+                TestPanel.at.x += dx; TestPanel.at.y += dy
+                mouse(.leftMouseDragged, from); await wait(16)
+            }
+        }
+        func letGo(_ at: CGPoint) async { mouse(.leftMouseUp, at); await wait(60) }
+        func field() -> CGPoint { CGPoint(x: 62, y: p.frame.height - 48) }
+        func foot() -> CGPoint { CGPoint(x: p.frame.width / 2, y: 54) }
+        p.fit(.both)
+        expect(abs(top().x - a.midX) < 1 && abs(top().y - home) < 1, "it first opens in the middle, near the top", "\(top())")
+        TestPanel.taps = 0
+        await drag(field(), [(6, 0)]); expect(abs(top().x - a.midX) < 1 && TestPanel.taps == 0, "a small pull doesn't take it off the middle, and there's no tap", "\(top()) \(TestPanel.taps)")
+        await letGo(field())
+        await drag(field(), [(-60, -20), (-60, -20)]); await letGo(field())
+        let left = top()
+        expect(abs(left.x - (a.midX - 120)) < 1.5 && abs(left.y - (home - 40)) < 1.5, "its field moves it", "\(left)")
+        expect(TestPanel.taps == 0, "with no tap away from the middle", "\(TestPanel.taps)")
+        await drag(foot(), [(40, 0), (72, -60)])
+        expect(abs(top().x - a.midX) < 1 && TestPanel.taps == 1, "its foot moves it, and near the middle it's drawn in with one tap", "\(top()) \(TestPanel.taps)")
+        await letGo(foot())
+        expect(BoxSpot.saved.x == 0.5 && BoxSpot.saved.top != nil, "left on the middle line, it keeps to it", "\(BoxSpot.saved)")
+        await drag(foot(), [(0, 95)])
+        expect(abs(top().y - home) < 1 && TestPanel.taps == 2, "back at its first height it's drawn in, with a tap", "\(top()) \(TestPanel.taps)")
+        await letGo(foot())
+        expect(BoxSpot.saved == BoxSpot(), "and it's back in its first place", "\(BoxSpot.saved)")
+        await drag(foot(), [(-90, -30), (-90, -30)]); await letGo(foot())
+        let kept = top(), spot = BoxSpot.saved
+        await open(.both); panel?.fit(.both)
+        let again = panel.map { NSPoint(x: $0.frame.midX, y: $0.frame.maxY - QuickBoxPanel.room) } ?? .zero
+        expect(abs(again.x - kept.x) < 1.5 && abs(again.y - kept.y) < 1.5, "opened again, it's where it was left", "\(again), was \(kept)")
+        await tab(); await tab(); await tab()
+        let round = panel.map { NSPoint(x: $0.frame.midX, y: $0.frame.maxY - QuickBoxPanel.room) } ?? .zero
+        expect(view == .both && abs(round.x - kept.x) < 1.5 && abs(round.y - kept.y) < 1.5, "through the other views and back, it hasn't drifted", "\(round)")
+        let still = CGPoint(x: 62, y: (panel?.frame.height ?? 0) - 48)
+        mouse(.leftMouseDown, still); await wait(30); mouse(.leftMouseUp, still); await wait(60)
+        expect(BoxSpot.saved == spot, "a click on it keeps its place")
+        // Left at the edge in the narrow view, the wide one still opens on the screen.
+        let edge = BoxSpot(x: 1, top: 0.9).place(NSSize(width: BoxView.both.width, height: QuickBoxPanel.dayHeight), in: a)
+        expect(edge.x + BoxView.both.width / 2 <= a.maxX && edge.y - QuickBoxPanel.dayHeight >= a.minY, "kept at an edge, the wide view is still all on the screen", "\(edge)")
+        BoxSpot.saved = BoxSpot()
     }
 
     static func choosing() async {

@@ -46,7 +46,7 @@ struct QuickBoxLabApp: App {
             .environment(Store.shared)
         panel?.orderOut(nil)
         panel = QuickBoxPanel(box)
-        panel?.showCentred()
+        panel?.show()
         shown = true
     }
 

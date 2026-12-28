@@ -25,7 +25,7 @@ import SwiftUI
         let p = QuickBoxPanel(box)
         p.delegate = self
         panel = p
-        p.showCentred()
+        p.show()
     }
 
     func hide() {
