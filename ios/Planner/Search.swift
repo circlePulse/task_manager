@@ -267,7 +267,7 @@ struct SearchResults: View {
             if !found.open.isEmpty { Section(header: SmallLabel("Already there")) { ForEach(found.open) { t in Button { go { store.openTask = t.id } } label: { row(t.title, store.meta(t)) } } } }
             // A class opens its next meeting, an event its next date, on the calendar.
             if !found.classes.isEmpty { Section(header: SmallLabel("Classes")) { ForEach(found.classes) { c in Button { go { store.showClass(c) } } label: { row(c.name, "\(store.space(c.spaceId)?.name ?? "") · \(c.alias)") } } } }
-            if !found.events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(found.events) { e in Button { go { store.showEvent(e) } } label: { row(e.title, "\(e.rrule == nil ? fmtDay(e.start) : repeatWords(e.rrule)) · \(fmtTime(e.start))") } } } }
+            if !found.events.isEmpty { Section(header: SmallLabel("Events")) { ForEach(found.events) { e in Button { go { store.showEvent(e) } } label: { row(e.title, "\(e.rrule == nil ? fmtDay(e.start) : repeatWords(e.rrule, from: e.start)) · \(fmtTime(e.start))") } } } }
             if !found.finished.isEmpty { Section(header: SmallLabel("Finished")) { ForEach(found.finished) { t in Button { go { store.openTask = t.id } } label: { row(t.title, store.finishedMeta(t), done: true) } } } }
         }
     }
