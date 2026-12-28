@@ -43,14 +43,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: files, path: /tmp/plannerfiles }
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
       - name: The Mac app builds (it shares Sync/)
+        if: always()
         run: |
-          which xcodegen || brew install xcodegen
-          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen && set -o pipefail
+          cd ios && set -o pipefail
           xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | grep -E "error:|BUILD" | tail -40

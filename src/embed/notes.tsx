@@ -40,6 +40,13 @@ editorHooks.openFile = (id) => post({ type: 'openFile', id });
 /** Words chosen (not a whole card): a link goes on them. */
 const wordsChosen = (e: Editor) => e.state.selection instanceof TextSelection && !e.state.selection.empty;
 
+/** In a table's first row, where a row above would go over its headings. */
+function inTopRow(e: Editor): boolean {
+  const { $from } = e.state.selection;
+  for (let d = $from.depth; d > 0; d--) if ($from.node(d).type.name === 'tableRow') return $from.index(d - 1) === 0;
+  return false;
+}
+
 /** What the bar shows as on: the kind of block the cursor is in, and the marks there. */
 function stateOf(e: Editor): Msg {
   return {
@@ -48,7 +55,17 @@ function stateOf(e: Editor): Msg {
     bold: e.isActive('bold'), italic: e.isActive('italic'), strike: e.isActive('strike'), link: e.isActive('link'),
     checklist: e.isActive('taskList'), bullets: e.isActive('bulletList'), numbered: e.isActive('orderedList'), quote: e.isActive('blockquote'),
     selection: wordsChosen(e),
+    table: e.isActive('table'), tableTop: inTopRow(e),
   };
+}
+
+function tableSize(e: Editor): { rows: number; columns: number } {
+  const { $from } = e.state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const n = $from.node(d);
+    if (n.type.name === 'table') return { rows: n.childCount, columns: n.firstChild?.childCount ?? 0 };
+  }
+  return { rows: 0, columns: 0 };
 }
 
 function run(e: Editor, cmd: string, arg?: string, title?: string) {
@@ -64,6 +81,22 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
     case 'bullets': c.toggleBulletList().run(); break;
     case 'numbered': c.toggleOrderedList().run(); break;
     case 'quote': c.toggleBlockquote().run(); break;
+    case 'divider': insertBlocks(e, [{ type: 'horizontalRule' }]); e.commands.focus(); break;
+    // As "/" Table makes on the laptop: 3 by 3, the first row for headings, the cursor in its first box.
+    case 'table': {
+      const row = (type: string) => ({ type: 'tableRow', content: [0, 1, 2].map(() => ({ type, content: [{ type: 'paragraph' }] })) });
+      insertBlocks(e, [{ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] }], true);
+      e.commands.focus();
+      break;
+    }
+    case 'rowAbove': c.addRowBefore().run(); break;
+    case 'rowBelow': c.addRowAfter().run(); break;
+    case 'columnBefore': c.addColumnBefore().run(); break;
+    case 'columnAfter': c.addColumnAfter().run(); break;
+    // The last row or column goes with its table.
+    case 'deleteRow': if (tableSize(e).rows > 1) c.deleteRow().run(); else c.deleteTable().run(); break;
+    case 'deleteColumn': if (tableSize(e).columns > 1) c.deleteColumn().run(); else c.deleteTable().run(); break;
+    case 'deleteTable': c.deleteTable().run(); break;
     case 'unlink': c.extendMarkRange('link').unsetLink().run(); break;
     case 'link': {
       if (!arg) return;
@@ -83,18 +116,22 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
 
 /**
  * Put whole blocks (cards) in by the cursor: in place of the empty line it's on, else after the
- * block it's in, so a line, list or table is never split. The cursor goes to the line after them.
+ * block it's in, so a line, list or table is never split. The cursor goes to the line after them
+ * (or, for a table, inside it).
  */
-function insertBlocks(e: Editor, blocks: object[]) {
+function insertBlocks(e: Editor, blocks: object[], inside = false) {
   const { $to } = e.state.selection;
   const top = $to.depth ? $to.node(1) : null;
+  const end = $to.depth ? $to.after(1) : $to.pos, last = end >= e.state.doc.content.size;
   const empty = top?.type.name === 'paragraph' && !top.content.size;
-  const from = !$to.depth ? $to.pos : empty ? $to.before(1) : $to.after(1);
-  const to = empty ? $to.after(1) : from;
-  const last = to >= e.state.doc.content.size;
+  const from = empty ? $to.before(1) : end;
   e.chain()
-    .insertContentAt({ from, to }, last ? [...blocks, { type: 'paragraph' }] : blocks)
-    .command(({ tr }) => { tr.setSelection(Selection.near(tr.doc.resolve(Math.min(tr.mapping.map(to), tr.doc.content.size)), last ? -1 : 1)); return true; })
+    .insertContentAt({ from, to: end }, last ? [...blocks, { type: 'paragraph' }] : blocks)
+    .command(({ tr }) => {
+      const after = Math.min(tr.mapping.map(end), tr.doc.content.size);
+      tr.setSelection(inside ? Selection.near(tr.doc.resolve(from + 1)) : Selection.near(tr.doc.resolve(after), last ? -1 : 1));
+      return true;
+    })
     .run();
 }
 
