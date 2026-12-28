@@ -2,7 +2,7 @@
 // shown in a web view on the phone's task page, so notes keep everything the laptop wrote.
 // The app talks to it through `window.planner` and hears back on webkit.messageHandlers.planner:
 //   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
-//               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), focus(), blur(), flush() → json
+//               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), insertFiles([{name, size, attachmentId}]), focus(), blur(), flush() → json
 //   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
 //               ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
 //               openTask {id}, openUrl {href}, openFile {id}
@@ -10,7 +10,7 @@
 import { StrictMode, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import '../styles/app.css';
 import './notes.css';
 import { store } from '../data/app';
@@ -79,6 +79,23 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
       break;
     }
   }
+}
+
+/**
+ * Put whole blocks (cards) in by the cursor: in place of the empty line it's on, else after the
+ * block it's in, so a line, list or table is never split. The cursor goes to the line after them.
+ */
+function insertBlocks(e: Editor, blocks: object[]) {
+  const { $to } = e.state.selection;
+  const top = $to.depth ? $to.node(1) : null;
+  const empty = top?.type.name === 'paragraph' && !top.content.size;
+  const from = !$to.depth ? $to.pos : empty ? $to.before(1) : $to.after(1);
+  const to = empty ? $to.after(1) : from;
+  const last = to >= e.state.doc.content.size;
+  e.chain()
+    .insertContentAt({ from, to }, last ? [...blocks, { type: 'paragraph' }] : blocks)
+    .command(({ tr }) => { tr.setSelection(Selection.near(tr.doc.resolve(Math.min(tr.mapping.map(to), tr.doc.content.size)), last ? -1 : 1)); return true; })
+    .run();
 }
 
 function Notes({ initial }: { initial: unknown }) {
@@ -162,6 +179,11 @@ function Notes({ initial }: { initial: unknown }) {
         const c = editor.chain().focus();
         if (q) c.deleteRange({ from: q.from, to: q.to });
         c.insertContent([{ type: 'taskRef', attrs: { id, title } }, { type: 'text', text: ' ' }]).run();
+      },
+      /** Files attached in the app: their cards, saved at once (the page may close right after). */
+      insertFiles: (files: { name: string; size: string; attachmentId: string }[]) => {
+        insertBlocks(editor, files.map((attrs) => ({ type: 'fileCard', attrs })));
+        save(editor);
       },
       focus: () => editor.commands.focus('end'),
       blur: () => { editor.commands.blur(); (document.activeElement as HTMLElement | null)?.blur(); },

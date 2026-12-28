@@ -272,9 +272,10 @@ You can also paste a link on an empty line to make a link card, or drop a file o
 - **Aa** sets the line to **Title**, **Heading** or **Text** (the current one is ticked) and has **Bold**, **Italic**, **Strikethrough** and **Link** (with words chosen, they become the link; with none, it adds a link card, with a title if you give one, otherwise named from the address). In a link, Link becomes **Remove link**.
 - **Checklist**, **Bulleted list**, **Numbered list** and **Quote** turn the line into one and back. What's on is green.
 - **[[ ]]** opens **Link a task**: search by title, class, space or parent; matches show their parent, class or space and day, with recent tasks below. Typing `[[` opens it too.
+- The **paperclip** attaches a **Photo or video** or a **File** (from the Files app), several at once if you like. Each gets a card where the cursor is. With no connection the card appears all the same, and the file goes to the cloud when you're back online.
 - The keyboard button puts the keyboard away.
 
-The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green line shows where it lands), or tap it to turn the block into another kind, **Move up**, **Move down**, **Duplicate** or **Delete** it. A link card's menu has **Edit link** (its address and title), and a file card's has **Rename**. Tap a link to open it in Safari, or a task link to open that task. Files attach from the laptop for now; tapping one on the phone says so.
+The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green line shows where it lands), or tap it to turn the block into another kind, **Move up**, **Move down**, **Duplicate** or **Delete** it. A link card's menu has **Edit link** (its address and title), and a file card's has **Rename**. Tap a link to open it in Safari, or a task link to open that task. Tap a file card to open the file, with Share to save it or send it on; one you've opened before opens with no connection too.
 
 **Time log** lists every session for the task. **Log time** adds one by hand (date, start time, minutes).
 
@@ -534,7 +535,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 - **Notes edited on two devices at once:** if your notes change on another device while you're typing, a red notice asks which version to keep. Nothing is saved over the other edit until you choose.
 - **Several tabs** of the app on one device share every change instantly.
 - **Device clocks:** edits are timed by the server's clock, so a phone whose clock is wrong can't override a newer change.
-- **Attachments** are stored in the cloud when you're signed in. Files added while signed out upload automatically the next time you sign in on that device.
+- **Attachments** are stored in the cloud when you're signed in. Files added while signed out upload automatically the next time you sign in on that device, and files added on the iPhone with no connection upload once it's back.
 
 ---
 
@@ -606,7 +607,7 @@ On a laptop, when you're not typing in a box:
 - **The app shows "Something went wrong".** Choose **Reload**. **Download a backup** on that screen saves your data first if you're worried.
 - **Change your password** in Settings → Account. **Forgot it?** Set a new one for your user in the Supabase dashboard under Authentication → Users.
 - **No notifications.** Check Settings → Notifications on that device: it says whether they're on, blocked, or only while the app is open. On iPhone, they only work from the Home Screen app. Focus modes (Do Not Disturb) can hide them.
-- **A file won't open on my other device.** It was attached while signed out; open the app signed in on the device that added it, and it uploads.
+- **A file won't open on my other device.** It hasn't uploaded yet: it was attached while signed out or offline. Open the app, signed in and online, on the device that added it. If the iPhone said a file is too big to sync, it stays on that iPhone.
 
 ---
 
