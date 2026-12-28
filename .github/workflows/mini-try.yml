@@ -1,0 +1,19 @@
+# Which kinds of widget setting reach a widget on this macOS (temporary).
+name: Mini widget try
+on:
+  push:
+    branches: [claude/project-thread-x9on21]
+    paths: ['.github/mini/**', '.github/workflows/mini-try.yml']
+permissions: { contents: read }
+jobs:
+  mini:
+    runs-on: xcode-27
+    timeout-minutes: 12
+    strategy: { fail-fast: false, matrix: { variant: [ENUMV, ENTITYV, STRINGV] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: ls -d /Applications/Xcode*; brew install cliclick xcodegen > /dev/null 2>&1; bash .github/mini/try.sh
+        env: { VARIANT: "${{ matrix.variant }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "mini-${{ matrix.variant }}", path: /tmp/shots }

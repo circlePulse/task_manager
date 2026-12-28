@@ -1,0 +1,17 @@
+name: Mini
+options: { deploymentTarget: { macOS: "26.0" } }
+settings: { base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1", CURRENT_PROJECT_VERSION: "1", GENERATE_INFOPLIST_FILE: YES, SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(VARIANT) DEBUG" } }
+targets:
+  Mini:
+    type: application
+    platform: macOS
+    sources: [App]
+    dependencies: [{ target: MiniWidget }]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.mini, PRODUCT_NAME: Minitest } }
+  MiniWidget:
+    type: app-extension
+    platform: macOS
+    sources: [Widget]
+    info: { path: Gen/w.plist, properties: { CFBundleDisplayName: Minitest, NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension } } }
+    entitlements: { path: Gen/w.entitlements, properties: { com.apple.security.app-sandbox: true } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: io.circlepulse.mini.widget } }
