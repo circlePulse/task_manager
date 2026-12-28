@@ -127,6 +127,14 @@ struct RootView: View {
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
     if d.bool(forKey: "shotToast") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { store.rollUp("Finished Final Paper", "All 3 parts ticked") {} } }
+    // -shotToastFor <seconds>: a message with Undo that stays that long (-shotToastTwo YES: with two
+    // buttons), to swipe. Its buttons say which was pressed.
+    if d.double(forKey: "shotToastFor") > 0 {
+        let two = d.bool(forKey: "shotToastTwo")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            store.show(Toast(text: "Blocked Final Paper", sub: "Tomorrow 2 PM, its share of what's left", action: "Undo", seconds: d.double(forKey: "shotToastFor"), bar: true, more: two ? "Block those too" : nil), run: { store.say("Pressed Undo") }, more: two ? { store.say("Pressed the other") } : nil)
+        }
+    }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
     if d.bool(forKey: "shotLeftYesterday") { store.pretendLeftYesterday() }
@@ -515,6 +523,7 @@ struct ToastLayer: View {
                     }
                     .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
                     .onDisappear { ToastWindow.hot = .zero }
+                    .modifier(ToastSwipe(id: t.id, edge: place == "card" ? 1 : -1, screen: g.size))
                     .transition(.move(edge: place == "card" ? .bottom : .top).combined(with: .opacity))
                 }
                 if place == "top" { Spacer(minLength: 0) }
@@ -534,7 +543,6 @@ struct ToastPill: View {
     let toast: Toast
     let run: () -> Void
     var more: () -> Void = {}
-    @State private var full = true
     var body: some View {
         VStack(spacing: 4) {
             HStack(spacing: 10) {
@@ -558,12 +566,9 @@ struct ToastPill: View {
         .padding(.leading, 18).padding(.trailing, toast.action == nil ? 18 : 16).padding(.vertical, toast.sub == nil ? 11 : 8)
         .overlay(alignment: .bottom) {
             if toast.bar {
-                GeometryReader { g in
-                    Capsule().fill(Theme.accent).frame(width: full ? g.size.width : 0, height: 2.5)
-                }
                 // Taller with two buttons, so rounder at the ends: the line starts further in.
-                .frame(height: 2.5).padding(.horizontal, toast.more == nil ? 18 : 34).padding(.bottom, 3)
-                .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
+                ToastBar(seconds: toast.seconds, shape: Capsule())
+                    .frame(height: 2.5).padding(.horizontal, toast.more == nil ? 18 : 34).padding(.bottom, 3)
             }
         }
         .glassPill()
@@ -578,7 +583,6 @@ struct ToastView: View {
     let toast: Toast
     let run: () -> Void
     var more: () -> Void = {}
-    @State private var full = true
     var body: some View {
         if toast.action == nil {
             Text(toast.text).font(.subheadline).padding(.horizontal, 16).padding(.vertical, 11).glassPill()
@@ -602,11 +606,7 @@ struct ToastView: View {
                     .padding(.horizontal, 8).padding(.bottom, 9)
                 }
                 if toast.bar {
-                    GeometryReader { g in
-                        Rectangle().fill(Theme.accent).frame(width: full ? g.size.width : 0, alignment: .leading)
-                    }
-                    .frame(height: 3)
-                    .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
+                    ToastBar(seconds: toast.seconds, shape: Rectangle()).frame(height: 3)
                 }
             }
             .background(Theme.bg, in: RoundedRectangle(cornerRadius: 14))

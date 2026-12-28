@@ -177,6 +177,10 @@ struct Toast: Equatable {
     @ObservationIgnored var toastRun: (() -> Void)?
     /// What its second button does (Toast.more).
     @ObservationIgnored var toastMore: (() -> Void)?
+    /// A finger is on it (ToastSwipe.swift): its time stands still, with `toastLeft` seconds to go.
+    private(set) var toastHeld = false
+    @ObservationIgnored private(set) var toastLeft = 0.0
+    @ObservationIgnored private var toastEnds = Date()
     /// The card's top edge on screen (for a toast just above it).
     var cardTop: CGFloat = 600
     var tab = 0
@@ -305,11 +309,29 @@ struct Toast: Equatable {
     /// With a second button (Toast.more). Its own function, so that `show(…) { }` is always the first
     /// button's action: with both optional in one, Swift gives the closure to the last.
     func show(_ t: Toast, run: (() -> Void)?, more: (() -> Void)?) {
-        toast = t; toastRun = run; toastMore = more
-        DispatchQueue.main.asyncAfter(deadline: .now() + t.seconds) { if self.toast?.id == t.id { self.toast = nil; self.toastRun = nil; self.toastMore = nil } }
+        toast = t; toastRun = run; toastMore = more; toastHeld = false
+        endToast(t.id, in: t.seconds)
     }
-    func runToast() { let r = toastRun; toast = nil; toastRun = nil; toastMore = nil; r?() }
-    func runToastMore() { let r = toastMore; toast = nil; toastRun = nil; toastMore = nil; r?() }
+    private func endToast(_ id: UUID, in seconds: Double) {
+        let ends = Date().addingTimeInterval(seconds)
+        toastLeft = seconds; toastEnds = ends
+        // (Held since, or held and let go again: another end counts.)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { if !self.toastHeld && self.toastEnds == ends { self.dismissToast(id) } }
+    }
+    /// Take the message away, unless another has taken its place.
+    func dismissToast(_ id: UUID) { if toast?.id == id { clearToast() } }
+    private func clearToast() { toast = nil; toastRun = nil; toastMore = nil; toastHeld = false }
+    func holdToast() {
+        guard toast != nil, !toastHeld else { return }
+        toastLeft = max(0, toastEnds.timeIntervalSinceNow); toastHeld = true
+    }
+    /// Let go without swiping it away: its time runs on, a second at least.
+    func releaseToast() {
+        guard let t = toast, toastHeld else { return }
+        endToast(t.id, in: max(1, toastLeft)); toastHeld = false
+    }
+    func runToast() { let r = toastRun; clearToast(); r?() }
+    func runToastMore() { let r = toastMore; clearToast(); r?() }
     /// Done by default, with Undo: `apply` happens now; Undo puts the tasks and blocks back as
     /// they were just before. (The last part or block ticked rolls up this way, instead of asking.)
     func rollUp(_ text: String, _ sub: String, apply: () -> Void) {

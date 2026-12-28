@@ -35,7 +35,8 @@ in `Planner/App.swift`):
 `-shotTimer <id>` (starts a pomodoro), `-shotTimerClass <class id>` (a pomodoro on a class, no task),
 `-shotTimerFree YES` (a plain timer that isn't tracked), `-shotWeek YES`, `-shotQuery "<text>"` (types into the
 bottom bar), `-shotMenus YES` (events that repeat and don't, and a long multi-day task, for the calendar's
-hold menus; `UITests/MenuTests.swift` opens each). Then
+hold menus; `UITests/MenuTests.swift` opens each), `-shotToastFor <seconds>` (a message with Undo that
+stays that long; `-shotToastTwo YES` gives it two buttons; `UITests/ToastTests.swift` swipes it). Then
 `xcrun simctl io <device> screenshot shot.png`.
 
 ## Widgets and the Live Activity
