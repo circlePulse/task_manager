@@ -439,8 +439,18 @@ struct QuickBoxView: View {
 /// (Not final: the off-screen test makes one that can't take the keyboard.)
 class QuickBoxPanel: NSPanel {
     override var canBecomeKey: Bool { !leaving }
-    /// Closing: it fades as macOS fades it in, but the keys and clicks are no longer its own.
+    /// Closing: it's still fading, but the keys and clicks are no longer its own.
     private(set) var leaving = false
+    private let closing = Closing()
+    @Observable final class Closing { var now = false }
+    /// The box as it draws in a little on its way out.
+    private struct Leaving<Content: View>: View {
+        let closing: Closing
+        let content: Content
+        var body: some View {
+            content.scaleEffect(closing.now ? 0.96 : 1).animation(.easeOut(duration: QuickBoxPanel.leaveTime), value: closing.now)
+        }
+    }
     /// The one on screen, to fit it to the view chosen.
     static weak var shown: QuickBoxPanel?
 
@@ -481,8 +491,7 @@ class QuickBoxPanel: NSPanel {
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         hidesOnDeactivate = false
-        animationBehavior = .utilityWindow // macOS fades it in and out
-        let host = NSHostingView(rootView: content.padding(Self.room).frame(maxHeight: .infinity, alignment: .top))
+        let host = NSHostingView(rootView: Leaving(closing: closing, content: content).padding(Self.room).frame(maxHeight: .infinity, alignment: .top))
         host.wantsLayer = true
         host.layer?.backgroundColor = .clear
         contentView = host
@@ -498,16 +507,40 @@ class QuickBoxPanel: NSPanel {
         for ms in [30, 120, 300] { DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in self?.focusField() } }
     }
 
-    /// Close it. Taken off the screen at once, so the app underneath has the keyboard straight away,
-    /// while macOS fades what was showing: the window has to outlive that, or it just vanishes.
+    /// Close it: it fades and draws in a little. The keyboard goes back to the app underneath first, so
+    /// what's typed next goes there, not to a box on its way out.
     func leave() {
         guard !leaving else { return }
         leaving = true
         ignoresMouseEvents = true
+        moving = nil
         if Self.shown === self { Self.shown = nil }
-        orderOut(nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withExtendedLifetime(self) {} }
+        animationBehavior = .none // this is the whole of it: macOS's own fade is too short to see
+        if isKeyWindow { giveUpKeys() }
+        // It still has the keys (it shouldn't): off the screen at once, which always gives them back.
+        if isKeyWindow || (!NSApp.isActive && NSApp.keyWindow != nil) { orderOut(nil); return }
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { closing.now = true }
+        NSAnimationContext.runAnimationGroup { c in
+            c.duration = Self.leaveTime
+            c.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().alphaValue = 0
+        } completionHandler: { [self] in MainActor.assumeIsolated { orderOut(nil) } } // kept alive until then
     }
+    static let leaveTime = 0.2
+
+    /// The keys go back to another app when the window that has them leaves the screen. So that the box
+    /// can stay for its fade, it hands them to a window no one sees, and that one leaves.
+    private func giveUpKeys() {
+        let w = KeyHolder(contentRect: NSRect(origin: frame.origin, size: NSSize(width: 1, height: 1)), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        w.alphaValue = 0
+        w.ignoresMouseEvents = true
+        w.animationBehavior = .none
+        w.level = level
+        w.collectionBehavior = collectionBehavior
+        w.makeKeyAndOrderFront(nil)
+        w.orderOut(nil)
+    }
+    private final class KeyHolder: NSPanel { override var canBecomeKey: Bool { true } }
 
     /// esc while something's being dragged lets go of it, whatever has the keys during the drag.
     override func sendEvent(_ e: NSEvent) {

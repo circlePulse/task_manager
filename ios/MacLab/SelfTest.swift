@@ -496,7 +496,8 @@ final class TestPanel: QuickBoxPanel {
             let c = await watch(for: 600)
             print("closing, \(name): \(c.windows.count) window(s): " + curve(c.curve))
             guard now else { continue }
-            expect(fades(c.curve), "it fades away")
+            let mid = c.curve.filter { $0.map { $0 > 0.05 && $0 < 0.95 } ?? false }.count
+            expect(mid >= 6 && c.windows.count == 1, "it fades away, slowly enough to see", "\(mid) steps, \(c.windows.count) window(s)")
             expect(c.curve.last == .some(nil), "and it's gone after", curve(c.curve.suffix(3)))
         }
         expect(openings.first == openings.last, "opening fades (or not) as it did", "\(openings)")
