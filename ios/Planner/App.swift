@@ -154,6 +154,8 @@ struct RootView: View {
     }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
+    // Back in time: its own argument, since a value can't start with "-".
+    if d.integer(forKey: "shotDaysBack") > 0 { store.day = addDays(startOfDay(Date()), -d.integer(forKey: "shotDaysBack")) }
     if d.bool(forKey: "shotLeftYesterday") { store.pretendLeftYesterday() }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }

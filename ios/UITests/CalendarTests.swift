@@ -39,7 +39,7 @@ final class CalendarTests: XCTestCase {
 
     /// Past the pages the calendar holds at once (91 each way): they move along.
     func testFarBack() {
-        launch(["-shotDayOffset", "-82"])
+        launch(["-shotDaysBack", "82"])
         for n in 83...87 {
             at(0.15, 0.5).press(forDuration: 0.02, thenDragTo: at(0.9, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
             XCTAssertTrue(text(date(-n)).waitForExistence(timeout: 3), "\(n) days back")
@@ -75,7 +75,7 @@ final class CalendarTests: XCTestCase {
         let b = app.staticTexts["Final Paper"].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 5))
         shot("late-0")
-        b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: at(0.6, 0.76), withVelocity: .slow, thenHoldForDuration: 2.5)
+        b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: at(0.6, 0.745), withVelocity: .slow, thenHoldForDuration: 1)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '10:00–11:59'")).firstMatch.waitForExistence(timeout: 3), "it stops at 10 PM")
         shot("late-1")
     }
