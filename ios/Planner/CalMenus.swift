@@ -191,7 +191,7 @@ struct StripMenuItems: View {
                 Text("Block time \(on == today ? "today" : shortDay(on))"); Text(fmtRange(at(on, x.s), at(on, x.e))); Image(systemName: "calendar.badge.plus")
             }
         }
-        let open = store.spanOpenDays(t)
+        let open = store.daysWithRoom(t)
         if open.count > 1 {
             Button { store.blockDays(t.id, open) } label: {
                 Text("Block each day"); Text("\(open.count) days, \(fmtMinutes(store.blockLength(t, on: open[0]))) each"); Image(systemName: "calendar")
@@ -357,6 +357,13 @@ private struct DayPickSheet: View {
     expect(s.toast?.text == "Blocked Paper on 3 days" && s.toast?.more == nil, "and says so")
     s.runToast()
     expect(s.blocks.count == 1, "Undo takes back just those")
+    // A day with no room isn't offered.
+    s.blocks = []; s.events = [CalEvent(id: "full", title: "Trip", start: at(d3, 0), end: at(d3, 1439), isClass: false, spaceId: "me")]
+    expect(s.spanOpenDays(s.task("p")!) == [d1, d2, d3, d4] && s.daysWithRoom(s.task("p")!) == [d1, d2, d4], "a full day isn't counted")
+    s.placeTask("p", at: at(d2, 600)); s.runToastMore()
+    expect(s.toast?.text == "Blocked Paper on 2 days" && s.toast?.sub?.contains("No room") == false, "nor promised")
+    s.events = []
+    expect(s.meta(s.task("p")!, on: d2).contains("Day 2 of 4"), "a held bar's details are its own day's")
     // The last open day: one offer by name; then none.
     s.blocks = []; s.tasks = [PTask(id: "p", title: "Paper", doDate: d1, doEnd: d2, estimate: 120)]
     s.placeTask("p", at: at(d1, 600))

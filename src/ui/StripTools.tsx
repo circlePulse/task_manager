@@ -5,7 +5,7 @@
 // One host, rendered once by the app, serves both views.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { blockLength, courseById, now, skipOccurrence, spaceById, spanLeft, spanOpenDays, store, trackedMs, updateTask, useStore } from '../data/app';
+import { blockLength, courseById, now, skipOccurrence, spaceById, spanLeft, store, trackedMs, updateTask, useStore } from '../data/app';
 import type { Task } from '../data/types';
 import { addDays, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMinutes, fmtMonthDay, fmtRange, fromMinutes, ymd } from '../lib/dates';
 import { isPart } from '../lib/group';
@@ -20,7 +20,7 @@ import { ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, Flag, Inb
 import { DateField } from './Pickers';
 import { MenuRow, MenuSep, PlainMenu } from './PlainMenu';
 import { isFollowing } from './pointerDrag';
-import { blockDays, blockNextFree, slotOn } from './spanBlocks';
+import { blockDays, blockNextFree, daysWithRoom, slotOn } from './spanBlocks';
 import { setUI, toast, useUI } from './state';
 import { completeWithUndo } from './TaskCard';
 import { deleteWithUndo, taskToDay, taskToTomorrow, useTaskTimerLabel } from './TaskTools';
@@ -154,7 +154,7 @@ function StripMenu({ id, day, kind, x, y }: StripMenuAt) {
   // Something due is blocked today, not on the day it's due.
   const on = kind === 'due' || day < today ? today : day;
   const slot = open ? slotOn(t, on) : undefined;
-  const left = multi ? spanOpenDays(t) : [];
+  const left = multi ? daysWithRoom(t) : [];
   const next = movable(t, kind) ? tomorrowLabel(t) : undefined;
   const pick = !isPart(t) && !multi;
   const space = spaceById(t.spaceId), sd = spanDay(t, day);
