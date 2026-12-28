@@ -51,7 +51,7 @@ struct TopBar: View {
             .padding(.horizontal, 34).padding(.top, 18)
             HStack(spacing: 8) {
                 round("xmark"); Spacer()
-                Text("Study for the midterm").font(.system(size: 15, weight: .semibold)); Spacer()
+                Text("Study for midterm").font(.system(size: 15, weight: .semibold)).lineLimit(1).fixedSize(); Spacer()
                 HStack(spacing: 6) { Image(systemName: "play.fill"); Text("Start") }.font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, 13).frame(height: 40).background(Theme.btn, in: Capsule())
                 round("ellipsis")
@@ -98,7 +98,7 @@ struct Notes: View {
             .padding(.bottom, 8)
             check("Water and its kinds", true)
             if tail == .empty { check("Conditions of wudu, with evidence", true) }
-            check("Past questions, weeks 1 to 6", false)
+            if tail != .grid { check("Past questions, weeks 1 to 6", false) }
             if tail == .empty { check("Ask about the leather socks ruling", false) }
             if tail == .empty {
                 card("doc.text", "Midterm study guide.pdf", "2.4 MB").padding(.vertical, 8)
@@ -185,6 +185,7 @@ struct Floating: ViewModifier {
 struct Bar: View {
     enum Kind { case plus, scroll, panel, table }
     let kind: Kind
+    var open = true
     var body: some View {
         HStack(spacing: 1) {
             aa
@@ -195,7 +196,7 @@ struct Bar: View {
             } else {
                 basics
                 if kind == .table { icon("tablecells", on: true) }
-                icon("plus", on: kind != .table)
+                icon("plus", on: open)
             }
             Spacer(minLength: 0)
             Image(systemName: kind == .panel ? "keyboard" : "keyboard.chevron.compact.down").font(.system(size: 17)).foregroundStyle(Theme.muted).frame(width: 40, height: 40)
@@ -230,8 +231,7 @@ struct TableMenu: View {
             HStack(spacing: 6) { tile("arrow.up", "Row above"); tile("arrow.down", "Row below") }.padding(.horizontal, 4).padding(.top, 4)
             HStack(spacing: 6) { tile("arrow.left", "Column left"); tile("arrow.right", "Column right") }.padding(4).padding(.top, 2)
             Divider().padding(.horizontal, 10).padding(.top, 2)
-            HStack(spacing: 0) { small("Delete row"); small("Delete column") }
-            MenuRow("trash", "Delete table", danger: true)
+            HStack(spacing: 0) { Image(systemName: "trash").font(.system(size: 15)).foregroundStyle(Theme.due).frame(width: 30).padding(.leading, 8); small("Row"); small("Column"); small("Table") }
         }
         .modifier(Floating(width: 290))
     }
@@ -288,9 +288,9 @@ struct Panel: View {
             })
             save("iphone-notes-table-\(look)", out, dark: dark, HStack(alignment: .top, spacing: 44) {
                 Phone(caption: "1 · A table button on the bar", sub: "It shows only while the cursor is in a table, and acts on the row or column you're in.") { Notes(tail: .grid) } bar: {
-                    VStack(alignment: .trailing, spacing: 8) { TableMenu(); Bar(kind: .table) }
+                    VStack(alignment: .trailing, spacing: 8) { TableMenu(); Bar(kind: .table, open: false) }
                 } bottom: { Keyboard() }
-                Phone(caption: "2 · Buttons on the table itself", sub: "+ along the edges adds a row or column at the end. The handles by the cursor's row and column open a menu.") { Notes(tail: .edges) } bar: { Bar(kind: .plus) } bottom: { Keyboard() }
+                Phone(caption: "2 · Buttons on the table itself", sub: "+ along the edges adds a row or column at the end. The handles by the cursor's row and column open a menu.") { Notes(tail: .edges) } bar: { Bar(kind: .plus, open: false) } bottom: { Keyboard() }
             })
         }
     }
