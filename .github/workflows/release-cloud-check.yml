@@ -28,7 +28,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tools
         run: |
-          H=$(date -u +%-H); N=$(( H - 13 )); sudo systemsetup -settimezone "Etc/GMT$( [ $N -ge 0 ] && echo +$N || echo $N )" || true; date
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
           which xcodegen || brew install xcodegen
           mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
@@ -45,11 +47,11 @@ jobs:
         run: |
           xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID ios/build-sim/Build/Products/Debug-iphonesimulator/Planner.app
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |pass|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
           S="-shotSample YES"; F="$PWD/spec/fixtures"
           run $S -checkFixtures "$F/quick-add.json"; run $S -checkReminders "$F/reminders.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
           run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; run -checkTimerReminders YES
-          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -ac "passed" /tmp/out/checks.txt) = 14
+          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -acE "[0-9l] pass" /tmp/out/checks.txt) = 14
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: checks, path: /tmp/out }
@@ -65,7 +67,7 @@ jobs:
           - { part: b, hour: 13, tests: "GapTests ReminderTests" }
           - { part: c, hour: 9, tests: "MenuTests ToastTests" }
           # The three drags fail in the simulator on the live app too (Dec 28): the hold opens the menu.
-          - { part: d, hour: 13, tests: "CalendarTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
+          - { part: d, hour: 13, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: products }
@@ -73,7 +75,9 @@ jobs:
         run: |
           # The simulator's clock is the Mac's. The calendar opens around now, so what a test looks for
           # has to be near that hour (the 10 AM class in MenuTests: morning).
-          H=$(date -u +%-H); N=$(( H - ${{ matrix.hour }} )); if [ $N -gt 12 ]; then N=$((N - 24)); fi; sudo systemsetup -settimezone "Etc/GMT$( [ $N -ge 0 ] && echo +$N || echo $N )" || true; date
+          OFF=$(( ${{ matrix.hour }} - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
           tar -xzf products.tgz; mkdir -p /tmp/out /tmp/planneradd /tmp/plannerask /tmp/plannerevents /tmp/plannergaps /tmp/plannermenus /tmp/plannertoast
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
           ONLY=(); for t in ${{ matrix.tests }}; do ONLY+=("-only-testing:PlannerUITests/$t"); done
@@ -85,7 +89,6 @@ jobs:
         if: always()
         with: { name: "taps-${{ matrix.part }}", path: /tmp/out }
   files:
-    if: false # once notes are merged
     needs: build
     runs-on: xcode-27
     timeout-minutes: 45
