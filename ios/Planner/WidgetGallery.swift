@@ -5,12 +5,24 @@
 import SwiftUI
 import WidgetKit
 
+/// The app's lists; with -shotAllDone YES, as they are once everything is ticked, and with
+/// -shotNextMorning YES, those same lists read the morning after.
+@MainActor private func galleryGlance(_ store: Store) -> Glance {
+    let d = UserDefaults.standard
+    var g = store.glance
+    guard d.bool(forKey: "shotAllDone") || d.bool(forKey: "shotNextMorning") else { return g }
+    g.tasks = []; g.lists = [:]; g.left = 0; g.done = 6
+    let morning = at(addDays(startOfDay(.now), 1), 7 * 60)
+    return (d.bool(forKey: "shotNextMorning") ? g.on(morning) : g).shown
+}
+
 struct WidgetGallery: View {
     @Environment(Store.self) private var store
     var body: some View {
-        let entry = ListEntry(date: .now, glance: store.glance, config: ListConfig())
+        let glance = galleryGlance(store)
+        let entry = ListEntry(date: .now, glance: glance, config: ListConfig())
         let upNextConfig: ListConfig = { let c = ListConfig(); c.list = .upNext; return c }()
-        let next = ListEntry(date: .now, glance: store.glance, config: upNextConfig)
+        let next = ListEntry(date: .now, glance: glance, config: upNextConfig)
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
         let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
         ScrollView {
@@ -137,7 +149,7 @@ private struct MediumGallery: View {
             ForEach([(MediumLayout.count, "Count and list"), (.twoLists, "Up next and Today"), (.nextBig, "Next, with Start"), (.dayStrip, "Day strip")], id: \.0) { layout, name in
                 let c: ListConfig = { let c = ListConfig(); c.list = .upNext; c.layout = layout; return c }()
                 VStack(alignment: .leading, spacing: 5) {
-                    ListWidgetView(entry: ListEntry(date: .now, glance: store.glance, config: c), family: .systemMedium)
+                    ListWidgetView(entry: ListEntry(date: .now, glance: galleryGlance(store), config: c), family: .systemMedium)
                         .padding(16).frame(width: 360, height: 170)
                         .background(W.bg, in: RoundedRectangle(cornerRadius: 24))
                     Text(name).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))

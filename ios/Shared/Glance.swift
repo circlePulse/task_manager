@@ -78,6 +78,37 @@ struct Glance: Codable, Equatable {
     /// The timer running (or paused) on a task, so the medium widget shows it in place of Start.
     var timer: GlanceTimer?
 
+    /// Whether the app has ever written its lists.
+    var written: Bool { made != .distantPast }
+
+    /// These lists read on `now`. Written on an earlier day with everything done, they'd still say
+    /// "All done today" the next morning until the app next runs: what was tomorrow's is shown
+    /// as today's instead.
+    func on(_ now: Date) -> Glance {
+        let day = Calendar.current.startOfDay(for: now)
+        guard written, made < day, let next = tomorrow, !next.isEmpty, (left ?? 0) == 0, items(.today).isEmpty, items(.upNext).isEmpty else { return self }
+        // A time still counts only on its own day.
+        let today = next.map { t in
+            var t = t
+            if let s = t.start, !Calendar.current.isDate(s, inSameDayAs: now) { t.start = nil; t.end = nil }
+            return t
+        }
+        let ids = Set(today.map(\.id))
+        let timed = today.filter { $0.start != nil }, untimed = today.filter { $0.start == nil }
+        var g = self
+        g.tasks = tasks.filter { !ids.contains($0.id) } + today
+        g.lists["upNext"] = timed.map(\.id)
+        g.lists["today"] = untimed.map(\.id)
+        g.lists["upNextFill"] = untimed.map(\.id)
+        g.made = day
+        g.left = today.count
+        g.done = 0
+        g.blocks = timed.compactMap { t in t.end.map { GlanceBlock(start: t.start!, end: $0, hex: t.hex, done: false) } }
+        g.planned = g.blocks!.filter { $0.end > now }.reduce(0) { $0 + Int($1.end.timeIntervalSince(max($1.start, now)) / 60) }
+        g.tomorrow = nil
+        return g
+    }
+
     func items(_ kind: GlanceListKind) -> [GlanceTask] {
         (lists[kind.rawValue] ?? []).compactMap { id in tasks.first { $0.id == id } }
     }
@@ -100,7 +131,7 @@ enum GlanceStore {
 
     static func read() -> Glance {
         guard let u = snapshotURL, let d = try? Data(contentsOf: u), let g = try? JSONDecoder().decode(Glance.self, from: d) else { return Glance() }
-        return g
+        return g.on(.now)
     }
 
     static func write(_ g: Glance) {
