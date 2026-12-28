@@ -39,5 +39,7 @@ body { margin: 0; overflow: hidden; font-size: 17px; line-height: 1.45; }
 .table-tools .grip.column svg { transform: rotate(90deg); }
 .table-tools .grip[aria-expanded="true"] { background: var(--badge); color: var(--on-accent); box-shadow: none; }
 .table-tools .table-menu { z-index: 41; }
+/* iOS draws the cursor over everything, the menu too. */
+.embed .editor:has(.table-menu) .ProseMirror { caret-color: transparent; }
 .table-tools .table-menu button { min-height: 42px; border-radius: 12px; padding: 0 12px; gap: 12px; font-size: 16px; }
 .table-tools .table-menu button.danger { color: var(--due); }

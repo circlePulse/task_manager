@@ -56,6 +56,10 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
   await attach(p, FILES.slice(1));
   await is(p, 'fileCard:a.pdf fileCard:b.jpg paragraph:end', 'after a chosen card, not in its place');
 
+  p = await open([P('one'), { type: 'fileCard', attrs: FILES[0] }]);
+  await p.click('text=one'); await attach(p, FILES.slice(1)); await p.keyboard.type('x');
+  await is(p, 'paragraph:one fileCard:b.jpg paragraph:x fileCard:a.pdf paragraph', 'above another card, with a line between to go on typing');
+
   // Dividers and tables.
   const run = (p, ...cmds) => p.evaluate((c) => c.forEach((x) => window.planner.run(x)), cmds);
   const table = (p) => p.evaluate(() => { const t = window.planner.getJSON().content.find((n) => n.type === 'table'); return t ? t.content.map((r) => r.content.map((c) => (c.type === 'tableHeader' ? '#' : '') + (c.content[0].content?.[0].text ?? '_')).join(' ')).join(' / ') : null; });
@@ -107,6 +111,11 @@ const FILES = [{ name: 'a.pdf', size: '1 KB', attachmentId: '1' }, { name: 'b.jp
   await p.click('.ProseMirror p'); await p.evaluate(() => window.planner.run('table', '2x2')); await p.keyboard.insertText('باب');
   await press(p, 'Column options'); await press(p, 'Insert column left'); await grid(p, '#_ #باب #_ / _ _ _', 'a column to the left of an Arabic one');
   await shot(p, 'table-arabic');
+
+  // Every touch in the notes is reported (the app puts its + panel away), also where the cursor already is.
+  p = await open([P('one')]);
+  const taps = () => p.evaluate(() => window.plannerLog.filter((m) => m.type === 'tap').length);
+  await p.click('text=one'); await p.click('text=one'); check(await taps() === 2, 'a tap where the cursor already is counts too');
 
   await b.close();
   console.log(failed ? `${failed} failed` : 'all passed');

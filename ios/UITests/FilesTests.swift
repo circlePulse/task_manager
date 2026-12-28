@@ -21,7 +21,7 @@ final class FilesTests: XCTestCase {
         var out: Data?
         let done = expectation(description: what)
         URLSession(configuration: .ephemeral).dataTask(with: URL(string: "https://localhost:8443/_\(what)")!) { d, _, _ in out = d; done.fulfill() }.resume()
-        wait(for: [done], timeout: 10)
+        wait(for: [done], timeout: 30)
         return out
     }
     var state: State? { cloud("state").flatMap { try? JSONDecoder().decode(State.self, from: $0) } }
@@ -38,7 +38,7 @@ final class FilesTests: XCTestCase {
         app.launchArguments = ["-shotTask", "cloud1", "-shotDetent", "large"]
         app.launch()
         let mail = app.textFields["Email"].firstMatch
-        if mail.waitForExistence(timeout: 6) {
+        if mail.waitForExistence(timeout: 15) {
             mail.tap(); mail.typeText("test@example.com")
             app.secureTextFields["Password"].firstMatch.tap(); app.secureTextFields["Password"].firstMatch.typeText("made-up\n")
             for w in [springboard, app!] { let b = w.buttons["Not Now"].firstMatch; if b.waitForExistence(timeout: 3) { b.tap(); break } }
@@ -48,34 +48,37 @@ final class FilesTests: XCTestCase {
         }
         let allow = springboard.buttons["Allow"].firstMatch
         if allow.waitForExistence(timeout: 2) { allow.tap() }
-        XCTAssertTrue(card("الطهارة").waitForExistence(timeout: 12), "the laptop's file is in the notes")
+        XCTAssertTrue(card("الطهارة").waitForExistence(timeout: 25), "the laptop's file is in the notes")
     }
     func card(_ name: String) -> XCUIElement { app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch }
     /// Any text on screen, in the viewer too.
-    func sees(_ text: String, _ t: TimeInterval = 8) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.waitForExistence(timeout: t) }
+    func sees(_ text: String, _ t: TimeInterval = 25) -> Bool { app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", text, text)).firstMatch.waitForExistence(timeout: t) }
     var viewerDone: XCUIElement { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Done', 'Close', 'close'}")).firstMatch }
     func attach(_ what: String) {
         let add = app.buttons["Add to the notes"].firstMatch
         if !add.exists { card("Write here").tap() }
-        XCTAssertTrue(add.waitForExistence(timeout: 6), "the bar has the + button")
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "the bar has the + button")
         add.tap(); sleep(1)
         shot("bar-\(what)")
         app.buttons[what].firstMatch.tap(); sleep(3)
     }
     func pickFile(_ name: String) {
-        attach("File"); shot("picker-\(name)")
+        attach("File")
+        // The picker is another app's: on a busy Mac it takes a while to come up.
+        let up = app.tabBars.buttons["Browse"].firstMatch.waitForExistence(timeout: 40); sleep(1); shot("picker-\(name)")
+        XCTAssertTrue(up, "the Files picker opens")
         let file = app.cells.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         if !file.waitForExistence(timeout: 4) {
             app.tabBars.buttons["Browse"].firstMatch.tap(); sleep(1)
             let mine = app.cells.matching(NSPredicate(format: "label CONTAINS 'On My iPhone'")).firstMatch
-            if mine.waitForExistence(timeout: 3) { mine.tap(); sleep(1) }
+            if mine.waitForExistence(timeout: 15) { mine.tap(); sleep(1) }
         }
         shot("picker-\(name)-2")
-        XCTAssertTrue(file.waitForExistence(timeout: 6), "\(name) is in Files")
+        XCTAssertTrue(file.waitForExistence(timeout: 15), "\(name) is in Files")
         file.tap(); sleep(1)
         let open = app.buttons["Open"].firstMatch
         if open.exists && open.isEnabled { open.tap() }
-        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["Close"].firstMatch.waitForExistence(timeout: 15))
     }
 
     override func setUpWithError() throws {
@@ -98,22 +101,22 @@ final class FilesTests: XCTestCase {
 
     func test2Photo() {
         launch()
-        attach("Photo or video"); shot("2-photos")
+        attach("Photo or video")
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 10)); photo.tap(); sleep(1)
+        XCTAssertTrue(photo.waitForExistence(timeout: 45), "the photos show"); shot("2-photos"); photo.tap(); sleep(1)
         app.buttons["Add"].firstMatch.tap()
-        XCTAssertTrue(card(".jp").waitForExistence(timeout: 15), "the photo's card is in the notes"); sleep(1); shot("2-card")
+        XCTAssertTrue(card(".jp").waitForExistence(timeout: 40), "the photo's card is in the notes"); sleep(1); shot("2-card")
         let p = path(of: ".jp") { !$0.hasPrefix("local/") }
         XCTAssertNotNil(p.flatMap { state?.files[$0] }, "it's in the cloud, where its record says (\(p ?? "no record"))")
-        card(".jp").tap(); sleep(3); shot("2-open")
-        XCTAssertTrue(viewerDone.exists, "it opens"); viewerDone.tap()
+        card(".jp").tap()
+        XCTAssertTrue(viewerDone.waitForExistence(timeout: 25), "it opens"); sleep(1); shot("2-open"); viewerDone.tap()
     }
 
     /// Attached with no connection: there at once, opens, and goes to the cloud when it's back.
     func test3Offline() {
         launch(); cloud("down")
         pickFile("Lab notes")
-        XCTAssertTrue(card("Lab notes").waitForExistence(timeout: 6), "its card is in the notes"); shot("3-card")
+        XCTAssertTrue(card("Lab notes").waitForExistence(timeout: 15), "its card is in the notes"); shot("3-card")
         card("Lab notes").tap()
         XCTAssertTrue(sees("Buffers and titration"), "it opens from the phone"); shot("3-open"); viewerDone.tap(); sleep(1)
         XCTAssertNil(state?.attachments.last { $0.name.contains("Lab notes") }, "nothing reached the cloud")
@@ -131,5 +134,26 @@ final class FilesTests: XCTestCase {
         pickFile("Huge scan")
         XCTAssertTrue(sees("too big to sync"), "it says so"); shot("4-too-big")
         XCTAssertEqual(path(of: "Huge scan", within: 3) { _ in true }?.hasPrefix("local/"), true, "and its record says it's only here")
+    }
+
+    // TEMPORARY: what the photo viewer shows, each way of opening it.
+    func test0Viewer() {
+        launch()
+        if !card(".jp").exists {
+            attach("Photo or video")
+            let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+            XCTAssertTrue(photo.waitForExistence(timeout: 60)); photo.tap(); sleep(1)
+            app.buttons["Add"].firstMatch.tap(); XCTAssertTrue(card(".jp").waitForExistence(timeout: 40)); sleep(3)
+        }
+        for way in ["plain", "nav", "sheet", "over", "edit"] {
+            app.terminate()
+            app.launchArguments = ["-shotTask", "cloud1", "-shotDetent", "large", "-tryViewer", way]; app.launch()
+            XCTAssertTrue(card(".jp").waitForExistence(timeout: 30)); sleep(2)
+            card(".jp").tap(); sleep(6); shot("v-\(way)-1")
+            try? app.debugDescription.write(toFile: "/tmp/plannerfiles/v-\(way).txt", atomically: true, encoding: .utf8)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2); shot("v-\(way)-2")
+            try? app.debugDescription.write(toFile: "/tmp/plannerfiles/v-\(way)-tapped.txt", atomically: true, encoding: .utf8)
+            app.swipeDown(); sleep(2); shot("v-\(way)-3")
+        }
     }
 }

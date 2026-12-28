@@ -214,6 +214,9 @@ private struct NotesWebView: UIViewRepresentable {
                 // A tap in the notes: back to writing.
                 if m["moved"] as? Bool == true { bridge.closePanel() }
                 if let t = m["top"] as? Double, let b = m["bottom"] as? Double { lastCaret = (t, b); reveal(t, b, retry: true) }
+            case "tap":
+                // So is one where the cursor already was.
+                bridge.closePanel()
             case "ref":
                 bridge.linking = m["query"] as? String ?? ""
             case "holding":

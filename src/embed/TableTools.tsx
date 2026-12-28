@@ -137,7 +137,7 @@ export function TableTools({ editor, wrap, bridge }: { editor: Editor | null; wr
     <div ref={tools} className="table-tools" contentEditable={false}>
       <button type="button" aria-label="Add a column" className="add-strip" style={{ left: right + 3, top, width: 15, height }} {...act(() => run('insertColumn', cols))}><Plus {...ic} size={13} /></button>
       <button type="button" aria-label="Add a row" className="add-strip row" style={{ left, top: bottom + 4, width, height: 22 }} {...act(() => run('insertRow', rows))}><Plus {...ic} size={13} /></button>
-      <button type="button" aria-label="Row options" aria-expanded={menu === 'row'} className="grip" style={{ left: left - 8, top: at.rowMid - 13 }}
+      <button type="button" aria-label="Row options" aria-expanded={menu === 'row'} className="grip" style={{ left: left - 12, top: at.rowMid - 13 }}
         {...act(() => setMenu(menu === 'row' ? null : 'row'))}><EllipsisVertical {...ic} size={13} /></button>
       <button type="button" aria-label="Column options" aria-expanded={menu === 'column'} className="grip column" style={{ left: at.colMid - 15, top: top - 8 }}
         {...act(() => setMenu(menu === 'column' ? null : 'column'))}><EllipsisVertical {...ic} size={13} /></button>
