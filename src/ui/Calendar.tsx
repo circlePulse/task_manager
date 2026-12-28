@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, spanLeft, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
@@ -191,6 +191,22 @@ const shifted = (dt: string, by: Shift) => `${addDays(dt.slice(0, 10), by.days)}
 /** A range in a narrow place: "11:30–12:45". */
 const tight = (range: string) => range.replace(/ [AP]M/g, '');
 
+interface Slot { s: number; e: number }
+
+/** The dashed preview of where a dragged item lands, with its time. `draw` moves it. */
+function DropGhost({ draw, place, note, compact }: { draw: RefObject<((g: Slot | null) => void) | undefined>; place: (s: number, e: number) => CSSProperties; note: (g: Slot) => string; compact?: boolean }) {
+  const [g, setG] = useState<Slot | null>(null);
+  useLayoutEffect(() => { draw.current = setG; return () => { draw.current = undefined; }; }, [draw]);
+  if (!g) return null;
+  const time = fmtRange(fromMinutes(g.s), fromMinutes(g.e)), sub = note(g);
+  return (
+    <div className="item block ghost" style={{ ...place(g.s, g.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
+      <b>{compact ? tight(time) : time}</b>
+      {sub && <small>{sub}</small>}
+    </div>
+  );
+}
+
 export function DayColumn({ date, frame, compact, data, showFocus = true }: { date: string; frame: Frame; compact?: boolean; data: DayData; showFocus?: boolean }) {
   const { filter, calSel } = useUI();
   const groupBy = useGroupShift();
@@ -204,7 +220,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const timer = useTimer();
   const at = useNow(30000);
   const ref = useRef<HTMLDivElement>(null);
-  const [ghost, setGhost] = useState<{ s: number; e: number } | null>(null);
+  /** The preview of a drop here. It draws itself (DropGhost), so a drag doesn't draw the whole day
+   * again at every quarter hour; the column only knows whether there is one. */
+  const ghost = useRef<Slot | null>(null);
+  const drawGhost = useRef<((g: Slot | null) => void) | undefined>(undefined);
+  const [dropping, setDropping] = useState(false);
+  const setGhost = (g: Slot | null) => { ghost.current = g; drawGhost.current?.(g); setDropping(!!g); };
   /** The item whose top or bottom edge is being dragged, at its new times. */
   const [resize, setResize] = useState<{ key: string; edge: 'start' | 'end'; s: number; e: number } | null>(null);
   /** Click or drag on empty time to add something there: the dragged range (minutes) while
@@ -346,10 +367,10 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     const sel = getUI().calSel ?? [];
     if (drag.key && drag.from && sel.length > 1 && sel.includes(drag.key)) {
       setGroupShift(groupTo(sel, drag.from, date, s));
-      if (ghost) setGhost(null);
+      if (ghost.current) setGhost(null);
       return;
     }
-    if (!ghost || ghost.s !== s || ghost.e !== end) setGhost({ s, e: end });
+    if (ghost.current?.s !== s || ghost.current.e !== end) setGhost({ s, e: end });
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -457,19 +478,20 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     });
   };
 
-  let ghostNote = '';
-  if (ghost) {
+  /** What the preview says under its time: how much focus time, or of a multi-day task, is left. */
+  const ghostNote = (g: Slot) => {
     const busy = dayBlocks.filter((b) => b.id !== drag.blockId).map((b) => [minutesOf(b.start), minutesOf(b.end)] as [number, number]);
-    const left = focusLeft(focusRanges, busy, ghost.s, ghost.e);
+    const left = focusLeft(focusRanges, busy, g.s, g.e);
     const of = drag.taskId && !drag.blockId ? store.get('tasks', drag.taskId) : undefined, toDo = of && isMultiDay(of) ? spanLeft(of) : undefined;
-    if (toDo) ghostNote = `${fmtMinutes(ghost.e - ghost.s)} of ${fmtMinutes(toDo)} left`;
-    else if (left !== null) ghostNote = left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
-  }
+    if (toDo) return `${fmtMinutes(g.e - g.s)} of ${fmtMinutes(toDo)} left`;
+    if (left === null) return '';
+    return left > 0 ? `${fmtDuration(left * 60000)} focus left here` : 'Fills this focus stretch';
+  };
 
   return (
     <div
       ref={ref}
-      className={`col${ghost ? ' dropping' : ''}`}
+      className={`col${dropping ? ' dropping' : ''}`}
       style={{ height: y(frame, frame.endMin) }}
       onDragOver={onDragOver}
       onDragLeave={(e) => { if (!ref.current?.contains(e.relatedTarget as Node)) setGhost(null); }}
@@ -577,7 +599,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         const menu = (ev: React.MouseEvent) => { ev.preventDefault(); clearTimeout(showT.current); setTools(null); setCard({ id: b.id, x: ev.clientX + 4, y: ev.clientY + 4 }); };
         return (
           <Fragment key={b.id}>
-          <div className={`item block${pulled ? ' resizing' : ''}${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
+          <div className={`item block${pulled ? ' resizing' : ''}${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && dropping ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
             data-block-id={b.id}
             draggable={!coarse}
             onMouseEnter={() => { if (!coarse) enterBlock(b.id); }}
@@ -668,12 +690,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           </div>
         );
       })}
-      {ghost && (
-        <div className="item block ghost" style={{ ...posStyle(ghost.s, ghost.e), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
-          <b>{compact ? tight(fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))) : fmtRange(fromMinutes(ghost.s), fromMinutes(ghost.e))}</b>
-          {ghostNote && <small>{ghostNote}</small>}
-        </div>
-      )}
+      <DropGhost draw={drawGhost} place={posStyle} note={ghostNote} compact={compact} />
       {/* Tracked time: a bar per session in its space's colour; close sessions join (lib/track). */}
       {trackSegments(dayEntries.map((en) => {
         const sp = entrySpace(en);
