@@ -113,7 +113,7 @@ final class TestPanel: QuickBoxPanel {
         p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel = p
         QuickBoxPanel.shown = p
-        p.setFrameOrigin(NSPoint(x: 300, y: -20000))
+        p.fit(v) // on the pretend screen, before it's in the window list
         p.level = .normal
         p.orderBack(nil) // a window has to be in the list for clicks to reach it
         checkKeyboard()
@@ -414,6 +414,8 @@ final class TestPanel: QuickBoxPanel {
         let left = top()
         expect(abs(left.x - (a.midX - 120)) < 1.5 && abs(left.y - (home - 40)) < 1.5, "its field moves it", "\(left)")
         expect(TestPanel.taps == 0, "with no tap away from the middle", "\(TestPanel.taps)")
+        await type("a"); expect(line == "a", "typing still goes in the field after a drag", line)
+        await key("\u{7F}", 51)
         await drag(foot(), [(40, 0), (72, -60)])
         expect(abs(top().x - a.midX) < 1 && TestPanel.taps == 1, "its foot moves it, and near the middle it's drawn in with one tap", "\(top()) \(TestPanel.taps)")
         await letGo(foot())
