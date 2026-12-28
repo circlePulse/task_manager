@@ -57,6 +57,7 @@
   --accent: #1c9a62;        /* deeper than the dark-mode green: 3.5:1 on white for marks */
   --accent-ink: #0b7a4b;    /* green text, 5.2:1 */
   --on-accent: #ffffff;
+  --badge: #0b7a4b;         /* a green fill with text on it (today's date, counts, picked days): 5.4:1 under white */
   --accent-border: rgba(28, 154, 98, .45);
   --btn: #0b7a4b;
   --btn-border: #096a41;
@@ -92,6 +93,7 @@
   --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */
   --accent-ink: #3ecf8e;    /* green text */
   --on-accent: #0b2e1f;     /* marks drawn on an accent fill */
+  --badge: #3ecf8e;         /* a green fill with text on it: 7.4:1 under --on-accent */
   --accent-border: rgba(62, 207, 142, .35);
   --btn: #006239;           /* primary buttons and the timer */
   --btn-border: #10b26c;
@@ -129,6 +131,7 @@
     --accent: #3ecf8e;        /* fills and marks: checks, stripes, focus edges */
     --accent-ink: #3ecf8e;    /* green text */
     --on-accent: #0b2e1f;     /* marks drawn on an accent fill */
+  --badge: #3ecf8e;         /* a green fill with text on it: 7.4:1 under --on-accent */
     --accent-border: rgba(62, 207, 142, .35);
     --btn: #006239;           /* primary buttons and the timer */
     --btn-border: #10b26c;

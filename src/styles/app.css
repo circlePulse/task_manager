@@ -321,7 +321,7 @@ body.cal-drag.grabbing, body.cal-drag.grabbing * { cursor: grabbing !important; 
 .week-head .dn { color: inherit; background: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-left: -6px; border-radius: 50%; cursor: pointer; }
 .week-head .dn:hover { background: var(--raised); }
 .week-head .dn.focus { background: var(--ink); color: var(--bg); }
-.week-head.today .dn.focus { background: var(--accent); color: #06251a; }
+.week-head.today .dn.focus { background: var(--badge); color: var(--on-accent); }
 .week-head.today .wd { color: var(--accent-ink); }
 .week-head .due-chip { display: block; margin-top: 4px; color: var(--due-ink); font: 500 10.5px/1.5 var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .week-corner { border-left: none; display: flex; align-items: flex-start; justify-content: center; padding: 8px 2px; }
@@ -958,7 +958,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 /* "N left today" on the Tasks icon, and beside the Tasks panel's title. */
 .pbar-badge {
   position: absolute; top: 1px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px;
-  background: var(--accent); color: var(--on-accent); font: 700 10px/16px var(--font-sans, Inter, system-ui); text-align: center;
+  background: var(--badge); color: var(--on-accent); font: 700 10px/16px var(--font-sans, Inter, system-ui); text-align: center;
   box-shadow: 0 0 0 2px var(--bg);
 }
 .left-pill {
@@ -1373,7 +1373,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .sch-d.in { background: color-mix(in srgb, var(--accent) 17%, transparent); border-radius: 0; }
 .sch-d.in.first { border-radius: 6px 0 0 6px; }
 .sch-d.in.last { border-radius: 0 6px 6px 0; }
-.sch-d.pick { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.sch-d.pick { background: var(--badge); color: var(--on-accent); font-weight: 600; }
 .sch-d.next { box-shadow: inset 0 0 0 1.5px var(--accent-border); }
 .sch-d.today:not(.pick) { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 6px; }
 .sch-d.missed { color: var(--due-ink); text-decoration: line-through; }
@@ -1683,7 +1683,7 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .mv-day.past .mv-n { color: var(--faint); }
 /* The day in focus, as in Week view; today keeps its green. */
 .mv-day.focus .mv-n { background: var(--ink); color: var(--bg); }
-.mv-day.today .mv-n { padding: 0 2px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.mv-day.today .mv-n { padding: 0 2px; background: var(--badge); color: var(--on-accent); font-weight: 700; }
 .mv-hijri { position: absolute; left: 9px; top: 6px; font: 500 10.5px/19px var(--mono); color: var(--faint); white-space: nowrap; max-width: calc(100% - 44px); overflow: hidden; text-overflow: ellipsis; }
 .mv-hijri.first { color: var(--accent-ink); }
 .mv-day.past .mv-hijri { opacity: .75; }
@@ -1777,7 +1777,7 @@ button.mv-ck:hover { background: color-mix(in srgb, var(--sc) 30%, transparent);
 .yv-day.we .yv-n { color: var(--muted); }
 .yv-day.past .yv-n { color: color-mix(in srgb, var(--faint) 85%, var(--bg)); }
 .yv-day:hover:not(.today) .yv-n { left: 50%; right: auto; width: 26px; margin-left: -13px; border-radius: 7px; background: color-mix(in srgb, var(--ink) 14%, transparent); color: var(--ink); }
-.yv-day.today .yv-n { left: 50%; right: auto; width: 24px; height: 24px; margin-left: -12px; top: 0; line-height: 24px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.yv-day.today .yv-n { left: 50%; right: auto; width: 24px; height: 24px; margin-left: -12px; top: 0; line-height: 24px; border-radius: 50%; background: var(--badge); color: var(--on-accent); font-weight: 700; }
 .yv-bar { position: absolute; left: 0; right: 0; top: 1px; height: 22px; background: color-mix(in srgb, var(--sc, var(--muted)) 24%, transparent); }
 .yv-bar.s { left: 3px; border-top-left-radius: 11px; border-bottom-left-radius: 11px; }
 .yv-bar.e { right: 3px; border-top-right-radius: 11px; border-bottom-right-radius: 11px; }
@@ -1811,7 +1811,7 @@ button.mv-ck:hover { background: color-mix(in srgb, var(--sc) 30%, transparent);
 .yr-day.past { color: var(--faint); }
 .yr-day:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .yr-day.today { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.yr-day.today span { left: 50%; right: auto; width: 20px; margin-left: -10px; top: 2px; line-height: 15px; border-radius: 5px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.yr-day.today span { left: 50%; right: auto; width: 20px; margin-left: -10px; top: 2px; line-height: 15px; border-radius: 5px; background: var(--badge); color: var(--on-accent); font-weight: 700; }
 .yr-day.flagged:not(.today) span { right: 7px; }
 .yr-flag { position: absolute; right: 1px; top: 3px; color: var(--due); }
 .yr-day.past .yr-flag { opacity: .6; }

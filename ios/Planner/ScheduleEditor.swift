@@ -112,7 +112,7 @@ struct ScheduleEditor: View {
                             Text(["S", "M", "T", "W", "T", "F", "S"][d]).font(.mono(13, .semibold))
                                 .foregroundStyle(on ? Theme.onAccent : Theme.muted)
                                 .frame(width: 36, height: 36)
-                                .background(on ? Theme.accent : Theme.raised, in: Circle())
+                                .background(on ? Theme.badge : Theme.raised, in: Circle())
                         }
                         .buttonStyle(.plain).disabled(!allowed.contains(d)).opacity(allowed.contains(d) ? 1 : 0.3)
                         if d != 0 { Spacer(minLength: 0) }
@@ -168,7 +168,7 @@ struct ScheduleEditor: View {
                             Text(["S", "M", "T", "W", "T", "F", "S"][d]).font(.mono(13, .semibold))
                                 .foregroundStyle(on ? Theme.onAccent : Theme.muted)
                                 .frame(width: 36, height: 36)
-                                .background(on ? Theme.accent : Theme.raised, in: Circle())
+                                .background(on ? Theme.badge : Theme.raised, in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d])
@@ -306,7 +306,7 @@ struct ScheduleEditor: View {
                     store.addBlock(id, start: at(d, minutesOf(blockTime)))
                 } label: {
                     Image(systemName: "plus").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.onAccent)
-                        .frame(width: 34, height: 34).background(Theme.accent, in: Circle())
+                        .frame(width: 34, height: 34).background(Theme.badge, in: Circle())
                 }
                 .buttonStyle(.plain).accessibilityLabel("Add block")
             }
