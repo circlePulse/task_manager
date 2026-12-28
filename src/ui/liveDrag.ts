@@ -8,6 +8,10 @@ import { followPointer } from './pointerDrag';
 
 const KINDS = ['text/task-id', 'text/block-id', 'text/event-id'];
 
+/** What tells the page the pointer is passing over things: held back, as in any drag, so nothing opens on the way. */
+const HOVER = ['mouseover', 'mouseout', 'pointerover', 'pointerout'];
+const hold = (e: Event) => e.stopPropagation();
+
 /** A still picture of an element, as it looks now, wherever it's put. The pointer goes through it. */
 function pictureOf(el: HTMLElement): HTMLElement {
   const copy = el.cloneNode(true) as HTMLElement;
@@ -65,7 +69,9 @@ export function installLiveDrag() {
       }
       takes = send('dragover', now);
     };
+    for (const t of HOVER) addEventListener(t, hold, true);
     const end = (drop: boolean) => {
+      for (const t of HOVER) removeEventListener(t, hold, true);
       pic?.remove();
       // A move since the last one (the calendar changed under a pointer at rest) is caught up with here.
       if (drop) move(x, y, alt);
