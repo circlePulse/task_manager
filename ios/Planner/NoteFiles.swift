@@ -138,7 +138,7 @@ struct FileCard: Equatable {
     }
 }
 
-/// iOS's own viewer (Quick Look), with its Done and Share buttons. Marking up is off: a change here
+/// iOS's own viewer (Quick Look), with a close button and its own Share. Marking up is off: a change here
 /// wouldn't reach the other devices.
 @MainActor final class FilePreview: NSObject, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
     private static var current: FilePreview?
@@ -149,34 +149,21 @@ struct FileCard: Equatable {
         // The page was closed while the file was on its way: nothing to show it over.
         guard var top = view.window?.rootViewController else { return }
         while let p = top.presentedViewController, !p.isBeingDismissed { top = p }
-        guard !(top is QLPreviewController) else { return }
+        guard !((top as? UINavigationController)?.viewControllers.first is QLPreviewController) else { return }
         let me = FilePreview(url), c = QLPreviewController()
-        c.dataSource = me; c.delegate = me
+        c.dataSource = me
         current = me
-        #if DEBUG
-        // TEMPORARY: which way keeps the photo viewer's close button (-tryViewer nav|sheet|over|edit).
-        let way = UserDefaults.standard.string(forKey: "tryViewer") ?? ""
-        let shut = UIAction { [weak top] _ in top?.dismiss(animated: true) }
-        if way == "nav" || way == "over" {
-            let n = UINavigationController(rootViewController: c)
-            n.modalPresentationStyle = .fullScreen
-            if way == "nav" { c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: shut) } else {
-                let b = UIButton(configuration: .glass(), primaryAction: shut)
-                b.setImage(UIImage(systemName: "xmark"), for: .normal); b.accessibilityLabel = "Over close"
-                b.frame = CGRect(x: 16, y: 66, width: 44, height: 44); n.view.addSubview(b)
-            }
-            top.present(n, animated: true); return
-        }
-        if way == "sheet" { c.modalPresentationStyle = .pageSheet }
-        if way == "edit" { me.editing = .createCopy }
-        #endif
-        top.present(c, animated: true)
+        // In a bar of our own: shown by itself, a photo opens with no buttons at all until it's tapped.
+        c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak top] _ in
+            top?.dismiss(animated: true) { if current === me { current = nil } }
+        })
+        let page = UINavigationController(rootViewController: c)
+        page.modalPresentationStyle = .fullScreen
+        top.present(page, animated: true)
     }
-    private var editing = QLPreviewItemEditingMode.disabled
     func numberOfPreviewItems(in c: QLPreviewController) -> Int { 1 }
     func previewController(_ c: QLPreviewController, previewItemAt i: Int) -> QLPreviewItem { url as NSURL }
-    func previewController(_ c: QLPreviewController, editingModeFor item: QLPreviewItem) -> QLPreviewItemEditingMode { editing }
-    func previewControllerDidDismiss(_ c: QLPreviewController) { Self.current = nil }
+    func previewController(_ c: QLPreviewController, editingModeFor item: QLPreviewItem) -> QLPreviewItemEditingMode { .disabled }
 }
 
 // MARK: - Choosing
