@@ -69,6 +69,9 @@ final class CalendarTests: XCTestCase {
         if m.count == 2 { XCTAssertEqual((m[1] - m[0] + 720) % 720, 45, time.label) }
     }
 
+    // testMoveBlock, testMoveEvent and testLateMove fail in the simulator, as DragTests' two do: the
+    // hold opens the menu and the finger then slides over it. Not known yet whether a real finger does.
+
     /// Final Paper's block tomorrow, moved to the afternoon: it keeps its 2 hours.
     func testMoveBlock() {
         launch(["-shotDayOffset", "1", "-shotZoom", "34"])

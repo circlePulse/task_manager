@@ -595,16 +595,14 @@ struct DayCalendar: View {
                 // UIKit's long press: it only takes the finger once held still, so a swipe still
                 // scrolls the hours or turns the day (a SwiftUI drag here would take every swipe).
                 .gesture(HoldToAdd(
-                    // Not over a block or event (holding one moves it), nor during a task's drag.
-                    allowed: { p in
-                        let a = Int(minuteAt(p.y))
-                        return !store.draggingTask && store.resizing == nil && !layout().contains { minutesOf($0.start) <= a && minutesOf($0.end) > a }
-                    },
                     began: { p in
-                        let m = minuteAt(p.y)
+                        let m = minuteAt(p.y), a = Int(m)
+                        // Not over a block or event (holding one moves it), nor during a task's drag.
+                        guard !store.draggingTask, store.resizing == nil, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
                         holdFrom = m
                         let r = dragRange(m, m, lo: firstHour * 60, hi: dayEnd)
                         span = (r.s, r.s + 15)
+                        return true
                     },
                     moved: { p in
                         guard let a = holdFrom else { return }
@@ -1239,13 +1237,9 @@ struct PageSwipeGuard: UIViewRepresentable {
 
 /// A long press that then follows the finger (UIKit's), for holding an empty spot on the calendar
 /// and dragging out a range. It begins only once the finger has been held still, so a swipe that
-/// starts at once still scrolls the hours or turns the day.
+/// starts at once still scrolls the hours or turns the day. `began` returns false to let it go.
 struct HoldToAdd: UIGestureRecognizerRepresentable {
-    /// Whether a hold here is for adding. Asked before the press begins: once begun, even if let go
-    /// at once, it ends UIKit's own hold-and-drag on the block under the finger, which then only
-    /// opened its menu and never moved.
-    var allowed: (CGPoint) -> Bool
-    var began: (CGPoint) -> Void
+    var began: (CGPoint) -> Bool
     var moved: (CGPoint) -> Void
     var ended: (Bool) -> Void
 
@@ -1254,24 +1248,15 @@ struct HoldToAdd: UIGestureRecognizerRepresentable {
         g.minimumPressDuration = 0.35
         g.allowableMovement = 10
         g.cancelsTouchesInView = false
-        g.delegate = context.coordinator
         return g
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Gate { Gate(converter, allowed) }
-    func updateUIGestureRecognizer(_ g: UILongPressGestureRecognizer, context: Context) { context.coordinator.allowed = allowed }
-
-    final class Gate: NSObject, UIGestureRecognizerDelegate {
-        let converter: CoordinateSpaceConverter
-        var allowed: (CGPoint) -> Bool
-        init(_ converter: CoordinateSpaceConverter, _ allowed: @escaping (CGPoint) -> Bool) { self.converter = converter; self.allowed = allowed }
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { allowed(converter.localLocation) }
     }
 
     func handleUIGestureRecognizerAction(_ g: UILongPressGestureRecognizer, context: Context) {
         let p = context.converter.localLocation
         switch g.state {
-        case .began: began(p)
+        case .began:
+            // Not wanted here (over a block, say): cancel it, so nothing else is held up.
+            if !began(p) { g.isEnabled = false; g.isEnabled = true }
         case .changed: moved(p)
         case .ended: ended(true)
         case .cancelled, .failed: ended(false)
