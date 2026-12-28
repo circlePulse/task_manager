@@ -290,6 +290,8 @@ The ⋮⋮ handle sits by the line you're on: drag it to move the block (a green
 
 The calendar is private to this app and separate from any other calendar. Switch views with **Day**, **Week**, **Month** and **Year** at the top (keys **1** to **4**); **Routine** opens the repeating week in a window.
 
+**A new day.** Leave Planner open on today, or close its window, and it's on the new today when you come back, in every view and on the iPhone too. If you left it on another day, it stays on that day (and Month or Year stays where you scrolled to). Nothing moves while you're using it: past midnight, the calendar goes to the new day once you've left it alone for two minutes. On the iPhone it moves when you next open the app.
+
 **Day view**
 
 - Shows your day's hours (8 AM–10 PM by default). It widens automatically if something is scheduled outside them.

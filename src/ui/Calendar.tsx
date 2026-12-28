@@ -863,7 +863,7 @@ function useElementHeight(root: React.RefObject<HTMLElement | null>, selector: s
 }
 
 export function DayView() {
-  const { date } = useUI();
+  const { date, newDayN } = useUI();
   const data = useDayData(date, date);
   const scroller = useRef<HTMLDivElement>(null);
   const wide = hoursWindow(date, useSettings().weekStart);
@@ -881,14 +881,14 @@ export function DayView() {
   const count = data.occ.length + dayBlocks.length;
   const summary = count ? `${count} item${count > 1 ? 's' : ''}${blockedMin ? ` · ${fmtDuration(blockedMin * 60000)} blocked` : ''}` : 'Nothing scheduled';
   useEffect(() => {
-    // Scroll so the current hour is in view, when the calendar opens; moving a day keeps the
-    // scroll where it is, so the hours stay put.
+    // Scroll so the current hour is in view, when the calendar opens or a new day has
+    // come; moving a day keeps the scroll where it is, so the hours stay put.
     const el = scroller.current;
     if (!el) return;
     const n = now();
     const m = n.getHours() * 60 + n.getMinutes();
     el.scrollTop = Math.max(0, y(frame, m) - el.clientHeight / 3);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [newDayN]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="cal" ref={scroller} aria-label="Day calendar">
       <DayHeader date={date} data={data} hourH={hourH} summary={summary} />

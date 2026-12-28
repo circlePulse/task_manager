@@ -24,6 +24,8 @@ struct RootView: View {
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
     @Environment(\.scenePhase) private var phase
+    /// The app has been off screen (not just under Control Center) since it was last used.
+    @State private var wasAway = false
     /// Ends a pomodoro phase that has run out (the same way on every device).
     private let tick = Timer.publish(every: 5, on: .main, in: .common).autoconnect()
 
@@ -64,6 +66,8 @@ struct RootView: View {
             // Widgets and the Live Activity follow the app's lists and timer.
             .onAppear { AppActions.applyWidgetTicks(store); AppActions.writeGlance(store.glance) }
             .onChange(of: phase) { _, p in
+                if p == .background { wasAway = true }
+                if p == .active && wasAway { wasAway = false; store.toNewDay() }
                 if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); Notifier.reschedule(store); PushDevice.shared.update() } }
                 else { store.reconcile(); AppActions.writeGlance(store.glance) }
             }
@@ -95,7 +99,7 @@ struct RootView: View {
 #if DEBUG
 /// For screenshots in the simulator, which can't be tapped from a script. Launch arguments become
 /// defaults, e.g. `simctl launch <device> io.circlepulse.planner -shotDetent large -shotTask t1`.
-/// shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotTimerClass <class id>, shotTimerFree YES, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
+/// shotLeftYesterday YES (then leave the app and come back: it's on today), shotWeek YES, shotZoom <hour height>, shotTimer <task id>, shotTimerClass <class id>, shotTimerFree YES, shotDetent small|medium|large, shotTab 0|1|2, shotTask <task id>.
 @MainActor private func applyShotArguments(_ store: Store) {
     let d = UserDefaults.standard
     if let f = d.string(forKey: "checkFixtures") { checkQuickAddFixtures(f) }
@@ -113,6 +117,7 @@ struct RootView: View {
     if d.bool(forKey: "shotToast") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { store.rollUp("Finished Final Paper", "All 3 parts ticked") {} } }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
+    if d.bool(forKey: "shotLeftYesterday") { store.pretendLeftYesterday() }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
     if let c = d.string(forKey: "shotTimerClass") { store.start(courseId: c) }
