@@ -1,6 +1,8 @@
 // View state that isn't synced: which day, which view, which task is open.
 import { useSyncExternalStore } from 'react';
 import { schoolYearOf } from '../lib/month';
+import type { EventMenuAt } from './EventMenu';
+import type { StripMenuAt } from './StripTools';
 
 /** Panels in the bars on either side of the desktop layout (see Panels.tsx). */
 export type PanelId = 'tasks' | 'deadlines' | 'classes' | 'done' | 'timer' | 'upnext' | 'today' | 'timelog' | 'week';
@@ -49,6 +51,9 @@ export interface UIState {
   widths: { left?: number; right?: number };
   /** A task's action card (TaskTools.tsx), at a point on screen. */
   taskMenu?: { id: string; x: number; y: number };
+  /** The right-click menu of a class or an event (EventMenu.tsx), or of something in the strip above the calendar (StripTools.tsx). */
+  eventMenu?: EventMenuAt;
+  stripMenu?: StripMenuAt;
   /** The Help window (the manual). */
   help: boolean;
   /** The task search box. */
@@ -68,7 +73,7 @@ export interface UIState {
   fullPage: boolean;
   settings?: string; // open settings section
   review: boolean;
-  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string; through?: boolean };
+  toast?: { text: string; undo?: () => void; id: number; action?: string; sticky?: boolean; sub?: string; through?: boolean; more?: { label: string; run: () => void } };
   phoneTab: 'today' | 'week' | 'tasks' | 'stats';
   sheet: boolean; // phone quick-add sheet
 }
@@ -120,10 +125,11 @@ export function setView(view: View, today: string) {
  * second, quieter line. It goes after 5 seconds (a bar drains under it; the pointer over it holds
  * it), except a custom action, which stays until dismissed unless `sticky` is false. `through`:
  * the pointer reaches what's under its words (after a drag on the calendar, where the next one may be).
+ * `more`: a further step on offer, before Undo.
  */
-export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean; through?: boolean } = {}) {
+export function toast(text: string, undo?: () => void, action?: string, opts: { sub?: string; sticky?: boolean; through?: boolean; more?: { label: string; run: () => void } } = {}) {
   const sticky = opts.sticky ?? !!action;
-  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub, through: opts.through } });
+  setUI({ toast: { text, undo, id: Date.now() + Math.random(), action, sticky, sub: opts.sub, through: opts.through, more: opts.more } });
 }
 
 /**

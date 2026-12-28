@@ -26,6 +26,8 @@ import { EventPopover } from './EventPopover';
 import { Dialogs } from './dialog';
 import { BlockChecker } from './BlockTools';
 import { TaskMenuHost } from './TaskTools';
+import { EventMenuHost } from './EventMenu';
+import { StripHost } from './StripTools';
 import { AppBadge } from './LeftToday';
 
 function useTheme() {
@@ -173,6 +175,8 @@ export function App() {
       <Suspense fallback={null}><HelpModal /></Suspense>
       <EventPopover />
       <TaskMenuHost />
+      <EventMenuHost />
+      <StripHost />
       <SearchDialog />
       <Review />
       <Toast />

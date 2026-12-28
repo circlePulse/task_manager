@@ -8,8 +8,8 @@ import { parseRemind } from '../lib/reminders';
 import { fmtMonthDay, fmtTime, ymd } from '../lib/dates';
 import { DateField, TimeField } from './Pickers';
 
-const LEADS = [0, 5, 10, 15, 30, 60, 1440];
-const leadName = (m: number) => (m === 0 ? 'At start' : m === 1440 ? '1 day before' : m >= 60 ? `${m / 60} hour before` : `${m} min before`);
+export const LEADS = [0, 5, 10, 15, 30, 60, 1440];
+export const leadName = (m: number) => (m === 0 ? 'At start' : m === 1440 ? '1 day before' : m >= 60 ? `${m / 60} hour before` : `${m} min before`);
 
 /** One line for the property's value. */
 export function remindSummary(remind: string | undefined, what: 'task' | 'event'): string {
