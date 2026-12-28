@@ -447,33 +447,59 @@ final class TestPanel: QuickBoxPanel {
         BoxSpot.saved = BoxSpot()
     }
 
-    /// How see-through macOS is showing a window, every 10 ms: nil once it's off the list on screen.
-    static func watch(_ n: Int, for ms: Int) async -> [Double?] {
-        var out: [Double?] = []
+    /// How see-through macOS is showing this app's windows, every 10 ms: nil when none is on the list on
+    /// screen. All of the app's own, because macOS can fade a window out with a stand-in for it.
+    static func watch(for ms: Int) async -> (curve: [Double?], windows: Set<Int>) {
+        var out: [Double?] = [], seen: Set<Int> = []
         let until = ProcessInfo.processInfo.systemUptime + Double(ms) / 1000
         while ProcessInfo.processInfo.systemUptime < until {
-            let w = (CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(n)) as? [[String: Any]])?.first
-            out.append(w?[kCGWindowIsOnscreen as String] as? Bool == true ? w?[kCGWindowAlpha as String] as? Double : nil)
+            let own = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []).filter {
+                $0[kCGWindowOwnerPID as String] as? pid_t == getpid() && $0[kCGWindowIsOnscreen as String] as? Bool == true
+            }
+            for w in own {
+                if let n = w[kCGWindowNumber as String] as? Int { seen.insert(n) }
+                if let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d), onDisplay(r) { quit("a window of the test's was put on the screen") }
+            }
+            out.append(own.compactMap { $0[kCGWindowAlpha as String] as? Double }.max())
             await wait(10)
         }
-        return out
+        return (out, seen)
+    }
+    static func onDisplay(_ r: CGRect) -> Bool {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
+        CGGetActiveDisplayList(16, &ids, &n)
+        return ids.prefix(Int(n)).contains { CGDisplayBounds($0).intersects(r) }
     }
     static func curve(_ a: [Double?]) -> String { a.map { $0.map { String(format: "%.2f", $0) } ?? "–" }.joined(separator: " ") }
+    static func fades(_ a: [Double?]) -> Bool { a.contains { $0.map { $0 > 0.05 && $0 < 0.95 } ?? false } }
 
+    /// Opened and closed as it was before it had a fade of its own (macOS choosing, the box dropped at
+    /// once), then as it is now, so the two can be compared.
     static func closing() async {
         print("— Opening and closing")
-        await open(.both)
-        guard let p = panel else { return }
-        p.orderOut(nil); await wait(600)
-        p.orderBack(nil)
-        print("opening: " + curve(await watch(p.windowNumber, for: 400)))
-        p.leave()
-        expect(NSApp.keyWindow == nil && !p.canBecomeKey && p.ignoresMouseEvents, "closing, it gives up the keys and clicks at once")
-        let out = await watch(p.windowNumber, for: 600)
-        print("closing: " + curve(out))
-        expect(out.contains { $0.map { $0 > 0.05 && $0 < 0.95 } ?? false }, "it fades away")
-        expect(out.last == .some(nil), "and it's gone after", curve(out.suffix(3)))
-        expect(QuickBoxPanel.shown == nil, "and forgotten")
+        var openings: [Bool] = []
+        for now in [false, true] {
+            await open(.both)
+            let name = now ? "now" : "before"
+            if !now { panel?.animationBehavior = .default }
+            panel?.orderOut(nil); await wait(600)
+            panel?.orderBack(nil)
+            let o = await watch(for: 400)
+            print("opening, \(name): \(o.windows.count) window(s): " + curve(o.curve)); openings.append(fades(o.curve))
+            await wait(300)
+            if now, let p = panel {
+                p.leave()
+                expect(NSApp.keyWindow == nil && p.leaving && p.ignoresMouseEvents, "closing, it gives up the keys and clicks at once")
+                expect(QuickBoxPanel.shown == nil, "and it's forgotten")
+            } else { panel?.orderOut(nil) }
+            panel = nil // as the app does: only leave() keeps it
+            let c = await watch(for: 600)
+            print("closing, \(name): \(c.windows.count) window(s): " + curve(c.curve))
+            guard now else { continue }
+            expect(fades(c.curve), "it fades away")
+            expect(c.curve.last == .some(nil), "and it's gone after", curve(c.curve.suffix(3)))
+        }
+        expect(openings.first == openings.last, "opening fades (or not) as it did", "\(openings)")
     }
 
     static func choosing() async {
