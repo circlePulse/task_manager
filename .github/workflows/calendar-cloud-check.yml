@@ -1,0 +1,56 @@
+# Temporary, for this branch only: builds the iPhone app in the cloud, draws the mock-ups and tries
+# the calendar in a simulator. Taken out before anything goes live.
+name: iPhone calendar (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-ndtzlo]
+permissions:
+  contents: read
+concurrency: { group: calendar-cloud, cancel-in-progress: true }
+jobs:
+  iphone:
+    strategy:
+      fail-fast: false
+      matrix: { part: [mocks, checks] }
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          # The simulator's clock is the Mac's: early afternoon, so the day around now has something in it.
+          H=$(date -u +%-H); N=$((H - 13)); sudo systemsetup -settimezone "Etc/GMT$( [ $N -ge 0 ] && echo +$N || echo $N )" || true; date
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: Build
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
+          xcrun simctl ui $UDID appearance dark
+          xcrun simctl status_bar $UDID override --time "1:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+      - name: Mock-ups
+        if: matrix.part == 'mocks'
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/MockTests 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -30
+          cp -R /tmp/plannermocks /tmp/out/
+      - name: Rule checks
+        if: matrix.part == 'checks'
+        run: |
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "passed|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          run -checkCalendar YES; run -checkShares "$PWD/spec/fixtures/shares.json"; run -checkMenuActions YES; run -checkDayActions YES; run -checkDays "$PWD/spec/fixtures/days.json"
+          test $(grep -ac "passed" /tmp/out/checks.txt) = 5
+      - name: Calendar tests
+        if: always() && matrix.part == 'checks'
+        run: |
+          cd ios && set -o pipefail
+          code=0; xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/CalendarTests 2>&1 | tee /tmp/out/uitest.log | grep -E "error|passed|failed|TEST" | tail -40 || code=$?
+          cp -R /tmp/plannercal /tmp/out/ || true; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "${{ matrix.part }}", path: /tmp/out }

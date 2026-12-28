@@ -35,7 +35,11 @@ struct TodayView: View {
         // The calendar runs on under the card, so the card's glass shows it (blurred, and dimmed in
         // dark mode); Store.cardCoverExtra lets its last hour scroll clear of the card.
         .background(Theme.bg)
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .overlay { if CalMock.on("goA") { Color.black.opacity(0.35).ignoresSafeArea() } }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) { header; if CalMock.on("goC") { MockWeekStrip(open: CalMock.name == "goCo") } }
+                .overlay(alignment: .bottom) { if CalMock.on("goA") { MockDropDown().alignmentGuide(.bottom) { $0[.top] } } }
+        }
         // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }
         .sensoryFeedback(.selection, trigger: store.day)
@@ -49,7 +53,10 @@ struct TodayView: View {
     /// it. TODAY is green while you're on today, as on the laptop.
     private var header: some View {
         HStack(spacing: 10) {
-            title.layoutPriority(1)
+            HStack(spacing: 5) {
+                title
+                if CalMock.on("goA") || CalMock.on("goB") { Image(systemName: CalMock.on("goA") ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted) }
+            }.layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 // In week view the arrows change week (keeping the day in focus's weekday) and
@@ -455,6 +462,8 @@ struct DayCalendar: View {
                             ItemView(item: item)
                                 .frame(width: w - 3, height: max(12, y(item.end) - y(item.start) - 2))
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .overlay { if CalMock.on("rz") { MockResize(item: item, hourH: hourH) } }
+                                .zIndex(CalMock.on("rz") && item.id == "pull" ? 5 : 0)
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
                         // Tracked time: a bar per session in its space's colour; close sessions join (Track.swift).
@@ -833,6 +842,7 @@ struct ItemView: View {
                     Button { store.toggle(t.id) } label: { Label(t.done ? "Reopen" : "Finish task", systemImage: "checkmark.seal") }
                 }
                 Divider()
+                if CalMock.on("rzB") { Button {} label: { Label("Change length", systemImage: "arrow.up.and.down") } }
                 Button { store.blockTomorrow(b.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
                 Button { store.duplicateBlock(b.id) } label: { Label("Duplicate block", systemImage: "plus.square.on.square") }
                 Button { store.openTask = t.id } label: { Label("Open task", systemImage: "arrow.up.right") }
