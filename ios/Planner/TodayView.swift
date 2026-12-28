@@ -583,8 +583,7 @@ struct DayCalendar: View {
                         if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
                             let m = dropMinute(loc.y, minutes(b.start, b.end))
                             store.restorePeek()
-                            store.moveBlock(b.id, to: at(day, m))
-                            store.say("Moved \(store.task(b.taskId)?.title ?? "") to \(fmtTime(at(day, m)))")
+                            store.dropBlock(b.id, at: at(day, m))
                             store.restorePeek(); return
                         }
                         // A task from the list: a block where it was let go.

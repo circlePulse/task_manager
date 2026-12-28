@@ -201,7 +201,7 @@ struct ScheduleEditor: View {
                 Spacer()
                 if !t.done {
                     Button("Skip this one") {
-                        if let r = store.skipOccurrence(id) { store.say("Skipped \(fmtDay(r.skipped))" + (r.next.map { ". Next: \(fmtDay($0))" } ?? "")) }
+                        store.skip(id)
                     }
                     .font(.system(size: 15)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
                 }

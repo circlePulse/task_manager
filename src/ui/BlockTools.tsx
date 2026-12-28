@@ -7,7 +7,7 @@ import { askConfirm, asking } from './dialog';
 import { isRunning } from '../data/timer';
 import type { TimeBlock } from '../data/types';
 import { dueLabel, fmtDuration, localDTs, ymd } from '../lib/dates';
-import { trackedIn } from '../lib/blocks';
+import { enoughTracked, trackedIn } from '../lib/blocks';
 import { isRepeating } from '../lib/repeat';
 import { BODY, toolbarSpot, WORDS, type Box, type Cover } from '../lib/toolbarSpot';
 import { doneOnDay, isMultiDay, onDoDay, spanDay } from '../lib/span';
@@ -209,7 +209,7 @@ export function BlockChecker() {
         if (t.mode !== 'idle' && isRunning(t) && t.taskId === b.taskId && b.end > nowS.slice(0, 16)) continue;
         const len = new Date(b.end).getTime() - new Date(b.start).getTime();
         const tracked = trackedIn(b, entries.filter((e) => e.taskId === b.taskId && !e.blockId), nowS);
-        if (len <= 0 || tracked < 0.8 * len) continue;
+        if (!enoughTracked(tracked, len)) continue;
         asked.current.add(b.id);
         const task = store.get('tasks', b.taskId);
         if (!task || task.status === 'done') continue;

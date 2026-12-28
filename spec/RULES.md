@@ -134,6 +134,9 @@ The window is a setting, **3 days** by default. Nothing is added to Today.
    - Repeating or multi-day task (or a subtask of one): done for that day.
    - One-day task: finished. If it still has open subtasks, it stays open, and the toast says so with **Finish anyway**.
 4. **Unticking undoes only what that tick did.** Unticking a block reopens its day. Unticking a subtask reopens its parent if the tick had finished it.
+5. **Finishing a multi-day task with subtasks still open asks first**, since finishing ticks them too. This is the one tick that asks; a roll-up never does.
+6. **Ticking a block logs its time** as tracked: the part that has passed and that no session covers (a setting, on by default). Unticking it takes that time back off.
+7. **A block tracked for 80% of its length is offered for ticking**, once: when it's over, or its task's timer stops. Only time on its own task inside the block counts. Nothing is ticked without a yes, and a yes logs no more time. (Cases for 6 and 7: `spec/fixtures/block-time.json`.)
 
 ## 7. Placement and the counts
 

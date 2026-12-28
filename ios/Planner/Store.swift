@@ -117,7 +117,9 @@ struct PTask: Identifiable, Hashable {
 struct Block: Identifiable, Hashable { let id: String; var taskId: String; var start: Date; var end: Date; var done = false; var doneAt: Date? = nil }
 /// Time tracked on a task (a pomodoro, the stopwatch, or a ticked block), or on a class or space
 /// with no task (from the Timer tab).
-struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var courseId: String? = nil; var spaceId: String? = nil; var start: Date; var end: Date?; var pomodoro = false }
+struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var courseId: String? = nil; var spaceId: String? = nil; var start: Date; var end: Date?; var pomodoro = false
+    /// The block whose ticking logged it (Undo.swift): unticking that block takes it back off.
+    var blockId: String? = nil }
 struct FocusRange: Identifiable, Hashable { var id = UUID(); var start: Int; var end: Int }
 struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
 
@@ -139,6 +141,8 @@ struct Toast: Equatable {
     var bar = false
     /// A second button, the main one, under the text ("Block those too").
     var more: String? = nil
+    /// On one line, where there's no room for two (the Mac's panel and quick box).
+    var line: String { [text, sub].compactMap { $0 }.joined(separator: " · ") }
 }
 
 @MainActor @Observable final class Store {
@@ -353,12 +357,11 @@ struct Toast: Equatable {
     }
     func runToast() { let r = toastRun; clearToast(); r?() }
     func runToastMore() { let r = toastMore; clearToast(); r?() }
-    /// Done by default, with Undo: `apply` happens now; Undo puts the tasks and blocks back as
-    /// they were just before. (The last part or block ticked rolls up this way, instead of asking.)
+    /// Done by default, with Undo: `apply` happens now; Undo puts back what it changed.
+    /// (The last part or block ticked rolls up this way, instead of asking.)
     func rollUp(_ text: String, _ sub: String, apply: () -> Void) {
-        let before = (tasks, blocks)
-        apply()
-        show(Toast(text: text, sub: sub, action: "Undo", seconds: 5, bar: true)) { [weak self] in self?.tasks = before.0; self?.blocks = before.1 }
+        let undo = undoing(apply)
+        sayUndo(text, sub: sub, undo)
     }
 
     // MARK: Lists
@@ -490,7 +493,8 @@ struct Toast: Equatable {
 
     /// The checkbox on `day`. A task on more than one day (repeating, multi-day, or a part of one)
     /// is ticked or unticked for that day; anything else is finished or reopened as a whole.
-    func toggle(_ id: String, on day: Date = Date(), forDay: Bool = false) {
+    /// Ticking has Undo. `asked`: finishing it needs no question first (mayFinish).
+    func toggle(_ id: String, on day: Date = Date(), forDay: Bool = false, asked: Bool = false) {
         guard let t = task(id) else { return }
         let day = startOfDay(day)
         // A repeating task (or its part) ticks that day; a multi-day task only when asked for the day
@@ -499,11 +503,38 @@ struct Toast: Equatable {
             if isDone(t, on: day) { setDayDone(id, day, false) } else { tickOn(id, day) }
             return
         }
-        let finishing = !t.done
-        update(id) { $0.done.toggle() }
-        if finishing { settleWithKids(id, day: nil); for k in subtasks(id) { update(k.id) { $0.done = true } }; say("Done: \(t.title)") }
+        guard !t.done else { update(id) { $0.done = false }; return }
+        guard asked || mayFinish(t) else { return }
+        finishNow(t)
         // The last of the day's parts asks whether the parent is done.
-        if finishing, t.isPart, let k = task(id) { askAboutParent(of: k, day: day) }
+        if t.isPart, let k = task(id) { askAboutParent(of: k, day: day) }
+    }
+
+    /// Finishing a multi-day task with subtasks still open asks first: finishing ticks them too (as
+    /// the laptop's okToFinish). False: it's being asked, and finishes on a yes. The Mac's panel and
+    /// quick box don't ask.
+    private func mayFinish(_ t: PTask) -> Bool {
+        #if os(iOS)
+        let open = subtasks(t.id).filter { !$0.done }.sorted { $0.order < $1.order }
+        guard t.isMultiDay, !open.isEmpty else { return true }
+        let names = open.prefix(3).map(\.title).joined(separator: ", ") + (open.count > 3 ? "…" : ""), one = open.count == 1
+        Asker.ask(Ask(id: "finish:\(t.id)", title: "Finish \(t.title)?",
+                      message: "\(one ? "1 subtask is" : "\(open.count) subtasks are") still open (\(names)). Finishing ticks \(one ? "it" : "them") too.",
+                      yes: "Finish all") { [weak self] in self?.finish(t.id, asked: true) })
+        return false
+        #else
+        return true
+        #endif
+    }
+
+    /// Done for good, with its subtasks and their blocks; Undo brings them all back.
+    private func finishNow(_ t: PTask) {
+        let undo = undoing {
+            settleWithKids(t.id, day: nil)
+            update(t.id) { $0.done = true }
+            for k in subtasks(t.id) { update(k.id) { $0.done = true } }
+        }
+        sayUndo("Done: \(t.title)", undo)
     }
 
     /// The timer's Done (spec/RULES.md §11): ticks what it's on as its checkbox would, except a
@@ -513,20 +544,17 @@ struct Toast: Equatable {
         guard let t = task(id) else { return }
         let today = startOfDay(Date())
         if isDone(t, on: today) {
-            if !t.done { settleWithKids(id, day: today) }
-            say("Done: \(t.title)")
+            let undo = undoing { if !t.done { settleWithKids(id, day: today) } }
+            sayUndo("Done: \(t.title)", undo)
             return
         }
         toggle(id, on: today, forDay: t.hasDayMarks && (t.doEnd.map { startOfDay($0) > today } ?? false))
     }
 
     /// Finish a task as a whole (a repeating or multi-day one ended early, too), with its subtasks.
-    func finish(_ id: String) {
-        guard let t = task(id), !t.done else { return }
-        settleWithKids(id, day: nil)
-        update(id) { $0.done = true }
-        for k in subtasks(id) { update(k.id) { $0.done = true } }
-        say("Done: \(t.title)")
+    func finish(_ id: String, asked: Bool = false) {
+        guard let t = task(id), !t.done, asked || mayFinish(t) else { return }
+        finishNow(t)
     }
 
     /// One day of a task on several days, done or not (its blocks and parts are left as they are).
@@ -541,12 +569,16 @@ struct Toast: Equatable {
         let parent = task(t.parentId), today = startOfDay(Date())
         // A repeating task's parts that day are done with it; a multi-day task's are done once, on their own.
         let parts = !t.isRepeating ? [] : subtasks(id).filter { $0.isPart && !$0.done && Occur.occursOn($0, day, today: today, parent: t) && !$0.doneDays.contains(day) }
-        settleWithKids(id, day: day)
-        setDayDone(id, day, true)
-        for k in parts { setDayDone(k.id, day, true) }
-        let next = task(id).flatMap { Occur.nextOpenDay($0, from: addDays(day, 1), today: today, parent: parent) }
-        if t.kind == .span, next == nil, day >= startOfDay(t.doEnd!) { update(id) { $0.done = true }; say("Done: \(t.title)") }
-        else { say("Done: \(t.title). Next: \(next.map { doLabel($0).lowercased() } ?? "none")") }
+        var sub: String?
+        let undo = undoing {
+            settleWithKids(id, day: day)
+            setDayDone(id, day, true)
+            for k in parts { setDayDone(k.id, day, true) }
+            let next = task(id).flatMap { Occur.nextOpenDay($0, from: addDays(day, 1), today: today, parent: parent) }
+            if t.kind == .span, next == nil, day >= startOfDay(t.doEnd!) { update(id) { $0.done = true } }
+            else { sub = "Next: \(next.map { let l = doLabel($0); return l == fmtDay($0) ? l : l.lowercased() } ?? "none")" }
+        }
+        sayUndo("Done: \(t.title)", sub: sub, undo)
         if t.isPart, let k = task(id) { askAboutParent(of: k, day: day) }
     }
 
@@ -600,8 +632,8 @@ struct Toast: Equatable {
         let today = startOfDay(Date())
         if t.isRepeating {
             guard let from = Occur.nextOpenDay(t, from: today, today: today) else { return }
-            moveOccurrence(id, from: from, to: day)
-            say("\(t.title): \(fmtDay(from)) moved to \(fmtDay(day))")
+            let undo = undoing { moveOccurrence(id, from: from, to: day) }
+            sayUndo("\(t.title) moved", sub: "From \(fmtDay(from)) to \(fmtDay(day))", undo)
             return
         }
         // A multi-day task under way keeps the days gone by; the rest move (its end goes by as many
@@ -609,19 +641,28 @@ struct Toast: Equatable {
         if !t.done, t.isMultiDay, let d0 = t.doDate, let e = t.doEnd, d0 < today, e >= today, day >= today {
             let end = addDays(e, daysBetween(today, day))
             // The days from today on move, and their blocks with them.
-            shiftBlocks(of: id, from: today, through: e, by: daysBetween(today, day))
-            update(id) { $0.doEnd = end }
-            say("\(t.title): the rest moved, now through \(fmtDay(end))")
+            let undo = undoing {
+                shiftBlocks(of: id, from: today, through: e, by: daysBetween(today, day))
+                update(id) { $0.doEnd = end }
+            }
+            sayUndo("\(t.title) moved", sub: "The rest of it, now through \(fmtDay(end))", undo)
             return
         }
         // Its blocks on the days that move go with them.
-        if let d0 = t.doDate { shiftBlocks(of: id, from: d0, through: t.doEnd ?? d0, by: daysBetween(d0, day)) }
-        update(id) { t in
-            let len = t.isMultiDay ? daysBetween(t.doDate!, t.doEnd!) : 0
-            t.doDate = day
-            t.doEnd = len > 0 ? addDays(day, len) : nil
+        let end = t.isMultiDay ? addDays(day, daysBetween(t.doDate!, t.doEnd!)) : nil
+        let undo = undoing {
+            if let d0 = t.doDate { shiftBlocks(of: id, from: d0, through: t.doEnd ?? d0, by: daysBetween(d0, day)) }
+            update(id) { $0.doDate = day; $0.doEnd = end }
         }
-        say(sameDay(day, today) ? "Moved to today" : "Moved to \(doLabel(day).lowercased())")
+        let label = doLabel(day)
+        sayUndo("\(t.title) moved", sub: end.map { "Now \(fmtDay(day)) to \(fmtDay($0))" } ?? "To \(label == fmtDay(day) ? label : label.lowercased())", undo)
+    }
+
+    /// Back to the Inbox: no day of its own.
+    func removeDay(_ id: String) {
+        guard let t = task(id), t.doDate != nil else { return }
+        let undo = undoing { update(id) { $0.doDate = nil; $0.doEnd = nil } }
+        sayUndo("\(t.title) moved", sub: "Back to Inbox", undo)
     }
 
     /// Skip the next day of a repeating task still to do (from `from`). Returns the day skipped
@@ -631,6 +672,14 @@ struct Toast: Equatable {
         guard let t = task(id), t.isRepeating, let day = Occur.nextOpenDay(t, from: startOfDay(from), today: today) else { return nil }
         update(id) { $0.skipDays.insert(day) }
         return (day, task(id).flatMap { Occur.nextOpenDay($0, from: addDays(day, 1), today: today) })
+    }
+
+    /// "Skip this one", with Undo.
+    func skip(_ id: String) {
+        var did: (skipped: Date, next: Date?)?
+        let undo = undoing { did = skipOccurrence(id) }
+        guard let did, let t = task(id) else { return }
+        sayUndo("Skipped \(t.title)", sub: fmtDay(did.skipped) + (did.next.map { ". Next: \(fmtDay($0))" } ?? ""), undo)
     }
 
     /// Move one day of a repeating task to another day (the series itself stays put).
@@ -644,28 +693,33 @@ struct Toast: Equatable {
     }
 
     func delete(_ id: String) {
-        let title = task(id)?.title ?? "task"
-        tasks.removeAll { $0.id == id || $0.parentId == id }
-        blocks.removeAll { $0.taskId == id }
+        let title = task(id)?.title ?? "task", kids = subtasks(id).map(\.id)
+        let undo = undoing {
+            tasks.removeAll { $0.id == id || $0.parentId == id }
+            blocks.removeAll { $0.taskId == id || kids.contains($0.taskId) }
+        }
         if openTask == id { openTask = nil }
-        say("Deleted \(title)")
+        sayUndo("Deleted \(title)", sub: kids.isEmpty ? nil : "With its \(kids.count == 1 ? "subtask" : "\(kids.count) subtasks")", undo)
     }
 
     // Blocks
     /// Ticking a block. The last of the day's blocks rolls up at once, with Undo: a repeating or
     /// multi-day task (or a part of one) is done for that day; anything else is finished, unless
     /// it has subtasks still open: then it stays open, and the toast offers to finish it.
-    /// Unticking one unticks that day of a task on several days.
-    func tickBlock(_ id: String) {
-        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
-        blocks[i].done.toggle()
-        let b = blocks[i], day = startOfDay(b.start)
-        guard let t = task(b.taskId) else { return }
-        guard b.done else {
-            if !t.done && isDone(t, on: day) && (t.isCyclic(parent: task(t.parentId)) || t.hasDayMarks) { setDayDone(t.id, day, false) }
-            return
+    /// Unticking one unticks that day of a task on several days. Ticking logs its time as tracked
+    /// (Undo.swift), unless `log` is off; unticking takes that time back off.
+    func tickBlock(_ id: String, log: Bool = true) {
+        guard let i = blocks.firstIndex(where: { $0.id == id }), let t = task(blocks[i].taskId) else { return }
+        let ticking = !blocks[i].done, b = blocks[i], day = startOfDay(b.start)
+        let undo = undoing {
+            blocks[i].done = ticking; blocks[i].doneAt = ticking ? Date() : nil
+            if ticking { if log { logTime(of: b) } } else {
+                unlogTime(of: id)
+                if !t.done && isDone(t, on: day) && (t.isCyclic(parent: task(t.parentId)) || t.hasDayMarks) { setDayDone(t.id, day, false) }
+            }
         }
-        say("Done: \(t.title) \(fmtTime(b.start))")
+        sayUndo("\(ticking ? "Done" : "Not done"): \(t.title)", sub: fmtRange(b.start, b.end), undo)
+        guard ticking else { return }
         guard blocks.filter({ $0.taskId == t.id && sameDay($0.start, day) }).allSatisfy(\.done) && !isDone(t, on: day) else { return }
         let when = sameDay(day, Date()) ? "today" : "that day"
         if t.isCyclic(parent: task(t.parentId)) || t.hasDayMarks {
@@ -704,15 +758,32 @@ struct Toast: Equatable {
               !blocks.contains(where: { $0.taskId == t.id && $0.id != b.id }) else { return }
         update(t.id) { $0.doDate = startOfDay(b.start) }
     }
-    func removeBlock(_ id: String) { blocks.removeAll { $0.id == id }; say("Removed the block") }
-    func blockTomorrow(_ id: String) {
-        guard let i = blocks.firstIndex(where: { $0.id == id }) else { return }
-        blocks[i].start = addDays(blocks[i].start, 1); blocks[i].end = addDays(blocks[i].end, 1); say("Moved to tomorrow")
+    // What a block's menu and a drag do, each with Undo.
+    private func blockTitle(_ b: Block) -> String { task(b.taskId)?.title ?? "block" }
+    func removeBlock(_ id: String) {
+        guard let b = blocks.first(where: { $0.id == id }) else { return }
+        let undo = undoing { blocks.removeAll { $0.id == id } }
+        sayUndo("Removed the block", sub: "\(blockTitle(b)), \(fmtRange(b.start, b.end))", undo)
     }
+    /// The same time a day later (an only block takes its one-day task's day along).
+    func blockTomorrow(_ id: String) {
+        guard let b = blocks.first(where: { $0.id == id }) else { return }
+        dropBlock(id, at: addDays(b.start, 1))
+    }
+    /// A block moved to `start`, keeping its length.
+    func dropBlock(_ id: String, at start: Date) {
+        guard let b = blocks.first(where: { $0.id == id }), start != b.start else { return }
+        let undo = undoing { moveBlock(id, to: start) }
+        sayUndo("\(blockTitle(b)) moved", sub: movedTo(start, start.addingTimeInterval(b.end.timeIntervalSince(b.start)), from: b.start), undo)
+    }
+    /// Another block of the same length right after it, that day.
     func duplicateBlock(_ id: String) {
         guard let b = blocks.first(where: { $0.id == id }) else { return }
-        let len = b.end.timeIntervalSince(b.start)
-        blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: b.taskId, start: b.end, end: b.end.addingTimeInterval(len))); say("Added a block after it")
+        let s = minutesOf(b.end), e = min(s + s - minutesOf(b.start), 1439)
+        guard e > s else { say("No room after it that day"); return }
+        let new = Block(id: UUID().uuidString.lowercased(), taskId: b.taskId, start: at(b.start, s), end: at(b.start, e))
+        let undo = undoing { blocks.append(new) }
+        sayUndo("Added a block after it", sub: "\(blockTitle(b)), \(fmtRange(new.start, new.end))", undo)
     }
     // Holding a task in the list: the card drops to show the calendar, and comes back up when the
     // menu closes, unless the task was dragged out, in which case it waits for the drop.
@@ -768,10 +839,14 @@ struct Toast: Equatable {
     func placeTask(_ id: String, at start: Date) {
         guard let t = task(id) else { return }
         let first = blocks(of: id).isEmpty
-        let block = addBlock(id, start: start)
+        var block = ""
+        let undo = undoing {
+            block = addBlock(id, start: start)
+            if first, !t.isPart, t.kind == .oneoff, let d = t.doDate, !sameDay(d, start) { update(id) { $0.doDate = startOfDay(start) } }
+        }
         if t.isMultiDay { offerOtherDays(id, after: block); return }
-        if first, !t.isPart, t.kind == .oneoff, let d = t.doDate, !sameDay(d, start) { update(id) { $0.doDate = startOfDay(start) } }
-        let msg = "Blocked \(t.title) at \(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtTime(start))"
+        let msg = "Blocked \(t.title)", end = blocks.first { $0.id == block }?.end ?? start
+        let sub = "\(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtRange(start, end))"
         // Time added on the day after a one-day task's blocks (no gap): offer to make it span those
         // days. Nothing changes unless you tap it (spec/RULES.md §9).
         let day = startOfDay(start)
@@ -781,13 +856,16 @@ struct Toast: Equatable {
             var d = addDays(d0, 1), gap = false
             while d < day { if !has.contains(d) { gap = true }; d = addDays(d, 1) }
             if !gap {
-                show(Toast(text: msg, action: "Make it \(fmtWeekday(d0))–\(fmtWeekday(day))", seconds: 5)) { [weak self] in
-                    self?.update(id) { $0.doDate = d0; $0.doEnd = day }
-                }
+                let days = "\(fmtWeekday(d0))–\(fmtWeekday(day))"
+                show(Toast(text: msg, sub: sub, action: "Undo", seconds: 8, bar: true, more: "Make it \(days)"), run: undo, more: { [weak self] in
+                    guard let self else { return }
+                    let undo = self.undoing { self.update(id) { $0.doDate = d0; $0.doEnd = day } }
+                    self.sayUndo("\(t.title) is now \(days)", undo)
+                })
                 return
             }
         }
-        say(msg)
+        sayUndo(msg, sub: sub, undo)
     }
     /// A task dropped on a day in Week view: planned for that day (a repeating one moves its next
     /// day there; a part follows its parent's days, so it's blocked in Day view instead).
