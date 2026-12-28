@@ -859,9 +859,9 @@ struct WeekCalendar: View {
                             VStack(spacing: 1) {
                                 Text(fmtWeekday(d).uppercased()).font(.mono(9, .semibold)).kerning(0.6).foregroundStyle(today ? Theme.accentInk : Theme.faint)
                                 Text("\(cal.component(.day, from: d))").font(.system(size: 18, weight: .bold))
-                                    .foregroundStyle(isFocus ? (today ? Color(hex: 0x06251A) : Theme.bg) : today ? Theme.accentInk : Theme.ink)
+                                    .foregroundStyle(isFocus ? (today ? Theme.onAccent : Theme.bg) : today ? Theme.accentInk : Theme.ink)
                                     .frame(width: 30, height: 30)
-                                    .background(isFocus ? (today ? Theme.accent : Theme.ink) : .clear, in: Circle())
+                                    .background(isFocus ? (today ? Theme.badge : Theme.ink) : .clear, in: Circle())
                             }
                         }
                         .buttonStyle(.plain).padding(.bottom, 2)

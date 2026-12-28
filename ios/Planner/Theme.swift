@@ -34,6 +34,8 @@ enum Theme {
     static let accent = Color(light: 0x1C9A62, dark: 0x3ECF8E)
     static let accentInk = Color(light: 0x0B7A4B, dark: 0x3ECF8E)
     static let onAccent = Color(light: 0xFFFFFF, dark: 0x0B2E1F)
+    /// A green fill with text on it: today's date, picked days, buttons in a message (tokens.css --badge).
+    static let badge = Color(light: 0x0B7A4B, dark: 0x3ECF8E)
     static let btn = Color(light: 0x0B7A4B, dark: 0x006239)
     static let due = Color(light: 0xC2283D, dark: 0xF87171)
     static let focus = Color(light: 0x3ECF8E, dark: 0x3ECF8E, alpha: 0.09)
