@@ -102,12 +102,19 @@ async function run(browser, view) {
   await p.getByRole('button', { name: 'Just this one' }).click(); await p.locator('.toast', { hasText: 'Gym' }).waitFor().catch(() => {});
   check((await toast()).includes('Gym is now 9:00–10:30 PM'), 'just this one'); await reset();
 
-  // ---- the toolbar keeps off the edge above ----
-  r = await box('Beta'); await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(420);
-  check(await p.locator('.btools').count() === 1, 'hovering a block shows its toolbar'); await shot('2-toolbar');
-  const a = await box('Alpha');
-  for (const dx of [-30, 0, 30]) check(await at(a.x + dx, a.bot - 3) === 'end', `the edge above it can be caught (${await at(a.x + dx, a.bot - 3)})`);
-  await p.mouse.move(r.x + 10, a.bot - 3, { steps: 8 }); await p.mouse.down(); await p.mouse.move(r.x + 10, a.bot - 3 - H / 2, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
+  // ---- the toolbar: at once, and always the same distance from its block ----
+  const gapOver = async (t) => { const i = await box(t), k = await p.locator('.btools-bar').boundingBox({ timeout: 800 }).catch(() => null); return k ? +(i.top - k.y - k.height).toFixed(1) : NaN; };
+  const gaps = [];
+  for (const t of ['Beta', 'Odd', 'Late']) { r = await box(t); await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(60); gaps.push(await gapOver(t)); if (t === 'Beta') await shot('2-toolbar'); await reset(); await p.waitForTimeout(300); }
+  check(gaps.every((x) => Math.abs(x - 4) < 0.6), `hovering a block shows its toolbar at once, 4px above it whatever is there (${gaps})`);
+  // Straight on up, before the toolbar catches the pointer: the block it covers gets its own.
+  r = await box('Beta'); const a = await box('Alpha');
+  await p.mouse.move(r.x, r.top + r.h / 2); await p.mouse.move(a.x, a.bot - 18); await p.waitForTimeout(60);
+  check(Math.abs(await gapOver('Alpha') - 4) < 0.6, 'sweeping up to the block above shows that one\'s toolbar'); await reset(); await p.waitForTimeout(300);
+  // The edge above can still be caught in the gap, without the toolbar moving out of the way.
+  await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(420);
+  for (const dx of [-30, 0, 30]) check(await at(a.x + dx, a.bot - 1) === 'end', `the edge above it can be caught (${await at(a.x + dx, a.bot - 1)})`);
+  await p.mouse.move(r.x + 10, a.bot - 1, { steps: 8 }); await p.mouse.down(); await p.mouse.move(r.x + 10, a.bot - 1 - H / 2, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(100);
   check(await get('a') === '15T10:00-10:30', `and dragged, straight from the block below (${await get('a')})`); await reset();
   r = await box('Beta'); await p.mouse.move(r.x, r.top + r.h / 2); await p.waitForTimeout(420);
   const done = await p.locator('.btools button[aria-label="Done"]').boundingBox();
@@ -175,6 +182,14 @@ async function run(browser, view) {
   await p.waitForTimeout(80);
   const sb = await scroller.boundingBox(), top0 = await scroller.evaluate((el) => el.scrollTop);
   r = await box('Late'); await shot('8-zoomed');
+  // Blocks passing under a still pointer while it scrolls show no toolbar; the one it rests on does.
+  await p.mouse.move(r.x, sb.y + sb.height / 2); await p.waitForTimeout(500);
+  await p.evaluate(() => { window.seenTools = new Set(); window.watchTools = setInterval(() => { const e = document.querySelector('.btools'); if (e) window.seenTools.add(e.style.top); }, 5); });
+  for (let i = 0; i < 12; i++) { await p.mouse.wheel(0, -40); await p.waitForTimeout(30); }
+  await p.waitForTimeout(500);
+  const seen = await p.evaluate(() => { clearInterval(window.watchTools); return window.seenTools.size; });
+  check(seen <= 2, `scrolling past blocks doesn't flash toolbars (${seen})`);
+  await scroller.evaluate((el, t) => { el.scrollTop = t; }, top0); await p.mouse.move(700, 20); await p.waitForTimeout(400); r = await box('Late');
   await p.mouse.move(r.x, r.bot - 4); await p.mouse.down(); await p.mouse.move(r.x, sb.y + sb.height - 6, { steps: 6 }); await p.waitForTimeout(500); await p.mouse.up(); await p.waitForTimeout(120);
   const top1 = await scroller.evaluate((el) => el.scrollTop), end = (await get('d')).slice(-5);
   check(top1 > top0 + 40 && end > '19:00', `it scrolled ${Math.round(top1 - top0)}px and the block ends at ${end}`);

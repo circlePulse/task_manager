@@ -143,8 +143,12 @@ export function focusLeft(ranges: Range[], busy: [number, number][], s: number, 
 type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlock };
 
 const SNAP = 15;
-/** The height of a block's hover toolbar. */
-const TOOLS_H = 30;
+/** The gap between a block and its hover toolbar: the same for every block, whatever is next to it. */
+const TOOLS_GAP = 4;
+/** When something last scrolled: blocks passing under a still pointer aren't being hovered. */
+let scrolledAt = -Infinity;
+const SCROLL_REST = 150;
+if (typeof window !== 'undefined') window.addEventListener('scroll', () => { scrolledAt = performance.now(); }, { capture: true, passive: true });
 
 /** While a ⇧-click selection is dragged: how far it's moved (ms), for every column to draw its
  * items' outlines where they'd land, whichever day that is. */
@@ -208,8 +212,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
-  // Hovering a block: its toolbar shows after a short pause (so passing over the calendar doesn't
-  // flash toolbars), above it, or below it near the top. ⋯ or a right-click opens its card.
+  // Hovering a block: its toolbar shows at once, above it, or below it near the top. ⋯ or a
+  // right-click opens its card.
   const [tools, setTools] = useState<{ id: string; below: boolean } | null>(null);
   const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
   const hovered = useRef<string | null>(null);
@@ -223,12 +227,15 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     clearTimeout(hideT.current);
     clearTimeout(showT.current);
     if (tools?.id === id) return;
-    showT.current = setTimeout(() => {
+    const show = () => {
+      // Scrolling: wait until it rests, then show it for the block that ended up under the pointer.
+      if (performance.now() - scrolledAt < SCROLL_REST) { showT.current = setTimeout(show, SCROLL_REST); return; }
       if (cardOpen.current || drag.blockId || drag.taskId || isFollowing() || hovered.current !== id) return;
       let top = 0;
       for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { top = p.getBoundingClientRect().top; break; }
       setTools({ id, below: el.getBoundingClientRect().top - 40 < top });
-    }, 250);
+    };
+    show();
   };
   const leaveBlock = () => {
     hovered.current = null;
@@ -593,23 +600,18 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         );
       })}
       {tools && !card && (() => {
-        const at = placed.findIndex((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
-        const p = placed[at];
+        const p = placed.find((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
         const b = p && p.item.kind === 'block' ? p.item.block : undefined;
         if (!p || !b) return null;
         const pos = posStyle(p.s, p.e);
-        // Beside its block, but clear of the edge of the item next to it, so that can still be dragged.
-        let top = tools.below ? (pos.top as number) + (pos.height as number) + 4 : (pos.top as number) - 4 - TOOLS_H;
-        placed.forEach((o, j) => {
-          if (j === at || (o.lane + 1) / o.lanes <= p.lane / p.lanes + 0.001 || o.lane / o.lanes >= (p.lane + 1) / p.lanes - 0.001) return;
-          const st = strips[j]?.[tools.below ? 'start' : 'end'];
-          if (st && st.to > top && st.from < top + TOOLS_H) top = tools.below ? st.to + 1 : st.from - 1 - TOOLS_H;
-        });
+        // Always the same distance from its block. It can lie over the item next to it; that item's
+        // edge stays reachable in the gap, and in full from the item itself.
+        const top = tools.below ? (pos.top as number) + (pos.height as number) + TOOLS_GAP : (pos.top as number) - TOOLS_GAP;
         const style: CSSProperties = {
-          top,
+          top, transform: tools.below ? undefined : 'translateY(-100%)',
           left: `calc(${inset}px + (100% - ${inset * 2}px) * ${p.lane / p.lanes})`, width: `calc((100% - ${inset * 2}px) / ${p.lanes} - 2px)`,
         };
-        return <BlockToolbar b={b} compact={!!compact} style={style} onEnter={keepTools} onLeave={leaveBlock}
+        return <BlockToolbar key={b.id} b={b} compact={!!compact} style={style} onEnter={keepTools} onLeave={leaveBlock}
           onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
       })()}
       {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}

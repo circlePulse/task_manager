@@ -28,6 +28,10 @@ export function BlockToolbar({ b, compact, style, onEnter, onLeave, onMore }: {
   b: TimeBlock; compact: boolean; style: CSSProperties; onEnter: () => void; onLeave: () => void; onMore: (x: number, y: number) => void;
 }) {
   const { label, Icon } = useTimerLabel(b.taskId);
+  // It shows at once, but for a moment lets the pointer through: sweeping up a stack of short blocks
+  // reaches each one, instead of catching on the toolbar that covers the next.
+  const [ready, setReady] = useState(false);
+  useEffect(() => { const id = setTimeout(() => setReady(true), 150); return () => clearTimeout(id); }, []);
   const btn = (text: string, icon: React.ReactNode, run: () => void, cls = '') => (
     <button type="button" className={cls} title={text} aria-label={text} onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); run(); }}>
       {icon}{!compact && <span>{text}</span>}
@@ -35,7 +39,7 @@ export function BlockToolbar({ b, compact, style, onEnter, onLeave, onMore }: {
   );
   return (
     <div className="btools" style={style} onMouseEnter={onEnter} onMouseLeave={onLeave} onClick={(e) => e.stopPropagation()} role="toolbar" aria-label="Block actions">
-      <div className="btools-bar">
+      <div className="btools-bar" style={ready ? undefined : { pointerEvents: 'none' }}>
         {btn(label, <Icon {...ic} size={13} fill={label === 'Pause' ? 'none' : 'currentColor'} />, () => toggleBlockTimer(b.taskId), 'go')}
         {label === 'Start' && <button type="button" className="go" title="Start a pomodoro" aria-label="Start a pomodoro" onMouseDown={(e) => e.preventDefault()} onClick={(e) => { e.stopPropagation(); startPomodoro(b.taskId); }}><TimerIcon {...ic} size={13} /></button>}
         {b.doneAt ? btn('Not done', <RotateCcw {...ic} size={13} />, () => untickBlock(b)) : btn('Done', <Check {...ic} size={13} />, () => tickBlock(b))}
