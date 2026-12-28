@@ -143,11 +143,11 @@ export function focusLeft(ranges: Range[], busy: [number, number][], s: number, 
 type Item = { kind: 'event'; occ: Occurrence } | { kind: 'block'; block: TimeBlock };
 
 const SNAP = 15;
-/** The gap between a block and its hover toolbar: the same for every block, whatever is next to it. */
-const TOOLS_GAP = 4;
 /** When something last scrolled: blocks passing under a still pointer aren't being hovered. */
 let scrolledAt = -Infinity;
 const SCROLL_REST = 150;
+/** Closes the hover toolbar last opened, in whichever day's column: only one shows at a time. */
+let closeTools: ((id: null) => void) | null = null;
 if (typeof window !== 'undefined') window.addEventListener('scroll', () => { scrolledAt = performance.now(); }, { capture: true, passive: true });
 
 /** While a ⇧-click selection is dragged: how far it's moved (ms), for every column to draw its
@@ -212,9 +212,9 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   // Touch screens move blocks by editing their time on the task page, so blocks are only
   // draggable and resizable with a mouse or trackpad.
   const coarse = useMedia('(pointer: coarse)');
-  // Hovering a block: its toolbar shows at once, above it, or below it near the top. ⋯ or a
-  // right-click opens its card.
-  const [tools, setTools] = useState<{ id: string; below: boolean } | null>(null);
+  // Hovering a block: its toolbar shows at once, on the side with the most room (lib/toolbarSpot).
+  // ⋯ or a right-click opens its card.
+  const [tools, setTools] = useState<string | null>(null);
   const [card, setCard] = useState<{ id: string; x: number; y: number } | null>(null);
   const hovered = useRef<string | null>(null);
   const cardOpen = useRef(false);
@@ -222,18 +222,18 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   cardOpen.current = !!card;
   const showT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const hideT = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const enterBlock = (id: string, el: HTMLElement) => {
+  const enterBlock = (id: string) => {
     hovered.current = id;
     clearTimeout(hideT.current);
     clearTimeout(showT.current);
-    if (tools?.id === id) return;
+    if (tools === id) return;
     const show = () => {
       // Scrolling: wait until it rests, then show it for the block that ended up under the pointer.
       if (performance.now() - scrolledAt < SCROLL_REST) { showT.current = setTimeout(show, SCROLL_REST); return; }
       if (cardOpen.current || drag.blockId || drag.taskId || isFollowing() || hovered.current !== id) return;
-      let top = 0;
-      for (let p = el.parentElement; p; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) { top = p.getBoundingClientRect().top; break; }
-      setTools({ id, below: el.getBoundingClientRect().top - 40 < top });
+      if (closeTools !== setTools) closeTools?.(null);
+      closeTools = setTools;
+      setTools(id);
     };
     show();
   };
@@ -248,7 +248,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
   const enterEdge = (id: string) => {
     hovered.current = id;
     clearTimeout(showT.current);
-    if (tools?.id === id) clearTimeout(hideT.current);
+    if (tools === id) clearTimeout(hideT.current);
   };
   const keepTools = () => clearTimeout(hideT.current);
   useEffect(() => () => { clearTimeout(showT.current); clearTimeout(hideT.current); }, []);
@@ -572,7 +572,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
           <div className={`item block${pulled ? ' resizing' : ''}${calSel?.includes(`b|${b.id}`) ? ' picked' : ''}${live ? ' live' : ''}${dim ? ' dim' : ''}${t.status === 'done' ? ' done' : ''}${b.doneAt ? ' bdone' : ''}${drag.blockId === b.id && ghost ? ' moving' : ''}`} style={{ ...base, ...sc(space?.color) }}
             data-block-id={b.id}
             draggable={!coarse}
-            onMouseEnter={(ev) => { if (!coarse) enterBlock(b.id, ev.currentTarget); }}
+            onMouseEnter={() => { if (!coarse) enterBlock(b.id); }}
             onMouseLeave={leaveBlock}
             {...(coarse ? longPress.bind(b.id) : {
               onContextMenu: menu,
@@ -600,18 +600,10 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
         );
       })}
       {tools && !card && (() => {
-        const p = placed.find((x) => x.item.kind === 'block' && x.item.block.id === tools.id);
-        const b = p && p.item.kind === 'block' ? p.item.block : undefined;
-        if (!p || !b) return null;
-        const pos = posStyle(p.s, p.e);
-        // Always the same distance from its block. It can lie over the item next to it; that item's
-        // edge stays reachable in the gap, and in full from the item itself.
-        const top = tools.below ? (pos.top as number) + (pos.height as number) + TOOLS_GAP : (pos.top as number) - TOOLS_GAP;
-        const style: CSSProperties = {
-          top, transform: tools.below ? undefined : 'translateY(-100%)',
-          left: `calc(${inset}px + (100% - ${inset * 2}px) * ${p.lane / p.lanes})`, width: `calc((100% - ${inset * 2}px) / ${p.lanes} - 2px)`,
-        };
-        return <BlockToolbar key={b.id} b={b} compact={!!compact} style={style} onEnter={keepTools} onLeave={leaveBlock}
+        const p = placed.find((x) => x.item.kind === 'block' && x.item.block.id === tools);
+        if (p?.item.kind !== 'block') return null;
+        const b = p.item.block;
+        return <BlockToolbar key={b.id} b={b} compact={!!compact} col={ref} placeKey={[p.s, p.e, p.lane, p.lanes, frame.hourH].join()} onEnter={keepTools} onLeave={leaveBlock}
           onMore={(x, y) => { setTools(null); setCard({ id: b.id, x: x - 240, y: y + 6 }); }} />;
       })()}
       {card && <BlockCard blockId={card.id} x={card.x} y={card.y} onClose={() => setCard(null)} />}
