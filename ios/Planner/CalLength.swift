@@ -82,7 +82,7 @@ struct LengthHandles<G: Gesture>: View {
             .overlay(alignment: .top) {
                 if pulling != nil {
                     Text("\(fmtRange(start, end)) · \(fmtMinutes(minutesOf(end) - minutesOf(start)))").font(.mono(13, .semibold)).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.accent, in: Capsule()).fixedSize()
+                        .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.badge, in: Capsule()).fixedSize()
                         .offset(y: tagY).allowsHitTesting(false).accessibilityIdentifier("length-tag")
                 }
             }

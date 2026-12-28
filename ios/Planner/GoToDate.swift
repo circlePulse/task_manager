@@ -97,7 +97,7 @@ struct MonthDrop: View {
             Text("\(cal.component(.day, from: d))").font(.mono(15, on || today ? .bold : .regular))
                 .foregroundStyle(on ? (today ? Theme.onAccent : Theme.bg) : today ? Theme.accentInk : out ? Theme.faint.opacity(0.7) : Theme.ink)
                 .frame(width: cell - 4, height: cell - 4)
-                .background(on ? (today ? Theme.accent : Theme.ink) : .clear, in: Circle())
+                .background(on ? (today ? Theme.badge : Theme.ink) : .clear, in: Circle())
                 .frame(maxWidth: .infinity, minHeight: cell).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

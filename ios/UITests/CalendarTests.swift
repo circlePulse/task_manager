@@ -76,6 +76,13 @@ final class CalendarTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Final Paper moved'")).firstMatch.waitForExistence(timeout: 3)); shot("move-block")
     }
 
+    /// A one-off event, the same way.
+    func testMoveEvent() {
+        launch(["-shotMenus", "YES", "-shotDayOffset", "0", "-shotZoom", "34"])
+        app.staticTexts["Dentist"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 1.0, thenDragTo: at(0.6, 0.6), withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dentist moved'")).firstMatch.waitForExistence(timeout: 3)); shot("move-event")
+    }
+
     /// Final Paper's 2 hours tomorrow, let go at the foot of the day: it stops at 10 PM.
     func testLateMove() {
         launch(["-shotDayOffset", "1", "-shotZoom", "34"])
