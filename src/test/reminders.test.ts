@@ -7,7 +7,7 @@ const fx = JSON.parse(readFileSync('spec/fixtures/reminders.json', 'utf8'));
 describe('reminders (shared cases, spec/fixtures/reminders.json)', () => {
   for (const c of fx.cases) {
     it(c.name, () => {
-      const data: ReminderData = { ...fx.data, prefs: withDefaults(c.prefs) };
+      const data: ReminderData = { ...fx.data, timer: c.timer, prefs: withDefaults(c.prefs) };
       const got = dueReminders(data, c.date, c.minutes, 0, c.window).map((r) => [r.key, r.title]);
       expect(got).toEqual(c.expect);
     });

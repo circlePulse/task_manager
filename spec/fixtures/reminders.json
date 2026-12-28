@@ -1,10 +1,11 @@
 {
-  "about": "Reminder rules (src/lib/reminders.ts, ios/Planner/Reminders.swift). Each case: the device's choices (prefs, merged over the defaults), a local date and minute, a window in minutes, and the reminders due: their keys and titles in order. 2027-01-15 is a Friday.",
+  "about": "Reminder rules (src/lib/reminders.ts, ios/Planner/Reminders.swift). Each case: the device's choices (prefs, merged over the defaults), a local date and minute, a window in minutes, the timer if one is on, and the reminders due: their keys and titles in order. 2027-01-15 is a Friday.",
   "data": {
     "tasks": [
       { "id": "a", "title": "Essay", "status": "open", "spaceId": "uci", "dueAt": "2027-01-15T17:00" },
       { "id": "b", "title": "Done thing", "status": "done", "spaceId": "uci" },
       { "id": "c", "title": "Read ch. 3", "status": "open", "spaceId": "me", "doDate": "2027-01-15", "remind": "15" },
+      { "id": "c1", "title": "Take notes", "status": "open", "parentId": "c" },
       { "id": "d", "title": "Call home", "status": "open", "spaceId": "me", "remind": "2027-01-15T18:30" },
       { "id": "e", "title": "Quiet one", "status": "open", "spaceId": "uci", "remind": "none" },
       { "id": "f", "title": "PS 3", "status": "open", "spaceId": "uci", "dueAt": "2027-01-16" }
@@ -48,6 +49,26 @@
       "expect": [["morning:2027-01-15", "3 planned today"]] },
     { "name": "a muted space", "prefs": { "mutedSpaces": ["uci"] }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] },
     { "name": "quiet hours hold reminders", "prefs": { "quiet": { "on": true, "from": "14:00", "to": "16:00" } }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] },
-    { "name": "notifications off on this device", "prefs": { "on": false }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] }
+    { "name": "notifications off on this device", "prefs": { "on": false }, "date": "2027-01-15", "minutes": 895, "window": 1, "expect": [] },
+    { "name": "a timer already on the block's task: no reminder that it's starting", "prefs": {}, "timer": {"mode": "stopwatch", "taskId": "a"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [] },
+    { "name": "nor when it's a pomodoro on its break", "prefs": {}, "timer": {"mode": "pomodoro", "taskId": "a", "phase": "short"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [] },
+    { "name": "nor when the timer is paused", "prefs": {}, "timer": {"mode": "stopwatch", "taskId": "a", "pausedAt": "2027-01-15T22:50:00.000Z"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [] },
+    { "name": "nor by the task's own 15 minutes", "prefs": {}, "timer": {"mode": "stopwatch", "taskId": "c"}, "date": "2027-01-15", "minutes": 585, "window": 1,
+      "expect": [] },
+    { "name": "nor when the timer is on one of its subtasks", "prefs": {}, "timer": {"mode": "stopwatch", "taskId": "c1"}, "date": "2027-01-15", "minutes": 585, "window": 1,
+      "expect": [] },
+    { "name": "a timer on another task changes nothing", "prefs": {}, "timer": {"mode": "stopwatch", "taskId": "c"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [["block:x:2027-01-15T15:00", "In 5 min: Essay"]] },
+    { "name": "a timer with no task changes nothing", "prefs": {}, "timer": {"mode": "stopwatch"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [["block:x:2027-01-15T15:00", "In 5 min: Essay"]] },
+    { "name": "a stopped timer changes nothing", "prefs": {}, "timer": {"mode": "idle"}, "date": "2027-01-15", "minutes": 895, "window": 1,
+      "expect": [["block:x:2027-01-15T15:00", "In 5 min: Essay"]] },
+    { "name": "a block's end still comes with its timer on", "prefs": { "blocks": { "ends": true } }, "timer": {"mode": "stopwatch", "taskId": "a"}, "date": "2027-01-15", "minutes": 960, "window": 1,
+      "expect": [["blockend:x:2027-01-15T16:00", "Block over: Essay"], ["due:a:2027-01-15T17:00:-60", "Due in 1 hour: Essay"]] },
+    { "name": "seen from the morning, the timer quiets its own next block only", "prefs": { "focus": { "on": false }, "events": { "on": false } }, "timer": {"mode": "stopwatch", "taskId": "c"}, "date": "2027-01-15", "minutes": 480, "window": 420,
+      "expect": [["block:x:2027-01-15T15:00", "In 5 min: Essay"], ["event:talk:2027-01-15T12:00", "Guest talk at 12:00 PM"]] }
   ]
 }

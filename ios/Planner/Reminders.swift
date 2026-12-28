@@ -71,6 +71,8 @@ struct ReminderInput {
     /// Focus ranges (minutes) on a date, back-to-back ones merged.
     var focus: (String) -> [(Int, Int)]
     var prefs: NotifyPrefs
+    /// The task the timer is on, running or paused.
+    var timerTask: String? = nil
 }
 
 struct Reminder {
@@ -118,6 +120,15 @@ func isQuiet(_ p: NotifyPrefs, _ date: String, _ m: Int) -> Bool {
     return a <= b ? (m >= a && m < b) : (m >= a || m < b)
 }
 
+/// The block a timer has already begun: the next one left on `date` for the timer's task (or, on a
+/// subtask, its parent), running or paused. You're on it, so it needs no "it's starting".
+private func begunBlock(_ d: ReminderInput, date: String, minutes: Int) -> String? {
+    guard let on = d.timerTask else { return nil }
+    let parent = d.tasks.first { $0.id == on }?.parentId
+    return d.blocks.filter { !$0.done && ($0.taskId == on || $0.taskId == parent) && $0.start.hasPrefix(date) && toMin($0.start.dropFirst(11)) >= minutes }
+        .min { $0.start < $1.start }?.id
+}
+
 /// Reminders due on `date` from `minutes` for `window` minutes (the timer is handled by the scheduler).
 func dueReminders(_ d: ReminderInput, date: String, minutes: Int, window: Int) -> [Reminder] {
     let p = d.prefs
@@ -136,13 +147,14 @@ func dueReminders(_ d: ReminderInput, date: String, minutes: Int, window: Int) -
                                 body: "\(hm(s))–\(hm(e)). Time to put the phone away.", date: date, minute: s - p.focus.lead))
         }
     }
+    let begun = begunBlock(d, date: date, minutes: minutes)
     for b in d.blocks where !b.done {
         guard let t = tasks[b.taskId], heard(t) else { continue }
         let own = RemindSetting(t.remind)
         var ownLead: Int? = nil
         if case .before(let n) = own { ownLead = n }
         let lead = ownLead ?? p.blocks.lead
-        if p.blocks.on || ownLead != nil {
+        if b.id != begun && (p.blocks.on || ownLead != nil) {
             let (sd, sm) = shiftDT(b.start, -lead)
             if hit(sd, sm) {
                 out.append(Reminder(kind: .block, key: "block:\(b.id):\(b.start)", title: lead > 0 ? "\(leadText(lead)): \(t.title)" : "Now: \(t.title)",
@@ -233,7 +245,7 @@ extension Store {
                 if let last = out.last, r.start <= last.1 { out[out.count - 1].1 = max(last.1, r.end) } else { out.append((r.start, r.end)) }
             }
             return out
-        }, prefs: prefs)
+        }, prefs: prefs, timerTask: timerPhase == .idle ? nil : timerTask)
     }
 }
 
@@ -243,6 +255,8 @@ extension Store {
     static let prefix = "planner."
     static let days = 3
     private static var pending: Task<Void, Never>?
+    /// Which pass is the latest: an earlier one still adding stops, so it can't bring back what a change took away.
+    private static var pass = 0
 
     /// Schedule again shortly (many changes in a row make one pass).
     static func reschedule(_ store: Store) {
@@ -267,18 +281,24 @@ extension Store {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "shotSample") { return }
         #endif
+        pass += 1
+        let mine = pass
         let center = UNUserNotificationCenter.current()
         let prefs = NotifyPrefs.load()
         let settings = await center.notificationSettings()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) && !$0.hasPrefix(prefix + "snooze.") }
         center.removePendingNotificationRequests(withIdentifiers: old)
         guard prefs.on, settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else { return }
-        let input = store.reminderInput(prefs, days: days)
+        var input = store.reminderInput(prefs, days: days)
+        dropSnoozed(await center.pendingNotificationRequests(), on: input)
+        guard mine == pass else { return }
         var all: [(Date, Reminder)] = []
         let now = Date()
         for n in 0...days {
-            let date = ymd(addDays(startOfDay(now), n))
-            for r in dueReminders(input, date: date, minutes: 0, window: 1440) {
+            let date = ymd(addDays(startOfDay(now), n)), from = n == 0 ? minutesOf(now) : 0
+            // The timer is on one of today's blocks, never a later day's.
+            if n > 0 { input.timerTask = nil }
+            for r in dueReminders(input, date: date, minutes: from, window: 1440 - from) {
                 guard let day = parseYMD(r.date) else { continue }
                 let when = at(day, r.minute)
                 if when > now { all.append((when, r)) }
@@ -293,8 +313,21 @@ extension Store {
         }
         // iOS keeps 64 at most: the soonest.
         for (when, r) in all.sorted(by: { $0.0 < $1.0 }).prefix(60) {
+            guard mine == pass else { return }
             try? await center.add(request(r, at: when, prefs: prefs))
         }
+    }
+
+    /// A block's snoozed reminder goes too, once its timer is on.
+    private static func dropSnoozed(_ pending: [UNNotificationRequest], on d: ReminderInput) {
+        guard let on = d.timerTask else { return }
+        let ids = [on, d.tasks.first { $0.id == on }?.parentId].compactMap { $0 }
+        let gone = pending.filter { r in
+            let info = r.content.userInfo
+            return r.identifier.hasPrefix(prefix + "snooze.") && info["kind"] as? String == Reminder.Kind.block.rawValue
+                && (info["taskId"] as? String).map(ids.contains) == true
+        }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: gone.map(\.identifier))
     }
 
     static func request(_ r: Reminder, at when: Date, prefs: NotifyPrefs, id: String? = nil) -> UNNotificationRequest {
@@ -379,7 +412,7 @@ func checkReminderFixtures(_ path: String) {
                 if let last = out.last, r.0 <= last.1 { out[out.count - 1].1 = max(last.1, r.1) } else { out.append(r) }
             }
             return out
-        }, prefs: prefs)
+        }, prefs: prefs, timerTask: c["timer"]?["mode"]?.string == "idle" ? nil : c["timer"]?["taskId"]?.string)
         let got = dueReminders(input, date: c["date"]?.string ?? "", minutes: c["minutes"]?.int ?? 0, window: c["window"]?.int ?? 1).map { [$0.key, $0.title] }
         let want = (c["expect"]?.array ?? []).map { ($0.array ?? []).compactMap(\.string) }
         if got != want { failed += 1; print("REMINDER FIXTURE FAILED: \(c["name"]?.string ?? "")\n  got  \(got)\n  want \(want)") }

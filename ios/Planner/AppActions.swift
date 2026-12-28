@@ -23,14 +23,14 @@ import UserNotifications
         let s = Store.shared
         guard s.task(id) != nil else { return }
         s.start(taskId: id, mode: mode)
-        syncActivity(s)
+        timerChanged(s)
         Task { await SyncService.shared.sync() }
     }
 
     static func pauseOrResume() {
         let s = Store.shared
         if s.timerPhase == .running { s.pause() } else if s.timerPhase == .paused { s.resume() }
-        syncActivity(s)
+        timerChanged(s)
         Task { await SyncService.shared.sync() }
     }
 
@@ -40,8 +40,17 @@ import UserNotifications
         if let id = s.timerTask { s.timerDone(id) }
         s.stop()
         s.reconcile()
-        syncActivity(s)
+        timerChanged(s)
         Task { await SyncService.shared.sync() }
+    }
+
+    /// The Live Activity and the phone's reminders follow the timer, also when a widget or the Live
+    /// Activity changed it with the app closed (its views, which do this too, may not be there).
+    private static func timerChanged(_ s: Store) {
+        syncActivity(s)
+        #if os(iOS)
+        Notifier.reschedule(s)
+        #endif
     }
 
     /// Boxes ticked on a widget since the app last looked.
