@@ -205,6 +205,10 @@ extension Store {
         let e = events[i]
         var moved = e.moved
         if minutesOf(start) == minutesOf(e.start) && minutesOf(end) == minutesOf(e.end) && ymd(start) == orig { moved[orig] = nil } else { moved[orig] = EventMove(start: start, end: end) }
+        setMoved(id, moved)
+    }
+    func setMoved(_ id: String, _ moved: [String: EventMove]) {
+        guard let i = events.firstIndex(where: { $0.id == id }) else { return }
         events[i].moved = moved
         records.write("events", id, ["moved": moved.isEmpty ? .null : .object(Dictionary(uniqueKeysWithValues: moved.map { ($0.key, JSON.object(["start": .string(localDT($0.value.start)), "end": .string(localDT($0.value.end))])) }))])
     }

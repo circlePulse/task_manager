@@ -122,6 +122,9 @@ enum TimerPhase { case idle, running, paused }
 
 // MARK: - Store
 
+/// A task whose day (or due date) is being picked in a sheet (CalMenus.swift).
+struct DayPick: Identifiable { let id: String; var due = false }
+
 /// A message at the top of the screen: a second line, a button, and (for a done-by-default
 /// roll-up) a bar that drains over its time.
 struct Toast: Equatable {
@@ -131,6 +134,8 @@ struct Toast: Equatable {
     var action: String? = nil
     var seconds: Double = 2.5
     var bar = false
+    /// A second button, the main one, under the text ("Block those too").
+    var more: String? = nil
 }
 
 @MainActor @Observable final class Store {
@@ -170,6 +175,8 @@ struct Toast: Equatable {
     var toast: Toast?
     /// What the toast's button does (Undo, or Finish anyway).
     @ObservationIgnored var toastRun: (() -> Void)?
+    /// What its second button does (Toast.more).
+    @ObservationIgnored var toastMore: (() -> Void)?
     /// The card's top edge on screen (for a toast just above it).
     var cardTop: CGFloat = 600
     var tab = 0
@@ -177,6 +184,13 @@ struct Toast: Equatable {
     var showMore = false
     /// An event tapped on the calendar (its occurrence), for its sheet (EventSheets.swift).
     var openEvent: CalEvent?
+    // Asked from a hold on the calendar (CalMenus.swift): just this one's time, a task for a class,
+    // a repeating event's delete, a task's day or due date, and the task page open at its Schedule.
+    var eventTime: CalEvent?
+    var addForCourse: Course?
+    var deletingEvent: CalEvent?
+    var dayPick: DayPick?
+    var openAtSchedule = false
     /// The Add event form: open, and the time it starts at (an empty slot), if any.
     var showNewEvent = false
     var newEventAt: Date?
@@ -287,11 +301,15 @@ struct Toast: Equatable {
 
     func say(_ text: String) { show(Toast(text: text)) }
     /// Show a toast; `run` is its button's action. It goes by itself after its time.
-    func show(_ t: Toast, run: (() -> Void)? = nil) {
-        toast = t; toastRun = run
-        DispatchQueue.main.asyncAfter(deadline: .now() + t.seconds) { if self.toast?.id == t.id { self.toast = nil; self.toastRun = nil } }
+    func show(_ t: Toast, run: (() -> Void)? = nil) { show(t, run: run, more: nil) }
+    /// With a second button (Toast.more). Its own function, so that `show(…) { }` is always the first
+    /// button's action: with both optional in one, Swift gives the closure to the last.
+    func show(_ t: Toast, run: (() -> Void)?, more: (() -> Void)?) {
+        toast = t; toastRun = run; toastMore = more
+        DispatchQueue.main.asyncAfter(deadline: .now() + t.seconds) { if self.toast?.id == t.id { self.toast = nil; self.toastRun = nil; self.toastMore = nil } }
     }
-    func runToast() { let r = toastRun; toast = nil; toastRun = nil; r?() }
+    func runToast() { let r = toastRun; toast = nil; toastRun = nil; toastMore = nil; r?() }
+    func runToastMore() { let r = toastMore; toast = nil; toastRun = nil; toastMore = nil; r?() }
     /// Done by default, with Undo: `apply` happens now; Undo puts the tasks and blocks back as
     /// they were just before. (The last part or block ticked rolls up this way, instead of asking.)
     func rollUp(_ text: String, _ sub: String, apply: () -> Void) {
@@ -706,10 +724,12 @@ struct Toast: Equatable {
     }
     /// A task dropped on a day's hours: a block there (its length, else an hour). A one-off task's
     /// day follows its first block (as on the laptop); a repeating task's days and a part's never move.
+    /// A multi-day task's block is that day's share, and the message offers its other days.
     func placeTask(_ id: String, at start: Date) {
         guard let t = task(id) else { return }
         let first = blocks(of: id).isEmpty
-        addBlock(id, start: start)
+        let block = addBlock(id, start: start)
+        if t.isMultiDay { offerOtherDays(id, after: block); return }
         if first, !t.isPart, t.kind == .oneoff, let d = t.doDate, !sameDay(d, start) { update(id) { $0.doDate = startOfDay(start) } }
         let msg = "Blocked \(t.title) at \(sameDay(start, Date()) ? "" : fmtWeekday(start) + " ")\(fmtTime(start))"
         // Time added on the day after a one-day task's blocks (no gap): offer to make it span those
@@ -776,11 +796,12 @@ struct Toast: Equatable {
         heightBeforePeek = nil
     }
 
-    func addBlock(_ taskId: String, start: Date) {
-        let len = Double((task(taskId).map { blockLength($0, on: start) } ?? 60) * 60)
-        blocks.append(Block(id: UUID().uuidString.lowercased(), taskId: taskId, start: start, end: start.addingTimeInterval(len)))
+    @discardableResult func addBlock(_ taskId: String, start: Date) -> String {
+        let len = Double((task(taskId).map { blockLength($0, on: start) } ?? 60) * 60), id = UUID().uuidString.lowercased()
+        blocks.append(Block(id: id, taskId: taskId, start: start, end: start.addingTimeInterval(len)))
         // The first block plans a task for that day; a part follows its parent's days instead.
         if let t = task(taskId), t.doDate == nil, !t.isPart { update(taskId) { $0.doDate = startOfDay(start) } }
+        return id
     }
 
     // Timer
@@ -859,9 +880,9 @@ struct Toast: Equatable {
             Course(id: "fiqh", name: "Fiqh: Ṭahārah", alias: "fiqh", spaceId: "iok"),
         ]
         events = [
-            CalEvent(id: "e1", title: "ICS 33 lecture", start: at(today, 600), end: at(today, 650), isClass: true, spaceId: "uci"),
+            CalEvent(id: "e1", title: "ICS 33 lecture", start: at(today, 600), end: at(today, 650), isClass: true, spaceId: "uci", courseId: "ics"),
             CalEvent(id: "e2", title: "Juma", start: at(today, 750), end: at(today, 810), isClass: false, spaceId: "me", routine: true),
-            CalEvent(id: "e3", title: "Fiqh class", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720), isClass: true, spaceId: "iok"),
+            CalEvent(id: "e3", title: "Fiqh class", start: at(addDays(today, 1), 600), end: at(addDays(today, 1), 720), isClass: true, spaceId: "iok", courseId: "fiqh"),
         ]
         tasks = [
             PTask(id: "t1", title: "Final Paper", spaceId: "uci", courseId: "rel", doDate: today, doEnd: addDays(today, 4), due: at(addDays(today, 4), 1439), estimate: 120, notes: "Thesis ideas\nCompare ritual purity in the two traditions.\n☐ Find 3 primary sources\n• Chapter 4 of Smith", order: 0),

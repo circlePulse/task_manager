@@ -105,6 +105,7 @@ targets:
       - Planner/Parse.swift
       - Planner/Batch.swift
       - Planner/Parts.swift
+      - Planner/Slots.swift
       - Planner/DayPlan.swift
       - Planner/DueMarks.swift
       - Planner/Track.swift
@@ -206,6 +207,7 @@ targets:
       - Planner/Parse.swift
       - Planner/Batch.swift
       - Planner/Parts.swift
+      - Planner/Slots.swift
       - Planner/DayPlan.swift
       - Planner/DueMarks.swift
       - Planner/Track.swift

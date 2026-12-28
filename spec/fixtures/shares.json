@@ -1,5 +1,5 @@
 {
- "about": "Finding time for a multi-day task (src/lib/slots.ts, spec/RULES.md §13): a day's share of what's left of its estimate, and the free time a block goes to. Times are HH:MM, lengths minutes. Web only for now.",
+ "about": "Finding time for a multi-day task (src/lib/slots.ts, ios/Planner/Slots.swift, spec/RULES.md §13): a day's share of what's left of its estimate, and the free time a block goes to. Times are HH:MM, lengths minutes.",
  "shares": [
   { "name": "10 h, 2 h done, four days left: 2 h each", "estimate": 600, "tracked": 0, "ticked": 120, "planned": 0, "openDays": ["13", "14", "15", "16"], "day": "13", "share": 120 },
   { "name": "tracked and ticked are the same work: the larger counts", "estimate": 600, "tracked": 180, "ticked": 120, "planned": 0, "openDays": ["13", "14", "15"], "day": "13", "share": 140 },

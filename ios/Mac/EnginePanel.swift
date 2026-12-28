@@ -336,6 +336,7 @@ struct ToastLine: View {
         HStack {
             Text(toast.text).font(.callout).lineLimit(2)
             Spacer()
+            if let more = toast.more, store.toastMore != nil { Button(more) { store.runToastMore() }.buttonStyle(.borderless) }
             if let action = toast.action, store.toastRun != nil {
                 Button(action) { store.toastRun?(); store.toast = nil }.buttonStyle(.borderless)
             }

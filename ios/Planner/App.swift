@@ -111,6 +111,18 @@ struct RootView: View {
     if d.bool(forKey: "shotEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.openEvent = store.events(on: Date()).first } }
     if d.bool(forKey: "shotNewEvent") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.showNewEvent = true } }
     if d.bool(forKey: "checkDayActions") { checkDayActions(store) }
+    if d.bool(forKey: "checkMenuActions") { checkMenuActions(store) }
+    if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
+    // The calendar's hold menus: a bigger multi-day task with no time yet, and events that repeat and don't.
+    if d.bool(forKey: "shotMenus") {
+        let day = startOfDay(Date())
+        store.update("t1") { $0.estimate = 600 }; store.blocks.removeAll { $0.taskId == "t1" }
+        store.events += [
+            CalEvent(id: "e4", title: "Halaqah", start: at(day, 1200), end: at(day, 1260), isClass: false, spaceId: "iok", routine: true, rrule: "FREQ=DAILY"),
+            CalEvent(id: "e5", title: "Dentist", start: at(day, 690), end: at(day, 735), isClass: false, spaceId: "me"),
+        ]
+        if let i = store.events.firstIndex(where: { $0.id == "e1" }) { store.events[i].rrule = "FREQ=DAILY" }
+    }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
@@ -188,6 +200,8 @@ struct SheetRoot: View {
         }
         .sheet(item: Binding(get: { store.openEvent }, set: { store.openEvent = $0 })) { e in EventDetail(occ: e).environment(store).presentationDetents([.medium, .large]) }
         .sheet(isPresented: Binding(get: { store.showNewEvent }, set: { store.showNewEvent = $0 })) { NewEventForm(startAt: store.newEventAt).environment(store) }
+        // What the calendar's hold menus open (CalMenus.swift).
+        .modifier(CalMenuSheets(store: store))
         #if DEBUG
         // Presented from the sheet: the screen under it already has the sheet up.
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotWidgets"))) { WidgetGallery().environment(store) }
@@ -348,18 +362,8 @@ struct TaskMenuItems: View {
     var body: some View {
         let t = task
         let today = startOfDay(Date())
-        let mine = store.timerTask == t.id && store.timerPhase != .idle
         let dayDone = !t.done && (t.isCyclic(parent: store.task(t.parentId)) || t.hasDayMarks) && store.isDone(t, on: today)
-        if !t.done {
-            if mine && store.timerPhase == .running {
-                Button { store.pause() } label: { Label("Pause timer", systemImage: "pause.fill") }
-            } else if mine {
-                Button { store.resume() } label: { Label("Resume timer", systemImage: "play.fill") }
-            } else {
-                Button { store.start(taskId: t.id, mode: "stopwatch") } label: { Label("Start timer", systemImage: "play.fill") }
-                Button { store.start(taskId: t.id, mode: "pomodoro") } label: { Label("Start a pomodoro", systemImage: "timer") }
-            }
-        }
+        if !t.done { TaskTimerItems(store: store, task: t) }
         Button { store.toggle(t.id, forDay: dayDone) } label: {
             Label(t.done ? "Reopen" : dayDone ? "Not done today" : t.isCyclic(parent: store.task(t.parentId)) ? "Done for today" : "Done",
                   systemImage: t.done || dayDone ? "arrow.uturn.backward" : "checkmark")
@@ -428,7 +432,8 @@ struct TaskPreview: View {
             HStack(spacing: 7) { Dot(color: store.color(of: task)); Text(task.title).font(.headline).foregroundStyle(Theme.ink) }
             let meta = store.meta(task)
             if !meta.isEmpty { Text(meta).font(.subheadline).foregroundStyle(Theme.muted) }
-            Text([tr.minutes > 0 ? "Tracked \(fmtMinutes(tr.minutes))" : "Nothing tracked yet",
+            let left = store.spanLeft(task) ?? 0
+            Text([tr.minutes > 0 ? "Tracked \(fmtMinutes(tr.minutes))" : "Nothing tracked yet", left > 0 ? "\(fmtMinutes(left)) left to place" : "",
                   kids.isEmpty ? "" : "\(kids.filter { store.isDone($0) }.count)/\(kids.count) subtasks"].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(Theme.muted)
             if let d = task.due { Text("Due \(fmtDay(d)) · \(fmtTime(d))").font(.mono(12)).foregroundStyle(Theme.due) }
@@ -506,7 +511,7 @@ struct ToastLayer: View {
                 if place == "card" { Spacer(minLength: 0) }
                 if let t = store.toast {
                     Group {
-                        if place == "card" { ToastPill(toast: t) { store.runToast() } } else { ToastView(toast: t) { store.runToast() } }
+                        if place == "card" { ToastPill(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) } else { ToastView(toast: t, run: { store.runToast() }, more: { store.runToastMore() }) }
                     }
                     .background(GeometryReader { b in Color.clear.onChange(of: b.frame(in: .global), initial: true) { _, f in ToastWindow.hot = f } })
                     .onDisappear { ToastWindow.hot = .zero }
@@ -528,15 +533,26 @@ struct ToastLayer: View {
 struct ToastPill: View {
     let toast: Toast
     let run: () -> Void
+    var more: () -> Void = {}
     @State private var full = true
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(toast.text).font(.subheadline.weight(toast.action == nil ? .regular : .semibold)).lineLimit(1)
-                if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(1) }
+        VStack(spacing: 4) {
+            HStack(spacing: 10) {
+                VStack(alignment: toast.more == nil ? .leading : .center, spacing: 0) {
+                    Text(toast.text).font(.subheadline.weight(toast.action == nil ? .regular : .semibold)).lineLimit(1)
+                    if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(1) }
+                }
+                if let a = toast.action, toast.more == nil {
+                    Button(a, action: run).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
+                }
             }
-            if let a = toast.action {
-                Button(a, action: run).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accentInk).buttonStyle(.plain)
+            // Two buttons go under the words, the main one in green.
+            if let m = toast.more {
+                HStack(spacing: 22) {
+                    if let a = toast.action { Button(action: run) { Text(a).foregroundStyle(Theme.ink).padding(.vertical, 5).contentShape(Rectangle()) } }
+                    Button(action: more) { Text(m).foregroundStyle(Theme.accentInk).padding(.vertical, 5).contentShape(Rectangle()) }
+                }
+                .font(.subheadline.weight(.semibold)).buttonStyle(.plain)
             }
         }
         .padding(.leading, 18).padding(.trailing, toast.action == nil ? 18 : 16).padding(.vertical, toast.sub == nil ? 11 : 8)
@@ -545,7 +561,8 @@ struct ToastPill: View {
                 GeometryReader { g in
                     Capsule().fill(Theme.accent).frame(width: full ? g.size.width : 0, height: 2.5)
                 }
-                .frame(height: 2.5).padding(.horizontal, 18).padding(.bottom, 3)
+                // Taller with two buttons, so rounder at the ends: the line starts further in.
+                .frame(height: 2.5).padding(.horizontal, toast.more == nil ? 18 : 34).padding(.bottom, 3)
                 .onAppear { withAnimation(.linear(duration: toast.seconds)) { full = false } }
             }
         }
@@ -560,6 +577,7 @@ struct ToastPill: View {
 struct ToastView: View {
     let toast: Toast
     let run: () -> Void
+    var more: () -> Void = {}
     @State private var full = true
     var body: some View {
         if toast.action == nil {
@@ -569,17 +587,20 @@ struct ToastView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(toast.text).font(.subheadline.weight(.semibold)).lineLimit(1)
-                        if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(1) }
+                        if let s = toast.sub { Text(s).font(.caption).foregroundStyle(Theme.muted).lineLimit(toast.more == nil ? 1 : 2) }
                     }
                     Spacer(minLength: 4)
-                    Button(action: run) {
-                        Text(toast.action ?? "").font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(toast.action == "Undo" ? Theme.ink : Theme.onAccent)
-                            .background(toast.action == "Undo" ? Theme.raised : Theme.accent, in: RoundedRectangle(cornerRadius: 8))
-                    }
-                    .buttonStyle(.plain)
+                    if toast.more == nil { button(toast.action ?? "", main: toast.action != "Undo", run) }
                 }
-                .padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 9)
+                .padding(.leading, 14).padding(.trailing, 8).padding(.top, 9).padding(.bottom, toast.more == nil ? 9 : 8)
+                // Two buttons go under the words, side by side, the main one in green.
+                if let m = toast.more {
+                    HStack(spacing: 8) {
+                        if let a = toast.action { button(a, main: false, wide: true, run) }
+                        button(m, main: true, wide: true, more)
+                    }
+                    .padding(.horizontal, 8).padding(.bottom, 9)
+                }
                 if toast.bar {
                     GeometryReader { g in
                         Rectangle().fill(Theme.accent).frame(width: full ? g.size.width : 0, alignment: .leading)
@@ -595,6 +616,16 @@ struct ToastView: View {
             .padding(.horizontal, 12).frame(maxWidth: 444)
             .id(toast.id)
         }
+    }
+
+    private func button(_ name: String, main: Bool, wide: Bool = false, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(name).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 12).padding(.vertical, wide ? 9 : 7)
+                .frame(maxWidth: wide ? .infinity : nil)
+                .foregroundStyle(main ? Theme.onAccent : Theme.ink)
+                .background(main ? Theme.accent : Theme.raised, in: RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
     }
 }
 

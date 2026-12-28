@@ -61,7 +61,7 @@ extension Store {
     }
 
     /// A new event. `rule`: nil (once), or an rrule ("FREQ=WEEKLY;BYDAY=MO").
-    func addEvent(title: String, start: Date, end: Date, rule: String?, location: String, spaceId: String, courseId: String? = nil) {
+    @discardableResult func addEvent(title: String, start: Date, end: Date, rule: String?, location: String, spaceId: String, courseId: String? = nil) -> String {
         let id = UUID().uuidString.lowercased()
         let place = location.trimmingCharacters(in: .whitespaces)
         records.write("events", id, [
@@ -71,6 +71,7 @@ extension Store {
         ])
         events.append(CalEvent(id: id, title: title, start: start, end: end, isClass: false, spaceId: spaceId, routine: rule != nil, courseId: courseId, location: place.isEmpty ? nil : place, rrule: rule))
         say("Added \(title), \(fmtDay(start)) \(fmtTime(start))")
+        return id
     }
 
     /// Add every task and part in a quick-add line, all at once. Returns how many were added, and

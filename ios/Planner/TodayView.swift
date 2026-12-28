@@ -481,7 +481,9 @@ struct DayCalendar: View {
                                 .overlay(alignment: .topLeading) {
                                     VStack(alignment: .leading, spacing: 1) {
                                         if let title = ev?.title ?? t?.title { Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1) }
-                                        Text("\(fmtTime(at(day, m)))–\(fmtTime(at(day, m + len)))").font(.mono(10.5, .medium)).foregroundStyle(Theme.accentInk)
+                                        // A multi-day task's: that day's share, of how much is left.
+                                        let left = moving == nil ? t.flatMap { store.spanLeft($0) } ?? 0 : 0
+                                        Text("\(fmtTime(at(day, m)))–\(fmtTime(at(day, m + len)))" + (left > 0 ? " · \(fmtMinutes(len)) of \(fmtMinutes(left)) left" : "")).font(.mono(10.5, .medium)).foregroundStyle(Theme.accentInk).lineLimit(1)
                                     }
                                     .padding(.horizontal, 8).padding(.vertical, 5)
                                 }
@@ -763,15 +765,8 @@ struct ItemView: View {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
-            // Hold an event for its own reminder (every meeting).
-            .contextMenu {
-                Section("Remind me · \(RemindMenu.label(e.remind, isTask: false))") {
-                    let opts: [(String?, String)] = [(nil, "Default (from Settings)"), ("none", "None"), ("0", "At start"), ("5", "5 min before"), ("10", "10 min before"), ("15", "15 min before"), ("30", "30 min before"), ("60", "1 hour before")]
-                    ForEach(opts, id: \.1) { v, name in
-                        Button { store.setEventRemind(e.id, v) } label: { if e.remind == v { Label(name, systemImage: "checkmark") } else { Text(name) } }
-                    }
-                }
-            }
+            // Hold it for its menu (CalMenus.swift).
+            .contextMenu { EventMenuItems(store: store, e: e) }
         } else if let b = item.block, let t = store.task(b.taskId) {
             let live = store.timerTask == t.id && store.timerPhase != .idle
             // A part names its parent: on its own line when the block is tall enough, else inline.
@@ -985,7 +980,7 @@ struct DayStrip: View {
                     if !spans.isEmpty { VStack(spacing: 4) { ForEach(spans) { t in bar(t, d) } }.padding(.horizontal, 12) }
                     if !chips.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) { ForEach(chips) { t in chip(t) } }.padding(.horizontal, 12)
+                            HStack(spacing: 6) { ForEach(chips) { t in chip(t, d) } }.padding(.horizontal, 12)
                         }
                         // The calendar's extra bottom margin (card halfway up) reaches every ScrollView
                         // inside it, this one too: none here, and just the row's height.
@@ -1002,9 +997,11 @@ struct DayStrip: View {
                                 Text("Due").font(.mono(10.5, .medium))
                                 ForEach(Array(due.enumerated()), id: \.element.id) { i, t in
                                     if i > 0 { Text("·").font(.mono(10.5)) }
-                                    Button { store.openTask = t.id } label: {
-                                        Text("\(t.due.map { fmtTime($0) } ?? "") \(t.title)").font(.mono(10.5, .medium)).lineLimit(1).fixedSize()
-                                    }.buttonStyle(.plain)
+                                    Text("\(t.due.map { fmtTime($0) } ?? "") \(t.title)").font(.mono(10.5, .medium)).lineLimit(1).fixedSize()
+                                        .contentShape(Rectangle())
+                                        .onTapGesture { store.openTask = t.id }
+                                        .accessibilityAddTraits(.isButton)
+                                        .contextMenu { StripMenuItems(store: store, task: t, day: d, kind: .due) } preview: { TaskPreview(store: store, task: t) }
                                 }
                             }.foregroundStyle(Theme.due).padding(.horizontal, 12)
                         }
@@ -1031,27 +1028,33 @@ struct DayStrip: View {
         return parts.joined(separator: " · ")
     }
 
+    /// A multi-day task's bar: tap to open it, hold for its menu, or hold and drag it onto a time
+    /// for that day's share of it.
     private func bar(_ t: PTask, _ d: Date) -> some View {
         let c = store.color(of: t)
         let sd = t.spanDay(d)
         let last = t.doEnd.map { sameDay($0, d) } ?? false
         let done = store.isDone(t, on: d)
-        return Button { store.openTask = t.id } label: {
-            HStack(spacing: 6) {
-                if done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
-                Text(t.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
-                if let sd { Text(last ? "last day · \(sd.n)/\(sd.of)" : "day \(sd.n) of \(sd.of)").font(.mono(10.5)).opacity(0.75) }
-                Spacer(minLength: 0)
-            }
+        return HStack(spacing: 6) {
+            if done { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+            Text(t.title).font(.system(size: 12.5, weight: .medium)).lineLimit(1)
+            if let sd { Text(last ? "last day · \(sd.n)/\(sd.of)" : "day \(sd.n) of \(sd.of)").font(.mono(10.5)).opacity(0.75) }
+            Spacer(minLength: 0)
+        }
             .foregroundStyle(c).padding(.horizontal, 8).frame(height: 22)
             .background(c.opacity(0.14), in: UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: last ? 4 : 0, topTrailingRadius: last ? 4 : 0))
             .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
             .padding(.trailing, last ? 0 : -12)
-        }.buttonStyle(.plain)
+            .opacity(store.draggingTask && store.draggedTaskId == t.id ? 0.35 : 1)
+            .contentShape(Rectangle())
+            .onTapGesture { store.openTask = t.id }
+            .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
+            .modifier(TaskDrag(store: store, task: t))
+            .contextMenu { StripMenuItems(store: store, task: t, day: d, kind: .span) } preview: { TaskPreview(store: store, task: t) }
     }
 
     /// A task without a time: a small block, its space colour down its left edge.
-    private func chip(_ t: PTask) -> some View {
+    private func chip(_ t: PTask, _ d: Date) -> some View {
         let parent = store.task(t.parentId)
         let shape = RoundedRectangle(cornerRadius: 5)
         return Text((parent == nil ? "" : "↳ ") + t.title).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink.opacity(0.9)).lineLimit(1).truncationMode(.tail)
@@ -1067,7 +1070,7 @@ struct DayStrip: View {
             // Hold and drag onto a time to block it, exactly as from the list: the same menu on a
             // hold, and the strip is a drop zone like the card (below).
             .modifier(TaskDrag(store: store, task: t))
-            .contextMenu { TaskMenuItems(store: store, task: t) } preview: { TaskPreview(store: store, task: t) }
+            .contextMenu { StripMenuItems(store: store, task: t, day: d, kind: .todo) } preview: { TaskPreview(store: store, task: t) }
     }
 }
 

@@ -310,7 +310,7 @@ struct ScheduleEditor: View {
                 }
                 .buttonStyle(.plain).accessibilityLabel("Add block")
             }
-            Text("New blocks are \(fmtMinutes(t.estimate ?? 60)).").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
+            Text(t.isMultiDay && t.estimate != nil ? "New blocks are that day's share of what's left." : "New blocks are \(fmtMinutes(t.estimate ?? 60)).").font(.system(size: 12.5)).foregroundStyle(Theme.muted)
         }
     }
 
@@ -366,7 +366,7 @@ struct HowLongEditor: View {
                         Pill(text: fmtMinutes(m), on: t.estimate == m, mono: true) { store.update(id) { $0.estimate = $0.estimate == m && !hasParts ? nil : m } }
                     }
                 }
-                Text(t.estimate != nil ? "New blocks start this long." : hasParts ? (fromParts.map { "Auto: its parts still to place today add up to \(fmtMinutes($0))." } ?? "Auto: its parts have no lengths yet, so new blocks are 1h.") : "Not set: new blocks are 1h.")
+                Text(t.estimate != nil ? (t.isMultiDay ? "Shared over its days: a new block is that day's share." : "New blocks start this long.") : hasParts ? (fromParts.map { "Auto: its parts still to place today add up to \(fmtMinutes($0))." } ?? "Auto: its parts have no lengths yet, so new blocks are 1h.") : "Not set: new blocks are 1h.")
                     .font(.system(size: 12.5)).foregroundStyle(Theme.muted)
             }
         }
