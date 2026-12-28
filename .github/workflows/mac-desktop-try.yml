@@ -10,21 +10,24 @@ permissions:
 jobs:
   desktop:
     runs-on: xcode-27
-    timeout-minutes: 12
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: top, run: 52240947494, place: project }
-          - { name: more, run: 52240947494, place: project }
+          - { name: lists, run: 52245146669, place: project }
+          - { name: strip, run: 52245146669, place: project }
+          # An older build first, then the new one in its place.
+          - { name: swap, run: 52238663636, place: project }
     steps:
       - uses: actions/checkout@v4
       - name: Try
         run: |
           mkdir -p /tmp/shots /tmp/app
           brew install cliclick > /dev/null &
-          gh run download ${{ matrix.run }} -n mac -D /tmp/app
-          tar xzf /tmp/app/planner-mac.tgz -C /tmp/app; wait
+          until gh run download ${{ matrix.run }} -n mac -D /tmp/app; do sleep 15; done
+          tar xzf /tmp/app/planner-mac.tgz -C /tmp/app
+          mkdir -p /tmp/new; until gh run download 52245146669 -n mac -D /tmp/new; do sleep 15; done; tar xzf /tmp/new/planner-mac.tgz -C /tmp/new; wait
           bash .github/mac-desktop-try.sh
         env:
           PLACE: ${{ matrix.place }}
