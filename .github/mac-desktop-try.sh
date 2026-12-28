@@ -31,9 +31,8 @@ cliclick rc:300,500; sleep 1.5; cliclick m:350,500 m:360,516; sleep 0.5; cliclic
 osascript -e 'tell application "System Events" to keystroke "Planner"'; sleep 6; shot 2-search
 drag() { cliclick -e 60 m:$1,$2 dd:$1,$2 dm:$(( ($1+$3)/2 )),$(( ($2+$4)/2 )) dm:$3,$4 dm:$3,$4 w:400 du:$3,$4; sleep 2; }
 drag 752 592 480 120; shot 3-today-placed
-drag 495 377 660 120; shot 4-upnext-placed
-cliclick c:640,560 w:300; osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (let i=0;i<6;i++){ $.CGEventPost(0, $.CGEventCreateScrollWheelEvent(null,0,1,-8)); delay(0.1) }'; sleep 3; shot 5-gallery-more
-osascript -l JavaScript -e 'ObjC.import("CoreGraphics"); for (let i=0;i<12;i++){ $.CGEventPost(0, $.CGEventCreateScrollWheelEvent(null,0,1,-8)); delay(0.1) }'; sleep 3; shot 6-gallery-end
-cliclick c:835,737; sleep 3; shot 7-done
-tree NotificationCenter tree-placed; grep AXWindow $S/tree-placed.txt
-cliclick rc:480,120; sleep 2; shot 8-today-menu; tree NotificationCenter tree-menu
+cliclick c:835,737; sleep 10; shot 4-done
+cliclick rc:460,120; sleep 2; shot 5-menu; tree NotificationCenter tree-menu
+/usr/bin/log show --last 60s --style compact --predicate 'process == "chronod" AND eventMessage CONTAINS "circlepulse"' | cut -c1-400 > $S/chronod.txt
+/usr/bin/log show --last 60s --style compact --predicate 'process == "PlannerMacWidgets" OR (process == "linkd" AND eventMessage CONTAINS "circlepulse") OR (process == "containermanagerd" AND eventMessage CONTAINS "circlepulse") OR (process == "tccd" AND eventMessage CONTAINS "circlepulse")' | cut -c1-400 > $S/ext.txt
+wc -l $S/*.txt
