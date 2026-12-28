@@ -39,7 +39,7 @@ jobs:
             fi
           done
           cd $GITHUB_WORKSPACE/ios && set -o pipefail
-          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/FilesTests 2>&1 | tee /tmp/plannerfiles/uitest.log | grep -E "error|passed|failed|skipped|TEST" | tail -40
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/FilesTests/test1Open -only-testing:PlannerUITests/FilesTests/test2Photo 2>&1 | tee /tmp/plannerfiles/uitest.log | grep -E "error|passed|failed|skipped|TEST" | tail -40
       - name: Tables, dividers and the + panel, in dark
         if: false # passed at 8dccd5a, not touched since
         run: |

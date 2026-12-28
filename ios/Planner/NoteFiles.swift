@@ -155,7 +155,7 @@ struct FileCard: Equatable {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let copied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
         let me = FilePreview(copied ? copy : url), c = QLPreviewController()
-        c.dataSource = me
+        c.dataSource = me; c.delegate = me
         current = me
         // In a bar of our own: shown by itself, a photo opens with no buttons at all until it's tapped.
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .close, primaryAction: UIAction { [weak top] _ in

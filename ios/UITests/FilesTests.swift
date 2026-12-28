@@ -95,8 +95,8 @@ final class FilesTests: XCTestCase {
     func test1Open() {
         launch(); shot("1-notes")
         card("الطهارة").tap()
-        XCTAssertTrue(sees("Opened from the cloud"), "the file shows"); shot("1-open")
-        XCTAssertFalse(app.buttons["Markup"].exists, "no marking up")
+        XCTAssertTrue(sees("Opened from the cloud"), "the file shows"); sleep(3); shot("1-open")
+        XCTAssertFalse(app.descendants(matching: .any)["Markup"].exists, "no marking up")
         close("كتاب الطهارة")
         cloud("down")
         card("الطهارة").tap()
@@ -118,7 +118,7 @@ final class FilesTests: XCTestCase {
         XCTAssertTrue(shut(name).waitForExistence(timeout: 25), "it opens"); shot("2-open-first")
         let shown = app.images["QLImageItemViewControllerImageViewAccessibilityIdentifier"].firstMatch
         XCTAssertTrue(shown.waitForExistence(timeout: 20) && shown.frame.width > 200, "the photo shows"); sleep(4); shot("2-open"); sleep(8); shot("2-open-later")
-        XCTAssertTrue(shut(name).exists, "its close button stays"); close(name); shot("2-closed")
+        XCTAssertTrue(shut(name).exists, "its close button stays"); XCTAssertFalse(app.descendants(matching: .any)["Markup"].exists, "no marking up"); close(name); shot("2-closed")
     }
 
     /// Attached with no connection: there at once, opens, and goes to the cloud when it's back.
