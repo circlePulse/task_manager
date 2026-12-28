@@ -23,24 +23,17 @@ func post(_ type: CGEventType, _ p: CGPoint) { let e = CGEvent(mouseEventSource:
 func now() -> Double { Date().timeIntervalSince1970 * 1000 }
 struct Case { let name, view, sel: String; let edge: Bool; let dx: Double; let css: String }
 let B = ".col .item.block:not(.live)"
-let css: [(String, String)] = [
-  ("plain", ""),
-  ("layer", ".item.ghost{will-change:transform}"),
-  ("nopic", "body>[aria-hidden]{display:none!important}"),
-  ("layer-nobg", ".item.ghost{will-change:transform} .col.dropping{background:none}"),
-  ("nodots", ".dotted{background-image:none!important}"),
-]
-var cases = [Case(name: "warm-up", view: "Week", sel: B, edge: false, dx: 0, css: "")]
-for r in 1...3 { for (n, c) in (r % 2 == 0 ? css.reversed() : css) { cases.append(Case(name: "week-\(n)-\(r)", view: "Week", sel: B, edge: false, dx: 0, css: c)) } }
+var cases = [Case(name: "warm-up", view: "Week", sel: B, edge: false, dx: 0, css: "5174"), Case(name: "warm-up", view: "Week", sel: B, edge: false, dx: 0, css: "5173")]
+for r in 1...7 { for v in (r % 2 == 0 ? ["5174", "5173"] : ["5173", "5174"]) { cases.append(Case(name: "week-\(v == "5174" ? "before" : "after")-\(r)", view: "Week", sel: B, edge: false, dx: 0, css: v)) } }
 func snap(_ n: String) { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(out)/\(n).png"]; try? p.run(); p.waitUntilExit() }
 Task { @MainActor in
   print("trusted", AXIsProcessTrusted(), "screen", NSScreen.main!.frame, NSScreen.main!.maximumFramesPerSecond)
   var all: [[String: Any]] = []
   for c in cases {
-    fresh(); web.load(URLRequest(url: URL(string: base)!))
+    fresh(); web.load(URLRequest(url: URL(string: base.replacingOccurrences(of: "5173", with: c.css))!))
     for _ in 0..<60 { try? await Task.sleep(for: .milliseconds(500)); if await js("return !!document.querySelector('.col .item')") as? Bool == true { break } }
     _ = await js("[...document.querySelectorAll('button')].find(b => b.textContent.trim() === '\(c.view)')?.click()")
-    try? await Task.sleep(for: .seconds(2)); _ = await js(rec); _ = await js("const s = document.createElement('style'); s.textContent = '\(c.css)'; document.head.append(s); return 1")
+    try? await Task.sleep(for: .seconds(2)); _ = await js(rec); _ = await js("const s = document.createElement('style'); s.textContent = ''; document.head.append(s); return 1")
     // A target in the upper middle of the window, on top at its centre.
     guard let r = await js("""
       const H = innerHeight; const l = [...document.querySelectorAll('\(c.sel)')].map((e) => [e, e.getBoundingClientRect()]).filter(([e, r]) => { const el = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.height > 12 && r.y > 90 && r.bottom < H - 40 && el && (el === e || e.contains(el)); });
