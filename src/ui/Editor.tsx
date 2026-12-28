@@ -90,7 +90,7 @@ function FileCardView({ node }: NodeViewProps) {
       <div className="filecard" contentEditable={false} role="button" tabIndex={0}
         onClick={() => attachmentId ? editorHooks.openFile(attachmentId) : toast('Sample file: nothing to open.')}>
         <span className="tile" aria-hidden><FileText {...ic} size={15} /></span>
-        <span className="t">{name}</span>
+        <span className="t" dir="auto">{name}</span>
         <span className="s">{size}</span>
       </div>
     </NodeViewWrapper>

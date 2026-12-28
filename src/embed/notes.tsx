@@ -4,7 +4,7 @@
 //   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
 //               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), insertFiles([{name, size, attachmentId}]), focus(), blur(), flush() → json
 //   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
-//               (caret's `moved`: by a touch in the notes), ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
+//               (caret's `moved`: by a touch in the notes), tap (any touch in them, the cursor moved or not), ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
 //               openTask {id}, openUrl {href}, openFile {id}
 // The bar above the keyboard is native (ios/Planner/NotesEditor.swift) and sends commands here.
 import { StrictMode, useEffect, useMemo, useRef } from 'react';
@@ -95,12 +95,13 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
 /**
  * Put whole blocks (cards) in by the cursor: in place of the empty line it's on, else after the
  * block it's in, so a line, list or table is never split. The cursor goes to the line after them
- * (or, for a table, inside it).
+ * (or, for a table, inside it); an empty one is added at the end, and above another card or divider,
+ * which would be chosen itself and typed over.
  */
 function insertBlocks(e: Editor, blocks: object[], inside = false) {
   const { $to } = e.state.selection;
   const top = $to.depth ? $to.node(1) : null;
-  const end = $to.depth ? $to.after(1) : $to.pos, last = end >= e.state.doc.content.size;
+  const end = $to.depth ? $to.after(1) : $to.pos, last = end >= e.state.doc.content.size || !!e.state.doc.nodeAt(end)?.isAtom;
   const empty = top?.type.name === 'paragraph' && !top.content.size;
   const from = empty ? $to.before(1) : end;
   e.chain()
@@ -208,6 +209,10 @@ function Notes({ initial }: { initial: unknown }) {
     };
     (window as unknown as { planner: typeof api }).planner = api;
     post({ type: 'ready' });
+    const tap = () => post({ type: 'tap' });
+    const el = editor.view.dom;
+    el.addEventListener('click', tap);
+    return () => el.removeEventListener('click', tap);
   }, [editor]);
 
   // Tell the app how tall the notes are (it sizes the web view to fit, inside its own scrolling page).
