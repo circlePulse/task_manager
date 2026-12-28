@@ -176,6 +176,8 @@ struct Toast: Equatable {
     /// Goes up when the calendar moves to a new day by itself: its hours open at now again.
     var newDays = 0
     var weekView = false
+    /// The month to pick a date from, under the calendar's header (GoToDate.swift).
+    var showMonth = false
     var showRoutine = false
     var openTask: String?
     /// The calendar asked to add a task at this time (the sheet shows the question).

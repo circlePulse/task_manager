@@ -35,10 +35,24 @@ struct TodayView: View {
         // The calendar runs on under the card, so the card's glass shows it (blurred, and dimmed in
         // dark mode); Store.cardCoverExtra lets its last hour scroll clear of the card.
         .background(Theme.bg)
-        .overlay { if CalMock.on("goA") { Color.black.opacity(0.35).ignoresSafeArea() } }
+        // Going to a date (GoToDate.swift): the calendar dims under the month; a tap on it closes that.
+        .overlay {
+            if store.showMonth {
+                Color.black.opacity(0.35).ignoresSafeArea().transition(.opacity)
+                    .onTapGesture { toggleMonth() }
+                    .accessibilityElement().accessibilityLabel("Close the month").accessibilityAddTraits(.isButton)
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 0) { header; if CalMock.on("goC") { MockWeekStrip(open: CalMock.name == "goCo") } }
-                .overlay(alignment: .top) { GeometryReader { g in if CalMock.on("goA") { MockDropDown().frame(width: g.size.width).fixedSize(horizontal: false, vertical: true).offset(y: g.size.height) } } }
+            header.background(alignment: .top) {
+                // Behind the header, so it slides out from under it.
+                GeometryReader { g in
+                    if store.showMonth {
+                        MonthDrop(day: store.day).frame(width: g.size.width).fixedSize(horizontal: false, vertical: true)
+                            .offset(y: g.size.height).transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+            }
         }
         // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }
@@ -49,6 +63,10 @@ struct TodayView: View {
         .onChange(of: store.openTask) { store.resizing = nil }
         .onChange(of: store.openEvent) { store.resizing = nil }
         .onChange(of: store.calDraft == nil) { store.resizing = nil }
+        .onChange(of: store.showMonth) { store.resizing = nil }
+        // The card pulled up over the month, or something opened: the month goes.
+        .onChange(of: store.detent) { _, d in if d == .large { store.showMonth = false } }
+        .onChange(of: store.openTask) { _, t in if t != nil { store.showMonth = false } }
     }
 
     // Green while today is the day shown (in week view, the day in focus).
@@ -59,10 +77,15 @@ struct TodayView: View {
     /// it. TODAY is green while you're on today, as on the laptop.
     private var header: some View {
         HStack(spacing: 10) {
-            HStack(spacing: 5) {
-                title
-                if CalMock.on("goA") || CalMock.on("goB") { Image(systemName: CalMock.on("goA") ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted) }
-            }.layoutPriority(1)
+            Button { toggleMonth() } label: {
+                HStack(spacing: 5) {
+                    title
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.muted).rotationEffect(.degrees(store.showMonth ? 180 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityHint("Goes to a date").accessibilityIdentifier("calendar-date")
+            .layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 // In week view the arrows change week (keeping the day in focus's weekday) and
@@ -95,6 +118,8 @@ struct TodayView: View {
         .background(Theme.bg.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
+
+    private func toggleMonth() { withAnimation(.snappy(duration: 0.25)) { store.showMonth.toggle() } }
 
     private func arrow(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {

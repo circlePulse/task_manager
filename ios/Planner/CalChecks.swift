@@ -84,6 +84,15 @@ import Foundation
     }
     s.weekStart = 1
 
+    // A day typed after "Go to": as the laptop reads it (src/test/suggest.test.ts).
+    let on1203 = parseYMD("2026-12-03")!
+    for (text, want) in [("next mon", "2026-12-07"), ("dec 25", "2026-12-25"), ("3/14", "2027-03-14"), ("today", "2026-12-03"), ("Fri", "2026-12-04")] {
+        expect(readDay(text, on1203).map(ymd) == want, "\"\(text)\" is \(want)")
+    }
+    expect(readDay("blah", on1203) == nil && readDay("fri lunch", on1203) == nil && readDay("", on1203) == nil, "anything else isn't a day")
+    s.showMonth = true; s.detent = .large; s.goTo(addDays(today, 100))
+    expect(sameDay(s.day, addDays(today, 100)) && !s.showMonth && s.detent != .large, "going to a date: the calendar is there, nothing over it")
+
     // Far from today: the calendar always holds pages around the day shown.
     for n in [1, 31, 90, 200, -15, -400, 3650, 0] {
         s.day = addDays(today, n)

@@ -139,7 +139,6 @@ struct RootView: View {
         ]
         if let i = store.events.firstIndex(where: { $0.id == "e1" }) { store.events[i].rrule = "FREQ=DAILY" }
     }
-    if !CalMock.name.isEmpty { CalMock.load(store); return }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
@@ -204,7 +203,6 @@ struct SheetRoot: View {
         Group {
             switch store.tab {
             case 1: TimerView()
-            case _ where CalMock.on("goB"): MockGoSheet()
             default: TodayPanel()
             }
         }

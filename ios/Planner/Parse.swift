@@ -99,6 +99,12 @@ private func readDate(_ w: [String], _ i: Int, _ today: Date) -> (date: Date, us
     return nil
 }
 
+/// A day on its own: "fri", "next mon", "dec 12", "3/14" (src/lib/when.ts readDay).
+func readDay(_ text: String, _ today: Date) -> Date? {
+    let w = text.split(separator: " ").map(String.init)
+    return readDate(w, 0, startOfDay(today)).flatMap { $0.used == w.count ? $0.date : nil }
+}
+
 /// A time at w[i] ("7:30pm", "7pm", "7 pm", "19:30", "noon", "midnight"): minutes and words used.
 private func readTime(_ w: [String], _ i: Int) -> (minutes: Int, used: Int)? {
     guard let t = word(w, i), !t.isEmpty else { return nil }

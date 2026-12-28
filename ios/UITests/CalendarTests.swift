@@ -149,4 +149,56 @@ final class CalendarTests: XCTestCase {
         app.buttons["Next day"].tap(); sleep(1); app.buttons["Previous day"].tap(); sleep(1)
         XCTAssertFalse(handle("length-end").exists, "another day puts them away")
     }
+
+    // MARK: Going to a date
+
+    func monthName(_ n: Int) -> String {
+        Calendar.current.date(byAdding: .month, value: n, to: Date())!.formatted(.dateTime.month(.wide).year())
+    }
+    func dayButton(_ d: Date) -> XCUIElement { app.buttons[d.formatted(.dateTime.weekday(.wide).month(.wide).day().year())].firstMatch }
+
+    /// Tap the date, turn the month by its arrows and by a swipe, tap a day. A tap outside closes it.
+    func testGoToDate() {
+        launch()
+        let title = app.buttons["calendar-date"].firstMatch, month = app.staticTexts["month-name"].firstMatch
+        title.tap(); sleep(1)
+        XCTAssertTrue(month.exists); XCTAssertEqual(month.label, monthName(0)); shot("month-open")
+        app.buttons["Next month"].tap(); sleep(1); XCTAssertEqual(month.label, monthName(1))
+        let c = month.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 160, dy: 120))
+        c.press(forDuration: 0.02, thenDragTo: c.withOffset(CGVector(dx: -200, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0); sleep(1)
+        XCTAssertTrue(month.exists, "a swipe doesn't pick a day"); XCTAssertEqual(month.label, monthName(2)); shot("month-swiped")
+        let first = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: Calendar.current.date(byAdding: .month, value: 2, to: Date())!))!
+        let to = Calendar.current.date(byAdding: .day, value: 16, to: first)!
+        dayButton(to).tap(); sleep(1)
+        XCTAssertFalse(month.exists, "a day picked closes it")
+        XCTAssertTrue(text(to.formatted(.dateTime.month(.abbreviated).day())).exists, "and the calendar is there"); shot("month-gone")
+        title.tap(); sleep(1); XCTAssertEqual(month.label, monthName(2), "it opens on the month shown")
+        app.buttons["Go to today"].firstMatch.tap(); sleep(1); XCTAssertTrue(text(date(0)).exists)
+        title.tap(); sleep(1); at(0.5, 0.7).tap(); sleep(1)
+        XCTAssertFalse(month.exists, "a tap on the calendar closes it"); XCTAssertFalse(app.buttons["draft-time"].exists)
+    }
+
+    /// In Week view a day takes you to its week; and at half height the month is clear of the card.
+    func testGoToWeek() {
+        launch(["-shotWeek", "YES", "-shotDetent", "medium"])
+        app.buttons["calendar-date"].firstMatch.tap(); sleep(1); shot("month-week")
+        app.buttons["Next month"].tap(); sleep(1)
+        let to = Calendar.current.date(byAdding: .day, value: 28, to: Date())!
+        dayButton(to).tap(); sleep(1); shot("month-week-gone")
+        XCTAssertFalse(app.staticTexts["month-name"].exists)
+        XCTAssertTrue(app.buttons["Week"].firstMatch.isSelected, "still Week view")
+    }
+
+    func testGoToCommand() {
+        launch()
+        app.textFields.firstMatch.tap(); sleep(1)
+        app.typeText(">"); sleep(1); app.typeText("go to"); sleep(1); shot("command-go")
+        app.buttons["Go to date…"].firstMatch.tap(); sleep(2)
+        XCTAssertTrue(app.staticTexts["month-name"].exists, "the command opens the month"); shot("command-month")
+        at(0.5, 0.7).tap(); sleep(1)
+        app.textFields.firstMatch.tap(); sleep(1)
+        app.typeText(">"); sleep(1); app.typeText("mar 14"); sleep(1); shot("command-day")
+        app.typeText("\n"); sleep(2); shot("command-day-gone")
+        XCTAssertTrue(text("Mar 14").exists, "a typed day goes there")
+    }
 }

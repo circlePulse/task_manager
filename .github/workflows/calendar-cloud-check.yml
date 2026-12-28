@@ -6,7 +6,7 @@ on:
     branches: [claude/project-thread-ndtzlo]
 permissions:
   contents: read
-concurrency: { group: calendar-cloud-2, cancel-in-progress: true }
+concurrency: { group: calendar-cloud-3, cancel-in-progress: true }
 jobs:
   mac:
     runs-on: xcode-27
