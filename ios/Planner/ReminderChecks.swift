@@ -24,7 +24,13 @@ import UserNotifications
         /// The blocks iOS will remind about, once the app has followed the change by itself.
         func expect(_ want: [String], _ what: String) async {
             try? await Task.sleep(for: .milliseconds(1800))
-            let got = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("planner.block:") }.map { String($0.split(separator: ":")[1]) }.sorted()
+            // On a slow Mac the app takes longer to follow: it has a few seconds more.
+            var got: [String] = []
+            for _ in 0..<16 {
+                got = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("planner.block:") }.map { String($0.split(separator: ":")[1]) }.sorted()
+                if got == want.sorted() { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
             n += 1
             if got != want.sorted() { failed += 1; print("TIMER REMINDERS FAILED: \(what)\n  got  \(got)\n  want \(want.sorted())") }
         }

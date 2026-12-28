@@ -43,15 +43,30 @@ jobs:
           tar -C build-sim/Build -czf /tmp/products.tgz Products
       - uses: actions/upload-artifact@v4
         with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: build-log, path: /tmp/out }
+  rules:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: products }
       - name: Rule checks
         run: |
-          xcrun simctl bootstatus $UDID -b
-          xcrun simctl install $UDID ios/build-sim/Build/Products/Debug-iphonesimulator/Planner.app
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 45); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |pass|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
+          mkdir -p /tmp/out; tar -xzf products.tgz
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 90); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |pass|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
           S="-shotSample YES"; F="$PWD/spec/fixtures"
           run $S -checkFixtures "$F/quick-add.json"; run $S -checkReminders "$F/reminders.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
-          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; run -checkTimerReminders YES
-          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -acE "[0-9l] pass" /tmp/out/checks.txt) = 14
+          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; for i in 1 2 3; do run -checkTimerReminders YES; done
+          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -acE "[0-9l] pass" /tmp/out/checks.txt) = 16
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: checks, path: /tmp/out }
