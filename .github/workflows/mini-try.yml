@@ -9,11 +9,11 @@ jobs:
   mini:
     runs-on: xcode-27
     timeout-minutes: 12
-    strategy: { fail-fast: false, matrix: { variant: [ENUMV, ENTITYV, STRINGV] } }
+    strategy: { fail-fast: false, matrix: { variant: [ENUMV, ENTITYV, STRINGV], again: [1, 2] } }
     steps:
       - uses: actions/checkout@v4
       - run: ls -d /Applications/Xcode*; brew install cliclick xcodegen > /dev/null 2>&1; bash .github/mini/try.sh
         env: { VARIANT: "${{ matrix.variant }}" }
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "mini-${{ matrix.variant }}", path: /tmp/shots }
+        with: { name: "mini-${{ matrix.variant }}-${{ matrix.again }}", path: /tmp/shots }

@@ -9,8 +9,8 @@ enum Choice: String, AppEnum {
     case alpha, bravo
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Choice"
     static var caseDisplayRepresentations: [Choice: DisplayRepresentation] = [
-        .alpha: DisplayRepresentation(title: "Alpha", subtitle: "The first one, the default"),
-        .bravo: DisplayRepresentation(title: "Bravo", subtitle: "The second one, not default"),
+        .alpha: DisplayRepresentation(title: "Alpha"),
+        .bravo: DisplayRepresentation(title: "Bravo"),
     ]
 }
 struct Config: WidgetConfigurationIntent {
