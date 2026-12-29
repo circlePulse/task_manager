@@ -1,0 +1,37 @@
+# Temporary, for this branch only.
+name: Speed (reminders)
+on:
+  push:
+    branches: [claude/project-thread-98i16p]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: speed-reminders, cancel-in-progress: true }
+jobs:
+  reminders:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: products, run-id: 52463784565, github-token: "${{ github.token }}" }
+      - name: Reminders, each on a fresh install (iOS remembers what an earlier check was allowed)
+        run: |
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
+          mkdir -p /tmp/out; tar -xzf products.tgz; APP=Products/Debug-iphonesimulator/Planner.app; ID=io.circlepulse.planner
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          for n in 1 2 3 4; do
+            xcrun simctl uninstall $UDID $ID || true; xcrun simctl install $UDID $APP; : > /tmp/c.txt
+            (xcrun simctl launch --console-pty --terminate-running-process $UDID $ID -checkTimerReminders YES > /tmp/c.txt 2>&1 &)
+            for i in $(seq 1 200); do sleep 1; grep -aqE "REMINDERS: " /tmp/c.txt && break; done; echo "== $n" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt
+          done
+          xcrun simctl uninstall $UDID $ID; code=0
+          t() { xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" "$@" 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -20; }
+          set -o pipefail
+          t -only-testing:PlannerUITests/ReminderTests || code=1
+          cp -R /tmp/plannerremind /tmp/out/ || true
+          test $(grep -ac "REMINDERS: all" /tmp/out/checks.txt) -ge 3 || code=1; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: reminders, path: /tmp/out }
