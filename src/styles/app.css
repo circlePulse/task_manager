@@ -697,7 +697,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .hide-phone { display: none !important; }
   .pop-scrim { align-items: end; padding: 0; }
   .pop { width: 100%; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-  .routine { position: fixed; inset: 0; z-index: 35; padding: max(16px, env(safe-area-inset-top)) 12px 40px; }
+  .routine { position: fixed; inset: 0; z-index: 35; background: var(--bg); padding: max(16px, env(safe-area-inset-top)) 12px 40px; }
   .fp-row { grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
   .fp-col .ov { left: 1px; right: 1px; padding: 1px 3px; }
   .fp-col .ov small { display: none; }

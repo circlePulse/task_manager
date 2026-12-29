@@ -62,7 +62,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   // Looking at a term copies nothing.
   await chip('Winter 2027').click(); await p.waitForTimeout(200);
   check(await on('ICS 32').count() === 3 && await on('ICS 31').count() === 0 && await on('Honors seminar').count() === 1, "Winter's week has Winter's classes");
-  check(/until Jan 22/.test(await on('History 1').first().innerText()) && /from Feb 1/.test(await on('Grammar 2').first().innerText()), 'classes covering part of it say from or until when');
+  check(/until Jan\s22/.test(await on('History 1').first().innerText()) && /from Feb\s1/.test(await on('Grammar 2').first().innerText()), 'classes covering part of it say from or until when');
   const [s1, s2] = [await on('Honors seminar').boundingBox(), await on('Climbing club').boundingBox()];
   check(s1.x + s1.width <= s2.x + 1 || s2.x + s2.width <= s1.x + 1, 'things at the same time sit side by side');
   check(await on('Run').count() === 2, 'repeating tasks are on it');
@@ -123,7 +123,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(await p.getByRole('tab', { name: 'Classes & terms' }).getAttribute('aria-selected') === 'true', 'and leads to Classes & terms');
   // A phone-sized window: nothing sticks out sideways.
   await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}?now=2026-12-22T10:00`); await p.waitForTimeout(500);
-  await p.evaluate(async () => (await import('/src/ui/state.ts')).setUI({ routine: true, routineTab: 'grid', routineSel: 'term:w27' })); await p.locator('.fp-body').waitFor(); await p.waitForTimeout(200);
+  await p.evaluate(async () => (await import('/src/ui/state.ts')).setUI({ routine: true, routineTab: 'grid', routineSel: 'term:w27' })); await p.locator('.fp-body').waitFor(); await p.waitForTimeout(700);
   check(await p.locator('.routine').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'on a phone, the terms and notes wrap to fit');
   if (OUT) await p.screenshot({ path: `${OUT}/8-phone-${THEME}.png` });
   check(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

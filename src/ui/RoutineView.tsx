@@ -509,7 +509,8 @@ function WeekGrid() {
   const overlays: Overlay[] = shown.map(({ ev, day, start, end, from, until }) => {
     const time = fmtRange(ev.start.slice(11, 16), ev.end.slice(11, 16));
     // Only part of the term: said on it, and dimmer.
-    const part = [from && `from ${fmtMonthDay(from)}`, until && `until ${fmtMonthDay(until)}`].filter(Boolean).join(', ');
+    const day1 = (d: string) => fmtMonthDay(d).replace(' ', '\u00a0'); // kept on one line
+    const part = [from && `from ${day1(from)}`, until && `until ${day1(until)}`].filter(Boolean).join(', ');
     return {
       key: `${ev.id}-${day}`, day, start, end,
       className: `item ${ev.kind}${part ? ' partly' : ''}`,
