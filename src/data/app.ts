@@ -24,6 +24,9 @@ export function useStore<T>(select: (s: Store) => T): T {
   return select(store);
 }
 
+/** Where syncing is up to (offline, pending, an error): follows only that, not every edit. */
+export const useSyncState = () => useSyncExternalStore(store.subscribeSync, store.getSyncState);
+
 export const newId = () =>
   (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
 
@@ -262,24 +265,26 @@ export function placeTask(id: string, before?: Task, after?: Task, patch: Partia
   store.write('tasks', id, { ...patch, order });
 }
 
-let kidsCache: { version: number; map: Map<string, Task[]> } | undefined;
-/** A task's subtasks, in their order (grouped once per data change). */
+let kidsCache: { of: Task[]; map: Map<string, Task[]> } | undefined;
+/** A task's subtasks, in their order (grouped once per change to the tasks). */
 export function subtasksOf(parentId: string, s: Store = store): Task[] {
-  if (kidsCache?.version !== s.version || s !== store) {
+  const tasks = s.all('tasks');
+  if (kidsCache?.of !== tasks) {
     const map = new Map<string, Task[]>();
-    for (const t of s.all('tasks')) if (t.parentId) map.set(t.parentId, [...(map.get(t.parentId) ?? []), t]);
+    for (const t of tasks) if (t.parentId) map.set(t.parentId, [...(map.get(t.parentId) ?? []), t]);
     for (const l of map.values()) l.sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
     if (s !== store) return map.get(parentId) ?? [];
-    kidsCache = { version: s.version, map };
+    kidsCache = { of: tasks, map };
   }
   return kidsCache.map.get(parentId) ?? (EMPTY as Task[]);
 }
 export const useSubtasks = (parentId: string) => useStore((s) => subtasksOf(parentId, s));
 
-let backlinkCache: { version: number; map: Map<string, string[]> } | undefined;
+let backlinkCache: { of: Task[]; map: Map<string, string[]> } | undefined;
 /** Tasks whose notes refer to this one ("Referenced by"). */
 export function backlinksOf(id: string, s: Store = store): Task[] {
-  if (backlinkCache?.version !== s.version) backlinkCache = { version: s.version, map: backlinkIndex(s.all('tasks')) };
+  const tasks = s.all('tasks');
+  if (backlinkCache?.of !== tasks) backlinkCache = { of: tasks, map: backlinkIndex(tasks) };
   return (backlinkCache.map.get(id) ?? []).map((k) => s.get('tasks', k)).filter((t): t is Task => !!t);
 }
 export const useBacklinks = (id: string) => useStore((s) => backlinksOf(id, s));
@@ -408,19 +413,19 @@ export function trackedMs(taskId: string | undefined, at: Date, entries: TimeEnt
 // ---------- lookups by task (rebuilt only when data changes) ----------
 
 const EMPTY: never[] = [];
-const byTaskCache = new Map<string, { version: number; map: Map<string, unknown[]> }>();
+const byTaskCache = new Map<string, { of: unknown[]; map: Map<string, unknown[]> }>();
 /** Blocks or time entries grouped by task id, so each task row reads its own list instead of scanning all. */
 export function byTask<K extends 'blocks' | 'entries'>(kind: K, s: Store = store): Map<string, Tables[K][]> {
-  const hit = byTaskCache.get(kind);
-  if (hit && hit.version === s.version) return hit.map as Map<string, Tables[K][]>;
+  const hit = byTaskCache.get(kind), all = s.all(kind);
+  if (hit?.of === all) return hit.map as Map<string, Tables[K][]>;
   const map = new Map<string, Tables[K][]>();
-  for (const r of s.all(kind)) {
+  for (const r of all) {
     const id = (r as { taskId?: string }).taskId;
     if (!id) continue;
     const list = map.get(id);
     if (list) list.push(r); else map.set(id, [r]);
   }
-  byTaskCache.set(kind, { version: s.version, map: map as Map<string, unknown[]> });
+  byTaskCache.set(kind, { of: all, map: map as Map<string, unknown[]> });
   return map;
 }
 export const useTaskBlocks = (taskId: string) => useStore((s) => byTask('blocks', s).get(taskId) ?? (EMPTY as TimeBlock[]));

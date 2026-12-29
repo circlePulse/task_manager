@@ -51,6 +51,22 @@ export function mergeRecord(base: WireRecord | undefined, incoming: WireRecord, 
   return { kind: base.kind, id: base.id, data, clock, seq: incoming.seq ?? base.seq };
 }
 
+/** Is `merged` (from mergeRecord on `base`) the same record: no field newer or different? Its place in line (seq) may differ. */
+export function sameRecord(base: WireRecord, merged: WireRecord): boolean {
+  const keys = Object.keys(merged.clock);
+  if (keys.length !== Object.keys(base.clock).length || Object.keys(merged.data).length !== Object.keys(base.data).length) return false;
+  for (const k of keys) if (merged.clock[k] !== base.clock[k]) return false;
+  for (const [k, v] of Object.entries(merged.data)) if (!sameJson(v, base.data[k])) return false;
+  return true;
+}
+/** Equal values, whatever the order of their keys (the server stores jsonb, which reorders them). */
+function sameJson(a: Json | undefined, b: Json | undefined): boolean {
+  if (a === b) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || !a || !b || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a), kb = Object.keys(b);
+  return ka.length === kb.length && ka.every((k) => k in b && sameJson((a as Data)[k], (b as Data)[k]));
+}
+
 /** Same rule as the SQL function push_records: incoming strictly newer wins. */
 export function serverMerge(base: WireRecord | undefined, incoming: WireRecord): WireRecord {
   return mergeRecord(base, incoming, false);

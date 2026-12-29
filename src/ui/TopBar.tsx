@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { now, useSettings, useSpaces, useStore } from '../data/app';
+import { now, useSettings, useSpaces, useStore, useSyncState } from '../data/app';
 import { useSession } from '../data/auth';
 import { cloudConfigured } from '../data/supabase';
 import { addDays, fmtLongDate, fmtMonthDay, startOfWeek, ymd } from '../lib/dates';
@@ -13,8 +13,7 @@ import { SearchButton } from './Search';
 
 /** Shown only when something needs attention: offline, a sync error, or not signed in. */
 export function SyncBadge({ always }: { always?: boolean }) {
-  const status = useStore((s) => s.status);
-  const pending = useStore((s) => s.pendingCount);
+  const { status, pending } = useSyncState();
   const session = useSession();
   let label = '';
   if (status === 'offline') label = `Offline${pending ? ` · ${pending} to sync` : ''}`;

@@ -2,7 +2,7 @@
 // The outbox is pushed to the remote when one is attached and the device is online;
 // remote changes arrive by pull and by realtime, and are merged per field.
 import { openDB, type IDBPDatabase } from 'idb';
-import { key, materialize, mergeRecord, stamp, type Data, type Json, type WireRecord } from './merge';
+import { key, materialize, mergeRecord, sameRecord, stamp, type Data, type Json, type WireRecord } from './merge';
 import type { Kind, Tables } from './types';
 import { KINDS } from './types';
 
@@ -17,6 +17,9 @@ export interface Remote {
 export type SyncStatus = 'local' | 'offline' | 'syncing' | 'synced' | 'error';
 
 type Listener = () => void;
+
+/** What the sync badge shows. It changes several times a sync, so it's followed on its own (subscribeSync). */
+export interface SyncState { status: SyncStatus; pending: number; error?: string }
 
 const PULL_OVERLAP = 200;
 const PURGE_AFTER_DAYS = 90; // re-read a few rows behind the cursor; merging is idempotent
@@ -39,7 +42,12 @@ export class Store {
   private recs = new Map<string, WireRecord>();
   private outbox = new Set<string>();
   private listeners = new Set<Listener>();
+  /** Records of a kind as the app reads them, until one of that kind changes. */
   private cache = new Map<Kind, unknown[]>();
+  /** Each stored record as the app reads it: one unchanged stays the same object, so what's drawn from it needn't be redrawn. */
+  private read = new WeakMap<WireRecord, object>();
+  private syncListeners = new Set<Listener>();
+  private syncState: SyncState = { status: 'local', pending: 0 };
   private persistChain: Promise<unknown> = Promise.resolve();
   private remote?: Remote;
   private unsub?: () => void;
@@ -87,17 +95,19 @@ export class Store {
       this.channel = new BroadcastChannel(`planner-store:${this.dbName}`);
       this.channel.onmessage = (e: MessageEvent) => {
         const msg = e.data as { type: 'write'; rec: WireRecord } | { type: 'wipe' };
-        if (msg.type === 'wipe') { this.recs.clear(); this.outbox.clear(); this.emit(); return; }
+        if (msg.type === 'wipe') { this.recs.clear(); this.outbox.clear(); this.emit(); this.noteSync(); return; }
         const k = key(msg.rec.kind, msg.rec.id);
         this.recs.set(k, mergeRecord(this.recs.get(k), msg.rec, false));
         // The other tab already saved it and queued it; queue it here too in case that tab closes first.
         this.outbox.add(k);
-        this.emit();
+        this.emit([msg.rec.kind]);
+        this.noteSync();
         this.schedulePush();
       };
     }
     this.cursor = typeof cursor === 'number' ? cursor : 0;
     this.emit();
+    this.noteSync();
   }
 
   /**
@@ -124,30 +134,55 @@ export class Store {
   };
   getVersion = () => this.version;
 
-  private emit() {
+  /** Records changed: draw again. `kinds`: only those lists are read again (none given: all of them). */
+  private emit(kinds?: Iterable<Kind>) {
     this.version++;
-    this.cache.clear();
+    if (kinds) for (const k of kinds) this.cache.delete(k); else this.cache.clear();
     for (const fn of this.listeners) fn();
+  }
+
+  /** Draw everything again with the same records (a new day: what's "today" has changed). */
+  redraw() { this.emit([]); }
+
+  /** Where syncing is up to (offline, pending, an error). Not a change to the records, so only what shows it redraws. */
+  subscribeSync = (fn: Listener) => {
+    this.syncListeners.add(fn);
+    return () => this.syncListeners.delete(fn);
+  };
+  getSyncState = () => this.syncState;
+  private noteSync() {
+    const next: SyncState = { status: this.status, pending: this.outbox.size, error: this.lastError };
+    const was = this.syncState;
+    if (was.status === next.status && was.pending === next.pending && was.error === next.error) return;
+    this.syncState = next;
+    for (const fn of this.syncListeners) fn();
+  }
+
+  private materialized<T>(r: WireRecord): T {
+    let m = this.read.get(r);
+    // (Frozen while developing and testing: it's shared, so nothing may change it in place.)
+    if (!m) { m = materialize<object>(r); if (import.meta.env?.DEV) Object.freeze(m); this.read.set(r, m); }
+    return m as T;
   }
 
   get<K extends Kind>(kind: K, id: string): Tables[K] | undefined {
     const r = this.recs.get(key(kind, id));
     if (!r || r.data.deletedAt) return undefined;
-    return materialize<Tables[K]>(r);
+    return this.materialized<Tables[K]>(r);
   }
 
   /** A record as stored, deleted or not (undefined if there's none). */
   peek<K extends Kind>(kind: K, id: string): (Tables[K] & { deletedAt?: string }) | undefined {
     const r = this.recs.get(key(kind, id));
-    return r ? materialize<Tables[K] & { deletedAt?: string }>(r) : undefined;
+    return r ? this.materialized<Tables[K] & { deletedAt?: string }>(r) : undefined;
   }
 
-  /** Live (not deleted) records of a kind. The array is stable until the next change. */
+  /** Live (not deleted) records of a kind. The array is stable until one of that kind changes. */
   all<K extends Kind>(kind: K): Tables[K][] {
     let arr = this.cache.get(kind) as Tables[K][] | undefined;
     if (!arr) {
       arr = [];
-      for (const r of this.recs.values()) if (r.kind === kind && !r.data.deletedAt && complete(r)) arr.push(materialize<Tables[K]>(r));
+      for (const r of this.recs.values()) if (r.kind === kind && !r.data.deletedAt && complete(r)) arr.push(this.materialized<Tables[K]>(r));
       this.cache.set(kind, arr);
     }
     return arr;
@@ -176,7 +211,8 @@ export class Store {
     this.outbox.add(k);
     this.persist([merged], [k], []);
     this.channel?.postMessage({ type: 'write', rec: { kind, id, data, clock } });
-    this.emit();
+    this.emit([kind]);
+    this.noteSync();
     this.schedulePush();
   }
 
@@ -232,10 +268,8 @@ export class Store {
   }
 
   private setStatus(s: SyncStatus) {
-    if (this.status !== s) {
-      this.status = s;
-      this.emit();
-    }
+    this.status = s;
+    this.noteSync();
   }
 
   private schedulePush() {
@@ -288,18 +322,29 @@ export class Store {
   private applyRemote(rows: WireRecord[], clearedOutbox: string[] = []) {
     if (!rows.length && !clearedOutbox.length) return;
     const put: WireRecord[] = [];
+    const changed = new Set<Kind>();
     let cursor = this.cursor;
     for (const row of rows) {
       if (!KINDS.includes(row.kind)) continue;
       const k = key(row.kind, row.id);
-      const merged = mergeRecord(this.recs.get(k), row, true);
+      if (row.seq && row.seq > cursor) cursor = row.seq;
+      const had = this.recs.get(k);
+      const merged = mergeRecord(had, row, true);
+      // Most of what a sync brings is already here (this device's own edit coming back, the rows
+      // read again behind the cursor): nothing to redraw, and to save only its new place in line.
+      if (had && sameRecord(had, merged)) {
+        if (had.seq !== merged.seq) { had.seq = merged.seq; put.push(had); }
+        continue;
+      }
       this.recs.set(k, merged);
       put.push(merged);
-      if (row.seq && row.seq > cursor) cursor = row.seq;
+      changed.add(row.kind);
     }
+    const moved = cursor !== this.cursor;
     this.cursor = cursor;
-    this.persist(put, [], clearedOutbox, cursor);
-    this.emit();
+    if (put.length || clearedOutbox.length || moved) this.persist(put, [], clearedOutbox, cursor);
+    if (changed.size) this.emit(changed);
+    this.noteSync();
   }
 
   /** Everything, for the JSON export. */
@@ -319,6 +364,7 @@ export class Store {
     await tx.done;
     this.channel?.postMessage({ type: 'wipe' });
     this.emit();
+    this.noteSync();
   }
 
   async getMeta<T>(k: string): Promise<T | undefined> {

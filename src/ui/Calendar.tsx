@@ -89,13 +89,14 @@ export function useDayData(from: string, to: string) {
   const blocks = useStore((s) => s.all('blocks'));
   const tasks = useStore((s) => s.all('tasks'));
   const entries = useStore((s) => s.all('entries'));
+  const today = ymd(now());
   const occ = useMemo(() => expandEvents(events, from, to), [events, from, to]);
   const taskMap = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   // Repeating tasks with a usual time: their blocks for the days ahead and the days on show.
   useEffect(() => {
     const id = setTimeout(() => { ensureUsualBlocks(); if (from <= addDays(ymd(now()), 366)) ensureUsualBlocks(from, to); }, 300);
     return () => clearTimeout(id);
-  }, [from, to, tasks]);
+  }, [from, to, tasks, blocks, today]);
   return { occ, blocks, taskMap, entries };
 }
 type DayData = ReturnType<typeof useDayData>;

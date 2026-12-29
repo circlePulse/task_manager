@@ -115,6 +115,59 @@ describe('sync', () => {
   });
 });
 
+describe('redraws', () => {
+  it('an edit that syncs draws once, and what it left alone stays the same object', async () => {
+    const server = new FakeServer();
+    const a = await client('r1', server);
+    a.write('tasks', 'one', { title: 'One', status: 'open', createdAt: 'x', order: 0, doc: { type: 'doc', content: [] } });
+    a.write('tasks', 'two', { title: 'Two', status: 'open', createdAt: 'x', order: 1 });
+    a.write('blocks', 'b', { taskId: 'one', start: '2027-01-15T09:00', end: '2027-01-15T10:00' });
+    await settle(a);
+    let drawn = 0;
+    a.subscribe(() => drawn++);
+    const two = a.get('tasks', 'two'), blocks = a.all('blocks');
+    a.write('tasks', 'one', { title: 'Renamed' });
+    await settle(a);
+    expect(drawn).toBe(1);
+    expect(a.pendingCount).toBe(0);
+    expect(a.get('tasks', 'two')).toBe(two);
+    expect(a.all('blocks')).toBe(blocks);
+    expect(a.all('tasks').find((t) => t.id === 'one')?.title).toBe('Renamed');
+  });
+
+  it("another device's edit draws, and a sync with nothing new doesn't", async () => {
+    const server = new FakeServer();
+    const a = await client('r2', server);
+    const b = await client('r3', server);
+    a.write('tasks', 't', { title: 'T', status: 'open', createdAt: 'x', order: 0 });
+    await settle(a, b);
+    let drawn = 0;
+    b.subscribe(() => drawn++);
+    await settle(b);
+    expect(drawn).toBe(0);
+    a.write('tasks', 't', { doDate: '2027-01-17' });
+    await settle(a, b);
+    expect(drawn).toBe(1);
+    expect(b.get('tasks', 't')?.doDate).toBe('2027-01-17');
+  });
+
+  it('the sync badge follows syncing on its own', async () => {
+    const server = new FakeServer();
+    const a = await client('r4', server);
+    await settle(a);
+    const seen: string[] = [];
+    a.subscribeSync(() => { const s = a.getSyncState(); seen.push(`${s.status} ${s.pending}`); });
+    server.online = false;
+    a.write('tasks', 't', { title: 'T', status: 'open', createdAt: 'x', order: 0 });
+    await settle(a);
+    expect(a.getSyncState()).toMatchObject({ status: 'error', pending: 1, error: 'offline' });
+    server.online = true;
+    await settle(a);
+    expect(a.getSyncState()).toEqual({ status: 'synced', pending: 0, error: undefined });
+    expect(seen).toContain('syncing 1');
+  });
+});
+
 describe('two tabs on one device', () => {
   it('share edits so neither overwrites the other', async () => {
     const a = new Store('tabs1');

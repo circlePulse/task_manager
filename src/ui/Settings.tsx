@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MenuBarSection, nativeMenuBar } from './MenuBarSettings';
 import { makeTaskOf } from './convertActions';
-import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore } from '../data/app';
+import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore, useSyncState } from '../data/app';
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, openSystemNotificationSettings, permission, pushOnHere, pushSupported, refreshPermission, requestPermission, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName, weekday } from '../lib/dates';
@@ -456,7 +456,7 @@ function PasswordForm() {
 
 export function AccountSection() {
   const session = useSession();
-  const error = useStore((s) => s.lastError);
+  const { error } = useSyncState();
   const fileRef = useRef<HTMLInputElement>(null);
   const restore = async (f?: File) => {
     if (!f) return;
