@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 
 struct TodayView: View {
     @Environment(Store.self) private var store
-    /// Pages are counted from today.
-    private let base = startOfDay(Date())
+    /// Pages are numbered from a fixed day, so a page keeps its number as the calendar moves on.
+    private static let base = startOfDay(Date(timeIntervalSinceReferenceDate: 0))
+    private func page(_ d: Date) -> Int { daysBetween(Self.base, d) }
+    private func weekPage(_ d: Date) -> Int { daysBetween(weekOf(Self.base), weekOf(d)) / 7 }
 
     /// More → Look: the laptop's dotted calendar (to try out).
     @AppStorage("lookDots") private var dotted = false
@@ -15,23 +17,56 @@ struct TodayView: View {
     var body: some View {
         Group {
             if store.weekView {
-                TabView(selection: Binding(get: { daysBetween(weekOf(base), weekOf(store.day)) / 7 }, set: { store.day = store.stepWeek(to: addDays(weekOf(base), $0 * 7)) })) {
-                    ForEach(-8...16, id: \.self) { w in WeekCalendar(start: addDays(weekOf(base), w * 7)).tag(w) }
+                let mid = weekPage(store.pagesAround), reach = Store.pageReach / 7
+                TabView(selection: Binding(get: { weekPage(store.day) }, set: { store.day = store.stepWeek(to: addDays(weekOf(Self.base), $0 * 7)) })) {
+                    ForEach((mid - reach)...(mid + reach), id: \.self) { w in WeekCalendar(start: addDays(weekOf(Self.base), w * 7)).tag(w) }
                 }
+                // New pages around a new middle, or weeks that start on another day: a fresh set.
+                .id("weeks \(mid) \(store.weekStart)")
             } else {
-                TabView(selection: Binding(get: { daysBetween(base, store.day) }, set: { store.day = addDays(base, $0) })) {
-                    ForEach(-14...30, id: \.self) { i in DayCalendar(day: addDays(base, i)).tag(i) }
+                let mid = page(store.pagesAround)
+                TabView(selection: Binding(get: { page(store.day) }, set: { store.day = addDays(Self.base, $0) })) {
+                    ForEach((mid - Store.pageReach)...(mid + Store.pageReach), id: \.self) { i in DayCalendar(day: addDays(Self.base, i)).tag(i) }
                 }
+                .id("days \(mid)")
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
         // The calendar runs on under the card, so the card's glass shows it (blurred, and dimmed in
         // dark mode); Store.cardCoverExtra lets its last hour scroll clear of the card.
         .background(Theme.bg)
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        // Going to a date (GoToDate.swift): the calendar dims under the month; a tap on it closes that.
+        .overlay {
+            if store.showMonth {
+                Color.black.opacity(0.35).ignoresSafeArea().transition(.opacity)
+                    .onTapGesture { toggleMonth() }
+                    .accessibilityElement().accessibilityLabel("Close the month").accessibilityAddTraits(.isButton)
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header.background(alignment: .top) {
+                // Behind the header, so it slides out from under it.
+                GeometryReader { g in
+                    if store.showMonth {
+                        MonthDrop(day: store.day).frame(width: g.size.width).fixedSize(horizontal: false, vertical: true)
+                            .offset(y: g.size.height).transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+            }
+        }
         // Adding on the calendar: the composer, on the keyboard (CalDraft.swift).
         .safeAreaInset(edge: .bottom, spacing: 0) { if store.calDraft != nil { DraftComposer() } }
         .sensoryFeedback(.selection, trigger: store.day)
+        // Going anywhere else puts the length handles away (CalLength.swift).
+        .onChange(of: store.day) { store.resizing = nil }
+        .onChange(of: store.weekView) { store.resizing = nil }
+        .onChange(of: store.openTask) { store.resizing = nil }
+        .onChange(of: store.openEvent) { store.resizing = nil }
+        .onChange(of: store.calDraft == nil) { store.resizing = nil }
+        .onChange(of: store.showMonth) { store.resizing = nil }
+        // The card pulled up over the month, or something opened: the month goes.
+        .onChange(of: store.detent) { _, d in if d == .large { store.showMonth = false } }
+        .onChange(of: store.openTask) { _, t in if t != nil { store.showMonth = false } }
     }
 
     // Green while today is the day shown (in week view, the day in focus).
@@ -42,7 +77,11 @@ struct TodayView: View {
     /// it. TODAY is green while you're on today, as on the laptop.
     private var header: some View {
         HStack(spacing: 10) {
-            title.layoutPriority(1)
+            Button { toggleMonth() } label: {
+                title.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityHint("Goes to a date").accessibilityIdentifier("calendar-date")
+            .layoutPriority(1)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
                 // In week view the arrows change week (keeping the day in focus's weekday) and
@@ -76,6 +115,8 @@ struct TodayView: View {
         .overlay(alignment: .bottom) { Theme.line.frame(height: 1) }
     }
 
+    private func toggleMonth() { withAnimation(.snappy(duration: 0.25)) { store.showMonth.toggle() } }
+
     private func arrow(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
@@ -86,7 +127,8 @@ struct TodayView: View {
 
     private func seg(_ name: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(name).font(.system(size: 13, weight: on ? .medium : .regular)).foregroundStyle(on ? Theme.ink : Theme.muted)
+            // Whole, however long the title is: the title gives way instead.
+            Text(name).font(.system(size: 13, weight: on ? .medium : .regular)).lineLimit(1).fixedSize().foregroundStyle(on ? Theme.ink : Theme.muted)
                 .padding(.horizontal, 11).frame(maxHeight: .infinity).background(on ? Theme.raised : .clear).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : [])
@@ -108,7 +150,12 @@ struct TodayView: View {
         }
         return VStack(alignment: .leading, spacing: 0) {
             Text(main).font(.system(size: 20, weight: .bold)).foregroundStyle(Theme.ink).lineLimit(1).minimumScaleFactor(0.75)
-            Text(sub).font(.mono(11)).foregroundStyle(Theme.muted).lineLimit(1).minimumScaleFactor(0.75)
+            // The chevron ends the date's own line, in its size and colour: it reads as part of it.
+            HStack(spacing: 4) {
+                Text(sub).font(.mono(11)).lineLimit(1).minimumScaleFactor(0.75)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .heavy)).rotationEffect(.degrees(store.showMonth ? 180 : 0)).accessibilityHidden(true)
+            }
+            .foregroundStyle(store.showMonth ? Theme.accentInk : Theme.muted)
         }
         .accessibilityElement(children: .combine)
     }
@@ -394,12 +441,28 @@ struct DayCalendar: View {
     @State private var viewHeight: CGFloat = 0
     @State private var edgeArmed = false
     @State private var scrollDir = 0
+    /// A handle being pulled to change a length (CalLength.swift). `touching` ends with the touch,
+    /// however it ends, so a pull iOS takes away leaves nothing behind.
+    @State private var pull: EdgePull?
+    @GestureState private var touching = false
+    private func pulled(_ p: EdgePull) -> (s: Int, e: Int) { p.times(offsetY, hourH: hourH, from: firstHour * 60) }
+    /// The top of what's in view, in the hours' space.
+    private var visibleTop: CGFloat { offsetY + insetTop - topPad }
 
     /// The block's start for a finger at `yy` (in the hours' space): its top a little above the
     /// finger, to the quarter hour, within the day.
-    private func dropMinute(_ yy: CGFloat) -> Int {
+    /// It keeps its length: near midnight it stops at the last quarter hour it fits in.
+    private func dropMinute(_ yy: CGFloat, _ len: Int) -> Int {
         let m = Int(((yy - 20) / hourH) * 60) + firstHour * 60
-        return min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), lastHour * 60 + 45)
+        return dropStart(min(max(firstHour * 60, Int((Double(m) / 15).rounded()) * 15), lastHour * 60 + 45), len)
+    }
+    private func minutes(_ a: Date, _ b: Date) -> Int { Int(b.timeIntervalSince(a) / 60) }
+    /// How long what's being dragged is on this day: a block or an event its own, a task what a new
+    /// block of it would be.
+    private var dragLength: Int {
+        if let b = store.blocks.first(where: { $0.id == store.draggedBlockId }) { return minutes(b.start, b.end) }
+        if let e = store.draggedEvent { return minutes(e.start, e.end) }
+        return store.task(store.draggedTaskId).map { store.blockLength($0, on: day) } ?? store.defaultBlockMinutes
     }
     /// Near the visible top, or just above the small card at the bottom (it covers about 140 pt
     /// while you drag): scroll that way. In the hours' space, from the scroll offset.
@@ -441,11 +504,16 @@ struct DayCalendar: View {
                                 .frame(width: geo.size.width - 50, height: y(r.end) - y(r.start))
                                 .offset(x: 48, y: y(r.start))
                         }
-                        ForEach(layout(), id: \.id) { item in
+                        let items = layout()
+                        ForEach(items, id: \.id) { stored in
+                            // One whose edge is being pulled shows its new times; the others stay put.
+                            let live = stored.key == store.resizing ? pull.map { pulled($0) } : nil
+                            let item = live.map { stored.at(at(day, $0.s), at(day, $0.e)) } ?? stored
                             let w = (geo.size.width - 54) / CGFloat(item.lanes)
                             ItemView(item: item)
                                 .frame(width: w - 3, height: max(12, y(item.end) - y(item.start) - 2))
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
+                                .zIndex(live == nil ? 0 : 5)
                                 .offset(x: 50 + w * CGFloat(item.lane), y: y(item.start))
                         }
                         // Tracked time: a bar per session in its space's colour; close sessions join (Track.swift).
@@ -482,7 +550,7 @@ struct DayCalendar: View {
                             let moving = store.blocks.first { $0.id == store.draggedBlockId }
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
                             let ev = store.draggedEvent
-                            let len = moving.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? ev.map { Int($0.end.timeIntervalSince($0.start) / 60) } ?? t.map { store.blockLength($0, on: day) } ?? 60
+                            let len = min(dragLength, 1439 - m)
                             RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
                                 .overlay(alignment: .topLeading) {
@@ -506,12 +574,19 @@ struct DayCalendar: View {
                             Text(fmtTime(Date()).replacingOccurrences(of: " ", with: "")).font(.mono(9, .semibold)).foregroundStyle(Theme.due)
                                 .padding(.horizontal, 3).background(Theme.bg).offset(x: 0, y: ny - 6)
                         }
+                        // "Change length": handles on that one, over everything; a tap anywhere else is done.
+                        if let item = items.first(where: { $0.key == store.resizing }) {
+                            Color.clear.contentShape(Rectangle()).onTapGesture { store.resizing = nil }
+                                .accessibilityElement().accessibilityLabel("Done changing the length").accessibilityAddTraits(.isButton)
+                            lengthHandles(item, width: geo.size.width - 54)
+                        }
                     }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { loc in
                     // A drag let go off both the calendar and the card leaves no word: a tap clears it.
                     if store.draggingTask { store.restorePeek(); return }
+                    if store.resizing != nil { store.resizing = nil; return }
                     let m = Int((loc.y / hourH) * 60) + firstHour * 60
                     // A draft with a title stays (a haptic says so); an empty one gives way to this one.
                     if store.draftMayGiveWay() { store.openDraft(day: day, s: max(firstHour * 60, m / 15 * 15)) }
@@ -523,7 +598,7 @@ struct DayCalendar: View {
                     began: { p in
                         let m = minuteAt(p.y), a = Int(m)
                         // Not over a block or event (holding one moves it), nor during a task's drag.
-                        guard !store.draggingTask, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
+                        guard !store.draggingTask, store.resizing == nil, !layout().contains(where: { minutesOf($0.start) <= a && minutesOf($0.end) > a }) else { return false }
                         holdFrom = m
                         let r = dragRange(m, m, lo: firstHour * 60, hi: dayEnd)
                         span = (r.s, r.s + 15)
@@ -547,31 +622,32 @@ struct DayCalendar: View {
                     // Updates that arrive after the drop (iOS can send one) are ignored.
                     moved: { loc in
                         guard store.draggedBlockId != nil || store.draggedEvent != nil || store.draggedTaskId != nil else { return }
-                        store.dragMoved(); dropAt = dropMinute(loc.y); edgeScroll(loc.y)
+                        store.dragMoved(); dropAt = dropMinute(loc.y, dragLength); edgeScroll(loc.y)
                     },
                     left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
                     dropped: { id, loc in
                         // Where the finger let go (not the last update, which may be missing).
-                        let m = dropMinute(loc.y)
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
                         // An event: moved (ask first if it repeats).
                         if let id, id.hasPrefix("event:"), let e = store.draggedEvent {
+                            let m = dropMinute(loc.y, minutes(e.start, e.end))
                             store.draggedEvent = nil
                             store.restorePeek()
                             store.dropEvent(e, start: at(day, m))
                             return
                         }
                         if let id, id.hasPrefix("block:"), let b = store.blocks.first(where: { $0.id == String(id.dropFirst(6)) }) {
+                            let m = dropMinute(loc.y, minutes(b.start, b.end))
                             store.restorePeek()
                             store.dropBlock(b.id, at: at(day, m))
                             store.restorePeek(); return
                         }
                         // A task from the list: a block where it was let go.
                         let tid = id.map { $0.hasPrefix("task:") ? String($0.dropFirst(5)) : $0 }
-                        guard let tid, store.task(tid) != nil else { store.restorePeek(); return }
+                        guard let tid, let t = store.task(tid) else { store.restorePeek(); return }
                         store.restorePeek()
-                        store.placeTask(tid, at: at(day, m))
+                        store.placeTask(tid, at: at(day, dropMinute(loc.y, store.blockLength(t, on: day))))
                     }))
                 .padding(.top, topPad).padding(.trailing, 10)
             }
@@ -587,11 +663,14 @@ struct DayCalendar: View {
             // about), the ghost goes and the scrolling stops.
             .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0; edgeArmed = false } }
             .task(id: scrollDir) {
-                while scrollDir != 0 && store.draggingTask && !Task.isCancelled {
-                    position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * 14))
+                while scrollDir != 0 && (store.draggingTask || pull != nil) && !Task.isCancelled {
+                    position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * (pull == nil ? 14 : 5)))
                     try? await Task.sleep(for: .milliseconds(30))
                 }
             }
+            .onChange(of: touching) { _, on in if !on, pull != nil { pull = nil; scrollDir = 0 } }
+            // A tap of the haptic engine at each quarter hour.
+            .sensoryFeedback(.selection, trigger: pull.map { let t = pulled($0); return t.s * 1440 + t.e })
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, i in insetTop = i }
             // Pinch to zoom the hours, as in Calendar: the time between your fingers stays where it
             // is and the hours above and below it stretch or squeeze.
@@ -683,6 +762,41 @@ struct DayCalendar: View {
             }
             .offset(x: 50, y: y(d.s))
             .accessibilityIdentifier("draft-block")
+    }
+
+    /// The handles on the block or event whose length is being changed.
+    private func lengthHandles(_ item: Item, width: CGFloat) -> some View {
+        let live = pull.map { pulled($0) }, s = live?.s ?? minutesOf(item.start), e = live?.e ?? minutesOf(item.end)
+        let w = width / CGFloat(item.lanes), top = y(s)
+        // The tag sits above it; with no room there, just inside what's in view (clear of the finger).
+        let above = top - 40 >= visibleTop + 4
+        let tagY: CGFloat = above ? -40 : pull?.end == true ? visibleTop + 8 - top : 34
+        return LengthHandles(start: at(day, s), end: at(day, e), size: CGSize(width: w - 3, height: max(12, y(e) - top - 2)),
+                             pulling: pull?.end, was: (pull.map { y($0.end ? $0.e : $0.s) } ?? top) - top, tagY: tagY,
+                             gesture: { end in edgeGesture(item, end: end) },
+                             nudge: { end, by in
+                                 let r = dragEdge(s, e, end: end, at: Double((end ? e : s) + by), from: firstHour * 60)
+                                 store.saveLength(item, r.s, r.e)
+                             })
+            .offset(x: 50 + w * CGFloat(item.lane), y: top)
+    }
+    private func edgeGesture(_ item: Item, end: Bool) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
+            .onChanged { v in
+                if pull == nil { pull = EdgePull(end: end, s: minutesOf(item.start), e: minutesOf(item.end), fromY: v.startLocation.y, fromOffset: offsetY, nowY: v.location.y) }
+                guard let p = pull, p.end == end else { return }
+                pull?.nowY = v.location.y
+                // Held near the top, or just above the card, after moving that way: keep scrolling.
+                let by = v.location.y - p.fromY, onScreen = y(end ? p.e : p.s) + by + offsetY - p.fromOffset - visibleTop
+                scrollDir = onScreen < 40 && by < -12 ? -1 : onScreen > viewHeight - insetTop - store.cardCoverExtra - 40 && by > 12 ? 1 : 0
+            }
+            .onEnded { _ in
+                guard let p = pull, p.end == end else { return }
+                let r = pulled(p)
+                pull = nil; scrollDir = 0
+                store.saveLength(item, r.s, r.e)
+            }
     }
 
     /// The minute at a height in the hours, not rounded.
@@ -822,6 +936,7 @@ struct ItemView: View {
                     Button { store.toggle(t.id) } label: { Label(t.done ? "Reopen" : "Finish task", systemImage: "checkmark.seal") }
                 }
                 Divider()
+                Button { store.changeLength(ofBlock: b.id) } label: { Label("Change length", systemImage: "arrow.up.and.down") }
                 Button { store.blockTomorrow(b.id) } label: { Label("Move to tomorrow", systemImage: "arrow.right") }
                 Button { store.duplicateBlock(b.id) } label: { Label("Duplicate block", systemImage: "plus.square.on.square") }
                 Button { store.openTask = t.id } label: { Label("Open task", systemImage: "arrow.up.right") }

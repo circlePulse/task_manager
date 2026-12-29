@@ -64,7 +64,6 @@ struct Placeholder: View {
 
 // MARK: - My week
 
-private let weekOrder = [2, 3, 4, 5, 6, 7, 1] // Mon … Sun
 private let dayNames = [1: "Sun", 2: "Mon", 3: "Tue", 4: "Wed", 5: "Thu", 6: "Fri", 7: "Sat"]
 
 func rangesText(_ r: [FocusRange]) -> String {
@@ -95,7 +94,7 @@ struct RoutineView: View {
             if sel == "weekly" {
                 let total = store.focus.values.flatMap { $0 }.reduce(0) { $0 + $1.end - $1.start }
                 Section("Focus hours · \(fmtMinutes(total)) a week") {
-                    ForEach(weekOrder, id: \.self) { wd in
+                    ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
                         Button { editingDay = wd } label: {
                             HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); Text(rangesText(store.focus[wd] ?? [])).foregroundStyle((store.focus[wd] ?? []).isEmpty ? .secondary : .primary); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         }
@@ -204,7 +203,7 @@ struct WeekList: View {
     @Environment(Store.self) private var store
     var body: some View {
         List {
-            ForEach(weekOrder, id: \.self) { wd in
+            ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
                 let evs = store.events.filter { cal.component(.weekday, from: $0.start) == wd }.sorted { minutesOf($0.start) < minutesOf($1.start) }
                 let f = store.focus[wd] ?? []
                 if !evs.isEmpty || !f.isEmpty {

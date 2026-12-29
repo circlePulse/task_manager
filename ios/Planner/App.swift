@@ -32,6 +32,8 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         TodayView()
+            // iOS's own month pickers start the week where Settings says too.
+            .environment(\.calendar, store.weekCalendar)
             // The card steps aside while a draft is added on the calendar: the composer sits on the
             // keyboard instead (CalDraft.swift), and the calendar stays live and undimmed.
             .sheet(isPresented: Binding(get: { store.calDraft == nil }, set: { _ in })) {
@@ -49,7 +51,9 @@ struct RootView: View {
                     .interactiveDismissDisabled()
             }
             // Sync: sign-in state, edits written back as records, a sync on coming back.
-            .onAppear { sync.start(store.records) }
+            .onAppear { store.records.onWipe = { NoteFiles.shared.wipe() }; sync.start(store.records) }
+            // Files attached to notes go to the cloud after each sync (NoteFiles.swift).
+            .onChange(of: sync.lastSynced) { Task { await NoteFiles.shared.sendWaiting(store) } }
             .onChange(of: store.tasks) { store.topUpUsual(); store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.blocks) { store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.events) { Notifier.reschedule(store) }
@@ -80,7 +84,7 @@ struct RootView: View {
             // Pulled back up by hand while it was down for a drag: it stays where it was put.
             .onChange(of: store.detent) { _, d in if d != .height(140) { store.peekOverridden() } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
-            .onChange(of: store.timerTask) { AppActions.syncActivity(store) }
+            .onChange(of: store.timerTask) { AppActions.syncActivity(store); Notifier.reschedule(store) }
             .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
@@ -116,8 +120,14 @@ struct RootView: View {
     if d.bool(forKey: "checkGaps") { checkGaps(store) }
     if d.bool(forKey: "shotGaps") { gapsSample(store) }
     if let f = d.string(forKey: "checkShares") { checkShareFixtures(f) }
+    if d.bool(forKey: "checkCalendar") { checkCalendarRules(store) }
+    // -shotBlockMinutes <n>, -shotWeekStart <0|1>: those two settings, as synced from the laptop.
+    if d.integer(forKey: "shotBlockMinutes") > 0 { store.defaultBlockMinutes = d.integer(forKey: "shotBlockMinutes") }
+    if d.object(forKey: "shotWeekStart") != nil { store.weekStart = d.integer(forKey: "shotWeekStart") }
     if let f = d.string(forKey: "checkBlockTime") { checkBlockTimeFixtures(f) }
     if d.bool(forKey: "checkUndo") { checkUndo() }
+    if d.bool(forKey: "checkTimerReminders") { checkTimerReminders(store) }
+    if let t = d.string(forKey: "shotBlockReminder") { shotBlockReminder(store, t, timer: d.bool(forKey: "shotBlockTimer")) }
     // -shotTracked YES: a block that ended a minute ago with nearly all of it tracked, which the app
     // asks about. (Its own id each time: a block is asked about once.)
     if d.bool(forKey: "shotTracked") {
@@ -149,7 +159,10 @@ struct RootView: View {
         }
     }
     if d.bool(forKey: "shotWeek") { store.weekView = true }
+    if d.bool(forKey: "shotMonth") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { store.openMonth() } }
     if d.integer(forKey: "shotDayOffset") != 0 { store.day = addDays(startOfDay(Date()), d.integer(forKey: "shotDayOffset")) }
+    // Back in time: its own argument, since a value can't start with "-".
+    if d.integer(forKey: "shotDaysBack") > 0 { store.day = addDays(startOfDay(Date()), -d.integer(forKey: "shotDaysBack")) }
     if d.bool(forKey: "shotLeftYesterday") { store.pretendLeftYesterday() }
     if d.double(forKey: "shotZoom") > 0 { store.hourHeight = d.double(forKey: "shotZoom") }
     if let t = d.string(forKey: "shotTimer") { store.start(t) }
@@ -229,7 +242,7 @@ struct SheetRoot: View {
         .fullScreenCover(isPresented: .constant(UserDefaults.standard.bool(forKey: "shotNotify"))) { NavigationStack { NotificationsView() }.environment(store) }
         #endif
         // A repeating event dropped somewhere new: just this one, or all of them? (Always asked.)
-        .alert("Move \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
+        .alert("\(store.pendingEventMove?.resized == true ? "Change" : "Move") \(store.events.first { $0.id == store.pendingEventMove?.id }?.title ?? "it")?", isPresented: Binding(get: { store.pendingEventMove != nil }, set: { if !$0 { store.pendingEventMove = nil } })) {
             Button("Just this one") { store.movePendingEvent(all: false) }
             Button("All of them") { store.movePendingEvent(all: true) }
             Button("Cancel", role: .cancel) { store.pendingEventMove = nil }

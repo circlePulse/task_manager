@@ -2,21 +2,22 @@
 // shown in a web view on the phone's task page, so notes keep everything the laptop wrote.
 // The app talks to it through `window.planner` and hears back on webkit.messageHandlers.planner:
 //   app → page: setDoc(json), setTasks([{id, title, status}]), setTheme('dark'|'light'),
-//               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), focus(), blur(), flush() → json
+//               run(command, arg?, title?), setCard(pos, attrs), insertRef(id, title), insertFiles([{name, size, attachmentId}]), focus(), blur(), flush() → json
 //   page → app: ready, change {doc}, height {h}, state {...}, focus {on}, caret {top, bottom},
-//               ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
+//               (caret's `moved`: by a touch in the notes), tap (any touch in them, the cursor moved or not), ref {query} (typed "[["), holding {on}, editCard {pos, kind, href, title | name},
 //               openTask {id}, openUrl {href}, openFile {id}
 // The bar above the keyboard is native (ios/Planner/NotesEditor.swift) and sends commands here.
 import { StrictMode, useEffect, useMemo, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import { NodeSelection, TextSelection } from '@tiptap/pm/state';
+import { NodeSelection, Selection, TextSelection } from '@tiptap/pm/state';
 import '../styles/app.css';
 import './notes.css';
 import { store } from '../data/app';
 import type { Task } from '../data/types';
 import { editorHooks, noteExtensions, refQuery, sourceOf, titleOf } from '../ui/Editor';
 import { BlockHandle, type HandleBridge } from '../ui/BlockHandle';
+import { ActiveTable, TableTools } from './TableTools';
 import { canonical as canon } from '../lib/doc';
 
 /** The notes compared by content, without the empty line the editor keeps after a last list or card. */
@@ -64,6 +65,16 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
     case 'bullets': c.toggleBulletList().run(); break;
     case 'numbered': c.toggleOrderedList().run(); break;
     case 'quote': c.toggleBlockquote().run(); break;
+    case 'divider': insertBlocks(e, [{ type: 'horizontalRule' }]); e.commands.focus(); break;
+    // The size picked in the app ("3x4": 3 columns, 4 rows), the first row for headings and the
+    // cursor in its first box.
+    case 'table': {
+      const [cols, rows] = (arg ?? '3x3').split('x').map((n) => Math.min(Math.max(Number(n) || 1, 1), 20));
+      const row = (type: string) => ({ type: 'tableRow', content: Array.from({ length: cols }, () => ({ type, content: [{ type: 'paragraph' }] })) });
+      insertBlocks(e, [{ type: 'table', content: Array.from({ length: rows }, (_, i) => row(i ? 'tableCell' : 'tableHeader')) }], true);
+      e.commands.focus();
+      break;
+    }
     case 'unlink': c.extendMarkRange('link').unsetLink().run(); break;
     case 'link': {
       if (!arg) return;
@@ -79,6 +90,28 @@ function run(e: Editor, cmd: string, arg?: string, title?: string) {
       break;
     }
   }
+}
+
+/**
+ * Put whole blocks (cards) in by the cursor: in place of the empty line it's on, else after the
+ * block it's in, so a line, list or table is never split. The cursor goes to the line after them
+ * (or, for a table, inside it); an empty one is added at the end, and above another card or divider,
+ * which would be chosen itself and typed over.
+ */
+function insertBlocks(e: Editor, blocks: object[], inside = false) {
+  const { $to } = e.state.selection;
+  const top = $to.depth ? $to.node(1) : null;
+  const end = $to.depth ? $to.after(1) : $to.pos, last = end >= e.state.doc.content.size || !!e.state.doc.nodeAt(end)?.isAtom;
+  const empty = top?.type.name === 'paragraph' && !top.content.size;
+  const from = empty ? $to.before(1) : end;
+  e.chain()
+    .insertContentAt({ from, to: end }, last ? [...blocks, { type: 'paragraph' }] : blocks)
+    .command(({ tr }) => {
+      const after = Math.min(tr.mapping.map(end), tr.doc.content.size);
+      tr.setSelection(inside ? Selection.near(tr.doc.resolve(from + 1)) : Selection.near(tr.doc.resolve(after), last ? -1 : 1));
+      return true;
+    })
+    .run();
 }
 
 function Notes({ initial }: { initial: unknown }) {
@@ -98,17 +131,17 @@ function Notes({ initial }: { initial: unknown }) {
     saved.current = c;
     post({ type: 'change', doc: json });
   };
-  const caret = (e: Editor) => {
+  const caret = (e: Editor, moved = false) => {
     if (!e.isFocused) return;
     try {
       const c = e.view.coordsAtPos(e.state.selection.head);
-      post({ type: 'caret', top: c.top + window.scrollY, bottom: c.bottom + window.scrollY });
+      post({ type: 'caret', top: c.top + window.scrollY, bottom: c.bottom + window.scrollY, moved });
     } catch { /* not laid out yet */ }
   };
 
   const editor = useEditor({
     textDirection: 'auto',
-    extensions: noteExtensions('Write notes, a checklist, links…', false),
+    extensions: [...noteExtensions('Write notes, a checklist, links…', false), ActiveTable],
     content: (initial as object) ?? '',
     editorProps: { attributes: { spellcheck: 'true', autocorrect: 'on', autocapitalize: 'sentences' } },
     // The editor fills in defaults (a list's start number…): that's not an edit.
@@ -121,7 +154,7 @@ function Notes({ initial }: { initial: unknown }) {
       if (q && !inRef.current) post({ type: 'ref', query: q.query });
       inRef.current = !!q;
     },
-    onSelectionUpdate: ({ editor: e }) => { post(stateOf(e)); caret(e); },
+    onSelectionUpdate: ({ editor: e, transaction: t }) => { post(stateOf(e)); caret(e, !t.docChanged); },
     onTransaction: ({ editor: e }) => post(stateOf(e)),
     onFocus: ({ editor: e }) => { post({ type: 'focus', on: true }); post(stateOf(e)); setTimeout(() => caret(e), 50); },
     onBlur: ({ editor: e }) => { post({ type: 'focus', on: false }); if (saveTimer.current) save(e); },
@@ -163,6 +196,11 @@ function Notes({ initial }: { initial: unknown }) {
         if (q) c.deleteRange({ from: q.from, to: q.to });
         c.insertContent([{ type: 'taskRef', attrs: { id, title } }, { type: 'text', text: ' ' }]).run();
       },
+      /** Files attached in the app: their cards, saved at once (the page may close right after). */
+      insertFiles: (files: { name: string; size: string; attachmentId: string }[]) => {
+        insertBlocks(editor, files.map((attrs) => ({ type: 'fileCard', attrs })));
+        save(editor);
+      },
       focus: () => editor.commands.focus('end'),
       blur: () => { editor.commands.blur(); (document.activeElement as HTMLElement | null)?.blur(); },
       /** Save now (the page is closing) and hand back the notes. */
@@ -171,6 +209,10 @@ function Notes({ initial }: { initial: unknown }) {
     };
     (window as unknown as { planner: typeof api }).planner = api;
     post({ type: 'ready' });
+    const tap = () => post({ type: 'tap' });
+    const el = editor.view.dom;
+    el.addEventListener('click', tap);
+    return () => el.removeEventListener('click', tap);
   }, [editor]);
 
   // Tell the app how tall the notes are (it sizes the web view to fit, inside its own scrolling page).
@@ -213,6 +255,7 @@ function Notes({ initial }: { initial: unknown }) {
       <div className="editor" ref={wrap} style={{ position: 'relative' }}>
         <EditorContent editor={editor} />
         <BlockHandle editor={editor} wrap={wrap} touch bridge={bridge} />
+        <TableTools editor={editor} wrap={wrap} bridge={bridge} />
       </div>
     </div>
   );

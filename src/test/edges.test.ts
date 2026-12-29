@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import cases from '../../spec/fixtures/shares.json';
+import { toMinutes } from '../lib/dates';
 import { dragEdge, dropStart, edgeStrips, groupShift, type EdgeBox } from '../lib/edges';
 
 const box = (top: number, bottom: number, left = 0, right = 1): EdgeBox => ({ top, bottom, left, right });
@@ -37,6 +39,8 @@ describe('where an item\'s edges can be caught', () => {
 });
 
 describe('dragging an edge', () => {
+  // Shared cases: spec/fixtures/shares.json (spec/RULES.md §13).
+  for (const c of cases.edges) it(c.name, () => expect(dragEdge({ s: toMinutes(c.from), e: toMinutes(c.to) }, c.edge as 'start' | 'end', c.at)).toEqual({ s: toMinutes(c.start), e: toMinutes(c.end) }));
   it('snaps to quarter hours, at least 15 minutes long, within the day', () => {
     expect(dragEdge({ s: 600, e: 660 }, 'end', 703)).toEqual({ s: 600, e: 705 });
     expect(dragEdge({ s: 600, e: 660 }, 'end', 500)).toEqual({ s: 600, e: 615 });
@@ -47,6 +51,8 @@ describe('dragging an edge', () => {
 });
 
 describe('dropping near midnight', () => {
+  // Shared cases: spec/fixtures/shares.json (spec/RULES.md §13).
+  for (const c of cases.drops) it(c.name, () => expect(dropStart(toMinutes(c.at), c.len)).toBe(toMinutes(c.start)));
   it('keeps the length: it starts at the last quarter hour it fits in', () => {
     expect(dropStart(600, 60)).toBe(600);
     expect(dropStart(1410, 120)).toBe(1320);

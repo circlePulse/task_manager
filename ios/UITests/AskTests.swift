@@ -72,8 +72,11 @@ final class AskTests: XCTestCase {
         XCTAssertTrue(says("Call home moved")); shot("undo-moved"); undo()
         row.swipeLeft(); sleep(1)
         app.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(says("Deleted Call home")); shot("undo-deleted")
-        XCTAssertTrue(row.waitForNonExistence(timeout: 2)); undo()
+        XCTAssertTrue(says("Deleted Call home")); shot("undo-deleted"); undo()
         XCTAssertTrue(row.waitForExistence(timeout: 2), "Undo: it's back")
+        // Last: looking for a row that's gone can take longer than the message with Undo lasts.
+        row.swipeLeft(); sleep(1)
+        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5), "deleted")
     }
 }

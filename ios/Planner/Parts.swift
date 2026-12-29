@@ -43,11 +43,11 @@ extension Store {
     /// parts and no length, its open parts not yet blocked that day, added up (0 when all are
     /// placed); nil with neither.
     /// Minutes for a new block of `t` on `day` (spec/RULES.md §13): what's left of it that day, in
-    /// quarter hours (2h 06m is 2h 15m); nothing left, 15; no length at all, an hour.
+    /// quarter hours (2h 06m is 2h 15m); nothing left, 15; no length at all, the default from Settings.
     func blockLength(_ t: PTask, on day: Date) -> Int {
         let len = lengthToPlace(t, on: day)
         if len == 0 { return 15 }
-        return roundUpQuarter(len ?? 60)
+        return roundUpQuarter(len ?? defaultBlockMinutes)
     }
 
     func lengthToPlace(_ t: PTask, on when: Date = Date()) -> Int? {

@@ -128,6 +128,7 @@ struct EventMenuItems: View {
             Button { store.eventToNextDay(e) } label: { Label("Move to \(sameDay(e.start, Date()) ? "tomorrow" : shortDay(addDays(e.start, 1)))", systemImage: "arrow.right") }
             Button { store.duplicateEvent(e) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         }
+        Button { store.changeLength(of: e) } label: { Label("Change length", systemImage: "arrow.up.and.down") }
         Divider()
         if let course { Button { store.addForCourse = course } label: { Label("Add a task…", systemImage: "plus") } }
         Menu {

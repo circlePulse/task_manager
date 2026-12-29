@@ -33,7 +33,7 @@ extension Store {
         p.due = tasks.filter { t in !t.done && inSpace(t) && t.due.map { sameDay($0, d) } == true }.sorted { ($0.due ?? d) < ($1.due ?? d) }
         p.toPlace = listed.reduce(0) { n, t in
             var x = t; if t.kind == .span { x.estimate = nil }
-            return n + (lengthToPlace(x, on: d) ?? (t.kind == .span ? 0 : 60))
+            return n + (lengthToPlace(x, on: d) ?? (t.kind == .span ? 0 : defaultBlockMinutes))
         }
         p.free = freeFocus(d, today: today)
         return p
