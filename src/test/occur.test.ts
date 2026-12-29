@@ -1,7 +1,8 @@
 // The day model against the shared cases (spec/fixtures/days.json); the iPhone app checks the same.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { dayLists, leftOn, nextOpenDay, occursOn, type DayItem } from '../lib/occur';
+import { addDays } from '../lib/dates';
+import { dayLists, doneDaysOf, isDoneOn, leftOn, nextOpenDay, occursOn, type DayItem } from '../lib/occur';
 import type { Task } from '../data/types';
 
 const fx = JSON.parse(readFileSync('spec/fixtures/days.json', 'utf8'));
@@ -129,5 +130,28 @@ describe('due soon, with no day (spec/RULES.md §5)', () => {
     expect(isDueSoon(T({ dueAt: '2027-01-14', doDate: '2027-01-14' }), today, 3)).toBe(false);
     expect(isDueSoon(T({ dueAt: '2027-01-14', status: 'done' }), today, 3)).toBe(false);
     expect(isDueSoon(T({ dueAt: '2027-01-13' }), today, 0)).toBe(true);
+  });
+});
+
+describe('nextOpenDay goes from one of the rule\'s days to the next', () => {
+  // The day-by-day search it replaced: the two must always agree.
+  const slow = (x: Task, from: string, today: string, parent?: Task) => {
+    for (let d = from, k = 0; k < (parent ? 400 : 800); k++, d = addDays(d, 1)) if (occursOn(x, d, today, parent) && (parent ? !isDoneOn(x, d, parent) : !doneDaysOf(x).has(d))) return d;
+    return undefined;
+  };
+  it('agrees with looking at every day', () => {
+    let seed = 11;
+    const r = (n: number) => (seed = (seed * 16807) % 2147483647) % n;
+    const today = '2027-01-15', D = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+    for (let i = 0; i < 150; i++) {
+      const doDate = addDays(today, r(200) - 150), some = (n: number) => Array.from({ length: r(n) }, () => addDays(today, r(60) - 20));
+      const rule = [`FREQ=DAILY;INTERVAL=${1 + r(3)}`, `FREQ=WEEKLY;BYDAY=${D[r(7)]},${D[r(7)]}`, `FREQ=WEEKLY;INTERVAL=2;BYDAY=${D[r(7)]}`, `FREQ=MONTHLY;BYMONTHDAY=${1 + r(31)}`, 'FREQ=YEARLY'][r(5)]
+        + ['', '', `;UNTIL=${addDays(today, r(80) - 40).replace(/-/g, '')}T235959Z`, `;COUNT=${1 + r(30)}`][r(4)];
+      const p = { id: 'p', updatedAt: '', title: 'p', status: 'open', order: 0, createdAt: '', doDate, recurrence: rule, doneDays: some(12), skipDays: some(5), movedDays: Object.fromEntries(some(4).map((d) => [d, addDays(d, r(9) - 4)])) } as Task;
+      const k = { id: 'k', updatedAt: '', title: 'k', status: 'open', order: 0, createdAt: '', parentId: 'p', doneDays: some(6), partWeekdays: r(2) ? [r(7), r(7)] : undefined } as Task;
+      const from = addDays(today, r(40) - 10), say = JSON.stringify({ p, k, from });
+      expect(nextOpenDay(p, from, today), say).toBe(slow(p, from, today));
+      expect(nextOpenDay(k, from, today, p), say).toBe(slow(k, from, today, p));
+    }
   });
 });

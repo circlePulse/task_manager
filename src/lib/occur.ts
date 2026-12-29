@@ -144,11 +144,33 @@ export function isDueSoon(t: Task, today: string, days: number): boolean {
   return t.status === 'open' && !t.deletedAt && !t.doDate && !!t.dueAt && t.dueAt.slice(0, 10) <= addDays(today, days);
 }
 
+/**
+ * The first day from `from` to `end` a task that repeats by a rule is on, of those `ok` accepts.
+ * It goes from one of the rule's days to the next, so a rule that has ended, or comes round once
+ * a year, costs no more than a daily one (a day-by-day search looked through 800 days).
+ */
+function nextRuleDay(t: Task, from: string, end: string, ok: (day: string) => boolean): string | undefined {
+  let best: string | undefined;
+  // Days it's on whatever the rule says: moved there, or done then.
+  const other = (d: string) => { if (d >= from && d <= end && (!best || d < best) && ok(d) && occursOn(t, d, d)) best = d; };
+  for (const d of Object.values(t.movedDays ?? {})) other(d);
+  for (const d of doneDaysOf(t)) other(d);
+  for (let d = from < t.doDate! ? t.doDate! : from; ;) {
+    const n = nextDate(t.recurrence!, t.doDate!, addDays(d, -1));
+    if (!n || n > (best ?? end)) return best;
+    if (ok(n) && occursOn(t, n, n)) return n;
+    d = addDays(n, 1);
+  }
+}
+
 /** The first of its days on or after `from` that's still to do. */
 export function nextOpenDay(t: Task, from: string, today: string, parent?: Task): string | undefined {
   if (t.deletedAt || t.status === 'done') return undefined;
   if (isPart(t)) {
     if (!parent) return undefined;
+    if (kindOf(parent) === 'repeat' && !parent.repeatAfter) {
+      return parent.deletedAt ? undefined : nextRuleDay(parent, from, addDays(from, 399), (d) => partOnDay(t, parent, d, today) && !isDoneOn(t, d, parent));
+    }
     for (let d = from, k = 0; k < 400; k++, d = addDays(d, 1)) if (occursOn(t, d, today, parent) && !isDoneOn(t, d, parent)) return d;
     return undefined;
   }
@@ -165,8 +187,8 @@ export function nextOpenDay(t: Task, from: string, today: string, parent?: Task)
         const due = afterDoneDue(t, today, '9999-12-31');
         return due >= from ? due : undefined;
       }
-      for (let d = from, k = 0; k < 800; k++, d = addDays(d, 1)) if (occursOn(t, d, today) && !doneDaysOf(t).has(d)) return d;
-      return undefined;
+      const done = doneDaysOf(t);
+      return nextRuleDay(t, from, addDays(from, 799), (d) => !done.has(d));
     }
     default: return undefined;
   }
