@@ -203,7 +203,7 @@ const THEMES = ['light', 'dark', 'system'] as const;
 export function useCommands(): Row[] {
   const settings = useSettings();
   const timer = useTimer();
-  const { showFocus, view } = useUI();
+  const { showFocus, view, yearLayout } = useUI();
   const rows: Row[] = [];
   const add = (r: Omit<Row, 'words'> & { words?: string }) => rows.push({ ...r, words: r.words ?? String(r.title) });
 
@@ -213,7 +213,7 @@ export function useCommands(): Row[] {
     if (v !== view) add({ key: `go-${v}`, group: 'Go', icon: <CalendarDays {...ic} />, title: `${v[0].toUpperCase()}${v.slice(1)} view`, words: `${v} view calendar`, keys: String(i + 1), run: () => { setView(v, today()); setUI({ routine: false }); } });
   }
   for (const l of YEAR_LAYOUTS) {
-    if (view !== 'year' || l !== getUI().yearLayout) add({ key: `go-year-${l}`, group: 'Go', icon: <CalendarDays {...ic} />, title: `Year view: ${l[0].toUpperCase()}${l.slice(1)}`, words: `year view layout ${l}${l === 'rows' ? ' wall planner' : l === 'timeline' ? ' tracked hours' : ''}`, run: () => { setView('year', today()); setUI({ yearLayout: l, routine: false }); } });
+    if (view !== 'year' || l !== yearLayout) add({ key: `go-year-${l}`, group: 'Go', icon: <CalendarDays {...ic} />, title: `Year view: ${l[0].toUpperCase()}${l.slice(1)}`, words: `year view layout ${l}${l === 'rows' ? ' wall planner' : l === 'timeline' ? ' tracked hours' : ''}`, run: () => { setView('year', today()); setUI({ yearLayout: l, routine: false }); } });
   }
   add({ key: 'go-routine', group: 'Go', icon: <CalendarDays {...ic} />, title: 'My week', words: 'my week routine routines focus hours weekly classes terms events', keys: 'r', run: () => setUI({ routine: true }) });
 

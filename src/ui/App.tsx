@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, memo, useEffect, useState } from 'react';
 import { HelpModal, RoutineModal, SettingsModal, Setup, TaskPage } from './lazy';
 import { useSettings, useStore } from '../data/app';
 import { LOCAL_ONLY_KEY, useAuthReady, useSession } from '../data/auth';
@@ -98,6 +98,17 @@ function TaskWindow({ id }: { id: string }) {
   );
 }
 
+// The parts of the screen. Each follows what it shows by itself (useStore, useUI), so it isn't drawn
+// again just because something around it was: opening a task leaves the calendar and panels alone.
+const Parts = {
+  TopBar: memo(TopBar), Dock: memo(Dock), WeekBoard: memo(WeekBoard),
+  MonthView: memo(MonthView), YearView: memo(YearView), DayView: memo(DayView),
+  TimerTicker: memo(TimerTicker), BlockChecker: memo(BlockChecker), ReminderTicker: memo(ReminderTicker), AppBadge: memo(AppBadge),
+  PhoneApp: memo(PhoneApp), EventPopover: memo(EventPopover), TaskMenuHost: memo(TaskMenuHost), EventMenuHost: memo(EventMenuHost),
+  StripHost: memo(StripHost), SearchDialog: memo(SearchDialog), Review: memo(Review),
+  Toast: memo(Toast), Dialogs: memo(Dialogs),
+};
+
 function Desktop() {
   const { view } = useUI();
   // Year takes the whole width, with no panels or bars; they come back in the other views.
@@ -107,12 +118,12 @@ function Desktop() {
   useDockWidths();
   return (
     <div className="shell">
-      <TopBar />
+      <Parts.TopBar />
       <PanelBars>
         <div className={`main${left ? ' has-left' : ''}${docked ? ' has-right' : ''}`}>
-          <Dock side="left" hidden={wide} />
-          {view === 'week' ? <WeekBoard /> : view === 'month' ? <MonthView /> : view === 'year' ? <YearView /> : <DayView />}
-          <Dock side="right" hidden={wide} />
+          <Parts.Dock side="left" hidden={wide} />
+          {view === 'week' ? <Parts.WeekBoard /> : view === 'month' ? <Parts.MonthView /> : view === 'year' ? <Parts.YearView /> : <Parts.DayView />}
+          <Parts.Dock side="right" hidden={wide} />
           {left && <DockResize side="left" />}
           {docked && <DockResize side="right" />}
         </div>
@@ -120,6 +131,8 @@ function Desktop() {
     </div>
   );
 }
+
+const DesktopPart = memo(Desktop);
 
 function SignInScreen({ onLocal }: { onLocal: () => void }) {
   return (
@@ -161,29 +174,29 @@ export function App() {
   // Setup starts on an empty app and stays until finished or skipped (or another device finished it).
   if (!settings.setupDone && (empty || setupStarted)) {
     if (!setupStarted) setSetupStarted(true);
-    return <Suspense fallback={null}><Setup /><Toast /><Dialogs /></Suspense>;
+    return <Suspense fallback={null}><Setup /><Parts.Toast /><Parts.Dialogs /></Suspense>;
   }
 
   return (
     <>
-      <TimerTicker />
-      <BlockChecker />
-      <ReminderTicker />
-      <AppBadge />
-      {phone ? <PhoneApp /> : <Desktop />}
+      <Parts.TimerTicker />
+      <Parts.BlockChecker />
+      <Parts.ReminderTicker />
+      <Parts.AppBadge />
+      {phone ? <Parts.PhoneApp /> : <DesktopPart />}
       {phone && openTask && <Suspense fallback={<aside className="drawer" />}><TaskPage key={openTask} id={openTask} /></Suspense>}
       {!phone && routine && <Suspense fallback={null}><RoutineModal /></Suspense>}
       {!phone && openTask && <TaskWindow id={openTask} />}
       <Suspense fallback={null}><SettingsModal /></Suspense>
       <Suspense fallback={null}><HelpModal /></Suspense>
-      <EventPopover />
-      <TaskMenuHost />
-      <EventMenuHost />
-      <StripHost />
-      <SearchDialog />
-      <Review />
-      <Toast />
-      <Dialogs />
+      <Parts.EventPopover />
+      <Parts.TaskMenuHost />
+      <Parts.EventMenuHost />
+      <Parts.StripHost />
+      <Parts.SearchDialog />
+      <Parts.Review />
+      <Parts.Toast />
+      <Parts.Dialogs />
     </>
   );
 }

@@ -1,5 +1,5 @@
 // View state that isn't synced: which day, which view, which task is open.
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { schoolYearOf } from '../lib/month';
 import type { EventMenuAt } from './EventMenu';
 import type { StripMenuAt } from './StripTools';
@@ -100,9 +100,34 @@ export function setUI(patch: Partial<UIState>) {
   try { localStorage.setItem('ui', JSON.stringify({ view: state.view, filter: state.filter, showFocus: state.showFocus, showRepeats: state.showRepeats, showHijri: state.showHijri, yearLayout: state.yearLayout, showTracked: state.showTracked, dock: state.dock, widths: state.widths })); } catch { /* ignore */ }
   subs.forEach((f) => f());
 }
-export function useUI(): UIState {
-  return useSyncExternalStore((f) => (subs.add(f), () => subs.delete(f)), () => state);
+const subscribeUI = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+
+/** What one component has read of the view state, and the state it was last drawn with. */
+class Reader {
+  /** (A new day redraws everything: what's on screen may say "today" without asking for the date.) */
+  private used = new Set<keyof UIState>(['newDayN']);
+  private drawn = state;
+  ui = new Proxy({} as UIState, { get: (_, k) => { this.used.add(k as keyof UIState); return state[k as keyof UIState]; } });
+  drawing() { this.drawn = state; }
+  /** The same answer until something this component reads is different. */
+  snapshot = () => {
+    if (this.drawn !== state) for (const k of this.used) if (!Object.is(this.drawn[k], state[k])) { this.drawn = state; break; }
+    return this.drawn;
+  };
 }
+
+/**
+ * The view state. A component is redrawn only when a part of it that it reads changes, so take
+ * what's needed while drawing (`const { date } = useUI()`); opening a task leaves the calendar be.
+ */
+export function useUI(): UIState {
+  const [reader] = useState(() => new Reader());
+  reader.drawing();
+  useSyncExternalStore(subscribeUI, reader.snapshot);
+  return reader.ui;
+}
+/** One thing worked out from it (is this the open task?): redrawn only when the answer changes. */
+export const useUIPick = <T extends string | number | boolean | undefined>(pick: (ui: UIState) => T): T => useSyncExternalStore(subscribeUI, () => pick(state));
 export const getUI = () => state;
 
 /** Month view: put a day in focus (the task lists follow it) without moving the calendar under the pointer. */

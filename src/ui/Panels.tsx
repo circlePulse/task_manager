@@ -13,7 +13,7 @@ import { ClassesPanel, DeadlinesPanel, TimeLogPanel, UpNextPanel } from './NewPa
 import {
   CalendarRange, CircleCheck, CircleHelp, Flag, ListChecks, BookOpen, Clock, Activity, ChartColumn, Settings as SettingsIcon, TimerIcon, X, ic,
 } from './icons';
-import { DEFAULT_DOCK, getUI, setUI, useUI, type PanelId } from './state';
+import { getUI, setUI, useUI, type PanelId } from './state';
 import { LeftBadge, LeftPill } from './LeftToday';
 
 type Side = 'left' | 'right';
@@ -53,13 +53,11 @@ export function useDocked(side: Side): PanelDef[] {
 
 export function toggleDock(id: PanelId) {
   const p = byId.get(id)!;
-  const { dock } = getDock();
+  const { dock } = getUI();
   const on = dock[p.side].includes(id);
   const next = { ...dock, [p.side]: on ? dock[p.side].filter((x) => x !== id) : [...dock[p.side], id] };
   setUI({ dock: next });
 }
-let snapshot = { dock: DEFAULT_DOCK, openTask: undefined as string | undefined };
-const getDock = () => snapshot;
 
 function PanelFrame({ p, children, floating, keep = true }: { p: PanelDef; children: ReactNode; floating?: boolean; keep?: boolean }) {
   return (
@@ -206,7 +204,6 @@ export function FootTimer() {
 /** Both bars around the main area, plus the floating panel while you hover an icon. */
 export function PanelBars({ children }: { children: ReactNode }) {
   const ui = useUI();
-  snapshot = { dock: ui.dock, openTask: ui.openTask };
   const peekApi = usePeek();
   const [dragging, setDragging] = useState(false);
   const timer = useTimer();

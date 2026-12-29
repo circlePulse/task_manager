@@ -5,7 +5,7 @@ import { settleBlocks } from '../data/blocks';
 import { addDays, daysBetween, dayName, dueLabel, fmtDuration, fmtRange, fmtTime, doLabel, fmtMonthDay, ymd, fmtMinutes } from '../lib/dates';
 import { doneOnDay, isMultiDay, onDoDay, spanDay, spanProgress } from '../lib/span';
 import { Check, sc } from './common';
-import { setUI, toast, useUI } from './state';
+import { setUI, toast, useUIPick } from './state';
 import { endDrag, startDrag } from './drag';
 import { ChevronDown, ChevronRight, CornerDownRight, Repeat, ic } from './icons';
 import { useLongPress } from './BlockTools';
@@ -187,7 +187,7 @@ interface Props {
 }
 
 export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, dueSoon }: Props) {
-  const { openTask } = useUI();
+  const isOpen = useUIPick((ui) => ui.openTask === task.id);
   const timer = useTimer();
   const blocks = useTaskBlocks(task.id);
   const entries = useTaskEntries(task.id);
@@ -231,7 +231,7 @@ export function TaskCard({ task, today, rolledFrom, showDoDay, on, doneToday, du
     <>
     <div
       data-task-id={task.id}
-      className={`card${openTask === task.id ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}${dueSoon ? ' due-soon' : ''}`}
+      className={`card${isOpen ? ' open' : ''}${running ? ' running' : ''}${done ? ' done' : ''}${part ? ' part-card' : ''}${dueSoon ? ' due-soon' : ''}`}
       style={part ? sc(spaceById(parent.spaceId)?.color) : running ? sc(space?.color) : undefined}
       onClick={() => setUI({ openTask: task.id })}
       draggable={!done}
