@@ -18,6 +18,13 @@ settings:
     # Raise it whenever a widget is added, removed or renamed: macOS reads the Mac app's list of
     # widgets again only when this changes.
     CURRENT_PROJECT_VERSION: "2"
+  configs:
+    # The apps in use are Debug builds, so Debug is built for speed too. It has to stay Debug: a
+    # Release build signed for development registers for reminders with Apple's other push server
+    # (Planner/PushDevice.swift), and none would arrive. The checks and -shot… arguments need it too.
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
 targets:
   Planner:
     type: application

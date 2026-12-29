@@ -24,6 +24,9 @@ command line:
 
 ## Screenshots in the simulator
 
+Debug builds are built for speed too (`ios/project.yml` says why they stay Debug), so a rebuild takes longer
+than it used to.
+
 Debug builds read launch arguments that open a screen without tapping (add `-shotSample YES` for
 the built-in sample data instead of the synced records) (see `applyShotArguments`
 in `Planner/App.swift`):
