@@ -7,6 +7,7 @@ import { addDays, daysBetween, fmtTime, hasTime, startOfWeek } from './dates';
 import { dayLists, isDoneOn, isPart, kindOf } from './occur';
 import { expandEvents, type Occurrence } from './recur';
 import { weekOf } from './terms';
+import { isHoursOf } from './termWeek';
 
 export interface MonthData {
   tasks: Task[];
@@ -40,8 +41,7 @@ export interface Bar {
  */
 export function barsOf(d: Pick<MonthData, 'tasks' | 'overrides' | 'terms'>, filter?: string): Bar[] {
   const out: Bar[] = [];
-  const ofTerm = (o: FocusOverride) => d.terms.some((t) => !t.deletedAt
-    && ((t.start === o.from && t.end === o.to) || (t.name === o.label && t.start <= o.to && t.end >= o.from)));
+  const ofTerm = (o: FocusOverride) => d.terms.some((t) => !t.deletedAt && isHoursOf(o, t));
   for (const t of d.tasks) {
     if (t.deletedAt || kindOf(t) !== 'span' || (filter && t.spaceId !== filter)) continue;
     const done = t.status === 'done';

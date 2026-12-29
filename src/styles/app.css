@@ -697,7 +697,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
   .hide-phone { display: none !important; }
   .pop-scrim { align-items: end; padding: 0; }
   .pop { width: 100%; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
-  .routine { position: fixed; inset: 0; z-index: 35; padding: max(16px, env(safe-area-inset-top)) 12px 40px; }
+  .routine { position: fixed; inset: 0; z-index: 35; background: var(--bg); padding: max(16px, env(safe-area-inset-top)) 12px 40px; }
   .fp-row { grid-template-columns: 30px repeat(7, minmax(0, 1fr)); }
   .fp-col .ov { left: 1px; right: 1px; padding: 1px 3px; }
   .fp-col .ov small { display: none; }
@@ -1624,6 +1624,26 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 /* My week's grid in edit mode (spec/SCHEDULE.md §4): layers, drag to add, move and resize. */
 .week-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
 .fp-body.editing .c { cursor: cell; }
+.fp-body.looking .c { cursor: default; }
+/* Terms on the week grid: the ones running and next, and what this week takes in. */
+.term-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.tc-k { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 2px; }
+.term-chips .chip { max-width: 100%; }
+.term-chips .chip > span[dir] { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.tc-s, .tc-w { font-weight: 400; color: var(--muted); }
+.tc-w::before { content: '· '; }
+.tc-own { font-weight: 500; color: var(--accent-ink); }
+.tc-own::before { content: '· '; color: var(--muted); }
+.week-note { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.week-note p { margin: 0; }
+.week-note b { font-weight: 600; color: var(--ink); }
+.note-link { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; cursor: pointer; }
+.note-link:hover { text-decoration-color: currentColor; }
+.tn-head { display: flex; gap: 6px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 2px; }
+.tn-hours { display: inline-flex; align-items: center; gap: 8px; }
+.fp-col .ov.partly { opacity: .72; }
+.fp-col .ov.partly small { white-space: normal; }
+.ev-list .hint.runs { margin: -4px 0 10px; }
 .fp-col .c.making { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .fp-col .ov.grab { cursor: grab; touch-action: none; }
 .fp-col .ov.moving { cursor: grabbing; opacity: .85; z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }

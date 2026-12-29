@@ -4,11 +4,12 @@
 import { aliasFor, classNameFor } from '../lib/alias';
 import { useEffect, useRef, useState } from 'react';
 import { newId, now, store, useAllSpaces, useCourses, useStore } from '../data/app';
-import { addMeeting, createTerm, deleteTerm, syncCourseMeetings, syncTerm, type CarryMode } from '../data/terms';
+import { addMeeting, createTerm, deleteTerm, editTerm, syncCourseMeetings, type CarryMode } from '../data/terms';
 import type { Course, Space, Term } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, fmtTime, ymd } from '../lib/dates';
 import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { ruleWeekdays } from '../lib/recur';
+import { hoursOfTerm } from '../lib/termWeek';
 import { SYSTEM_LABEL, SYSTEM_SINGULAR, defaultTerm, suggestNext, termState, weekOf } from '../lib/terms';
 import { sc, shortSpace } from './common';
 import { askConfirm } from './dialog';
@@ -161,17 +162,17 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
   if (editing) {
     return (
       <div className="cz-term-edit">
-        <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => store.write('terms', term.id, { name: e.target.value })} /></label>
+        <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => editTerm(term.id, { name: e.target.value })} /></label>
         <div className="field"><span>Starts</span><DateField value={term.start} ariaLabel="Term starts"
-          onChange={(d) => { if (d <= term.end) { store.write('terms', term.id, { start: d, ...(term.finals && term.finals < d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d <= term.end) editTerm(term.id, { start: d, ...(term.finals && term.finals < d ? { finals: undefined } : {}) }); }} /></div>
         <div className="field"><span>Ends</span><DateField value={term.end} min={term.start} ariaLabel="Term ends"
-          onChange={(d) => { if (d >= term.start) { store.write('terms', term.id, { end: d, ...(term.finals && term.finals > d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d >= term.start) editTerm(term.id, { end: d, ...(term.finals && term.finals > d ? { finals: undefined } : {}) }); }} /></div>
         <div className="field"><span>Finals start (optional)</span><span className="cz-finals"><DateField value={term.finals ?? ''} min={term.start} ariaLabel="Finals start"
           onChange={(d) => { if (d >= term.start && d <= term.end) store.write('terms', term.id, { finals: d }); else toast(`Finals start inside the term, by ${fmtMonthDay(term.end)}.`); }} />
           {term.finals && <button type="button" className="iconbtn" aria-label="Clear the finals date" title="Clear" onClick={() => store.write('terms', term.id, { finals: undefined })}><X {...ic} size={13} /></button>}</span></div>
         <button className="btn small primary" onClick={() => setEditing(false)}>Done</button>
         <button className="btn small danger" onClick={async () => {
-          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.', ok: 'Delete term', danger: true })) deleteTerm(term.id);
+          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.' + (hoursOfTerm(term, store.all('overrides')) ? ' Its own focus hours stay too, under Exceptions.' : ''), ok: 'Delete term', danger: true })) deleteTerm(term.id);
         }}><Trash2 {...ic} size={13} /> Delete term</button>
       </div>
     );

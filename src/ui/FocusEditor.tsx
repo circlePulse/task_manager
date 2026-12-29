@@ -25,6 +25,9 @@ export interface Overlay {
   movable?: boolean;
   /** Drawn with a ring: the one open in the side panel. */
   selected?: boolean;
+  /** Shares its time with others: which column it's in, of how many (they sit side by side). */
+  col?: number;
+  cols?: number;
   /** No time of its own (a repeating task without a usual time): a chip in the Any time row on
    * its day; dragged into the hours, it gets that time (onMove). `end - start` is its length. */
   anytime?: boolean;
@@ -62,11 +65,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
   // Edit mode: a new span being dragged out, or an overlay being moved or resized (in slots).
   const [made, setMade] = useState<{ d: Weekday; a: number; b: number } | null>(null);
   const [drag, setDrag] = useState<{ o: Overlay; how: 'move' | 'end'; d: Weekday; s0: number; grab: number; start: number; end: number } | null>(null);
-  const [draft, setDraft] = useState(ranges);
+  const [draft, showDraft] = useState(ranges);
   const [painting, setPainting] = useState(false);
   const paint = useRef<{ on: boolean } | null>(null);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  // Kept as it's painted, not as it's drawn: letting go right after the last cell saves that cell too.
+  const draftRef = useRef(ranges);
+  const setDraft = (x: Ranges) => { draftRef.current = x; showDraft(x); };
   useEffect(() => { if (!paint.current) setDraft(ranges); }, [ranges]);
 
   // Show the whole day range, widened to include any overlay outside it.
@@ -79,12 +83,10 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
 
   const set = (d: Weekday, slot: number, on: boolean) => {
     if (enabled && !enabled.has(d)) return;
-    setDraft((x) => {
-      const c = rangesToCells(x[d] ?? []);
-      if (on === c.has(slot)) return x;
-      if (on) c.add(slot); else c.delete(slot);
-      return { ...x, [d]: cellsToRanges(c) };
-    });
+    const x = draftRef.current, c = rangesToCells(x[d] ?? []);
+    if (on === c.has(slot)) return;
+    if (on) c.add(slot); else c.delete(slot);
+    setDraft({ ...x, [d]: cellsToRanges(c) });
   };
   const commit = () => {
     if (!paint.current) return;
@@ -129,7 +131,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
             ))}
           </div>
         )}
-        <div className={`fp-row fp-body${mode === 'edit' ? ' editing' : ''}`}
+        <div className={`fp-row fp-body${mode === 'edit' ? (onCreate ? ' editing' : ' looking') : ''}`}
           onPointerMove={(e) => {
             const c = cellAt(e.clientX, e.clientY);
             if (made && c && c.d === made.d) { setMade({ ...made, b: c.s }); return; }
@@ -175,7 +177,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                 const grabbable = mode === 'edit' && o.movable && onMove;
                 return (
                   <div key={o.key} data-key={o.key} className={`ov ${o.className ?? ''}${o.selected ? ' sel' : ''}${moving ? ' moving' : ''}${grabbable ? ' grab' : ''}`} title={o.title}
-                    style={{ ...o.style, top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
+                    style={{ ...o.style, ...(!moving && o.cols && o.cols > 1 ? { left: `calc(3px + (100% - 6px) * ${(o.col ?? 0) / o.cols})`, right: 'auto', width: `calc((100% - 6px) / ${o.cols} - 1px)` } : {}), top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
                     onPointerDown={grabbable ? (e) => {
                       e.preventDefault(); e.stopPropagation();
                       (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);

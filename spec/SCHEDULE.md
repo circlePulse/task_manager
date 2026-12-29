@@ -93,6 +93,17 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 - Moving a repeating event on the calendar always asks "Just this one, or all of them"; a class meeting moves just that meeting.
 - Event colours: grey with a dot in the space colour.
 
+## 7. Terms and "every week"
+
+1. **Every week means every week.** Routines, repeating tasks and the weekly focus hours run through terms and breaks alike. **Classes keep to their terms**, a year-long one included: during a break it's off the week.
+2. **The grid says so.** Every week shows the coming seven days' classes, and says when a space is on a break, when its next term starts, or that a starting term's classes are already on. The terms running and next in each space sit in a row above the grid, one click from their week.
+3. **A term follows every week's focus hours until it's given its own** (Same as every week / Its own). Looking at a term changes nothing. Its own are a date override with the term's name and dates; changing the term's name or dates changes them too (`editTerm`).
+4. **Where focus hours overlap**, the ones starting latest win, then the shortest (`overrideOn`): Ramadan inside a term replaces the term's own on its dates. Each week names the dates where others apply.
+5. **A term's week is its typical one**: everything that runs in it, not just its first days. What covers only part of it (another school's next semester) says from or until when.
+6. **A routine's or class's card says when it runs**, against the terms.
+
+Built in `src/lib/termWeek.ts` (pure, tested) and `src/ui/RoutineView.tsx`.
+
 ## Build plan (laptop)
 
 1. **The window and its tabs.** ✓ Built. My week with tabs **Week grid**, **Classes & terms** (moved from Settings), **Events** (a compact list: routines, coming up, past for a month; search; click to edit) and **Dates** (date-specific hours; skipped and moved meetings). Settings → Classes and Events go; their links open My week. The Tasks list group Routines becomes Repeating.
