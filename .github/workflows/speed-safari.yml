@@ -1,0 +1,35 @@
+# Temporary, for this branch only: the web scripts in Safari's engine, which the Mac app uses.
+name: Speed (Safari's engine)
+on:
+  push:
+    branches: [claude/project-thread-98i16p]
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: new, ref: "${{ github.sha }}" }
+          - { app: old, ref: de7276f }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref }}", fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: |
+          npm ci && npm install --no-save playwright@1.63.0 && npx playwright install webkit
+          VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5173 --strictPort > /tmp/vite.log 2>&1 &
+          npx --yes wait-on@8 -t 180000 http://localhost:5173 || sleep 60
+          mkdir -p /tmp/out; code=0
+          for s in acceptance add-flow calendar-drags calendar-menus new-day my-week my-week-terms month-year; do
+            sed 's/chromium/webkit/g' scripts/$s.cjs > scripts/$s-webkit.cjs
+            perl -e 'alarm 280; exec @ARGV' node scripts/$s-webkit.cjs > /tmp/out/$s.log 2>&1 || { code=1; echo "$s failed"; }
+            grep -E "^FAIL|Error" /tmp/out/$s.log || true
+          done; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "webkit-${{ matrix.app }}", path: /tmp/out }
