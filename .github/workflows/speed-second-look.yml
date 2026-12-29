@@ -1,26 +1,13 @@
 # Temporary, for this branch only: builds the combined iPhone and Mac apps in the cloud and runs the
 # rule checks and touch tests. Taken out before anything goes live.
-name: Speed (cloud check)
+name: Speed (second look)
 on:
   push:
     branches: [claude/project-thread-98i16p]
 permissions:
   contents: read
-concurrency: { group: speed-cloud, cancel-in-progress: true }
+concurrency: { group: speed-cloud-2, cancel-in-progress: true }
 jobs:
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Mac app and quick box compile
-        run: |
-          which xcodegen || brew install xcodegen
-          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen && set -o pipefail
-          for s in PlannerMac QuickBoxLab; do
-            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
-          done
   build:
     runs-on: xcode-27
     timeout-minutes: 60
@@ -52,106 +39,33 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: build-log, path: /tmp/out }
-  rules:
+  again:
     needs: build
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: products }
-      - name: Rule checks
+      - name: Reminders and the search test
         run: |
           OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
           Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
           sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
-          mkdir -p /tmp/out; tar -xzf products.tgz
+          mkdir -p /tmp/out /tmp/plannergaps; tar -xzf products.tgz
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 90); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |pass|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
-          S="-shotSample YES"; F="$PWD/spec/fixtures"
-          run $S -checkFixtures "$F/quick-add.json"; run $S -checkReminders "$F/reminders.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
-          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; for i in 1 2 3; do run -checkTimerReminders YES; done
-          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -acE "[0-9l] pass" /tmp/out/checks.txt) = 16
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: checks, path: /tmp/out }
-  speed:
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: products }
-      - name: Time it
-        run: |
-          mkdir -p /tmp/out; tar -xzf products.tgz
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          run() { xcrun simctl uninstall $UDID io.circlepulse.planner || true; xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app; echo "=== $1" | tee -a /tmp/out/perf.txt; perl -e 'alarm 150; exec @ARGV' xcrun simctl launch --console-pty $UDID io.circlepulse.planner -perf $1 -localOnly YES 2>&1 | grep -a PERF | tee -a /tmp/out/perf.txt || true; }
-          run real; run real; run big
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: speed, path: /tmp/out }
-  taps:
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { part: a, hour: 13, tests: "AddTests AskTests EventTests" }
-          - { part: b, hour: 13, tests: "GapTests ReminderTests" }
-          - { part: c, hour: 9, tests: "MenuTests ToastTests" }
-          # The three drags fail in the simulator on the live app too (Dec 28): the hold opens the menu.
-          - { part: d, hour: 13, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: products }
-      - name: Taps
-        run: |
-          # The simulator's clock is the Mac's. The calendar opens around now, so what a test looks for
-          # has to be near that hour (the 10 AM class in MenuTests: morning).
-          OFF=$(( ${{ matrix.hour }} - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
-          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
-          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
-          tar -xzf products.tgz; mkdir -p /tmp/out /tmp/planneradd /tmp/plannerask /tmp/plannerevents /tmp/plannergaps /tmp/plannermenus /tmp/plannertoast
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          ONLY=(); for t in ${{ matrix.tests }}; do ONLY+=("-only-testing:PlannerUITests/$t"); done
-          for t in ${{ matrix.skip }}; do ONLY+=("-skip-testing:PlannerUITests/$t"); done
-          set -o pipefail; code=0
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" "${ONLY[@]}" 2>&1 | tee /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -60 || code=$?
+          code=0; set -o pipefail
+          for t in ReminderTests GapTests/testSearchEvent; do
+            xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/$t 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|passed|failed" || code=1
+            grep -q "TEST EXECUTE FAILED" /tmp/out/uitest.log && code=1
+          done
+          # Notifications are allowed now: what's scheduled after each change of the timer.
+          for i in 1 2 3; do
+            (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -checkTimerReminders YES > /tmp/c.txt 2>&1 &)
+            for n in $(seq 1 150); do sleep 1; grep -aqE "passed|[0-9] failed" /tmp/c.txt && break; done
+            grep -aE "FAILED|got |want |pass|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt
+          done
+          test $(grep -ac "TIMER REMINDERS: all" /tmp/out/checks.txt) = 3 || code=1
           cp -R /tmp/planner* /tmp/out/ || true; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "taps-${{ matrix.part }}", path: /tmp/out }
-  files:
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: products }
-      - name: Files in notes, against a stand-in for the cloud
-        run: |
-          tar -xzf products.tgz; mkdir -p /tmp/plannerfiles
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          APP=Products/Debug-iphonesimulator/Planner.app
-          plutil -replace SupabaseHost -string localhost:8443 $APP/Info.plist; plutil -replace SupabaseKey -string made-up $APP/Info.plist
-          codesign --force --sign - --preserve-metadata=entitlements,identifier $APP
-          (cd /tmp && openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -addext extendedKeyUsage=serverAuth)
-          xcrun simctl keychain $UDID add-root-cert /tmp/cert.pem
-          python3 ios/UITests/FakeCloud/server.py /tmp/cert.pem /tmp/key.pem > /tmp/plannerfiles/server.log 2>&1 &
-          # Two files in On My iPhone (its folder is made when Files first opens).
-          xcrun simctl launch $UDID com.apple.DocumentsApp; sleep 15; xcrun simctl terminate $UDID com.apple.DocumentsApp
-          for d in ~/Library/Developer/CoreSimulator/Devices/$UDID/data/Containers/Shared/AppGroup/*/; do
-            if plutil -p "$d/.com.apple.mobile_container_manager.metadata.plist" | grep -q FileProvider.LocalStorage; then
-              mkdir -p "$d/File Provider Storage"; echo "Buffers and titration" > "$d/File Provider Storage/Lab notes.txt"; head -c 6000000 /dev/zero > "$d/File Provider Storage/Huge scan.pdf"
-            fi
-          done
-          set -o pipefail
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/FilesTests 2>&1 | tee /tmp/plannerfiles/uitest.log | grep -E "error|passed|failed|skipped|TEST" | tail -40
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: taps-files, path: /tmp/plannerfiles }
+        with: { name: again, path: /tmp/out }
