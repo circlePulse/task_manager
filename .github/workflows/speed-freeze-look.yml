@@ -1,0 +1,40 @@
+# Temporary, for this branch only: is the calendar's hold menu ever stuck, before and after?
+name: Speed (freeze look)
+on:
+  push:
+    branches: [claude/project-thread-98i16p]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: speed-freeze, cancel-in-progress: true }
+jobs:
+  hold:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: new-1, artifact: 18120144709 }
+          - { app: new-2, artifact: 18120144709 }
+          - { app: old, artifact: 18097429524 }
+    steps:
+      - name: The same tests again and again
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          OFF=$(( 9 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
+          mkdir -p /tmp/out /tmp/plannercal /tmp/plannermenus
+          gh api repos/${{ github.repository }}/actions/artifacts/${{ matrix.artifact }}/zip > p.zip; unzip -q p.zip; tar -xzf products.tgz
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          # Every 10 seconds: how busy the app is, and what it's doing when it's very busy.
+          (while true; do P=$(pgrep -f "Planner.app/Planner" | head -1); if [ -n "$P" ]; then C=$(ps -o %cpu= -p $P | tr -d ' '); echo "$(date +%T) pid $P cpu $C load $(sysctl -n vm.loadavg)" >> /tmp/out/busy.txt; if [ "${C%.*}" -gt 80 ] 2>/dev/null; then sample $P 1 -file /tmp/out/sample-$(date +%H%M%S).txt > /dev/null 2>&1 || true; fi; fi; sleep 10; done) &
+          for i in 1 2 3 4; do
+            for t in CalendarTests/testChangeLengthScrolls MenuTests/testClass; do
+              perl -e 'alarm 560; exec @ARGV' xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/$t 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|Test Case.*(passed|failed)" || true
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "hold-${{ matrix.app }}", path: /tmp/out }
