@@ -1,8 +1,9 @@
 // Terms and the classes in them: keeping meetings inside a class's terms, planning a new term
 // (copying or continuing classes), and deleting one.
-import type { CalEvent, Course } from './types';
+import type { CalEvent, Course, Term } from './types';
 import { newId, store } from './app';
 import { rangesFor } from '../lib/terms';
+import { hoursOfTerm } from '../lib/termWeek';
 import { ruleWeekdays, weeklyRule } from '../lib/recur';
 
 export const termsOf = (spaceId: string) => store.all('terms').filter((t) => t.spaceId === spaceId).sort((a, b) => a.start.localeCompare(b.start));
@@ -33,6 +34,26 @@ function fitMeeting(m: CalEvent, first: string, last: string, within: { from: st
 /** After a term's dates change, refit every class in it. */
 export function syncTerm(termId: string) {
   for (const c of store.all('courses')) if (c.termIds?.includes(termId)) syncCourseMeetings(c.id);
+}
+
+/**
+ * Rename a term or change its dates. Its classes are refitted, and its own focus hours (My week)
+ * move with it: without that they'd stay on the old dates, and part of the term would quietly go
+ * back to every week's hours.
+ */
+export function editTerm(termId: string, patch: Partial<Pick<Term, 'name' | 'start' | 'end' | 'finals'>>) {
+  const t = store.get('terms', termId);
+  if (!t) return;
+  const own = hoursOfTerm(t, store.all('overrides'));
+  store.write('terms', termId, patch);
+  if (own) {
+    const named = patch.name !== undefined && own.label === t.name ? { label: patch.name } : {};
+    const start = patch.start !== undefined && own.from === t.start ? { from: patch.start } : {};
+    const end = patch.end !== undefined && own.to === t.end ? { to: patch.end } : {};
+    const change = { ...named, ...start, ...end };
+    if (Object.keys(change).length) store.write('overrides', own.id, change);
+  }
+  if (patch.start !== undefined || patch.end !== undefined) syncTerm(termId);
 }
 
 /** A new meeting time for a class: in its terms if it has them. */

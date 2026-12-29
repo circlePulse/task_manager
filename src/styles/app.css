@@ -1624,6 +1624,25 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 /* My week's grid in edit mode (spec/SCHEDULE.md §4): layers, drag to add, move and resize. */
 .week-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; }
 .fp-body.editing .c { cursor: cell; }
+.fp-body.looking .c { cursor: default; }
+/* Terms on the week grid: the ones running and next, and what this week takes in. */
+.term-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+.tc-k { font: 500 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-right: 2px; }
+.term-chips .chip { max-width: 100%; }
+.term-chips .chip > span[dir] { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.tc-s, .tc-w { font-weight: 400; color: var(--muted); }
+.tc-w::before { content: '· '; }
+.tc-own { font-size: 11px; font-weight: 500; color: var(--accent-ink); }
+.tc-own::before { content: '· '; color: var(--muted); }
+.week-note { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.week-note p { margin: 0; }
+.week-note b { font-weight: 600; color: var(--ink); }
+.note-link { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; cursor: pointer; }
+.note-link:hover { text-decoration-color: currentColor; }
+.tn-head { display: flex; gap: 6px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 2px; }
+.tn-hours { display: inline-flex; align-items: center; gap: 8px; }
+.fp-col .ov.partly { opacity: .72; }
+.ev-list .hint.runs { margin: -4px 0 10px; }
 .fp-col .c.making { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .fp-col .ov.grab { cursor: grab; touch-action: none; }
 .fp-col .ov.moving { cursor: grabbing; opacity: .85; z-index: 3; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }

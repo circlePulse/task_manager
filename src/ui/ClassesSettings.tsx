@@ -4,7 +4,7 @@
 import { aliasFor, classNameFor } from '../lib/alias';
 import { useEffect, useRef, useState } from 'react';
 import { newId, now, store, useAllSpaces, useCourses, useStore } from '../data/app';
-import { addMeeting, createTerm, deleteTerm, syncCourseMeetings, syncTerm, type CarryMode } from '../data/terms';
+import { addMeeting, createTerm, deleteTerm, editTerm, syncCourseMeetings, type CarryMode } from '../data/terms';
 import type { Course, Space, Term } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, fmtTime, ymd } from '../lib/dates';
 import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
@@ -161,11 +161,11 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
   if (editing) {
     return (
       <div className="cz-term-edit">
-        <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => store.write('terms', term.id, { name: e.target.value })} /></label>
+        <label className="field grow"><span>Name</span><input className="input" value={term.name} dir="auto" onChange={(e) => editTerm(term.id, { name: e.target.value })} /></label>
         <div className="field"><span>Starts</span><DateField value={term.start} ariaLabel="Term starts"
-          onChange={(d) => { if (d <= term.end) { store.write('terms', term.id, { start: d, ...(term.finals && term.finals < d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d <= term.end) editTerm(term.id, { start: d, ...(term.finals && term.finals < d ? { finals: undefined } : {}) }); }} /></div>
         <div className="field"><span>Ends</span><DateField value={term.end} min={term.start} ariaLabel="Term ends"
-          onChange={(d) => { if (d >= term.start) { store.write('terms', term.id, { end: d, ...(term.finals && term.finals > d ? { finals: undefined } : {}) }); syncTerm(term.id); } }} /></div>
+          onChange={(d) => { if (d >= term.start) editTerm(term.id, { end: d, ...(term.finals && term.finals > d ? { finals: undefined } : {}) }); }} /></div>
         <div className="field"><span>Finals start (optional)</span><span className="cz-finals"><DateField value={term.finals ?? ''} min={term.start} ariaLabel="Finals start"
           onChange={(d) => { if (d >= term.start && d <= term.end) store.write('terms', term.id, { finals: d }); else toast(`Finals start inside the term, by ${fmtMonthDay(term.end)}.`); }} />
           {term.finals && <button type="button" className="iconbtn" aria-label="Clear the finals date" title="Clear" onClick={() => store.write('terms', term.id, { finals: undefined })}><X {...ic} size={13} /></button>}</span></div>

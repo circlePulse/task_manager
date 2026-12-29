@@ -25,6 +25,9 @@ export interface Overlay {
   movable?: boolean;
   /** Drawn with a ring: the one open in the side panel. */
   selected?: boolean;
+  /** Shares its time with others: which column it's in, of how many (they sit side by side). */
+  col?: number;
+  cols?: number;
   /** No time of its own (a repeating task without a usual time): a chip in the Any time row on
    * its day; dragged into the hours, it gets that time (onMove). `end - start` is its length. */
   anytime?: boolean;
@@ -129,7 +132,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
             ))}
           </div>
         )}
-        <div className={`fp-row fp-body${mode === 'edit' ? ' editing' : ''}`}
+        <div className={`fp-row fp-body${mode === 'edit' ? (onCreate ? ' editing' : ' looking') : ''}`}
           onPointerMove={(e) => {
             const c = cellAt(e.clientX, e.clientY);
             if (made && c && c.d === made.d) { setMade({ ...made, b: c.s }); return; }
@@ -175,7 +178,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                 const grabbable = mode === 'edit' && o.movable && onMove;
                 return (
                   <div key={o.key} data-key={o.key} className={`ov ${o.className ?? ''}${o.selected ? ' sel' : ''}${moving ? ' moving' : ''}${grabbable ? ' grab' : ''}`} title={o.title}
-                    style={{ ...o.style, top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
+                    style={{ ...o.style, ...(!moving && o.cols && o.cols > 1 ? { left: `calc(3px + (100% - 6px) * ${(o.col ?? 0) / o.cols})`, right: 'auto', width: `calc((100% - 6px) / ${o.cols} - 1px)` } : {}), top: top(st), height: Math.max(cellH, top(en) - top(st) - 2) }}
                     onPointerDown={grabbable ? (e) => {
                       e.preventDefault(); e.stopPropagation();
                       (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
