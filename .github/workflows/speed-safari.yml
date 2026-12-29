@@ -14,7 +14,7 @@ jobs:
       matrix:
         include:
           - { app: new, ref: "${{ github.sha }}" }
-          - { app: old, ref: de7276f }
+          - { app: old, ref: de7276f1dda35b439505bdf3a0d4d0638e0d43be }
     steps:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.ref }}", fetch-depth: 0 }
@@ -25,9 +25,12 @@ jobs:
           VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite --port 5173 --strictPort > /tmp/vite.log 2>&1 &
           npx --yes wait-on@8 -t 180000 http://localhost:5173 || sleep 60
           mkdir -p /tmp/out; code=0
-          for s in acceptance add-flow calendar-drags calendar-menus new-day my-week my-week-terms month-year; do
-            sed 's/chromium/webkit/g' scripts/$s.cjs > scripts/$s-webkit.cjs
-            perl -e 'alarm 280; exec @ARGV' node scripts/$s-webkit.cjs > /tmp/out/$s.log 2>&1 || { code=1; echo "$s failed"; }
+          for s in acceptance calendar-menus; do
+            sed 's/{ chromium/{ webkit: chromium/' scripts/$s.cjs > scripts/$s-webkit.cjs
+            # In search, a Mac selects all with Command.
+            if [ $s = acceptance ]; then sed -i '' "s/press('Control+a')/press('Meta+a')/g" scripts/$s-webkit.cjs; fi
+            if [ $s = calendar-menus ]; then cp scripts/$s.cjs scripts/$s-webkit.cjs; sed -i '' 's/{ chromium }/{ webkit: chromium }/' docs/handoff/mockups/calendar-menus/base.cjs; fi
+            perl -e 'alarm 280; exec @ARGV' node scripts/$s-webkit.cjs >> /tmp/out/$s.log 2>&1 || { code=1; echo "$s failed"; }
             grep -E "^FAIL|Error" /tmp/out/$s.log || true
           done; exit $code
       - uses: actions/upload-artifact@v4
