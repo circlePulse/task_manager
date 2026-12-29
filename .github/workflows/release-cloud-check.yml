@@ -1,116 +1,48 @@
-# Temporary, for this branch only: builds the combined iPhone and Mac apps in the cloud and runs the
-# rule checks and touch tests. Taken out before anything goes live.
+# Temporary, for this branch only: reruns what failed in run 52410759510, on the apps it built.
 name: Release (cloud check)
 on:
   push:
     branches: [claude/project-thread-xik49e]
 permissions:
   contents: read
+  actions: read
 concurrency: { group: release-cloud, cancel-in-progress: true }
 jobs:
-  mac:
+  reminders:
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - name: Mac app and quick box compile
+      - uses: actions/download-artifact@v4
+        with: { name: products, run-id: 52410759510, github-token: "${{ github.token }}" }
+      - name: Reminders, each on a fresh install (iOS remembers what an earlier check was allowed)
         run: |
-          which xcodegen || brew install xcodegen
-          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen && set -o pipefail
-          for s in PlannerMac QuickBoxLab; do
-            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
+          mkdir -p /tmp/out; tar -xzf products.tgz; APP=Products/Debug-iphonesimulator/Planner.app; ID=io.circlepulse.planner
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          for n in 1 2 3; do
+            xcrun simctl uninstall $UDID $ID || true; xcrun simctl install $UDID $APP; : > /tmp/c.txt
+            (xcrun simctl launch --console-pty --terminate-running-process $UDID $ID -checkTimerReminders YES > /tmp/c.txt 2>&1 &)
+            for i in $(seq 1 200); do sleep 1; grep -aqE "REMINDERS: " /tmp/c.txt && break; done; echo "== $n" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |passed|failed" /tmp/c.txt | tee -a /tmp/out/checks.txt
           done
-  build:
-    runs-on: xcode-27
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: Tools
-        run: |
-          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
-          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
-          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
-          which xcodegen || brew install xcodegen
-          mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
-          xcrun simctl boot $UDID
-      - name: Build
-        run: |
-          cd ios && set -o pipefail
-          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
-          tar -C build-sim/Build -czf /tmp/products.tgz Products
-      - uses: actions/upload-artifact@v4
-        with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
+          xcrun simctl uninstall $UDID $ID; code=0
+          t() { xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" "$@" 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -20; }
+          set -o pipefail
+          t -only-testing:PlannerUITests/ReminderTests || code=1
+          t -only-testing:PlannerUITests/GapTests/testSearchFinishedAndClass || code=1
+          cp -R /tmp/plannerremind /tmp/plannergaps /tmp/out/ || true
+          test $(grep -ac "REMINDERS: all" /tmp/out/checks.txt) = 3 || code=1; exit $code
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: build-log, path: /tmp/out }
-  rules:
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: products }
-      - name: Rule checks
-        run: |
-          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
-          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
-          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
-          mkdir -p /tmp/out; tar -xzf products.tgz
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app
-          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 90); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; echo "== $*" >> /tmp/out/checks.txt; grep -aE "FAILED|got |want |pass|failed|too soon" /tmp/c.txt | tee -a /tmp/out/checks.txt; }
-          S="-shotSample YES"; F="$PWD/spec/fixtures"
-          run $S -checkFixtures "$F/quick-add.json"; run $S -checkReminders "$F/reminders.json"; run $S -checkDays "$F/days.json"; run $S -checkSettle "$F/settle.json"; run $S -checkDraftTimes "$F/draft-times.json"; run $S -checkShares "$F/shares.json"; run $S -checkBlockTime "$F/block-time.json"
-          run $S -checkMenuActions YES; run $S -checkDayActions YES; run $S -checkEventEdits YES; run $S -checkGaps YES; run $S -checkCalendar YES; run -checkUndo YES; for i in 1 2 3; do run -checkTimerReminders YES; done
-          ! grep -aE "FAILED|[1-9][0-9]* (of [0-9]+ )?failed" /tmp/out/checks.txt && test $(grep -acE "[0-9l] pass" /tmp/out/checks.txt) = 16
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: checks, path: /tmp/out }
-  taps:
-    needs: build
-    runs-on: xcode-27
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { part: a, hour: 13, tests: "AddTests AskTests EventTests" }
-          - { part: b, hour: 13, tests: "GapTests ReminderTests" }
-          - { part: c, hour: 9, tests: "MenuTests ToastTests" }
-          # The three drags fail in the simulator on the live app too (Dec 28): the hold opens the menu.
-          - { part: d, hour: 13, tests: "CalendarTests NotesTests", skip: "CalendarTests/testMoveBlock CalendarTests/testMoveEvent CalendarTests/testLateMove" }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: products }
-      - name: Taps
-        run: |
-          # The simulator's clock is the Mac's. The calendar opens around now, so what a test looks for
-          # has to be near that hour (the 10 AM class in MenuTests: morning).
-          OFF=$(( ${{ matrix.hour }} - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
-          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
-          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
-          tar -xzf products.tgz; mkdir -p /tmp/out /tmp/planneradd /tmp/plannerask /tmp/plannerevents /tmp/plannergaps /tmp/plannermenus /tmp/plannertoast
-          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
-          ONLY=(); for t in ${{ matrix.tests }}; do ONLY+=("-only-testing:PlannerUITests/$t"); done
-          for t in ${{ matrix.skip }}; do ONLY+=("-skip-testing:PlannerUITests/$t"); done
-          set -o pipefail; code=0
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" "${ONLY[@]}" 2>&1 | tee /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -60 || code=$?
-          cp -R /tmp/planner* /tmp/out/ || true; exit $code
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "taps-${{ matrix.part }}", path: /tmp/out }
+        with: { name: reminders, path: /tmp/out }
   files:
-    needs: build
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: products }
+        with: { name: products, run-id: 52410759510, github-token: "${{ github.token }}" }
       - name: Files in notes, against a stand-in for the cloud
         run: |
           tar -xzf products.tgz; mkdir -p /tmp/plannerfiles
