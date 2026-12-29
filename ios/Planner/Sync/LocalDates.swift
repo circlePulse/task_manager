@@ -74,6 +74,54 @@ func parseLocalS(_ s: String?) -> Date? {
     return quickDate(s, 19) ?? dtsF.date(from: String(s.prefix(19)))
 }
 
+// MARK: - Days
+
+// The day model asks which day something is on many thousand times for one list, and the calendar
+// takes far longer to answer than the question deserves: each answer is kept.
+private let dayLock = NSLock()
+nonisolated(unsafe) private var dayStarts: [Int: Date] = [:]
+
+/// The start of the day `d` is on. Kept by quarter hour: every clock in use changes, and starts its
+/// days, on one (before 1980 some didn't, so those are always asked).
+func startOfDay(_ d: Date) -> Date {
+    let t = d.timeIntervalSinceReferenceDate
+    guard t > -662_688_000, t < 1e11 else { return cal.startOfDay(for: d) }
+    let k = Int((t / 900).rounded(.down))
+    dayLock.lock(); defer { dayLock.unlock() }
+    if let s = dayStarts[k] { return s }
+    if dayStarts.count > 100_000 { dayStarts = [:] }
+    let s = cal.startOfDay(for: d)
+    dayStarts[k] = s
+    return s
+}
+func sameDay(_ a: Date, _ b: Date) -> Bool { startOfDay(a) == startOfDay(b) }
+/// Whole days from a's day to b's. (A day is an hour shorter or longer when the clocks change.)
+func daysBetween(_ a: Date, _ b: Date) -> Int { Int((startOfDay(b).timeIntervalSince(startOfDay(a)) / 86_400).rounded()) }
+/// The same time `n` days on.
+func addDays(_ d: Date, _ n: Int) -> Date {
+    // From a day's start to another's: the start of the day its noon is on.
+    if startOfDay(d) == d { return startOfDay(d.addingTimeInterval(Double(n) * 86_400 + 43_200)) }
+    return cal.date(byAdding: .day, value: n, to: d)!
+}
+
+/// A day as a number, 0 a Monday (2001-01-01): what the repeat rules count in.
+struct DayNumber {
+    let n: Int
+    private static let monday = gregorian.date(from: DateComponents(year: 2001, month: 1, day: 1))!
+    init(_ d: Date) { n = daysBetween(DayNumber.monday, d) }
+    /// 0 = Sunday.
+    var weekday: Int { ((n % 7) + 8) % 7 }
+    /// Weeks counted from a Monday.
+    var week: Int { Int((Double(n) / 7).rounded(.down)) }
+    /// The day of its month (Howard Hinnant's civil_from_days).
+    var dayOfMonth: Int {
+        let z = n + 11_323 + 719_468, doe = ((z % 146_097) + 146_097) % 146_097
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        return doy - (153 * ((5 * doy + 2) / 153) + 2) / 5 + 1
+    }
+}
+
 #if DEBUG
 /// Reads and writes as DateFormatter does, over years of days and odd values. What differs, if anything.
 func checkLocalDates() -> [String] {
@@ -87,6 +135,14 @@ func checkLocalDates() -> [String] {
         // (Left out: the hour the clocks skip, nil to the formatter, and the one they repeat, where
         // this takes the first, as the web does.)
         if [-3600.0, 3600].contains(where: { dtF.string(from: x.addingTimeInterval($0)) == dtF.string(from: x) }) { d = gregorian.date(byAdding: .day, value: 1, to: d)!; continue }
+        let day = cal.startOfDay(for: x), n = i % 900 - 450, m = DayNumber(x)
+        if startOfDay(x) != day { bad.append("startOfDay \(x)") }
+        // (A day that starts at 1, the clocks having skipped midnight as in Cairo: the calendar carries
+        // that 1 o'clock along and comes out a day short. Here it's the days that count.)
+        let whole = minutesOf(day) == 0
+        if addDays(x, n) != cal.date(byAdding: .day, value: n, to: x)! || whole && addDays(day, n) != cal.date(byAdding: .day, value: n, to: day)! { bad.append("addDays \(x) \(n)") }
+        if whole && daysBetween(x, addDays(x, n)) != cal.dateComponents([.day], from: day, to: cal.startOfDay(for: addDays(x, n))).day { bad.append("daysBetween \(x) \(n)") }
+        if m.weekday != gregorian.component(.weekday, from: x) - 1 || m.dayOfMonth != gregorian.component(.day, from: x) { bad.append("DayNumber \(x)") }
         let a = ymdF.string(from: x), b = dtF.string(from: x), c = dtsF.string(from: x)
         if let want = ymdF.date(from: a), parseYMD(a) != want || parseLocal(a) != want { bad.append("parse \(a)") }
         if let want = dtF.date(from: b), parseLocal(b) != want || parseLocal(b + ":07.123Z") != want { bad.append("parse \(b)") }

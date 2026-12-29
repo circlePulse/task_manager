@@ -51,19 +51,17 @@ struct Rule {
         let d = startOfDay(day), a = startOfDay(anchor)
         if d < a { return false }
         if let u = until, d > u { return false }
+        let dn = DayNumber(d), an = DayNumber(a)
         switch freq {
         case "DAILY":
-            return daysBetween(a, d) % max(1, interval) == 0
+            return (dn.n - an.n) % max(1, interval) == 0
         case "WEEKLY":
-            let wd = cal.component(.weekday, from: d) - 1
-            let on = days.isEmpty ? [cal.component(.weekday, from: a) - 1] : days
-            guard on.contains(wd) else { return false }
+            guard days.isEmpty ? dn.weekday == an.weekday : days.contains(dn.weekday) else { return false }
             // Weeks counted Monday to Sunday, as rrule's default week start.
-            func monday(_ x: Date) -> Date { addDays(x, -((cal.component(.weekday, from: x) + 5) % 7)) }
-            return (daysBetween(monday(a), monday(d)) / 7) % max(1, interval) == 0
+            return (dn.week - an.week) % max(1, interval) == 0
         default:
-            let md = monthDay ?? cal.component(.day, from: a)
-            guard cal.component(.day, from: d) == md else { return false }
+            guard dn.dayOfMonth == monthDay ?? an.dayOfMonth else { return false }
+            if interval <= 1 { return true }
             let months = cal.dateComponents([.month], from: a, to: d).month ?? 0
             return months % max(1, interval) == 0
         }

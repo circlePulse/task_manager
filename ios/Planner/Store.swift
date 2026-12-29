@@ -6,12 +6,9 @@ import Observation
 // MARK: - Dates
 
 let cal = Calendar.current
-func startOfDay(_ d: Date) -> Date { cal.startOfDay(for: d) }
-func addDays(_ d: Date, _ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: d)! }
+// (startOfDay, addDays, daysBetween and sameDay: Sync/LocalDates.swift.)
 func at(_ day: Date, _ minutes: Int) -> Date { cal.date(byAdding: .minute, value: minutes, to: startOfDay(day))! }
 func minutesOf(_ d: Date) -> Int { cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d) }
-func daysBetween(_ a: Date, _ b: Date) -> Int { cal.dateComponents([.day], from: startOfDay(a), to: startOfDay(b)).day ?? 0 }
-func sameDay(_ a: Date, _ b: Date) -> Bool { cal.isDate(a, inSameDayAs: b) }
 /// The first day of the week, 0 = Sunday or 1 = Monday: Settings → Calendar's "Week starts on", not
 /// the phone's region (Store.weekStart keeps it).
 nonisolated(unsafe) private(set) var weekStartsOn = 1
