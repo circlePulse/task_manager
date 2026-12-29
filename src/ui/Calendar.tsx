@@ -796,7 +796,7 @@ function DayHeader({ date, data, hourH, summary }: { date: string; data: DayData
   // The day's list (spec/RULES.md §10): what's covered or on the calendar isn't here.
   const todo = unscheduledOn(tasks, blocksByTask, date, today, filter);
   // To place: everything in the day's list, multi-day tasks too (by their subtasks not yet planned).
-  const listed = dayLists(tasks, blocksByTask, date, today, { spaceFilter: filter }).todo.map((i) => i.task);
+  const listed = dayLists(tasks, blocksByTask, date, today, { spaceFilter: filter, dayOnly: true }).todo.map((i) => i.task);
   const spans = spansOn(tasks, date, filter);
   const due = tasks.filter((t) => t.status === 'open' && !t.deletedAt && t.dueAt?.slice(0, 10) === date && (!filter || t.spaceId === filter));
   // Tasks without an estimate count at the default block length (what dragging one makes).

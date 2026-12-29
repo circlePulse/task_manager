@@ -228,6 +228,22 @@ const byOrder = (a: DayItem, b: DayItem) => a.task.order - b.task.order || a.tas
  * one-off tasks show on the day they were completed.
  */
 export function dayLists(tasks: Task[], blocks: Blocks, day: string, today: string, opts: DayOpts = {}): DayLists {
+  // The panel, the badges, the pill and the calendar all ask for the same day after each change:
+  // worked out once per set of tasks and blocks (the store hands out the same ones until they change).
+  let byBlocks = keptLists.get(tasks);
+  if (!byBlocks) keptLists.set(tasks, (byBlocks = new WeakMap()));
+  let kept = byBlocks.get(blocks);
+  if (!kept) byBlocks.set(blocks, (kept = new Map()));
+  const key = `${day}|${today}|${opts.spaceFilter ?? ''}|`;
+  const hit = kept.get(`${key}all`) ?? (opts.dayOnly ? kept.get(`${key}day`) : undefined);
+  if (hit) return hit;
+  const L = workOutLists(tasks, blocks, day, today, opts);
+  kept.set(key + (opts.dayOnly ? 'day' : 'all'), L);
+  return L;
+}
+const keptLists = new WeakMap<Task[], WeakMap<Blocks, Map<string, DayLists>>>();
+
+function workOutLists(tasks: Task[], blocks: Blocks, day: string, today: string, opts: DayOpts): DayLists {
   const L: DayLists = { calendar: [], todo: [], done: [], comingUp: [], inbox: [], routines: [], settled: [], planned: [] };
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const inSpace = (t: Task) => !opts.spaceFilter || (t.spaceId ?? (t.parentId ? byId.get(t.parentId)?.spaceId : undefined)) === opts.spaceFilter;

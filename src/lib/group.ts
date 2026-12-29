@@ -40,7 +40,7 @@ export const finishedOn = (t: Task, day: string) => t.status === 'done' || doneO
  * undated tasks with and without a due date, Later is Coming up, Every day is Routines.
  * `blocks` is optional only for callers that don't split by time.
  */
-export function groupTasks(tasks: Task[], dayStr: string, spaceFilter?: string, blocks: Blocks = new Map(), todayStr = dayStr): RailGroups {
+export function groupTasks(tasks: Task[], dayStr: string, spaceFilter?: string, blocks: Blocks = NO_BLOCKS, todayStr = dayStr): RailGroups {
   const L = dayLists(tasks, blocks, dayStr, todayStr, { spaceFilter });
   const top = (xs: DayItem[]) => xs.filter((i) => !isPart(i.task));
   return {
@@ -53,6 +53,7 @@ export function groupTasks(tasks: Task[], dayStr: string, spaceFilter?: string, 
 }
 
 type Blocks = Map<string, { start: string; doneAt?: string }[]>;
+const NO_BLOCKS: Blocks = new Map();
 /** Earliest start of a task's time blocks on a day, if it has any (YYYY-MM-DDTHH:MM). */
 export function firstBlockOn(taskId: string, day: string, blocks: Blocks): string | undefined {
   let first: string | undefined;
@@ -81,7 +82,7 @@ export function splitScheduled(items: RailItem[], blocks: Blocks, today: string)
  * bars instead; a repeating task shows on days after today only with Show on days ahead.
  */
 export function unscheduledOn(tasks: Task[], blocks: Blocks, day: string, today: string, spaceFilter?: string): Task[] {
-  return dayLists(tasks, blocks, day, today, { spaceFilter }).todo.map((i) => i.task)
+  return dayLists(tasks, blocks, day, today, { spaceFilter, dayOnly: true }).todo.map((i) => i.task)
     .filter((t) => kindOf(t) !== 'span' && !(kindOf(t) === 'repeat' && !t.showAhead && day > today));
 }
 
