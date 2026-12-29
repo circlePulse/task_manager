@@ -98,10 +98,10 @@ async function run(browser, view) {
   }
   r = await box('Meet'); await drag(r.x, r.bot - 3, 0, H); check(await get('ev') === '15T19:00-21:00', `an event's end (${await get('ev')})`); await reset();
   r = await box('Meet'); await drag(r.x, r.top + 3, 0, -H); check(await get('ev') === '15T18:00-20:00', `an event's start (${await get('ev')})`); await reset();
-  r = await box('Gym'); await drag(r.x, r.bot - 3, 0, H / 2);
+  r = await box('Gym'); await drag(r.x, r.bot - 3, 0, -H / 2); // (up: near the bottom, where it is, the calendar scrolls and the time depends on how long that takes)
   check((await p.locator('[role="dialog"], [role="alertdialog"]').innerText().catch(() => '')).includes('Change Gym?'), 'a repeating event asks which');
   await p.getByRole('button', { name: 'Just this one' }).click(); await p.locator('.toast', { hasText: 'Gym' }).waitFor().catch(() => {});
-  check((await toast()).includes('Gym is now 9:00–10:30 PM'), 'just this one'); await reset();
+  check((await toast()).includes('Gym is now 9:00–9:30 PM'), 'just this one'); await reset();
 
   // ---- the toolbar: at once, touching distance from its block, wholly in view, off the words ----
   // How far it is from the block, on whichever side; NaN when it's missing or cut off.
@@ -157,6 +157,21 @@ async function run(browser, view) {
   r = await box('Odd'); await p.keyboard.down('Alt'); await drag(r.x - 20, r.top + r.h * 0.45, 0, H); await p.keyboard.up('Alt'); check(await get('o') === '15T15:02-15:57', `with Alt an odd time keeps its minutes (${await get('o')})`); await reset();
   g = await lines(); const last = g[0] + (g.length - 1) * H; // the bottom of the hours
   r = await box('Late'); if (last < 850) { await drag(r.x - 20, r.top + 15, 0, last - r.top - 20); const [s1, e1] = (await get('d')).slice(3).split('-').map((t) => +t.slice(0, 2) * 60 + +t.slice(3)); check(s1 >= 21 * 60 && e1 - s1 >= 119, `dropped at the end of the day it keeps its length (${await get('d')})`); await reset(); }
+  // What moves redraws itself, not the day around it (ui/moving.tsx): the other items are left alone.
+  const drawn = () => p.evaluate((d) => {
+    const c = document.querySelector(`.col[data-date="${d}"]`), key = Object.keys(c).find((k) => k.startsWith('__reactProps'));
+    const last = window.__col; window.__col = c[key]; return last === c[key]; // (new props: the column was drawn again)
+  }, DAY);
+  g = await lines(); r = await col().boundingBox(); const gx = r.x + r.width - 8, gy = yAt(8.1);
+  await p.mouse.move(gx, gy); await p.waitForTimeout(450); await drawn(); // (after the usual-time blocks are looked for)
+  await p.mouse.move(gx, gy + H, { steps: 8 }); await p.waitForTimeout(60);
+  check(await p.locator('.slot-hint').count() === 1 && await drawn(), 'the slot under the pointer redraws alone');
+  await p.mouse.down(); await p.mouse.move(gx, gy + H * 1.3, { steps: 3 }); await p.waitForTimeout(60); await drawn();
+  await p.mouse.move(gx, gy + H * 1.7, { steps: 8 }); await p.waitForTimeout(60);
+  check(await p.locator('.span-ghost').count() === 1 && await drawn(), 'so does a new time being dragged out'); await p.keyboard.press('Escape'); await p.mouse.up(); await reset();
+  r = await box('Late'); await p.mouse.move(r.x, r.bot - 3); await p.mouse.down(); await p.mouse.move(r.x, r.bot + H / 4, { steps: 3 }); await p.waitForTimeout(60); await drawn();
+  await p.mouse.move(r.x, r.bot + H, { steps: 8 }); await p.waitForTimeout(60);
+  check(await p.locator('.edge-time').innerText() === '7:00 · 3h' && (await box('Late')).h > r.h + H * 0.9 && await drawn(), 'and an edge being pulled, with its item'); await p.keyboard.press('Escape'); await p.mouse.up(); await reset();
   // Three selected, pulled toward midnight: none runs into the next day.
   for (const t of ['Late', 'Meet', 'Beta']) { r = await box(t); await p.keyboard.down('Shift'); await p.mouse.click(r.x - 20, r.top + r.h * 0.45); await p.keyboard.up('Shift'); }
   check(await p.locator('.item.picked').count() === 3, '⇧-click selects');
