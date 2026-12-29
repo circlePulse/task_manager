@@ -74,7 +74,8 @@ export function typicalWeek(events: CalEvent[], from: string, to: string): WeekI
       });
     }
   }
-  return out;
+  // What's on from the start first, so side by side a class sits before the one that follows it.
+  return out.sort((x, y) => (x.from ?? '').localeCompare(y.from ?? ''));
 }
 
 /** Side by side where they overlap: each item's column, and how many columns its group has. */

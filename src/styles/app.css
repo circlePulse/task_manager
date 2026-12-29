@@ -1632,7 +1632,7 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .term-chips .chip > span[dir] { overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .tc-s, .tc-w { font-weight: 400; color: var(--muted); }
 .tc-w::before { content: '· '; }
-.tc-own { font-size: 11px; font-weight: 500; color: var(--accent-ink); }
+.tc-own { font-weight: 500; color: var(--accent-ink); }
 .tc-own::before { content: '· '; color: var(--muted); }
 .week-note { margin: 0 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .week-note p { margin: 0; }
@@ -1642,6 +1642,7 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .tn-head { display: flex; gap: 6px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 2px; }
 .tn-hours { display: inline-flex; align-items: center; gap: 8px; }
 .fp-col .ov.partly { opacity: .72; }
+.fp-col .ov.partly small { white-space: normal; }
 .ev-list .hint.runs { margin: -4px 0 10px; }
 .fp-col .c.making { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 .fp-col .ov.grab { cursor: grab; touch-action: none; }

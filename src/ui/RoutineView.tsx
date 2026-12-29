@@ -420,7 +420,6 @@ const otherHours = (from: string, to: string, overrides: FocusOverride[], but?: 
 function EveryWeekNote({ terms, overrides, today, inUse, show }: { terms: Term[]; overrides: FocusOverride[]; today: string; inUse?: FocusOverride; show: (id: string) => void }) {
   const waiting = termPlaces(terms, today).filter((p) => !p.running && (p.next || (p.last && daysBetween(p.last.end, today) <= 60)));
   const others = otherHours(today, addDays(today, 365), overrides, inUse?.id);
-  const until = inUse && hoursBetween(today, inUse.to, overrides)[0].to;
   return (
     <div className="week-note">
       {waiting.map((p) => {
@@ -431,8 +430,8 @@ function EveryWeekNote({ terms, overrides, today, inUse, show }: { terms: Term[]
           : <p key={p.spaceId}>{p.last ? `${who} is on a break. ` : ''}Classes in <b dir="auto">{p.next.name}</b>{p.last ? '' : ` (${who})`} join this week when it starts, {fmtDay(p.next.start)}. <button className="note-link" onClick={() => show(`term:${p.next!.id}`)}>See its week</button></p>;
       })}
       {inUse
-        ? <p><b>The focus hours here aren't in use now.</b> <button className="note-link" onClick={() => show(inUse.id)}><span dir="auto">{inUse.label}</span></button> has its own until {fmtMonthDay(until!)}{others.length > 0 && <>, and so {others.length > 1 ? 'do' : 'does'} <HoursList hours={others} show={show} /></>}. Routines and repeating tasks carry on every week.</p>
-        : <p>{terms.length > 0 ? 'Every week includes terms and breaks: routines, repeating tasks and focus hours carry on through both' : 'Routines, repeating tasks and focus hours carry on every week'}{others.length > 0 && <>. Only focus hours differ, in <HoursList hours={others} show={show} /></>}.</p>}
+        ? <p><b>The focus hours here aren't in use now.</b> <HoursList hours={[inUse, ...others]} show={show} /> {others.length ? 'have their own' : 'has its own'}. Routines and repeating tasks carry on every week.</p>
+        : <p>{terms.length > 0 ? 'Every week includes terms and breaks: routines, repeating tasks and focus hours carry on through both' : 'Routines, repeating tasks and focus hours carry on every week'}{others.length > 0 && <>. Focus hours differ only in <HoursList hours={others} show={show} /></>}.</p>}
     </div>
   );
 }

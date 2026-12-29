@@ -9,6 +9,7 @@ import type { Course, Space, Term } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, fmtTime, ymd } from '../lib/dates';
 import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { ruleWeekdays } from '../lib/recur';
+import { hoursOfTerm } from '../lib/termWeek';
 import { SYSTEM_LABEL, SYSTEM_SINGULAR, defaultTerm, suggestNext, termState, weekOf } from '../lib/terms';
 import { sc, shortSpace } from './common';
 import { askConfirm } from './dialog';
@@ -171,7 +172,7 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
           {term.finals && <button type="button" className="iconbtn" aria-label="Clear the finals date" title="Clear" onClick={() => store.write('terms', term.id, { finals: undefined })}><X {...ic} size={13} /></button>}</span></div>
         <button className="btn small primary" onClick={() => setEditing(false)}>Done</button>
         <button className="btn small danger" onClick={async () => {
-          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.', ok: 'Delete term', danger: true })) deleteTerm(term.id);
+          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.' + (hoursOfTerm(term, store.all('overrides')) ? ' Its own focus hours stay too, under Exceptions.' : ''), ok: 'Delete term', danger: true })) deleteTerm(term.id);
         }}><Trash2 {...ic} size={13} /> Delete term</button>
       </div>
     );

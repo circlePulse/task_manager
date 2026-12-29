@@ -1,6 +1,7 @@
 // Browser check for terms on My week's grid: a break, a term about to start, a term's week, its own
 // focus hours, and dates that move with the term.
-// Start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite`, then `BASE=http://localhost:5173/ node scripts/my-week-terms.cjs`.
+// Start `VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npx vite`, then `BASE=http://localhost:5173/ node scripts/my-week-terms.cjs`
+// (restart Vite first if you've edited files since it started).
 // OUT=<folder> also saves pictures; THEME=light for light mode.
 const { chromium } = require('playwright');
 const OUT = process.env.OUT, BASE = process.env.BASE ?? 'http://localhost:5173/', THEME = process.env.THEME ?? 'dark';
@@ -8,6 +9,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
 (async () => {
   const b = await chromium.launch();
   const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: OUT ? 2 : 1, colorScheme: THEME })).newPage();
+  p.setDefaultTimeout(6000);
   const errors = []; p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const shot = async (n) => { if (OUT) { await p.waitForTimeout(250); await p.locator('.routine-modal').screenshot({ path: `${OUT}/${n}-${THEME}.png` }); } };
   const open = async (now) => { await p.goto(`${BASE}?now=${now}`); await p.locator('.topbar .routine-btn').waitFor(); await p.waitForTimeout(400); await p.locator('.topbar .routine-btn').click(); await p.locator('.fp-body').waitFor(); await p.waitForTimeout(200); };
@@ -87,7 +89,7 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(/own focus hours/.test(await chip('Winter 2027').innerText()), "the term's chip says it has its own");
   await shot('4-term-own');
   await p.getByRole('tab', { name: /Every week/ }).first().click(); await p.waitForTimeout(200);
-  check(await p.locator('.fp-col .c.on').count() === 30 && /Winter 2027 \(Jan 4 – Mar 19\)/.test(await note()), "every week's stay as they were, and name the term as different");
+  check(await p.locator('.fp-col .c.on').count() === 30 && /differ only in Winter 2027 \(Jan 4 – Mar 19\) and Ramadan/.test(await note()), "every week's stay as they were, and name the term as different");
 
   // The term's dates move: its hours go with it.
   await p.evaluate(async () => (await import('/src/data/terms.ts')).editTerm('w27', { end: '2027-03-26' }));
@@ -119,6 +121,11 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(/University has no term planned after Winter 2027, which ended Mar 19/.test(await note()), 'after the last term, it says none is planned');
   await p.getByRole('button', { name: 'Plan the next one' }).click(); await p.waitForTimeout(200);
   check(await p.getByRole('tab', { name: 'Classes & terms' }).getAttribute('aria-selected') === 'true', 'and leads to Classes & terms');
+  // A phone-sized window: nothing sticks out sideways.
+  await p.setViewportSize({ width: 390, height: 844 }); await p.goto(`${BASE}?now=2026-12-22T10:00`); await p.waitForTimeout(500);
+  await p.evaluate(async () => (await import('/src/ui/state.ts')).setUI({ routine: true, routineTab: 'grid', routineSel: 'term:w27' })); await p.locator('.fp-body').waitFor(); await p.waitForTimeout(200);
+  check(await p.locator('.routine').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), 'on a phone, the terms and notes wrap to fit');
+  if (OUT) await p.screenshot({ path: `${OUT}/8-phone-${THEME}.png` });
   check(errors.length === 0, 'no errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await b.close(); console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
 })();
