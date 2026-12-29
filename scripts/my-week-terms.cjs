@@ -87,6 +87,12 @@ let failed = 0; const check = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} - 
   check(await p.locator('.fp-col .c.on').count() === 34, 'dragging paints them');
   check(!/match every week's/.test(await note()), 'and the note stops saying they match');
   check(/own focus hours/.test(await chip('Winter 2027').innerText()), "the term's chip says it has its own");
+  // Painted and let go in one go: the last half hour counts too.
+  const c3 = await p.locator('.fp-col .c[data-d="1"][data-s="36"]').boundingBox(), c4 = await p.locator('.fp-col .c[data-d="1"][data-s="37"]').boundingBox();
+  await p.mouse.move(c3.x + 8, c3.y + 5); await p.mouse.down(); await p.waitForTimeout(100);
+  await p.evaluate(([x, y]) => { const el = document.elementFromPoint(x, y); for (const t of ['pointermove', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y })); }, [c4.x + 8, c4.y + 5]);
+  await p.mouse.up(); await p.waitForTimeout(250);
+  check(await p.locator('.fp-col .c.on').count() === 36, 'a quick release keeps the last half hour');
   await shot('4-term-own');
   await p.getByRole('tab', { name: /Every week/ }).first().click(); await p.waitForTimeout(200);
   check(await p.locator('.fp-col .c.on').count() === 30 && /differ only in Winter 2027 \(Jan 4 – Mar 19\) and Ramadan/.test(await note()), "every week's stay as they were, and name the term as different");

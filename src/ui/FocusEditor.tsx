@@ -65,11 +65,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
   // Edit mode: a new span being dragged out, or an overlay being moved or resized (in slots).
   const [made, setMade] = useState<{ d: Weekday; a: number; b: number } | null>(null);
   const [drag, setDrag] = useState<{ o: Overlay; how: 'move' | 'end'; d: Weekday; s0: number; grab: number; start: number; end: number } | null>(null);
-  const [draft, setDraft] = useState(ranges);
+  const [draft, showDraft] = useState(ranges);
   const [painting, setPainting] = useState(false);
   const paint = useRef<{ on: boolean } | null>(null);
-  const draftRef = useRef(draft);
-  draftRef.current = draft;
+  // Kept as it's painted, not as it's drawn: letting go right after the last cell saves that cell too.
+  const draftRef = useRef(ranges);
+  const setDraft = (x: Ranges) => { draftRef.current = x; showDraft(x); };
   useEffect(() => { if (!paint.current) setDraft(ranges); }, [ranges]);
 
   // Show the whole day range, widened to include any overlay outside it.
@@ -82,12 +83,10 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
 
   const set = (d: Weekday, slot: number, on: boolean) => {
     if (enabled && !enabled.has(d)) return;
-    setDraft((x) => {
-      const c = rangesToCells(x[d] ?? []);
-      if (on === c.has(slot)) return x;
-      if (on) c.add(slot); else c.delete(slot);
-      return { ...x, [d]: cellsToRanges(c) };
-    });
+    const x = draftRef.current, c = rangesToCells(x[d] ?? []);
+    if (on === c.has(slot)) return;
+    if (on) c.add(slot); else c.delete(slot);
+    setDraft({ ...x, [d]: cellsToRanges(c) });
   };
   const commit = () => {
     if (!paint.current) return;
