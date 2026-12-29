@@ -5,26 +5,6 @@
 import AudioToolbox
 import SwiftUI
 
-// MARK: - Local dates and times ("YYYY-MM-DD", "YYYY-MM-DDTHH:MM", wall-clock, no zone)
-
-private let posix = Locale(identifier: "en_US_POSIX")
-private func formatter(_ f: String) -> DateFormatter { let d = DateFormatter(); d.locale = posix; d.calendar = Calendar(identifier: .gregorian); d.timeZone = .current; d.dateFormat = f; return d }
-nonisolated(unsafe) private let ymdF = formatter("yyyy-MM-dd")
-nonisolated(unsafe) private let dtF = formatter("yyyy-MM-dd'T'HH:mm")
-nonisolated(unsafe) private let dtsF = formatter("yyyy-MM-dd'T'HH:mm:ss")
-
-func ymd(_ d: Date) -> String { ymdF.string(from: d) }
-func localDT(_ d: Date) -> String { dtF.string(from: d) }
-func localDTs(_ d: Date) -> String { dtsF.string(from: d) }
-func parseYMD(_ s: String?) -> Date? { guard let s, s.count >= 10 else { return nil }; return ymdF.date(from: String(s.prefix(10))) }
-/// A local datetime, with or without seconds; a bare date is midnight.
-func parseLocal(_ s: String?) -> Date? {
-    guard let s else { return nil }
-    if s.count == 10 { return ymdF.date(from: s) }
-    return dtF.date(from: String(s.prefix(16)))
-}
-/// With its seconds, when it has them (tracked time).
-func parseLocalS(_ s: String?) -> Date? { if let s, s.count >= 19 { dtsF.date(from: String(s.prefix(19))) } else { parseLocal(s) } }
 private func minutes(_ hhmm: String?) -> Int? {
     guard let p = hhmm?.split(separator: ":"), p.count >= 2, let h = Int(p[0]), let m = Int(p[1]) else { return nil }
     return h * 60 + m
@@ -63,7 +43,7 @@ struct Rule {
         interval = Int(parts["INTERVAL"] ?? "") ?? 1
         days = (parts["BYDAY"] ?? "").split(separator: ",").compactMap { dayCodes.firstIndex(of: String($0.suffix(2))) }
         monthDay = Int(parts["BYMONTHDAY"] ?? "")
-        if let u = parts["UNTIL"], u.count >= 8 { until = ymdF.date(from: "\(u.prefix(4))-\(u.dropFirst(4).prefix(2))-\(u.dropFirst(6).prefix(2))") }
+        if let u = parts["UNTIL"], u.count >= 8 { until = parseYMD("\(u.prefix(4))-\(u.dropFirst(4).prefix(2))-\(u.dropFirst(6).prefix(2))") }
     }
 
     /// Does the rule, starting on `anchor`, fall on `day`?
@@ -112,8 +92,8 @@ struct Rule {
 }
 
 /// The first do day on or after `from` that the rule allows (src/lib/repeat.ts firstOccurrence).
-func firstOccurrence(_ rule: String?, _ repeatAfter: Int?, from: Date) -> Date {
-    guard repeatAfter == nil, let r = Rule(rule) else { return from }
+func firstOccurrence(_ rrule: String?, _ repeatAfter: Int?, from: Date) -> Date {
+    guard repeatAfter == nil, let r = rule(rrule) else { return from }
     let wd = cal.component(.weekday, from: from) - 1
     if r.freq == "WEEKLY", !r.days.isEmpty, !r.days.contains(wd) { return r.next(after: from, anchor: from) ?? from }
     if r.freq == "MONTHLY", let m = r.monthDay, cal.component(.day, from: from) != m { return r.next(after: from, anchor: from) ?? from }
@@ -143,7 +123,7 @@ extension Store {
 func describeRepeat(_ recurrence: String?, _ repeatAfter: Int?, _ doDate: Date?) -> String? {
     if let n = repeatAfter, n > 0 { return n == 1 ? "1 day after done" : "\(n) days after done" }
     guard let rec = recurrence else { return nil }
-    guard let r = Rule(rec) else { return "Repeats" }
+    guard let r = rule(rec) else { return "Repeats" }
     switch r.freq {
     case "DAILY": return r.interval == 1 ? "Every day" : "Every \(r.interval) days"
     case "MONTHLY": return (r.interval == 1 ? "Monthly" : "Every \(r.interval) months") + (r.monthDay.map { " on the \($0)\(ordinal($0))" } ?? "")
@@ -175,14 +155,15 @@ func parseRepeat(_ s: String?) -> (String?, Int?) {
 
 extension Store {
     /// An event's occurrence on `day`, with start and end on that day, or nil.
-    func occurrence(of e: CalEvent, on day: Date) -> CalEvent? {
-        let d = startOfDay(day), key = ymd(d)
+    func occurrence(of e: CalEvent, on day: Date) -> CalEvent? { let d = startOfDay(day); return occurrence(of: e, on: d, key: ymd(d)) }
+    /// `d`: the start of the day; `key`: it as YYYY-MM-DD.
+    func occurrence(of e: CalEvent, on d: Date, key: String) -> CalEvent? {
         if e.exdates.contains(key) { return nil }
         // Moved on its own: it shows at its new time instead (movedOccurrences).
         if e.moved[key] != nil { return nil }
         if !e.within.isEmpty, !e.within.contains(where: { key >= $0.from && key <= $0.to }) { return nil }
-        if let rule = Rule(e.rrule) {
-            guard rule.occurs(on: d, anchor: e.start) else { return nil }
+        if let r = rule(e.rrule) {
+            guard r.occurs(on: d, anchor: e.start) else { return nil }
         } else if !sameDay(e.start, d) { return nil }
         var o = e
         let len = e.end.timeIntervalSince(e.start)
@@ -319,24 +300,47 @@ func textToDoc(_ text: String) -> JSON {
 
 // MARK: - Reading the records
 
+/// What each record of a kind was last read as. A record whose data is still the same isn't read again.
+final class ReadRecords<T> {
+    private var last: [String: (data: RecordData, value: T?)] = [:]
+    func read(_ recs: [WireRecord]?, _ decode: (WireRecord) -> T?) -> [T] {
+        var out: [T] = [], next: [String: (data: RecordData, value: T?)] = [:]
+        out.reserveCapacity(recs?.count ?? 0); next.reserveCapacity(recs?.count ?? 0)
+        for r in recs ?? [] {
+            // (Data that was never touched is the same storage, which == sees at once.)
+            var x = last[r.id] ?? (data: [:], value: nil)
+            if last[r.id] == nil || x.data != r.data { x = (r.data, decode(r)) }
+            next[r.id] = x
+            if let v = x.value { out.append(v) }
+        }
+        last = next
+        return out
+    }
+}
+
 extension Store {
     func load() {
         guard !sampleMode else { return }
         // Edits not yet written go first, so a remote change can't drop them.
         if !shadow.isEmpty { reconcile() }
-        let r = records
-        spaces = r.live("spaces").map { rec in
+        let r = records, live = r.liveByKind()
+        r.wasRead()
+        let newSpaces = (live["spaces"] ?? []).map { rec in
             let d = rec.data, hex = hexValue(d["color"]?.string) ?? 0x6B7470
             let name = d["name"]?.string ?? "Space"
             let short = d["short"]?.string ?? String(name.split(separator: " ").first ?? "")
             return Space(id: rec.id, name: name, color: Color(hex: hex), tag: short.lowercased().filter { !$0.isWhitespace }, hex: hex,
                          order: d["order"]?.int ?? 0, archived: d["archived"]?.bool ?? false)
         }.sorted { $0.order < $1.order }
-        courses = r.live("courses").map { rec in
+        set(\.spaces, newSpaces)
+        let newCourses = (live["courses"] ?? []).map { rec in
             let d = rec.data
             return Course(id: rec.id, name: d["name"]?.string ?? "Class", alias: d["alias"]?.string ?? "", spaceId: d["spaceId"]?.string ?? "", archived: d["archived"]?.bool ?? false)
         }
-        events = r.live("events").compactMap { rec in
+        set(\.courses, newCourses)
+        // The long lists: only records that changed are read again, and a list that comes out the
+        // same is left alone, so nothing that shows it is worked out again.
+        let newEvents = readEvents.read(live["events"]) { rec in
             let d = rec.data
             guard let s = parseLocal(d["start"]?.string), let e = parseLocal(d["end"]?.string) else { return nil }
             let kind = d["kind"]?.string
@@ -347,50 +351,63 @@ extension Store {
                             remind: d["remind"]?.string,
                             moved: { var m: [String: EventMove] = [:]; if case .object(let o)? = d["moved"] { for (k, v) in o { if let s = parseLocal(v["start"]?.string), let e = parseLocal(v["end"]?.string) { m[k] = EventMove(start: s, end: e) } } }; return m }())
         }
-        tasks = r.live("tasks").compactMap(decodeTask)
-        blocks = r.live("blocks").compactMap { rec in
+        set(\.events, newEvents)
+        let newTasks = readTasks.read(live["tasks"], decodeTask)
+        set(\.tasks, newTasks)
+        let newBlocks = readBlocks.read(live["blocks"]) { rec in
             let d = rec.data
             guard let tid = d["taskId"]?.string, let s = parseLocal(d["start"]?.string), let e = parseLocal(d["end"]?.string) else { return nil }
             let doneAt = parseLocal(d["doneAt"]?.string)
             return Block(id: rec.id, taskId: tid, start: s, end: e, done: doneAt != nil, doneAt: doneAt)
         }
-        entries = r.live("entries").compactMap { rec in
+        set(\.blocks, newBlocks)
+        let newEntries = readEntries.read(live["entries"]) { rec in
             let d = rec.data
             guard let s = parseLocalS(d["start"]?.string) else { return nil }
             return Entry(id: rec.id, taskId: d["taskId"]?.string, courseId: d["courseId"]?.string, spaceId: d["spaceId"]?.string, start: s, end: parseLocalS(d["end"]?.string), pomodoro: d["completesPomodoro"]?.bool ?? false, blockId: d["blockId"]?.string)
         }
-        if let f = r.get("focus", "singleton"), !f.deleted { focus = weekdayRanges(f.data["ranges"]) } else { focus = [:] }
-        dateHours = r.live("overrides").compactMap { rec in
+        set(\.entries, newEntries)
+        // (Each stretch gets a new id when it's read, so these are only the same if not read again.)
+        set(\.focus, readFocus.read(live["focus"]?.filter { $0.id == "singleton" }) { weekdayRanges($0.data["ranges"]) }.first ?? [:])
+        set(\.dateHours, readHours.read(live["overrides"]) { rec in
             let d = rec.data
             guard let from = parseYMD(d["from"]?.string), let to = parseYMD(d["to"]?.string), to >= from else { return nil }
             let byDay = weekdayRanges(d["ranges"])
             var hours: [Date: [FocusRange]] = [:]
             for i in 0...min(daysBetween(from, to), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
             return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours)
-        }.sorted { $0.from < $1.from }
+        }.sorted { $0.from < $1.from })
         if let s = r.get("settings", "singleton")?.data {
-            if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { dayStartHour = n }
-            if let h = s["dayEnd"]?.string?.prefix(2), let n = Int(h) { dayEndHour = max(dayStartHour + 1, n) }
-            dueSoonDays = s["dueSoonDays"]?.int ?? 3
-            defaultBlockMinutes = s["defaultBlockMinutes"]?.int ?? 60
-            weekStart = s["weekStart"]?.int == 0 ? 0 : 1
+            if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { set(\.dayStartHour, n) }
+            if let h = s["dayEnd"]?.string?.prefix(2), let n = Int(h) { set(\.dayEndHour, max(dayStartHour + 1, n)) }
+            set(\.dueSoonDays, s["dueSoonDays"]?.int ?? 3)
+            set(\.defaultBlockMinutes, s["defaultBlockMinutes"]?.int ?? 60)
+            set(\.weekStart, s["weekStart"]?.int == 0 ? 0 : 1)
         }
         if let p = r.get("settings", "singleton")?.data["pomodoro"] {
-            if let w = p["work"]?.number { pomodoroLength = w * 60 }
-            if let v = p["short"]?.int { pomodoroShort = v }
-            if let v = p["long"]?.int { pomodoroLong = v }
-            if let v = p["longEvery"]?.int { pomodoroEvery = v }
-            if let v = p["sound"]?.bool { pomodoroSound = v }
+            if let w = p["work"]?.number { set(\.pomodoroLength, w * 60) }
+            if let v = p["short"]?.int { set(\.pomodoroShort, v) }
+            if let v = p["long"]?.int { set(\.pomodoroLong, v) }
+            if let v = p["longEvery"]?.int { set(\.pomodoroEvery, v) }
+            if let v = p["sound"]?.bool { set(\.pomodoroSound, v) }
         }
         loadTimer()
         // What these records say now, so reconcile() only writes real edits.
-        shadow = [:]
-        for t in tasks { shadow["tasks:\(t.id)"] = encode(t) }
-        for b in blocks { shadow["blocks:\(b.id)"] = encode(b) }
+        var was: [String: RecordData] = [:]
+        was.reserveCapacity(tasks.count + blocks.count)
+        for t in tasks { let k = "tasks:\(t.id)"; was[k] = writtenTasks[t.id] == t ? shadow[k] ?? encode(t) : encode(t) }
+        for b in blocks { let k = "blocks:\(b.id)"; was[k] = writtenBlocks[b.id] == b ? shadow[k] ?? encode(b) : encode(b) }
+        shadow = was
+        writtenTasks = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
+        writtenBlocks = Dictionary(blocks.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
         shadow["focus:singleton"] = encodeFocus()
         for o in dateHours { shadow["overrides:\(o.id)"] = encode(o) }
+        writtenHours = Dictionary(dateHours.map { ($0.id, $0) }, uniquingKeysWith: { _, b in b })
         shadow["settings:singleton"] = encodeSettings()
     }
+
+    /// Only when it's another value: setting the same one again would redraw what shows it.
+    private func set<V: Equatable>(_ k: ReferenceWritableKeyPath<Store, V>, _ v: V) { if self[keyPath: k] != v { self[keyPath: k] = v } }
 
     private func decodeTask(_ rec: WireRecord) -> PTask? {
         let d = rec.data
@@ -479,37 +496,43 @@ extension Store {
     }
 
     /// Write the fields the user changed since the records were last read, and mark removed
-    /// tasks, blocks and date hours deleted.
+    /// tasks, blocks and date hours deleted. Only what differs from last time is looked at closely.
     func reconcile() {
         guard !sampleMode else { return }
         // Stamps the UI doesn't set itself: when a task was finished, when a block was ticked.
-        for i in tasks.indices where tasks[i].done != (tasks[i].completedAt != nil) { tasks[i].completedAt = tasks[i].done ? Date() : nil }
-        for i in blocks.indices where blocks[i].done != (blocks[i].doneAt != nil) { blocks[i].doneAt = blocks[i].done ? Date() : nil }
-        var current: [String: RecordData] = [:]
-        for t in tasks { current["tasks:\(t.id)"] = encode(t) }
-        for b in blocks { current["blocks:\(b.id)"] = encode(b) }
-        current["focus:singleton"] = encodeFocus()
-        for o in dateHours { current["overrides:\(o.id)"] = encode(o) }
-        current["settings:singleton"] = encodeSettings()
+        for (i, t) in tasks.enumerated() where t.done != (t.completedAt != nil) { tasks[i].completedAt = t.done ? Date() : nil }
+        for (i, b) in blocks.enumerated() where b.done != (b.doneAt != nil) { blocks[i].doneAt = b.done ? Date() : nil }
+        if shadow.isEmpty { writtenTasks = [:]; writtenBlocks = [:]; writtenHours = [:] }
+        var here = Set<String>(minimumCapacity: shadow.count)
+        // Last first: should an id ever be there twice, its last one counts.
+        for t in tasks.reversed() where here.insert("tasks:\(t.id)").inserted && writtenTasks[t.id] != t {
+            writeChanges("tasks", t.id, encode(t)); writtenTasks[t.id] = t
+        }
+        for b in blocks.reversed() where here.insert("blocks:\(b.id)").inserted && writtenBlocks[b.id] != b {
+            writeChanges("blocks", b.id, encode(b)); writtenBlocks[b.id] = b
+        }
+        for o in dateHours.reversed() where here.insert("overrides:\(o.id)").inserted && writtenHours[o.id] != o {
+            writeChanges("overrides", o.id, encode(o)); writtenHours[o.id] = o
+        }
+        here.formUnion(["focus:singleton", "settings:singleton"])
+        writeChanges("focus", "singleton", encodeFocus())
+        writeChanges("settings", "singleton", encodeSettings())
         let now = Stamp.nowISO()
-        for (key, fields) in current {
-            let old = shadow[key]
-            let changed = fields.filter { k, v in old?[k] != v }
-            let p = key.split(separator: ":", maxSplits: 1)
-            // A new record: write all its fields except empty ones. One that was deleted and is back
-            // (Undo): every field, and it's no longer deleted, or the next sync would drop it again.
-            var patch = old == nil ? fields.filter { $0.value != .null } : changed
-            if old == nil, records.get(String(p[0]), String(p[1]))?.deleted == true { patch = fields; patch["deletedAt"] = .null }
-            if !patch.isEmpty {
-                records.write(String(p[0]), String(p[1]), patch)
-            }
-            shadow[key] = fields
-        }
-        for key in shadow.keys where current[key] == nil {
-            let p = key.split(separator: ":", maxSplits: 1)
-            records.write(String(p[0]), String(p[1]), ["deletedAt": .string(now)])
+        for key in shadow.keys where !here.contains(key) {
+            let p = key.split(separator: ":", maxSplits: 1).map(String.init)
+            records.write(p[0], p[1], ["deletedAt": .string(now)])
             shadow[key] = nil
+            switch p[0] { case "tasks": writtenTasks[p[1]] = nil; case "blocks": writtenBlocks[p[1]] = nil; default: writtenHours[p[1]] = nil }
         }
+    }
+    private func writeChanges(_ kind: String, _ id: String, _ fields: RecordData) {
+        let key = "\(kind):\(id)", old = shadow[key]
+        // A new record: write all its fields except empty ones. One that was deleted and is back
+        // (Undo): every field, and it's no longer deleted, or the next sync would drop it again.
+        var patch = old == nil ? fields.filter { $0.value != .null } : fields.filter { k, v in old?[k] != v }
+        if old == nil, records.get(kind, id)?.deleted == true { patch = fields; patch["deletedAt"] = .null }
+        if !patch.isEmpty { records.write(kind, id, patch) }
+        if old == nil || !patch.isEmpty { shadow[key] = fields }
     }
 
     // MARK: The timer (spec §6; the web's src/data/timer.ts)
@@ -530,21 +553,28 @@ extension Store {
     func loadTimer() {
         let t = timerRec
         let mode = t["mode"]?.string ?? "idle"
-        guard mode != "idle" else { timerPhase = .idle; timerTask = nil; timerCourse = nil; timerSpace = nil; return }
-        timerMode = mode
-        timerTask = t["taskId"]?.string
-        timerCourse = t["courseId"]?.string
-        timerSpace = t["spaceId"]?.string
-        timerRound = t["round"]?.int ?? 1
-        timerPhaseName = t["phase"]?.string ?? "work"
-        let el = elapsedMs(t)
+        guard mode != "idle" else { set(\.timerPhase, .idle); set(\.timerTask, nil); set(\.timerCourse, nil); set(\.timerSpace, nil); return }
+        set(\.timerMode, mode)
+        set(\.timerTask, t["taskId"]?.string)
+        set(\.timerCourse, t["courseId"]?.string)
+        set(\.timerSpace, t["spaceId"]?.string)
+        set(\.timerRound, t["round"]?.int ?? 1)
+        set(\.timerPhaseName, t["phase"]?.string ?? "work")
+        let now = Date(), el = elapsedMs(t, at: now)
         let len = mode == "stopwatch" ? el : timerLengthMs(timerPhaseName)
-        timerElapsed = el / 1000
-        timerStarted = Date().addingTimeInterval(-el / 1000)
+        // The same moment worked out again comes out a hair off: not a change (it would start the
+        // Live Activity and the reminders over at every sync).
+        let started = now.addingTimeInterval(-el / 1000)
+        if abs(started.timeIntervalSince(timerStarted)) > 0.01 { timerStarted = started }
         if t["pausedAt"]?.string != nil {
-            timerPhase = .paused; timerLeft = max(0, (len - el) / 1000)
+            set(\.timerElapsed, el / 1000)
+            set(\.timerPhase, .paused); set(\.timerLeft, max(0, (len - el) / 1000))
         } else {
-            timerPhase = .running; timerEnds = Date().addingTimeInterval(max(0, (len - el) / 1000))
+            // A running timer counts from its start; a plain one has no end.
+            if timerPhase != .running { timerElapsed = el / 1000 }
+            let ends = now.addingTimeInterval(max(0, (len - el) / 1000))
+            if timerPhase != .running || mode != "stopwatch", abs(ends.timeIntervalSince(timerEnds)) > 0.01 { timerEnds = ends }
+            set(\.timerPhase, .running)
         }
     }
 

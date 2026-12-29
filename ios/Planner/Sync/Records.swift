@@ -117,6 +117,9 @@ enum Stamp {
     var userId: String?
     /// Called after records change from outside this device (pulls, live updates).
     var onRemoteChange: (() -> Void)?
+    /// Something changed since the app last read the records (Store.load).
+    private(set) var unread = true
+    func wasRead() { unread = false }
     /// Called after a local write, so sync can push.
     var onLocalWrite: (() -> Void)?
     /// Called when another account takes over this device.
@@ -142,6 +145,8 @@ enum Stamp {
     }
 
     func live(_ kind: String) -> [WireRecord] { recs.values.filter { $0.kind == kind && !$0.deleted } }
+    /// Every kind's live records, in one go through them all.
+    func liveByKind() -> [String: [WireRecord]] { Dictionary(grouping: recs.values.lazy.filter { !$0.deleted }, by: \.kind) }
     func get(_ kind: String, _ id: String) -> WireRecord? { recs["\(kind):\(id)"] }
 
     /// A local edit: every changed field gets the same new stamp, and the record joins the outbox.
@@ -153,19 +158,28 @@ enum Stamp {
         for (k, v) in patch { r.data[k] = v; r.clock[k] = ts }
         recs[r.key] = r
         outbox.insert(r.key)
+        unread = true
         save()
         onLocalWrite?()
     }
 
-    /// Rows from the server (a pull, a push's reply, a live update): the server wins ties.
+    /// Rows from the server (a pull, a push's reply, a live update): the server wins ties. Every
+    /// sync answers with rows already here (a pull starts a little behind, a push sends back what
+    /// was pushed): those change nothing, and the app reads the records again only when something did.
     func apply(_ rows: [WireRecord], fromPush: Bool = false) {
         guard !rows.isEmpty else { return }
+        let was = cursor
+        var changed = false
         for row in rows {
-            recs[row.key] = mergeRecord(recs[row.key], row, incomingWinsTies: true)
             if let s = row.seq, !fromPush { cursor = max(cursor, s) }
+            let had = recs[row.key], now = mergeRecord(had, row, incomingWinsTies: true)
+            if had == now { continue }
+            if had?.data != now.data { unread = true }
+            recs[row.key] = now
+            changed = true
         }
-        save()
-        onRemoteChange?()
+        if changed || cursor != was { save() }
+        if unread { onRemoteChange?() }
     }
 
     /// What to push: up to 200 records from the outbox.
@@ -177,7 +191,7 @@ enum Stamp {
     }
 
     /// A different account signed in on this device: start clean.
-    func wipe() { recs = [:]; outbox = []; cursor = 0; save(); onWipe?(); onRemoteChange?() }
+    func wipe() { recs = [:]; outbox = []; cursor = 0; unread = true; save(); onWipe?(); onRemoteChange?() }
 
     func save() {
         saveTask?.cancel()

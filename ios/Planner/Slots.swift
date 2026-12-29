@@ -62,15 +62,15 @@ extension Store {
     /// A multi-day task's days from today on that have no time yet and aren't marked done.
     func spanOpenDays(_ t: PTask) -> [Date] {
         guard t.isMultiDay, let a = t.doDate.map(startOfDay), let b = t.doEnd else { return [] }
-        let today = startOfDay(Date()), taken = Set(blocks.filter { $0.taskId == t.id }.map { startOfDay($0.start) })
+        let today = startOfDay(Date()), taken = Set(blocks(of: t.id).map { startOfDay($0.start) })
         return (0...max(0, daysBetween(a, b))).map { addDays(a, $0) }.filter { $0 >= today && !taken.contains($0) && !t.doneDays.contains($0) }
     }
 
     /// What's left of a multi-day task's estimate, in minutes, after the work done and the blocks to come.
     func spanLeft(_ t: PTask) -> Int? {
         guard let estimate = t.estimate, t.isMultiDay else { return nil }
-        let today = startOfDay(Date()), ids = Set([t.id] + tasks.filter { $0.parentId == t.id }.map(\.id))
-        let mine = blocks.filter { ids.contains($0.taskId) }
+        let today = startOfDay(Date())
+        let mine = ([t.id] + subtasks(t.id).map(\.id)).flatMap { blocks(of: $0) }
         let minutes = { (list: [Block]) in list.reduce(0) { $0 + minutesOf($1.end) - minutesOf($1.start) } }
         return Slots.workLeft(estimate, tracked: tracked(t.id).minutes, ticked: minutes(mine.filter(\.done)), planned: minutes(mine.filter { !$0.done && $0.start >= today }))
     }

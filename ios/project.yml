@@ -103,6 +103,7 @@ targets:
       - Mac
       - Planner/Sync
       - Planner/Store.swift
+      - Planner/Known.swift
       - Planner/Occur.swift
       - Planner/Parse.swift
       - Planner/Batch.swift
@@ -206,6 +207,7 @@ targets:
       - Mac/Colors.swift
       - Planner/Sync
       - Planner/Store.swift
+      - Planner/Known.swift
       - Planner/Occur.swift
       - Planner/Parse.swift
       - Planner/Batch.swift

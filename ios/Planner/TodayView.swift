@@ -228,7 +228,7 @@ struct LeftPill: View {
     @Environment(Store.self) private var store
     var body: some View {
         let today = startOfDay(Date()), day = startOfDay(store.day)
-        let c = sameDay(day, today) ? store.todayCount : Occur.left(store.tasks, Occur.blockMap(store.blocks), day: day, today: today)
+        let c = store.count(on: day)
         let total = c.left + c.done, past = day < today
         let tint = past ? Theme.muted : Theme.accent
         let text = past ? "\(c.done) of \(total) done" : day > today ? "\(total) planned" : c.left > 0 ? "\(c.left) left" : "All done"

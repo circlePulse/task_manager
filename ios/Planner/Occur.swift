@@ -26,7 +26,8 @@ extension PTask {
 }
 
 nonisolated(unsafe) private var ruleCache: [String: Rule] = [:]
-private func rule(_ s: String?) -> Rule? {
+/// An rrule as it reads, worked out once per text.
+func rule(_ s: String?) -> Rule? {
     guard let s else { return nil }
     if let r = ruleCache[s] { return r }
     let r = Rule(s); if let r { ruleCache[s] = r }
@@ -90,7 +91,7 @@ enum Occur {
     static func isPlaced(_ k: PTask, parent: PTask, _ day: Date, today: Date, _ blocks: Blocks) -> Bool {
         if parent.isRepeating { return firstOpenBlock(k.id, day, blocks) != nil }
         let from = min(day, today)
-        return (blocks[k.id] ?? []).contains { !$0.done && startOfDay($0.start) >= from }
+        return (blocks[k.id] ?? []).contains { !$0.done && $0.start >= from }
     }
 
     /// The first of its days on or after `from` that's still to do.
@@ -101,10 +102,28 @@ enum Occur {
         return startOfDay(d) <= addDays(startOfDay(today), days)
     }
 
+    /// The first day from `from` to `end` a task that repeats by a rule is on, of those `ok` accepts.
+    /// It stops where the rule does, so one that has ended costs no search (as the web's nextRuleDay).
+    private static func nextRuleDay(_ t: PTask, from: Date, end: Date, _ ok: (Date) -> Bool) -> Date? {
+        // Days it's on whatever the rule says: moved there, or done then.
+        let best = (Array(t.movedDays.values) + t.doneDays).filter { $0 >= from && $0 <= end && ok($0) && occursOn(t, $0, today: $0) }.min()
+        guard let a = t.doDate.map(startOfDay), let r = rule(t.recurrence) else { return best }
+        let last = min(best ?? end, r.until ?? end)
+        var d = max(from, a)
+        while d <= last {
+            if r.occurs(on: d, anchor: a) && ok(d) && occursOn(t, d, today: d) { return d }
+            d = addDays(d, 1)
+        }
+        return best
+    }
+
     static func nextOpenDay(_ t: PTask, from: Date, today: Date, parent: PTask? = nil) -> Date? {
         if t.done { return nil }
         if t.isPart {
             guard let p = parent else { return nil }
+            if p.kind == .repeating && (p.repeatAfter ?? 0) <= 0 {
+                return nextRuleDay(p, from: from, end: addDays(from, 399)) { t.partOn($0, parent: p, today: today) && !isDoneOn(t, $0, parent: p) }
+            }
             var d = from
             for _ in 0..<400 { if occursOn(t, d, today: today, parent: p) && !isDoneOn(t, d, parent: p) { return d }; d = addDays(d, 1) }
             return nil
@@ -122,9 +141,7 @@ enum Occur {
                 let due = afterDoneDue(t, from: today, before: .distantFuture)
                 return due >= from ? due : nil
             }
-            var d = from
-            for _ in 0..<800 { if occursOn(t, d, today: today) && !t.doneDays.contains(d) { return d }; d = addDays(d, 1) }
-            return nil
+            return nextRuleDay(t, from: from, end: addDays(from, 799)) { !t.doneDays.contains($0) }
         case .undated: return nil
         }
     }
@@ -159,7 +176,8 @@ enum Occur {
 
     /// The earliest start of a task's open blocks on a day.
     static func firstOpenBlock(_ id: String, _ day: Date, _ blocks: Blocks) -> Date? {
-        (blocks[id] ?? []).filter { !$0.done && startOfDay($0.start) == day }.map(\.start).min()
+        // (Within a day and an hour either way first: only those are worth asking the calendar about.)
+        (blocks[id] ?? []).filter { !$0.done && abs($0.start.timeIntervalSince(day)) < 90_000 && startOfDay($0.start) == day }.map(\.start).min()
     }
 
     private static func byOrder(_ a: Item, _ b: Item) -> Bool {
@@ -180,7 +198,7 @@ enum Occur {
         // Nothing left to plan from `next` on: an open block of its own then or later, or subtasks
         // all covered (ticked, blocked, or on a day of their own).
         func coveredAhead(_ t: PTask, _ next: Date) -> Bool {
-            if (blocks[t.id] ?? []).contains(where: { !$0.done && startOfDay($0.start) >= next }) { return true }
+            if (blocks[t.id] ?? []).contains(where: { !$0.done && $0.start >= next }) { return true }
             let ps = kids[t.id] ?? [], own = others[t.id] ?? []
             if ps.isEmpty && own.isEmpty { return false }
             return own.allSatisfy { $0.doDate != nil } && ps.allSatisfy { $0.done || isDoneOn($0, next, parent: t) || isPlaced($0, parent: t, next, today: today, blocks) }
@@ -203,7 +221,7 @@ enum Occur {
             // A one-day task's own unticked block on a later day (from today on) plans it: the day
             // of the first one (spec/RULES.md §5, §7).
             let ownAhead: Date? = kind == .oneoff && !t.done
-                ? (blocks[t.id] ?? []).filter { !$0.done && startOfDay($0.start) > day && startOfDay($0.start) >= today }.map { startOfDay($0.start) }.min()
+                ? (blocks[t.id] ?? []).filter { !$0.done && $0.start >= max(day, today) && startOfDay($0.start) > day }.map { startOfDay($0.start) }.min()
                 : nil
             let ps = on ? (kids[t.id] ?? []).filter { occursOn($0, day, today: today, parent: t) } : []
             // A multi-day task is done for the day once that day's parts are all ticked; its
@@ -303,9 +321,10 @@ enum Occur {
     /// part with one); a task to do counts once unless any of its open parts on the day has a block
     /// (then only those count). `done` counts finished tasks and parts ticked that day, for the ring;
     /// on a day ahead it's always 0: nothing of it is done yet, and a tick made ahead only leaves it out.
-    static func left(_ tasks: [PTask], _ blocks: Blocks, day: Date, today: Date) -> (left: Int, done: Int) {
+    /// `known`: that day's lists (every space), if they're worked out already.
+    static func left(_ tasks: [PTask], _ blocks: Blocks, day: Date, today: Date, known: Lists? = nil) -> (left: Int, done: Int) {
         let day = startOfDay(day)
-        let L = lists(tasks, blocks, day: day, today: today)
+        let L = known ?? lists(tasks, blocks, day: day, today: today)
         // N left: the rows in On the calendar plus the day's list, exactly what you see (spec/RULES.md §7).
         let left = L.calendar.count + L.todo.count
         if day > startOfDay(today) { return (left, 0) }
@@ -417,6 +436,7 @@ enum Occur {
     var failed = 0
     func expect(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("DAY ACTION FAILED: \(what)") } }
     checkGlance(expect)
+    for bad in checkLocalDates() { expect(false, "dates read and written by hand differ from the formatter's: \(bad)") }
     let today = startOfDay(Date()), tmr = addDays(today, 1)
     var q = PTask(id: "q", title: "Quran", doDate: addDays(today, -10)); q.recurrence = "FREQ=DAILY"
     var juz = PTask(id: "juz", title: "Juz"); juz.parentId = "q"

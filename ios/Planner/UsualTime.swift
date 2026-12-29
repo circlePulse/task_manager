@@ -24,8 +24,10 @@ extension Store {
     }
     /// Is this block still where the usual time put it?
     private func untouched(_ b: Block, _ t: PTask, _ m: Int, _ len: Int) -> Bool {
-        let day = startOfDay(b.start), x = usualTimes(day, m, len)
-        return b.id.hasPrefix("usual-\(t.id)-") && day >= startOfDay(Date()) && !b.done && b.start == x.start && b.end == x.end
+        // (The quick questions first: this is asked of every block, years of them.)
+        guard !b.done, b.start >= startOfDay(Date()), b.id.hasPrefix("usual-\(t.id)-") else { return false }
+        let x = usualTimes(startOfDay(b.start), m, len)
+        return b.start == x.start && b.end == x.end
     }
 
     /// Set (or clear, with nil) a task's usual time and length. What it returns puts everything back.

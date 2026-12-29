@@ -38,12 +38,11 @@ extension Store {
 
     /// The day's tracked-time bars, in minutes from midnight; a running session runs to now.
     func trackBars(on day: Date) -> [TrackSeg] {
-        let cal = Calendar.current
-        let now = Date()
+        let now = Date(), from = startOfDay(day), to = addDays(from, 1)
         let mins = { (d: Date) in Double(cal.component(.hour, from: d) * 60 + cal.component(.minute, from: d)) }
-        let items = entries.filter { cal.isDate($0.start, inSameDayAs: day) }.map { en -> TrackSeg in
+        let items = entries.filter { $0.start >= from && $0.start < to }.map { en -> TrackSeg in
             let sp = space(of: en)
-            let end = en.end ?? (cal.isDate(now, inSameDayAs: day) ? now : en.start)
+            let end = en.end ?? (now >= from && now < to ? now : en.start)
             return TrackSeg(id: en.id, s: mins(en.start), e: mins(end), key: sp?.id ?? "", color: sp?.color ?? Theme.gray)
         }
         return trackSegments(items)

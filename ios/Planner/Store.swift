@@ -152,8 +152,10 @@ struct Toast: Equatable {
     var spaces: [Space] = []
     var courses: [Course] = []
     var events: [CalEvent] = []
-    var tasks: [PTask] = []
-    var blocks: [Block] = []
+    var tasks: [PTask] = [] { didSet { known.tasksChanged() } }
+    var blocks: [Block] = [] { didSet { known.blocksChanged() } }
+    /// What's worked out from those two, kept until they change (Known.swift).
+    @ObservationIgnored let known = Known()
     /// Weekday (1 = Sunday … 7 = Saturday) → focus stretches.
     var focus: [Int: [FocusRange]] = [:]
     var dateHours: [DateHours] = []
@@ -225,6 +227,17 @@ struct Toast: Equatable {
     /// Synced: the records behind everything above (Sync/), and what was last read from them.
     @ObservationIgnored let records = RecordStore()
     @ObservationIgnored var shadow: [String: RecordData] = [:]
+    /// The same for the long lists, as the app has them: what still equals these needs no write.
+    @ObservationIgnored var writtenTasks: [String: PTask] = [:]
+    @ObservationIgnored var writtenBlocks: [String: Block] = [:]
+    @ObservationIgnored var writtenHours: [String: DateHours] = [:]
+    /// What the records were last read as (Codec.swift).
+    @ObservationIgnored let readTasks = ReadRecords<PTask>()
+    @ObservationIgnored let readBlocks = ReadRecords<Block>()
+    @ObservationIgnored let readEvents = ReadRecords<CalEvent>()
+    @ObservationIgnored let readEntries = ReadRecords<Entry>()
+    @ObservationIgnored let readHours = ReadRecords<DateHours>()
+    @ObservationIgnored let readFocus = ReadRecords<[Int: [FocusRange]]>()
     /// The screenshot sample: nothing is read from or written to the records.
     @ObservationIgnored var sampleMode = false
 
@@ -318,13 +331,21 @@ struct Toast: Equatable {
     /// What choices offer: archived spaces and classes are left out (a task that has one still shows it).
     var activeSpaces: [Space] { spaces.filter { !$0.archived } }
     var activeCourses: [Course] { courses.filter { !$0.archived && space($0.spaceId)?.archived != true } }
-    func task(_ id: String?) -> PTask? { tasks.first { $0.id == id } }
-    func index(_ id: String) -> Int? { tasks.firstIndex { $0.id == id } }
-    func subtasks(_ id: String) -> [PTask] { tasks.filter { $0.parentId == id } }
-    func blocks(of id: String) -> [Block] { blocks.filter { $0.taskId == id }.sorted { $0.start < $1.start } }
-    func blocks(on day: Date) -> [Block] { blocks.filter { sameDay($0.start, day) && task($0.taskId) != nil } }
+    func task(_ id: String?) -> PTask? { id.flatMap { known.task($0, in: tasks) } }
+    func index(_ id: String) -> Int? { known.index(id, in: tasks) }
+    func subtasks(_ id: String) -> [PTask] { known.subtasks(id, in: tasks) }
+    func blocks(of id: String) -> [Block] { known.blocks(of: id, in: blocks).sorted { $0.start < $1.start } }
+    /// Every task's blocks, by task.
+    var blockMap: Occur.Blocks { known.blockMap(blocks) }
+    func blocks(on day: Date) -> [Block] {
+        let from = startOfDay(day), to = addDays(from, 1)
+        return blocks.filter { $0.start >= from && $0.start < to && task($0.taskId) != nil }
+    }
     /// Each event's occurrence on that day, if it has one, with its times moved to that day.
-    func events(on day: Date) -> [CalEvent] { events.flatMap { e in [occurrence(of: e, on: day)].compactMap { $0 } + movedOccurrences(of: e, on: day) } }
+    func events(on day: Date) -> [CalEvent] {
+        let d = startOfDay(day), key = ymd(d)
+        return events.flatMap { e in [occurrence(of: e, on: d, key: key)].compactMap { $0 } + (e.moved.isEmpty ? [] : movedOccurrences(of: e, on: d)) }
+    }
     func focus(on day: Date) -> [FocusRange] {
         if let o = dateHours.first(where: { startOfDay(day) >= startOfDay($0.from) && startOfDay(day) <= startOfDay($0.to) }) {
             return o.hours[startOfDay(day)] ?? []
@@ -385,7 +406,13 @@ struct Toast: Equatable {
 
     /// The day model's lists for `day` (in the space filter, unless `allSpaces`).
     func dayLists(_ day: Date = Date(), allSpaces: Bool = false) -> Occur.Lists {
-        Occur.lists(tasks, Occur.blockMap(blocks), day: day, today: Date(), space: allSpaces ? nil : filter)
+        let d = startOfDay(day), today = startOfDay(Date()), space = allSpaces ? nil : filter, tasks = tasks, map = blockMap
+        return known.lists(Known.DayKey(day: d, today: today, space: space)) { Occur.lists(tasks, map, day: d, today: today, space: space) }
+    }
+    /// "N left" on a day, and how many are done, in every space (Occur.left).
+    func count(on day: Date = Date()) -> (left: Int, done: Int) {
+        let d = startOfDay(day), today = startOfDay(Date()), L = dayLists(d, allSpaces: true), tasks = tasks, map = blockMap
+        return known.count(Known.DayKey(day: d, today: today)) { Occur.left(tasks, map, day: d, today: today, known: L) }
     }
 
     func groups(_ day: Date = Date(), allSpaces: Bool = false) -> Groups {

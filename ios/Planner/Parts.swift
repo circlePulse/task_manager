@@ -36,7 +36,7 @@ extension Store {
     /// A parent's parts on `day` (open and done), in order.
     func parts(of parent: PTask, on day: Date = Date()) -> [PTask] {
         let today = startOfDay(Date())
-        return tasks.filter { $0.parentId == parent.id && $0.isPart && $0.partOn(day, parent: parent, today: today) }.sorted { $0.order < $1.order }
+        return subtasks(parent.id).filter { $0.isPart && $0.partOn(day, parent: parent, today: today) }.sorted { $0.order < $1.order }
     }
 
     /// How much of a task is still to place on `day`, in minutes: its own length; for a parent with
@@ -59,7 +59,7 @@ extension Store {
         let ps = parts(of: t, on: day)
         if ps.isEmpty { return nil }
         // Placed already (a repeating task's part that day; anyone else's on any day still to come): not counted.
-        let bm = Occur.blockMap(blocks), today = startOfDay(Date())
+        let bm = blockMap, today = startOfDay(Date())
         let left = ps.filter { k in !isDone(k, on: day) && !Occur.isPlaced(k, parent: t, startOfDay(day), today: today, bm) }
         if left.isEmpty { return 0 }
         let sum = left.reduce(0) { $0 + ($1.estimate ?? 0) }
@@ -69,7 +69,7 @@ extension Store {
     /// The block that places a part on `day`: a repeating parent's part, that day's; anyone else's
     /// (done once), its next open block from that day on (Occur isPlaced).
     func partBlock(_ k: PTask, parent: PTask, day: Date) -> Block? {
-        let mine = blocks.filter { $0.taskId == k.id && !$0.done }.sorted { $0.start < $1.start }
+        let mine = blocks(of: k.id).filter { !$0.done }
         if k.isCyclic(parent: parent) { return mine.first { sameDay($0.start, day) } }
         return mine.first { $0.start >= startOfDay(day) }
     }
@@ -90,7 +90,7 @@ extension Store {
         // done once): all its parts ticked, finish it? (A multi-day task whose day's parts are done
         // is done for that day on its own.)
         if p.isRepeating && !Occur.occursOn(p, day, today: startOfDay(Date())) { return }
-        let ps = p.isRepeating ? parts(of: p, on: day) : tasks.filter { $0.parentId == p.id && $0.isPart }
+        let ps = p.isRepeating ? parts(of: p, on: day) : subtasks(p.id).filter(\.isPart)
         guard !ps.isEmpty && ps.allSatisfy({ isDone($0, on: day) }) else { return }
         let when = sameDay(day, Date()) ? "today" : "that day"
         let n = ps.count == 1 ? "Its part" : p.isRepeating ? "\(when == "today" ? "Today" : "That day")'s \(ps.count) parts" : "All \(ps.count) parts"

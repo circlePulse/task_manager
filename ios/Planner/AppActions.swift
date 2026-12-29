@@ -158,10 +158,7 @@ extension Store {
         .sorted { ($0.start ?? .distantFuture) < ($1.start ?? .distantFuture) }
     }
 
-    var todayCount: (left: Int, done: Int) {
-        let now = Date()
-        return Occur.left(tasks, Occur.blockMap(blocks), day: now, today: now)
-    }
+    var todayCount: (left: Int, done: Int) { count() }
     var leftToday: Int { todayCount.left }
 
     /// What the widgets show: Today (in Today, no time yet), Up next (Scheduled: today's blocked

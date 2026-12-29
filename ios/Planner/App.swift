@@ -59,7 +59,7 @@ struct RootView: View {
             .onChange(of: store.events) { Notifier.reschedule(store) }
             .onChange(of: store.focus) { Notifier.reschedule(store) }
             .onChange(of: store.focus) { store.reconcile() }
-            .onChange(of: store.dateHours) { store.reconcile() }
+            .onChange(of: store.dateHours) { store.reconcile(); Notifier.reschedule(store) }
             .onChange(of: store.pomodoroLength) { store.reconcile() }
             .onChange(of: [store.pomodoroShort, store.pomodoroLong, store.pomodoroEvery]) { store.reconcile() }
             .onChange(of: store.pomodoroSound) { store.reconcile() }
