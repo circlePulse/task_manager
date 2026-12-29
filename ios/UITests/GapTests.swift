@@ -55,7 +55,9 @@ final class GapTests: XCTestCase {
     func testSearchEvent() {
         launch(["-shotDetent", "large", "-shotQuery", "dentist"])
         XCTAssertTrue(app.staticTexts["EVENTS"].waitForExistence(timeout: 4)); shot("search-event")
-        openResult("Dec 30"); shot("search-event-open")
+        // The sample's dentist is always two days ahead.
+        let day = DateFormatter(); day.locale = Locale(identifier: "en_US"); day.dateFormat = "MMM d"
+        openResult(day.string(from: Calendar.current.date(byAdding: .day, value: 2, to: .now)!)); shot("search-event-open")
         XCTAssertTrue(app.navigationBars["Dentist"].exists, "its sheet opens")
     }
     func testSearchFarEvent() {

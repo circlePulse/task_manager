@@ -17,8 +17,10 @@ final class ReminderTests: XCTestCase {
         app.launchArguments = ["-shotBlockReminder", title, "-shotBlockTimer", timer ? "YES" : "NO"]
         app.launch()
         let allow = springboard.buttons["Allow"].firstMatch
-        if allow.waitForExistence(timeout: 8) { allow.tap() }
-        sleep(4)
+        // iOS takes no reminders until its question is answered, and a slow Mac is late to ask it. The
+        // block is a minute and a half from the launch, so then it's set up again.
+        if allow.waitForExistence(timeout: 40) { allow.tap(); sleep(2); app.terminate(); app.launch() }
+        sleep(6)
         shot("\(title)-app")
         XCUIDevice.shared.press(.home)
         let found = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "In 5 min: \(title)")).firstMatch.waitForExistence(timeout: 100)
