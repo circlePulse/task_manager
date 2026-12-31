@@ -511,10 +511,10 @@ enum Occur {
     s.lastDragMove = .distantPast; s.dragEnded(one)
     expect(!s.draggingTask && s.draggedTaskId == nil, "a drag let go anywhere leaves nothing behind")
     expect(!s.carry(one) && !s.carry(nil) && s.draggedTaskId == nil, "a move that arrives after the end starts nothing")
-    let again = s.beginDrag("one"), now = s.beginDrag("one")
-    s.dragEnded(again)
+    let late = s.beginDrag("one"), held = s.beginDrag("one")
+    s.dragEnded(late)
     expect(s.draggedTaskId == "one", "an earlier hold of the same task, let go of late, doesn't end this one")
-    s.dragEnded(now)
+    s.dragEnded(held)
     expect(s.draggedTaskId == nil, "held and let go: nothing is kept")
     // Moving (spec/RULES.md §9): blocks go with the days that move; only a one-day task's only block moves its day.
     let d5 = addDays(today, 5), d7 = addDays(today, 7)
