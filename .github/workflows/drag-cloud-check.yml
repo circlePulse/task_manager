@@ -29,6 +29,31 @@ jobs:
           tar -C build-sim/Build -czf /tmp/products.tgz Products
       - uses: actions/upload-artifact@v4
         with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
+  shots:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: products }
+      - run: |
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}
+          tar -xzf products.tgz; mkdir -p /tmp/shots
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app
+          for look in light dark; do xcrun simctl ui $UDID appearance $look
+            for solid in NO YES; do
+              for g in t3:855 t2:885 t9:840; do
+                xcrun simctl launch --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -shotDetent small -ghostTask ${g%:*} -ghostAt ${g#*:} -ghostSolid $solid; sleep 6
+                xcrun simctl io $UDID screenshot /tmp/shots/$look-$solid-${g%:*}.png
+              done
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: /tmp/shots }
   drags:
     needs: build
     runs-on: xcode-27

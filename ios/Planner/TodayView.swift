@@ -561,6 +561,11 @@ struct DayCalendar: View {
                                 .offset(x: 50, y: y(m))
                                 .allowsHitTesting(false)
                                 .animation(.snappy(duration: 0.15), value: m)
+                            // Temporary: what follows the finger, for the pictures.
+                            if UserDefaults.standard.string(forKey: "ghostTask") != nil, let t {
+                                DragChip(store: store, task: t).shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                                    .position(x: geo.size.width * 0.68, y: y(m) + 20)
+                            }
                         }
                         if sameDay(day, Date()) {
                             let ny = y(minutesOf(Date()))
@@ -683,6 +688,12 @@ struct DayCalendar: View {
                 if y(d.s) + topPad - offsetY > viewHeight * 0.4 { withAnimation(.snappy) { proxy.scrollTo(d.s / 60, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
             }
             #if DEBUG
+            // Temporary: -ghostTask t3 -ghostAt 855: that task held over that time.
+            .task {
+                guard let id = UserDefaults.standard.string(forKey: "ghostTask"), sameDay(day, Date()) else { return }
+                try? await Task.sleep(for: .seconds(2))
+                store.beginDrag(id); store.draggingTask = true; dropAt = UserDefaults.standard.integer(forKey: "ghostAt")
+            }
             // Screenshots: `-shotPinch 2` pinches (by 2x, around 300 points down the calendar) after
             // launch, since the simulator can't be pinched from a script.
             .task {
@@ -965,7 +976,7 @@ struct LandingGhost: View {
             .font(.mono(min(10.5, size), .medium)).foregroundStyle(Theme.accentInk)
         let name = Text(title).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.ink)
         let shape = RoundedRectangle(cornerRadius: min(6, height / 3))
-        shape.fill(Theme.accent.opacity(0.18))
+        shape.fill(UserDefaults.standard.bool(forKey: "ghostSolid") ? Theme.card : .clear).overlay(shape.fill(Theme.accent.opacity(0.18)))
             .overlay(shape.stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
             .overlay(alignment: two ? .topLeading : .leading) {
                 Group {
