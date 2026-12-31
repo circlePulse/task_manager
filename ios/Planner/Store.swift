@@ -117,7 +117,13 @@ struct Block: Identifiable, Hashable { let id: String; var taskId: String; var s
 struct Entry: Identifiable, Hashable { let id: String; var taskId: String?; var courseId: String? = nil; var spaceId: String? = nil; var start: Date; var end: Date?; var pomodoro = false
     /// The block whose ticking logged it (Undo.swift): unticking that block takes it back off.
     var blockId: String? = nil }
-struct FocusRange: Identifiable, Hashable { var id = UUID(); var start: Int; var end: Int }
+/// A stretch of focus hours (minutes). Its space and note only change how it looks.
+struct FocusRange: Identifiable, Hashable {
+    var id = UUID(); var start: Int; var end: Int; var spaceId: String?; var note: String?
+    /// The same stretch for another day.
+    var copy: FocusRange { FocusRange(start: start, end: end, spaceId: spaceId, note: note) }
+    func same(as o: FocusRange) -> Bool { start == o.start && end == o.end && spaceId == o.spaceId && note == o.note }
+}
 struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
 
 enum TimerPhase { case idle, running, paused }

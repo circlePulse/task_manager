@@ -437,20 +437,26 @@ extension Store {
         return t
     }
 
-    /// {"0": [{start, end}], … "6": …} with 0 = Sunday → weekday (1 = Sunday) → minutes.
+    /// {"0": [{start, end, spaceId?, note?}], … "6": …} with 0 = Sunday → weekday (1 = Sunday) → minutes.
     private func weekdayRanges(_ j: JSON?) -> [Int: [FocusRange]] {
         var out: [Int: [FocusRange]] = [:]
         for n in 0...6 {
             out[n + 1] = (j?["\(n)"]?.array ?? []).compactMap { r in
                 guard let s = minutes(r["start"]?.string), let e = minutes(r["end"]?.string), e > s else { return nil }
-                return FocusRange(start: s, end: e)
+                let note = r["note"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+                return FocusRange(start: s, end: e, spaceId: r["spaceId"]?.string, note: note)
             }
         }
         return out
     }
     private func rangesJSON(_ byDay: [Int: [FocusRange]]) -> JSON {
         var o: [String: JSON] = [:]
-        for n in 0...6 { o["\(n)"] = .array((byDay[n + 1] ?? []).map { .object(["start": .string(hhmm($0.start)), "end": .string(hhmm($0.end))]) }) }
+        for n in 0...6 { o["\(n)"] = .array((byDay[n + 1] ?? []).map { r in
+            var d: [String: JSON] = ["start": .string(hhmm(r.start)), "end": .string(hhmm(r.end))]
+            if let s = r.spaceId { d["spaceId"] = .string(s) }
+            if let t = r.note { d["note"] = .string(t) }
+            return .object(d)
+        }) }
         return .object(o)
     }
 

@@ -132,7 +132,7 @@ struct BoxDay: View {
                     let now = sameDay(day, ctx.date) ? minutesOf(ctx.date) : nil
                     ZStack(alignment: .topLeading) {
                         lines(first, last, w, now, y)
-                        focusBands(w, y)
+                        focusBands(items, w, y)
                         ForEach(items) { i in item(i, w, y) }
                         tracked(first, last, w, y)
                         DueMarks(day: day, left: left, width: w, y: y, avoid: avoid(items, w, now, y), onOpen: onOpen)
@@ -197,12 +197,11 @@ struct BoxDay: View {
         }
     }
 
-    private func focusBands(_ w: CGFloat, _ y: @escaping (Int) -> CGFloat) -> some View {
-        ForEach(store.focus(on: day)) { r in
-            RoundedRectangle(cornerRadius: 6).fill(Theme.focus)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.focusBorder, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                .overlay(alignment: .bottomTrailing) { Text("FOCUS").font(.mono(9, .semibold)).kerning(0.8).foregroundStyle(Theme.accentInk).padding(5) }
-                .frame(width: w + 4, height: max(0, y(r.end) - y(r.start))).offset(x: left - 2, y: y(r.start))
+    private func focusBands(_ items: [Item], _ w: CGFloat, _ y: @escaping (Int) -> CGFloat) -> some View {
+        let lanes = items.map { (s: $0.s, e: $0.e, lane: $0.lane, lanes: $0.lanes) }, tall = Int(22 / boxHourH * 60)
+        return ForEach(store.focus(on: day)) { r in
+            FocusBand(range: r, room: noteRoom(r, tall: tall, items: lanes), size: CGSize(width: w + 4, height: y(r.end) - y(r.start)))
+                .offset(x: left - 2, y: y(r.start))
         }
     }
 

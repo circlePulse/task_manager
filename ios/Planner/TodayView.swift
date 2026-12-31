@@ -496,15 +496,15 @@ struct DayCalendar: View {
                         }
                     }
                     GeometryReader { geo in
-                        // Focus hours: a faint green band with a dashed edge, labelled FOCUS.
+                        let items = layout()
+                        // Focus hours: a faint band with a dashed edge, in their space's colour and with
+                        // their note if they have one, else green and labelled FOCUS.
+                        let lanes = items.map { i in (s: minutesOf(i.start), e: sameDay(i.start, i.end) ? minutesOf(i.end) : 1440, lane: i.lane, lanes: i.lanes) }
+                        let tall = max(1, Int(22 / hourH * 60))
                         ForEach(store.focus(on: day)) { r in
-                            RoundedRectangle(cornerRadius: 6).fill(Theme.focus)
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.focusBorder, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-                                .overlay(alignment: .bottomTrailing) { Text("FOCUS").font(.mono(9, .semibold)).kerning(0.8).foregroundStyle(Theme.accentInk).padding(6) }
-                                .frame(width: geo.size.width - 50, height: y(r.end) - y(r.start))
+                            FocusBand(range: r, room: noteRoom(r, tall: tall, items: lanes), size: CGSize(width: geo.size.width - 50, height: y(r.end) - y(r.start)))
                                 .offset(x: 48, y: y(r.start))
                         }
-                        let items = layout()
                         ForEach(items, id: \.id) { stored in
                             // One whose edge is being pulled shows its new times; the others stay put.
                             let live = stored.key == store.resizing ? pull.map { pulled($0) } : nil
@@ -539,6 +539,11 @@ struct DayCalendar: View {
                                 .frame(width: geo.size.width - 54, height: max(22, y(r.b) - y(r.a) - 2))
                                 .offset(x: 50, y: y(r.a))
                                 .allowsHitTesting(false)
+                        }
+                        // Adding in hours whose note is under an event: it shows on their top edge meanwhile.
+                        if let d = store.calDraft, sameDay(d.day, day),
+                           let r = store.focus(on: day).first(where: { $0.start <= d.s && $0.end > d.s }), store.says(r) != nil, noteRoom(r, tall: tall, items: lanes) < 1 {
+                            FocusTag(range: r).frame(maxWidth: geo.size.width - 70, alignment: .leading).offset(x: 56, y: y(r.start) - 11).zIndex(7)
                         }
                         // The draft being added (CalDraft.swift): drag it, or its top or bottom edge.
                         if let d = store.calDraft, sameDay(d.day, day) { draftBlock(d, width: geo.size.width - 54) }

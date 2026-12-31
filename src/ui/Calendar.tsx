@@ -537,7 +537,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       ))}
       {bands.map(({ s, e, space, label, room }) => (
         <div key={s} className={`focus-band${space ? ' of-space' : ''}`} style={{ ...sc(space?.color), top: y(frame, s), height: y(frame, e) - y(frame, s) }} aria-hidden>
-          {label ? room > 0 && <b dir="auto" style={{ maxWidth: `calc(${room * 100}% - 12px)` }}>{label}</b>
+          {label ? room > 0 && <b dir="auto" className={room < 1 ? 'part' : undefined} style={{ maxWidth: `calc(${room * 100}% - 12px)` }}>{label}</b>
             : !compact && !placed.some((p) => p.s < e && p.e > e - 25) && <span>Focus</span>}
         </div>
       ))}
@@ -654,10 +654,15 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       <Live of={hover}>{(at) => at !== null && (
         <div className="slot-hint" style={{ top: y(frame, at), height: Math.max(12, y(frame, at + SNAP) - y(frame, at)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
           <i>{fmtTimeFull(fromMinutes(at)).replace(/ [AP]M$/, '')}</i>
-          {/* A note with an event in its corner shows here instead. */}
-          {bands.filter((b) => b.label && !b.room && at >= b.s && at < b.e).map((b) => <b key={b.s} className="slot-note" dir="auto" style={sc(b.space?.color)}>{b.label}</b>)}
         </div>
       )}</Live>
+      {/* A note with an event in its corner, or too long for a week's day, shows under the pointer instead. */}
+      <Live of={hover}>{(at) => {
+        const b = at === null ? undefined : bands.find((x) => at >= x.s && at < x.e);
+        return b?.label && (b.room < 1 || (compact && b.label.length > 14)) && (
+          <div className="slot-note" dir="auto" style={{ top: y(frame, at! + SNAP) + 5 }} aria-hidden>{b.label}</div>
+        );
+      }}</Live>
       <Live of={span}>{(sp) => {
         if (!sp) return null;
         // While dragging: the range, its length, and how it sits in focus hours.

@@ -119,6 +119,7 @@ targets:
       - Planner/Slots.swift
       - Planner/DayPlan.swift
       - Planner/DueMarks.swift
+      - Planner/FocusBands.swift
       - Planner/Track.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift
@@ -223,6 +224,7 @@ targets:
       - Planner/Slots.swift
       - Planner/DayPlan.swift
       - Planner/DueMarks.swift
+      - Planner/FocusBands.swift
       - Planner/Track.swift
       - Planner/Reminders.swift
       - Planner/AppActions.swift

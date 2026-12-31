@@ -89,7 +89,7 @@ extension Store {
         // Dropped outside the day's hours: that time counts too, unless it has gone by.
         let from = today ? first : min(first, want ?? first)
         let to = max(ends, want.map { min($0 + len, 1439) } ?? 0)
-        return Slots.free(len: len, busy: busy(on: day), focus: focus(on: day).map { ($0.start, $0.end) }, from: from, to: to, want: want).map { ($0, $0 + len) }
+        return Slots.free(len: len, busy: busy(on: day), focus: focusJoined(on: day), from: from, to: to, want: want).map { ($0, $0 + len) }
     }
 
     /// A multi-day task's days still without time that have room for a block: the ones worth offering.

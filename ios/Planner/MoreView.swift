@@ -96,7 +96,7 @@ struct RoutineView: View {
                 Section("Focus hours · \(fmtMinutes(total)) a week") {
                     ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
                         Button { editingDay = wd } label: {
-                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); Text(rangesText(store.focus[wd] ?? [])).foregroundStyle((store.focus[wd] ?? []).isEmpty ? .secondary : .primary); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(store.focus[wd] ?? [])).foregroundStyle((store.focus[wd] ?? []).isEmpty ? .secondary : .primary); FocusSays(ranges: store.focus[wd] ?? []) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         }
                         .foregroundStyle(.primary)
                     }
@@ -110,7 +110,7 @@ struct RoutineView: View {
                     ForEach(0...daysBetween(o.from, o.to), id: \.self) { i in
                         let d = addDays(startOfDay(o.from), i)
                         Button { editingDate = d } label: {
-                            HStack { Text(fmtDay(d)).bold().frame(width: 90, alignment: .leading); Text(rangesText(o.hours[d] ?? [])); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                            HStack { Text(fmtDay(d)).bold().frame(width: 90, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(o.hours[d] ?? [])); FocusSays(ranges: o.hours[d] ?? []) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         }
                         .foregroundStyle(.primary)
                     }
@@ -139,7 +139,7 @@ struct RoutineView: View {
             let wd = Int(ref.id)!
             DayEditor(title: ["", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wd],
                       ranges: Binding(get: { store.focus[wd] ?? [] }, set: { store.focus[wd] = $0 }),
-                      copyToWeekdays: { let r = store.focus[wd] ?? []; for d in 2...6 { store.focus[d] = r.map { FocusRange(start: $0.start, end: $0.end) } } })
+                      copyToWeekdays: { let r = store.focus[wd] ?? []; for d in 2...6 { store.focus[d] = r.map(\.copy) } })
                 .presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { editingDate.map { DayRef(id: "\($0.timeIntervalSince1970)") } }, set: { if $0 == nil { editingDate = nil } })) { _ in
@@ -153,7 +153,7 @@ struct RoutineView: View {
     private func addDates(_ name: String, _ a: Int, _ b: Int) {
         let from = addDays(startOfDay(Date()), a), to = addDays(startOfDay(Date()), b)
         var hours: [Date: [FocusRange]] = [:]
-        for i in 0...daysBetween(from, to) { let d = addDays(from, i); hours[d] = (store.focus[cal.component(.weekday, from: d)] ?? []).map { FocusRange(start: $0.start, end: $0.end) } }
+        for i in 0...daysBetween(from, to) { let d = addDays(from, i); hours[d] = (store.focus[cal.component(.weekday, from: d)] ?? []).map(\.copy) }
         let o = DateHours(id: UUID().uuidString, name: name, from: from, to: to, hours: hours)
         store.dateHours.append(o)
         sel = o.id
@@ -162,35 +162,96 @@ struct RoutineView: View {
 
 struct DayRef: Identifiable { let id: String }
 
-/// One day's focus stretches, each with time pickers.
+/// What a day's focus hours are for, under their times: a dot in the space's colour and the note.
+struct FocusSays: View {
+    @Environment(Store.self) private var store
+    let ranges: [FocusRange]
+    var body: some View {
+        ForEach(ranges.filter { store.says($0) != nil }) { r in
+            HStack(spacing: 6) {
+                Circle().fill(store.space(r.spaceId)?.color ?? Theme.accent).frame(width: 7, height: 7)
+                Text(store.says(r) ?? "").lineLimit(1)
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One day's focus stretches: each with its times, and under them its space and a note to yourself.
 struct DayEditor: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(Store.self) private var store
     let title: String
     @Binding var ranges: [FocusRange]
     var copyToWeekdays: (() -> Void)?
+    /// Edited here and saved as you go, a note once you've finished typing it.
+    @State private var rows: [FocusRange]
+    @FocusState private var typing: UUID?
+
+    init(title: String, ranges: Binding<[FocusRange]>, copyToWeekdays: (() -> Void)?) {
+        self.title = title; _ranges = ranges; self.copyToWeekdays = copyToWeekdays
+        _rows = State(initialValue: ranges.wrappedValue)
+    }
 
     var body: some View {
         NavigationStack {
             List {
-                Section("Focus hours") {
-                    ForEach($ranges) { $r in
+                ForEach($rows) { $r in
+                    Section {
                         HStack {
                             DatePicker("", selection: time($r.start), displayedComponents: .hourAndMinute).labelsHidden()
                             Text("–")
                             DatePicker("", selection: time($r.end), displayedComponents: .hourAndMinute).labelsHidden()
+                            Spacer()
+                            Button(role: .destructive) { rows.removeAll { $0.id == r.id } } label: { Image(systemName: "minus.circle").foregroundStyle(.secondary) }
+                                .buttonStyle(.borderless).accessibilityLabel("Remove these hours")
+                        }
+                        HStack(spacing: 10) {
+                            Menu {
+                                Picker("Space", selection: $r.spaceId) {
+                                    Text("No space").tag(String?.none)
+                                    ForEach(store.activeSpaces) { Text($0.name).tag(String?.some($0.id)) }
+                                }
+                            } label: {
+                                HStack(spacing: 7) {
+                                    if let c = store.space(r.spaceId)?.color { Circle().fill(c).frame(width: 9, height: 9) }
+                                    Text(store.space(r.spaceId)?.name ?? "No space").lineLimit(1).foregroundStyle(store.space(r.spaceId) == nil ? .secondary : .primary)
+                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(.tertiary)
+                                }
+                                .frame(maxWidth: 130, alignment: .leading)
+                            }
+                            .foregroundStyle(.primary).accessibilityIdentifier("focus-space")
+                            Divider()
+                            TextField("Add a note", text: Binding(get: { r.note ?? "" }, set: { r.note = $0.isEmpty ? nil : String($0.prefix(80)) }))
+                                .focused($typing, equals: r.id).submitLabel(.done).accessibilityIdentifier("focus-note")
                         }
                     }
-                    .onDelete { ranges.remove(atOffsets: $0) }
-                    Button { let s = ranges.last.map { $0.end + 60 } ?? 540; ranges.append(FocusRange(start: s, end: min(s + 120, 1439))) } label: { Label("Add a stretch", systemImage: "plus") }
                 }
                 Section {
-                    if let copy = copyToWeekdays { Button("Copy to weekdays") { copy(); dismiss() } }
-                    Button("Clear day", role: .destructive) { ranges = [] }
+                    Button { let s = rows.last.map { $0.end + 60 } ?? 540; rows.append(FocusRange(start: min(s, 1380), end: min(s + 120, 1439))) } label: { Label("Add a stretch", systemImage: "plus") }
+                }
+                Section {
+                    if let copy = copyToWeekdays { Button("Copy to weekdays") { save(); copy(); dismiss() } }
+                    Button("Clear day", role: .destructive) { rows = [] }
                 }
             }
+            .listSectionSpacing(12)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
         }
+        .onChange(of: rows) { if typing == nil { save() } }
+        .onChange(of: typing) { if typing == nil { save() } }
+        .onDisappear { save() }
+    }
+
+    private func save() {
+        let now = rows.map { r in
+            var r = r
+            r.note = r.note?.trimmingCharacters(in: .whitespacesAndNewlines)
+            if r.note?.isEmpty == true { r.note = nil }
+            return r
+        }
+        if now.count != ranges.count || zip(now, ranges).contains(where: { !$0.same(as: $1) }) { ranges = now }
     }
 
     private func time(_ m: Binding<Int>) -> Binding<Date> {
@@ -209,7 +270,7 @@ struct WeekList: View {
                 if !evs.isEmpty || !f.isEmpty {
                     Section(dayNames[wd]!) {
                         ForEach(evs) { e in VStack(alignment: .leading) { Text("\(fmtTime(e.start)) \(e.title)"); Text("\(store.space(e.spaceId)?.name ?? "") · \(e.isClass ? "class" : "event")").font(.caption).foregroundStyle(.secondary) } }
-                        ForEach(f) { r in Text("\(rangesText([r])) Focus hours").foregroundStyle(.green) }
+                        ForEach(f) { r in Text("\(rangesText([r])) \(store.says(r) ?? "Focus hours")").foregroundStyle(store.space(r.spaceId)?.color ?? .green) }
                     }
                 }
             }

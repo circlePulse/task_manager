@@ -168,7 +168,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
               {slots.map((s) => {
                 const color = hideFocus ? undefined : spaceById(cells[d].get(s)?.spaceId)?.color;
                 return (
-                <div key={s} data-d={d} data-s={s} style={sc(color)} className={`c${color ? ' of-space' : ''}${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) && !hideFocus ? ' on' : ''}${made && made.d === d && s >= Math.min(made.a, made.b) && s <= Math.max(made.a, made.b) ? ' making' : ''}`}
+                <div key={s} data-d={d} data-s={s} style={sc(color)} title={mode === 'edit' && !hideFocus ? cells[d].get(s)?.note : undefined} className={`c${color ? ' of-space' : ''}${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) && !hideFocus ? ' on' : ''}${made && made.d === d && s >= Math.min(made.a, made.b) && s <= Math.max(made.a, made.b) ? ' making' : ''}`}
                   onPointerDown={(e) => {
                     if (enabled && !enabled.has(d)) return;
                     e.preventDefault();
@@ -184,7 +184,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
                 const space = spaceById(r.spaceId), label = r.note ?? space?.name;
                 const s = Math.max(toMinutes(r.start), startSlot * SLOT), e = Math.min(toMinutes(r.end), endSlot * SLOT);
                 const room = label ? noteRoom(s, e, Math.min(SLOT, (15 / cellH) * SLOT), overlays.filter((o) => !o.anytime && o.day === d).map((o) => ({ s: o.start, e: o.end, lane: o.col ?? 0, lanes: o.cols ?? 1 }))) : 0;
-                return room > 0 && <b key={r.start} className="fp-note" dir="auto" style={{ ...sc(space?.color), top: top(s), maxWidth: `calc(${room * 100}% - 8px)`, ...(space ? {} : { color: 'var(--focus-ink)' }) }}>{label}</b>;
+                return room === 1 && <b key={r.start} className="fp-note" dir="auto" style={{ ...sc(space?.color), top: top(s), maxWidth: 'calc(100% - 8px)', ...(space ? {} : { color: 'var(--focus-ink)' }) }}>{label}</b>;
               })}
               {overlays.filter((o) => (drag?.o.key === o.key ? drag.d === d && !Number.isNaN(drag.start) : !o.anytime && o.day === d)).map((o) => {
                 const moving = drag?.o.key === o.key;
