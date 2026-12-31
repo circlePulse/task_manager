@@ -679,10 +679,12 @@ struct DayCalendar: View {
             .onAppear { openPlace(proxy) }
             .onChange(of: store.newDays) { openPlace(proxy) }
             .onChange(of: store.calPlace) { if !sameDay(store.day, day) { openPlace(proxy) } }
-            .onScrollPhaseChange { _, _ in keepPlace() }
+            // Only a scroll by hand counts: as the app opens, phases come before the hours are in place.
+            .onScrollPhaseChange { was, _ in if was == .interacting || was == .decelerating { keepPlace() } }
             // A draft opened low on the screen would be under the keyboard: bring it up.
             .onChange(of: store.calDraft == nil) { _, none in
-                guard !none, let d = store.calDraft, sameDay(d.day, day) else { return }
+                if none { keepPlace(); return }
+                guard let d = store.calDraft, sameDay(d.day, day) else { return }
                 if y(d.s) + topPad - offsetY > viewHeight * 0.4 { withAnimation(.snappy) { proxy.scrollTo(d.s / 60, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
             }
             #if DEBUG

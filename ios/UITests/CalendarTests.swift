@@ -37,6 +37,23 @@ final class CalendarTests: XCTestCase {
         sleep(1); shot("days-33-ahead")
     }
 
+    /// The calendar opens around now, and so does the next day until you scroll. Best run in the evening.
+    func testOpensAtNow() {
+        launch()
+        func hourShows(_ what: String) {
+            let h = Calendar.current.component(.hour, from: Date())
+            guard h >= 7 else { return }
+            let label = h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM"
+            let y = app.staticTexts.matching(identifier: label).allElementsBoundByIndex.map(\.frame)
+                .first { $0.minX >= 0 && $0.maxX < app.frame.width / 2 }?.minY ?? -1
+            XCTAssertTrue(y > app.frame.height * 0.17 && y < app.frame.height * 0.78, "\(what): \(label) is in view (at \(y))")
+        }
+        hourShows("today"); shot("open-today")
+        at(0.85, 0.5).press(forDuration: 0.02, thenDragTo: at(0.1, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(text(date(1)).waitForExistence(timeout: 3)); sleep(1)
+        hourShows("tomorrow"); shot("open-tomorrow")
+    }
+
     /// Swiping to another day keeps the hours where they were scrolled to (they used to jump to now,
     /// so to the end of the day from the afternoon on). Best run late in the day.
     func testSwipeKeepsTheHours() {
