@@ -334,7 +334,7 @@ struct TaskLists: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
-        .background(ListDropsPass())
+        .background(ListDropsPass(dragging: store.draggingTask))
         // The space being shown was archived or deleted: its chip is gone, so show them all.
         .onChange(of: store.activeSpaces.map(\.id), initial: true) { _, ids in if let f = store.filter, !ids.contains(f) { store.filter = nil } }
         .sheet(isPresented: $reviewing) { RolledReview().environment(store).tint(Theme.accent).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
@@ -1108,10 +1108,29 @@ struct CardDropZone: ViewModifier {
 /// the card never heard that a drag had begun. (UIKit's: SwiftUI has no word for it. If a later iOS
 /// builds its lists another way, this finds nothing and only that second drag suffers.)
 struct ListDropsPass: UIViewRepresentable {
+    var dragging = false
     func makeUIView(context: Context) -> Finder { Finder() }
-    func updateUIView(_ v: Finder, context: Context) { v.setNeedsLayout() }
+    func updateUIView(_ v: Finder, context: Context) {
+        v.setNeedsLayout()
+        if v.dragging, !dragging { v.over() }
+        v.dragging = dragging
+    }
     final class Finder: UIView {
         private weak var list: UICollectionView?
+        var dragging = false
+        func state(_ s: String) {
+            guard let list else { return }
+            dragLog("\(s): active drag \(list.hasActiveDrag) drop \(list.hasActiveDrop) dropDelegate \(list.dropDelegate != nil) interactions \(list.interactions.map { String(describing: type(of: $0)) })")
+            dragLog("  gestures not at rest: \((list.gestureRecognizers ?? []).filter { $0.state != .possible }.map { "\(type(of: $0)) \($0.state.rawValue)" })")
+        }
+        func over() {
+            for t in [0.1, 1.0, 2.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in self?.state("after \(t)") } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+                guard let list = self?.list else { return }
+                if dragFix("C") { for g in list.gestureRecognizers ?? [] where g.isEnabled { g.isEnabled = false; g.isEnabled = true } }
+                if dragFix("D") { list.dragInteractionEnabled = false; list.dragInteractionEnabled = true }
+            }
+        }
         override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
         required init?(coder: NSCoder) { fatalError() }
         override func layoutSubviews() {
@@ -1121,7 +1140,8 @@ struct ListDropsPass: UIViewRepresentable {
         private func pass() {
             guard window != nil else { return }
             if list?.window == nil { list = find() }
-            guard let list, list.dropDelegate != nil else { return }
+            guard let list, list.dropDelegate != nil, dragFix("B") else { return }
+            dragLog("drops removed")
             list.dropDelegate = nil
             for i in list.interactions where i is UIDropInteraction { list.removeInteraction(i) }
         }

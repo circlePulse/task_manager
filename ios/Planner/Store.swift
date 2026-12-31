@@ -871,6 +871,7 @@ struct Toast: Equatable {
     @ObservationIgnored private var holdNumber = 0
     /// The hold the drag under way carries, once it has moved over the card or the calendar.
     @ObservationIgnored private var carried: Int?
+    var dragEpoch = 0
     /// The hold that what's lifted is from.
     @ObservationIgnored private var lifted: Int?
     /// The last drag to end, and when: iOS can send a last move just after a drop.
@@ -878,6 +879,7 @@ struct Toast: Equatable {
     private func hold(_ h: Held) -> Int {
         holdNumber += 1
         holds[holdNumber] = h
+        dragLog("hold \(holdNumber) \(h) dragging \(draggingTask)")
         if !draggingTask { lifted = holdNumber; lift(h) }
         return holdNumber
     }
@@ -894,12 +896,14 @@ struct Toast: Equatable {
         guard let h = holds[n] else { return false }
         if let l = lastEnded, l.hold == n, Date().timeIntervalSince(l.at) < 0.7 { return false }
         carried = n; lifted = n
+        dragLog("carry \(n)")
         lift(h)
         return true
     }
     /// A held task's menu closed. Dragged, its first move came over the card (dragOverCard);
     /// otherwise it was only held, and nothing of it is kept.
     func menuClosed() {
+        dragLog("menuClosed")
         let n = holdNumber
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
@@ -996,6 +1000,8 @@ struct Toast: Equatable {
     }
     /// However a drag ends, nothing of it is left: no dimming, no ghost.
     private func endDrag() {
+        dragLog("endDrag")
+        if dragFix("A") { dragEpoch += 1 }
         draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
         if let carried { lastEnded = (carried, Date()) }
@@ -1134,6 +1140,16 @@ struct Toast: Equatable {
 /// What a held block or event carries while it's dragged. iOS says nothing when a drag ends
 /// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
 /// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
+func dragFix(_ s: String) -> Bool { UserDefaults.standard.string(forKey: "dragFix")?.contains(s) == true }
+/// Temporary: what a drag does, for the cloud check.
+func dragLog(_ s: String) {
+    #if targetEnvironment(simulator)
+    let u = URL(fileURLWithPath: "/tmp/plannerdrag/trace.log")
+    let line = Data(("\(Date().timeIntervalSince1970) app \(s)\n").utf8)
+    if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: u) }
+    #endif
+}
+
 final class DragItem: NSItemProvider {
     private static let mark = "planner-hold-"
     static func hold(_ info: DropInfo) -> Int? {
@@ -1154,6 +1170,7 @@ final class DragItem: NSItemProvider {
 extension Store {
     /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
     func dragEnded(_ n: Int) {
+        dragLog("ended \(n) lifted \(lifted ?? -1) dragging \(draggingTask)")
         guard holds.removeValue(forKey: n) != nil else { return }
         // Another is what's lifted: it goes on.
         guard lifted == n else { return }

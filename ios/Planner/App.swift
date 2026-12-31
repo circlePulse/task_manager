@@ -441,6 +441,7 @@ struct TaskDrag: ViewModifier {
                 let hold = store.beginDrag(task.id)
                 return DragItem("task:\(task.id)", hold: hold) { store.dragEnded(hold) }
             } preview: { DragChip(store: store, task: task) }
+            .id(dragFix("A") ? store.dragEpoch : 0)
         }
     }
 }
