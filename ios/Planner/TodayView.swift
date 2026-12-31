@@ -334,7 +334,7 @@ struct TaskLists: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
-        .background(ListDropsPass())
+        .background(ListDropsPass(dragging: store.draggingTask))
         // The space being shown was archived or deleted: its chip is gone, so show them all.
         .onChange(of: store.activeSpaces.map(\.id), initial: true) { _, ids in if let f = store.filter, !ids.contains(f) { store.filter = nil } }
         .sheet(isPresented: $reviewing) { RolledReview().environment(store).tint(Theme.accent).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
@@ -1107,11 +1107,39 @@ struct CardDropZone: ViewModifier {
 /// it for itself and says nothing of it, so when iOS used a row's earlier hold again (Store.holds)
 /// the card never heard that a drag had begun. (UIKit's: SwiftUI has no word for it. If a later iOS
 /// builds its lists another way, this finds nothing and only that second drag suffers.)
+/// It also ends a drag for good: after one, the list lifted the next task held but didn't open its
+/// menu, until something else touched it. Turning its dragging off and on clears that.
 struct ListDropsPass: UIViewRepresentable {
+    /// A drag is under way (Store.draggingTask).
+    let dragging: Bool
     func makeUIView(context: Context) -> Finder { Finder() }
-    func updateUIView(_ v: Finder, context: Context) { v.setNeedsLayout() }
+    func updateUIView(_ v: Finder, context: Context) {
+        v.setNeedsLayout()
+        if v.dragging, !dragging { v.settle() }
+        v.dragging = dragging
+    }
     final class Finder: UIView {
         private weak var list: UICollectionView?
+        var dragging = false
+        private var settling: Task<Void, Never>?
+        /// Once the drag is over and no finger is on the list (it would lose its press or its drag).
+        /// A list that still says it's dragging a second after the drop is stuck: it's cleared too.
+        func settle() {
+            settling?.cancel()
+            settling = Task { @MainActor [weak self] in
+                for i in 1...60 {
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled, let self, !self.dragging, let list = self.list, list.window != nil else { return }
+                    let touched = (list.gestureRecognizers ?? []).contains { $0.numberOfTouches > 0 }
+                    if touched || (list.hasActiveDrag && i < 7) { continue }
+                    guard list.dragInteractionEnabled else { return }
+                    list.dragInteractionEnabled = false
+                    // Back on in the next turn: off and on in one goes unnoticed.
+                    DispatchQueue.main.async { list.dragInteractionEnabled = true }
+                    return
+                }
+            }
+        }
         override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
         required init?(coder: NSCoder) { fatalError() }
         override func layoutSubviews() {
