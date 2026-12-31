@@ -996,11 +996,22 @@ struct Toast: Equatable {
     }
     /// However a drag ends, nothing of it is left: no dimming, no ghost.
     private func endDrag() {
+        if draggingTask, let t = draggedTaskId { draggedRow = t }
         draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
         if let carried { lastEnded = (carried, Date()) }
         carried = nil; lifted = nil
         holds = holds.filter { if case .task = $0.value { true } else { false } }
+    }
+    /// How often each task's row was made anew. After a drag iOS kept something of it in the row: the
+    /// next hold lifted the task but didn't open its menu. A new row has nothing left of the drag.
+    var rowTurns: [String: Int] = [:]
+    @ObservationIgnored private var draggedRow: String?
+    /// The list has finished a drag (ListDropsPass): the dragged task gets a new row.
+    func renewDraggedRow() {
+        guard let t = draggedRow else { return }
+        draggedRow = nil
+        withTransaction(Transaction(animation: nil)) { rowTurns[t, default: 0] += 1 }
     }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
