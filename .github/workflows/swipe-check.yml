@@ -1,0 +1,35 @@
+# Temporary, for this branch only: taken out before anything goes live.
+name: Swipe (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-qnj7wp]
+permissions:
+  contents: read
+concurrency: { group: swipe-cloud, cancel-in-progress: true }
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          # The Mac's clock at about 8 PM, when the jump showed.
+          OFF=$(( 20 - $(date -u +%-H) )); if [ $OFF -gt 13 ]; then OFF=$((OFF - 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1; TZ=${Z[$((OFF + 11))]} date
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out /tmp/plannercal /tmp/planneradd; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen && set -o pipefail
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          xcrun simctl bootstatus $UDID -b
+          APP=build-sim/Build/Products/Debug-iphonesimulator/Planner.app; xcrun simctl install $UDID $APP
+          : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -checkCalendar YES > /tmp/c.txt 2>&1 &)
+          for i in $(seq 1 90); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; grep -aE "FAILED|pass|failed" /tmp/c.txt | tee /tmp/out/checks.txt
+          code=0
+          xcodebuild test-without-building -xctestrun build-sim/Build/Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/CalendarTests/testSwipeKeepsTheHours -only-testing:PlannerUITests/CalendarTests/testOpensAtNow 2>&1 | tee /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -40 || code=$?
+          cp -R /tmp/plannercal /tmp/planneradd /tmp/out/ || true; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: swipe, path: /tmp/out }
