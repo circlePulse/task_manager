@@ -438,8 +438,8 @@ struct TaskDrag: ViewModifier {
     func body(content: Content) -> some View {
         if task.done { content } else {
             content.onDrag {
-                store.beginDrag(task.id)
-                return DragItem("task:\(task.id)") { store.dragEnded("task:\(task.id)") }
+                let hold = store.beginDrag(task.id)
+                return DragItem("task:\(task.id)", hold: hold) { store.dragEnded(hold) }
             } preview: { DragChip(store: store, task: task) }
         }
     }
@@ -479,7 +479,7 @@ struct TaskPreview: View {
         }
         .padding(16).frame(width: 300, alignment: .leading).background(Theme.card)
         // The menu closed: if the task wasn't dragged out of it, the hold is over.
-        .onDisappear { store.menuClosed(task.id) }
+        .onDisappear { store.menuClosed() }
     }
 }
 

@@ -853,13 +853,44 @@ struct Toast: Equatable {
     /// A hold on a task in the list notes it, and nothing more (iOS starts a drag as a hold begins,
     /// even one that only opens the menu). Moving it over the card (dragOverCard) lowers the card to
     /// show the calendar; moving over the calendar shows its ghost (dragMoved).
-    func beginDrag(_ id: String) { draggedTaskId = id; draggedBlockId = nil; draggedEvent = nil }
+    @discardableResult func beginDrag(_ id: String) -> Int { hold(.task(id)) }
+    /// What a hold lifted.
+    enum Held { case task(String), block(String), event(CalEvent) }
+    /// Everything iOS has said is held and hasn't let go of, by number. It can be more than one: as a
+    /// finger slides out of a task's menu over the list, iOS also reports a row it passes as held.
+    /// Only the first is under the finger, so what counts is what the drag itself carries (carry).
+    @ObservationIgnored private var holds: [Int: Held] = [:]
+    @ObservationIgnored private var holdNumber = 0
+    /// The hold the drag under way carries, once it has moved over the card or the calendar.
+    @ObservationIgnored private var carried: Int?
+    private func hold(_ h: Held) -> Int {
+        holdNumber += 1
+        holds[holdNumber] = h
+        if !draggingTask { lift(h) }
+        return holdNumber
+    }
+    private func lift(_ h: Held) {
+        var t: String?, b: String?, e: CalEvent?
+        switch h { case .task(let id): t = id; case .block(let id): b = id; case .event(let x): e = x }
+        draggedTaskId = t; draggedBlockId = b; draggedEvent = e
+    }
+    /// The drag moved, carrying this hold: that's what the ghost, its length and the dimming are of.
+    /// False if it's over (iOS can send a last move after the drop) or isn't one of ours.
+    @discardableResult func carry(_ n: Int?) -> Bool {
+        guard let n else { return false }
+        if carried == n { return true }
+        guard let h = holds[n] else { return false }
+        carried = n
+        lift(h)
+        return true
+    }
     /// A held task's menu closed. Dragged, its first move came over the card (dragOverCard);
     /// otherwise it was only held, and nothing of it is kept.
-    func menuClosed(_ id: String) {
+    func menuClosed() {
+        let n = holdNumber
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if draggedTaskId == id, !draggingTask { draggedTaskId = nil }
+            if n == holdNumber, !draggingTask { draggedTaskId = nil }
         }
     }
     /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
@@ -918,13 +949,13 @@ struct Toast: Equatable {
     /// A hold on an event or block notes what's lifted, and nothing more: iOS starts a drag as
     /// soon as a hold begins, even one that only opens the menu. It counts as a drag (dimmed, ghost,
     /// card lowered) once it moves over the calendar: dragMoved.
-    func beginEventDrag(_ e: CalEvent) { draggedEvent = e; draggedBlockId = nil; draggedTaskId = nil }
+    @discardableResult func beginEventDrag(_ e: CalEvent) -> Int { hold(.event(e)) }
     /// A repeating event dropped somewhere new: the UI asks "Just this one" or "All of them".
     /// `resized`: its length was changed, rather than its time.
     var pendingEventMove: (id: String, orig: String, start: Date, end: Date, resized: Bool)?
     /// The block or event on the calendar with handles to change its length (CalLength.swift).
     var resizing: String?
-    func beginBlockDrag(_ id: String) { draggedBlockId = id; draggedEvent = nil; draggedTaskId = nil }
+    @discardableResult func beginBlockDrag(_ id: String) -> Int { hold(.block(id)) }
     /// A lifted block or event moved over the calendar: now it's a drag.
     func dragMoved() {
         lastDragMove = Date()
@@ -945,11 +976,20 @@ struct Toast: Equatable {
         dayFollowsOnlyBlock(blocks[i])
     }
     /// The card was moved by hand while it was down: that's where it stays.
-    func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragReachedCalendar = false; dragOverCalendar = false }
+    func peekOverridden() {
+        // Not the card coming back up after a drop: a new hold may have begun by then.
+        guard heightBeforePeek != nil || draggingTask else { return }
+        heightBeforePeek = nil; endDrag()
+    }
+    /// However a drag ends, nothing of it is left: no dimming, no ghost.
+    private func endDrag() {
+        draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
+        draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
+        holds = [:]; carried = nil
+    }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
-        // However a drag ends, nothing of it is left: no dimming, no ghost, the card back up.
-        draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragOverCalendar = false
+        endDrag()
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
         heightBeforePeek = nil
     }
@@ -1080,26 +1120,33 @@ struct Toast: Equatable {
 /// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
 /// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
 final class DragItem: NSItemProvider {
+    private static let mark = "planner-hold-"
+    static func hold(_ info: DropInfo) -> Int? {
+        info.itemProviders(for: [.plainText, .utf8PlainText, .text]).lazy.compactMap { $0.suggestedName }
+            .first { $0.hasPrefix(mark) }.flatMap { Int($0.dropFirst(mark.count)) }
+    }
     var onEnd: (() -> Void)?
-    convenience init(_ text: String, onEnd: @escaping () -> Void) {
+    /// `hold`: its number (Store.hold), which the calendar and the card can read while it's over them
+    /// (what it carries can only be read once it's dropped).
+    convenience init(_ text: String, hold: Int, onEnd: @escaping () -> Void) {
         self.init(object: text as NSString)
         self.onEnd = onEnd
+        suggestedName = Self.mark + String(hold)
     }
     deinit { let f = onEnd; DispatchQueue.main.async { f?() } }
 }
 
 extension Store {
     /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
-    func dragEnded(_ key: String) {
-        // Only the drag this item belongs to: one left from an earlier hold can be let go of just
-        // as a new one starts.
-        let mine = key == "block:\(draggedBlockId ?? "")" || key == "event:\(draggedEvent?.id ?? "")" || key == "task:\(draggedTaskId ?? "")"
-        guard mine else { return }
+    func dragEnded(_ n: Int) {
+        guard holds.removeValue(forKey: n) != nil else { return }
+        // Another is under the finger, or still held: it goes on.
+        if let carried { guard carried == n else { return } }
+        else if let last = holds.keys.max() { lift(holds[last]!); return }
         // Still moving over the calendar a moment ago: the drag isn't over (iOS can let go of the
         // item early); its drop, or a tap, ends it.
         if draggingTask && Date().timeIntervalSince(lastDragMove) < 0.3 { return }
-        draggedEvent = nil; draggedTaskId = nil
-        if draggingTask || draggedBlockId != nil || peeking { restorePeek() }
+        restorePeek()
     }
 }
 
