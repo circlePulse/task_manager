@@ -19,38 +19,43 @@ import UserNotifications
 
     /// Start on the medium widget: an open-ended timer on that task; its round button, a pomodoro.
     /// Either one switches over from a timer running on another task.
-    static func start(_ id: String, mode: String = "stopwatch") {
+    /// These three answer with the Live Activity's change on its way: a button's intent waits for it
+    /// (Shared/Intents.swift), since iOS may put the app back to sleep as soon as the intent ends.
+    @discardableResult static func start(_ id: String, mode: String = "stopwatch") -> Task<Void, Never>? {
         let s = Store.shared
-        guard s.task(id) != nil else { return }
+        guard s.task(id) != nil else { return nil }
         s.start(taskId: id, mode: mode)
-        timerChanged(s)
-        Task { await SyncService.shared.sync() }
+        return timerChanged(s)
     }
 
-    static func pauseOrResume() {
+    @discardableResult static func pauseOrResume() -> Task<Void, Never>? {
         let s = Store.shared
         if s.timerPhase == .running { s.pause() } else if s.timerPhase == .paused { s.resume() }
-        timerChanged(s)
-        Task { await SyncService.shared.sync() }
+        return timerChanged(s)
     }
 
     /// Done on the Live Activity: as Done on the Timer page, it ends the session and marks the task.
-    static func finish() {
+    @discardableResult static func finish() -> Task<Void, Never>? {
         let s = Store.shared
         if let id = s.timerTask { s.timerDone(id) }
         s.stop()
+        let shown = timerChanged(s)
         s.reconcile()
-        timerChanged(s)
-        Task { await SyncService.shared.sync() }
+        return shown
     }
 
     /// The Live Activity and the phone's reminders follow the timer, also when a widget or the Live
     /// Activity changed it with the app closed (its views, which do this too, may not be there).
-    private static func timerChanged(_ s: Store) {
-        syncActivity(s)
+    /// The Live Activity goes first: it's what was tapped.
+    private static func timerChanged(_ s: Store) -> Task<Void, Never>? {
+        let shown = syncActivity(s)
         #if os(iOS)
+        // The medium widget shows the timer too, and is drawn again as soon as its button's intent ends.
+        writeGlance(s.glance)
         Notifier.reschedule(s)
         #endif
+        Task { await SyncService.shared.sync() }
+        return shown
     }
 
     /// Boxes ticked on a widget since the app last looked.
@@ -92,23 +97,36 @@ import UserNotifications
     }
 
     #if os(iOS)
-    /// Start, update or end the timer's Live Activity to match the app's timer.
-    static func syncActivity(_ s: Store) {
+    /// What the Live Activity was last told, and the change on its way to it. Several things notice
+    /// one tap (the button, then the app's views): only what's new is sent, or each would start its
+    /// animation over. They go one after another, off the main thread, so nothing there holds them up.
+    private static var told: (activity: String, state: TimerAttributes.ContentState)?
+    private static var sending: Task<Void, Never>?
+    private static func send(_ change: @escaping @Sendable () async -> Void) {
+        let before = sending
+        sending = Task.detached(priority: .userInitiated) { await before?.value; await change() }
+    }
+
+    /// Start, update or end the timer's Live Activity to match the app's timer. Answers with the
+    /// change on its way, to wait for.
+    @discardableResult static func syncActivity(_ s: Store) -> Task<Void, Never>? {
         let current = Activity<TimerAttributes>.activities
         // A pomodoro counts down to its end; a plain timer counts up from its start.
         guard s.timerPhase != .idle else {
-            for a in current { Task { await a.end(nil, dismissalPolicy: .immediate) } }
-            return
+            told = nil
+            for a in current { send { await a.end(nil, dismissalPolicy: .immediate) } }
+            return sending
         }
         // Keyed by what the time counts toward: a task, a class, a space, or nothing.
         let id = s.timerTask ?? s.timerCourse.map { "c:\($0)" } ?? s.timerSpace.map { "s:\($0)" } ?? "free"
         let t = s.task(s.timerTask)
         let nextBlock = s.blocks(on: Date()).filter { !$0.done && $0.start > Date() && $0.taskId != s.timerTask }.min { $0.start < $1.start }
-        let up = s.timerMode == "stopwatch"
+        let up = s.timerMode == "stopwatch", paused = s.timerPhase == .paused
+        // Only what this kind of timer shows now: the rest moves by itself, and would look like news.
         let state = TimerAttributes.ContentState(
-            ends: s.timerEnds, paused: s.timerPhase == .paused, left: up ? s.elapsed() : s.timerLeft, length: s.phaseLength,
+            ends: up || paused ? .distantPast : s.timerEnds, paused: paused, left: !paused ? 0 : up ? s.elapsed() : s.timerLeft, length: s.phaseLength,
             next: nextBlock.flatMap { b in s.task(b.taskId).map { "\(b.start.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())) \($0.title)" } },
-            countsUp: up, started: s.timerStarted, phase: s.timerPhaseName)
+            countsUp: up, started: up && !paused ? s.timerStarted : .distantPast, phase: s.timerPhaseName)
         // The collapsed island switches between hours:minutes and minutes:seconds at 10 minutes
         // (CompactTime): iOS draws it again at the stale date, so that's set to the switch.
         let left = s.timerEnds.timeIntervalSinceNow
@@ -117,10 +135,12 @@ import UserNotifications
             : left > 600 ? s.timerEnds.addingTimeInterval(-599) : state.ends
         let content = ActivityContent(state: state, staleDate: stale)
         if let a = current.first(where: { $0.attributes.taskId == id }) {
-            Task { await a.update(content) }
-            return
+            if let told, told.activity == a.id, told.state == state { return sending }
+            told = (a.id, state)
+            send { await a.update(content) }
+            return sending
         }
-        for a in current { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        for a in current { send { await a.end(nil, dismissalPolicy: .immediate) } }
         let attrs: TimerAttributes
         if let t {
             // A subtask: its class or space from its parent if it has none, and the parent named.
@@ -130,11 +150,12 @@ import UserNotifications
             let c = s.course(s.timerCourse), sp = s.space(c?.spaceId ?? s.timerSpace)
             attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? 0xA3ACA8)
         }
-        _ = try? Activity.request(attributes: attrs, content: content)
+        told = (try? Activity.request(attributes: attrs, content: content)).map { ($0.id, state) }
+        return sending
     }
     #else
     /// The Mac has no Live Activities: the menu bar shows the timer instead.
-    static func syncActivity(_ s: Store) {}
+    @discardableResult static func syncActivity(_ s: Store) -> Task<Void, Never>? { nil }
     #endif
 }
 

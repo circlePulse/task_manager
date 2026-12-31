@@ -549,6 +549,7 @@ extension Store {
 
     /// The app's timer fields, from the record.
     func loadTimer() {
+        guard !sampleMode else { return }
         let t = timerRec
         let mode = t["mode"]?.string ?? "idle"
         guard mode != "idle" else { set(\.timerPhase, .idle); set(\.timerTask, nil); set(\.timerCourse, nil); set(\.timerSpace, nil); return }

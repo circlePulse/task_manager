@@ -51,3 +51,8 @@ while a `String` arrives intact) and the timer's Live Activity. The app writes i
 (`Shared/Glance.swift`); boxes ticked on a widget are applied when the app next opens. Launch a
 debug build with `-shotWidgets YES` to see them drawn in the app. After adding, removing or renaming a
 widget, raise `CURRENT_PROJECT_VERSION` in `project.yml`, or the Mac's gallery keeps the old list.
+
+The Live Activity's Pause and Done are toggles, not buttons: iOS shows a toggle's other side at once, and a
+button's only once the app has answered. `AppActions.syncActivity` sends each change once, off the main
+thread, and the buttons' intents wait for it. `UITests/LiveActivityTests.swift` taps them in the Dynamic
+Island and on the Lock Screen.

@@ -627,7 +627,7 @@ struct TimerLockView: View {
             HStack(spacing: 6) {
                 Circle().fill(Color(hex: a.hex)).frame(width: 7, height: 7)
                 Image(systemName: s.countsUp ? "stopwatch" : "timer").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
-                Text([a.label, s.mode].filter { !$0.isEmpty }.joined(separator: " · ").uppercased()).font(W.mono(10.5, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                TimerMode(text: [a.label, s.mode].filter { !$0.isEmpty }.joined(separator: " · "), size: 10.5)
             }
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -636,7 +636,7 @@ struct TimerLockView: View {
                     Text(a.title).font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                Countdown(s: s).font(W.mono(32, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing)
+                Countdown(s: s).font(W.mono(32, .semibold)).timerTint(s).multilineTextAlignment(.trailing).frame(maxWidth: 130, alignment: .trailing)
             }
             // A pomodoro shows how far it is; an open-ended timer has no end to show.
             if !s.countsUp { TimerBar(s: s) }
@@ -650,18 +650,44 @@ struct TimerLockView: View {
     }
 }
 
+/// How the Live Activity moves when it's tapped: short, where iOS's own change is a slow cross-fade
+/// of the whole thing. Each part that changes says so itself (the time greys, the words slide, the
+/// button's symbol turns into the other); what stays the same stays still.
+extension Animation {
+    static let timerTap = Animation.snappy(duration: 0.25)
+}
+
+extension View {
+    /// The timer's green, or grey while it's paused.
+    func timerTint(_ s: TimerAttributes.ContentState) -> some View {
+        foregroundStyle(s.paused ? Color(hex: 0x9AA5A0) : Color(hex: 0x3ECF8E)).animation(.timerTap, value: s.paused)
+    }
+}
+
+/// "POMODORO · 25 MIN", "PAUSED · TIMER": the new words push the old ones up.
+struct TimerMode: View {
+    let text: String
+    let size: CGFloat
+    var body: some View {
+        Text(text.uppercased()).font(W.mono(size, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF)).lineLimit(1)
+            .id(text).transition(.push(from: .bottom))
+            .animation(.timerTap, value: text)
+            .clipped()
+    }
+}
+
 /// The time left (a pomodoro) or so far (a plain timer): ticking while it runs, still while paused.
+/// One text either way, so pausing stops the digits where they are instead of fading to a copy.
 struct Countdown: View {
     let s: TimerAttributes.ContentState
-    var body: some View {
+    var body: some View { time.contentTransition(.identity) }
+    private var time: Text {
         if s.paused {
             let t = Int(s.left)
-            Text(t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60))
-        } else if s.countsUp {
-            Text(timerInterval: s.started...s.started.addingTimeInterval(24 * 3600), countsDown: false)
-        } else {
-            Text(timerInterval: Date.now...max(Date.now, s.ends), countsDown: true)
+            return Text(t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60))
         }
+        if s.countsUp { return Text(timerInterval: s.started...s.started.addingTimeInterval(24 * 3600), countsDown: false) }
+        return Text(timerInterval: Date.now...max(Date.now, s.ends), countsDown: true)
     }
 }
 
@@ -736,67 +762,91 @@ struct CompactTime: View {
     }
 }
 
-struct TimerBar: View {
+/// How far a pomodoro is, still while it's paused. (Only pomodoros: a plain timer has no end.)
+private struct PomodoroProgress: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         Group {
-            // A plain timer has no end: a stopwatch, not a ring that looks like it fills toward one.
-            if s.countsUp {
-                Image(systemName: s.paused ? "pause.circle" : "stopwatch").resizable().scaledToFit().foregroundStyle(Color(hex: 0x3ECF8E))
-            } else if s.countsUp && s.paused {
-                ProgressView(value: min(1, s.left / 3600))
-            } else if s.countsUp {
-                ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            } else if s.paused {
-                ProgressView(value: max(0, min(1, (s.length - s.left) / s.length)))
+            if s.paused {
+                ProgressView(value: s.length > 0 ? max(0, min(1, (s.length - s.left) / s.length)) : 0) { EmptyView() }
             } else {
                 ProgressView(timerInterval: s.ends.addingTimeInterval(-s.length)...s.ends, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
             }
         }
-        .progressViewStyle(.linear)
-        .tint(Color(hex: 0x3ECF8E))
+        // The same amount before and after a tap: swapped at once, with nothing to fade.
+        .transition(.identity)
+        .tint(s.paused ? Color(hex: 0x9AA5A0) : Color(hex: 0x3ECF8E))
     }
+}
+
+struct TimerBar: View {
+    let s: TimerAttributes.ContentState
+    var body: some View { PomodoroProgress(s: s).progressViewStyle(.linear) }
 }
 
 struct TimerRing: View {
     let s: TimerAttributes.ContentState
     var body: some View {
-        Group {
-            // A plain timer has no end: a stopwatch, not a ring that looks like it fills toward one.
-            if s.countsUp {
-                Image(systemName: s.paused ? "pause.circle" : "stopwatch").resizable().scaledToFit().foregroundStyle(Color(hex: 0x3ECF8E))
-            } else if s.countsUp && s.paused {
-                ProgressView(value: min(1, s.left / 3600))
-            } else if s.countsUp {
-                ProgressView(timerInterval: s.started...s.started.addingTimeInterval(3600), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            } else if s.paused {
-                ProgressView(value: max(0, min(1, (s.length - s.left) / s.length))) { EmptyView() }
-            } else {
-                ProgressView(timerInterval: s.ends.addingTimeInterval(-s.length)...s.ends, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-            }
+        // A plain timer has no end: a stopwatch, not a ring that looks like it fills toward one.
+        if s.countsUp {
+            Image(systemName: s.paused ? "pause.circle" : "stopwatch").resizable().scaledToFit()
+                .contentTransition(.symbolEffect(.replace)).timerTint(s)
+        } else {
+            PomodoroProgress(s: s).progressViewStyle(.circular)
         }
-        .progressViewStyle(.circular)
-        .tint(Color(hex: 0x3ECF8E))
     }
 }
 
+/// Pause (or Resume) and Done. Toggles, not buttons: iOS shows a toggle's other side the moment it's
+/// tapped, where a button stays as it was until the app has woken up, done it and answered.
 struct TimerButtons: View {
     let s: TimerAttributes.ContentState
     var body: some View {
         HStack(spacing: 8) {
-            // fixedSize: the words never wrap ("Don / e").
-            Button(intent: PauseTimerIntent()) {
-                Label(s.paused ? "Resume" : "Pause", systemImage: s.paused ? "play.fill" : "pause.fill").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize()
-            }
-            .tint(Color.white.opacity(0.18))
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
-            Button(intent: FinishTimerIntent()) {
-                Label("Done", systemImage: "checkmark").font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize()
-            }
-            .tint(W.btn)
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+            Toggle(isOn: s.paused, intent: PauseTimerIntent()) { EmptyView() }.toggleStyle(PauseStyle())
+            Toggle(isOn: false, intent: FinishTimerIntent()) { EmptyView() }.toggleStyle(DoneStyle())
         }
-        .foregroundStyle(.white)
+    }
+}
+
+/// Pause while it runs, Resume while it's paused (on). As wide as the longer word either way, so
+/// Done beside it never moves from under a finger.
+private struct PauseStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let paused = configuration.isOn
+        HStack(spacing: 6) {
+            Image(systemName: paused ? "play.fill" : "pause.fill").contentTransition(.symbolEffect(.replace)).frame(width: 14)
+            ZStack(alignment: .leading) {
+                Text("Resume").hidden()
+                Text(paused ? "Resume" : "Pause").id(paused).transition(.push(from: .bottom))
+            }
+            .clipped()
+        }
+        .timerButton(Color.white.opacity(paused ? 0.3 : 0.18))
+        .animation(.timerTap, value: paused)
+        .accessibilityElement(children: .ignore).accessibilityLabel(paused ? "Resume" : "Pause")
+    }
+}
+
+/// Done: lights up when it's tapped, and the Live Activity goes away.
+private struct DoneStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let tapped = configuration.isOn
+        HStack(spacing: 6) {
+            Image(systemName: tapped ? "checkmark.circle.fill" : "checkmark").contentTransition(.symbolEffect(.replace)).frame(width: 16)
+            Text("Done")
+        }
+        .timerButton(tapped ? Color(hex: 0x3ECF8E) : W.btn, ink: tapped ? Color(hex: 0x06301D) : .white)
+        .animation(.timerTap, value: tapped)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Done")
+    }
+}
+
+private extension View {
+    /// A Live Activity button's capsule. The words never wrap ("Don / e").
+    func timerButton(_ fill: Color, ink: Color = .white) -> some View {
+        font(.system(size: 13, weight: .semibold)).lineLimit(1).fixedSize().foregroundStyle(ink)
+            .padding(.horizontal, 13).frame(height: 34).background(fill, in: Capsule()).contentShape(Capsule())
     }
 }
 #endif

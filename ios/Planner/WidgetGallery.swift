@@ -336,11 +336,11 @@ struct LiveGallery: View {
             HStack(spacing: 10) {
                 TimerRing(s: s).frame(width: 34, height: 34)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(s.mode.uppercased()).font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                    TimerMode(text: s.mode, size: 10)
                     Text(a.parent.map { "\($0) › \(a.title)" } ?? a.title).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer()
-                Countdown(s: s).font(W.mono(24, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E)).frame(width: 84, alignment: .trailing)
+                Countdown(s: s).font(W.mono(24, .semibold)).timerTint(s).frame(width: 84, alignment: .trailing)
             }
             HStack { TimerButtons(s: s); Spacer() }
         }

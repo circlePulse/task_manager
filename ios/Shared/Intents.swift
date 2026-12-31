@@ -48,7 +48,7 @@ struct StartTimerIntent: RunInAppIntent {
     init() {}
     init(id: String) { self.id = id }
     @MainActor func perform() async throws -> some IntentResult {
-        AppActions.start(id, mode: "stopwatch")
+        await AppActions.start(id, mode: "stopwatch")?.value
         return .result()
     }
 }
@@ -60,7 +60,7 @@ struct StartPomodoroIntent: RunInAppIntent {
     init() {}
     init(id: String) { self.id = id }
     @MainActor func perform() async throws -> some IntentResult {
-        AppActions.start(id, mode: "pomodoro")
+        await AppActions.start(id, mode: "pomodoro")?.value
         return .result()
     }
 }
@@ -69,7 +69,7 @@ struct PauseTimerIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Pause or resume"
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
-        AppActions.pauseOrResume()
+        await AppActions.pauseOrResume()?.value
         return .result()
     }
 }
@@ -78,7 +78,7 @@ struct FinishTimerIntent: RunInAppIntent {
     static var title: LocalizedStringResource = "Done"
     init() {}
     @MainActor func perform() async throws -> some IntentResult {
-        AppActions.finish()
+        await AppActions.finish()?.value
         return .result()
     }
 }
@@ -88,9 +88,9 @@ struct FinishTimerIntent: RunInAppIntent {
 /// they run here, in the widget, so they leave the app a note.
 enum AppActions {
     static func open(_ id: String) {}
-    static func start(_ id: String, mode: String = "stopwatch") { GlanceStore.queue(["start", id, mode]) }
-    static func pauseOrResume() { GlanceStore.queue(["pause"]) }
-    static func finish() { GlanceStore.queue(["finish"]) }
+    static func start(_ id: String, mode: String = "stopwatch") -> Task<Void, Never>? { GlanceStore.queue(["start", id, mode]); return nil }
+    static func pauseOrResume() -> Task<Void, Never>? { GlanceStore.queue(["pause"]); return nil }
+    static func finish() -> Task<Void, Never>? { GlanceStore.queue(["finish"]); return nil }
 }
 #endif
 

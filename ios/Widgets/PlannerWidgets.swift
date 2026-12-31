@@ -179,13 +179,13 @@ struct TimerLiveActivity: Widget {
                     TimerRing(s: s).frame(width: 34, height: 34).padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Countdown(s: s).font(W.mono(24, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E))
+                    Countdown(s: s).font(W.mono(24, .semibold)).timerTint(s)
                         .lineLimit(1).minimumScaleFactor(0.7).multilineTextAlignment(.trailing)
                         .frame(width: 84, alignment: .trailing).padding(.trailing, 6)
                 }
                 DynamicIslandExpandedRegion(.center) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(s.mode.uppercased()).font(W.mono(10, .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
+                        TimerMode(text: s.mode, size: 10)
                         Text(a.parent.map { "\($0) › \(a.title)" } ?? a.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -203,7 +203,7 @@ struct TimerLiveActivity: Widget {
             } compactTrailing: {
                 // A fixed width: a ticking time otherwise asks for room for its longest value (hours,
                 // for a plain timer), and the island grows on both sides to match.
-                CompactTime(s: s).font(W.mono(14, .semibold)).foregroundStyle(Color(hex: 0x3ECF8E))
+                CompactTime(s: s).font(W.mono(14, .semibold)).timerTint(s)
                     .lineLimit(1)
                     .frame(width: 44, alignment: .trailing)
             } minimal: {
