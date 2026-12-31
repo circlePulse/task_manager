@@ -656,14 +656,14 @@ struct DayCalendar: View {
             // While a dragged task is held near the top or bottom edge, keep scrolling that way.
             // However a drag ends (a drop, a cancel over the card, which the calendar may not hear
             // about), the ghost goes and the scrolling stops.
-            .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0; edgeArmed = false } }
+            .onChange(of: store.draggingTask) { _, on in if !on { dropAt = nil; scrollDir = 0; edgeArmed = false; keepPlace() } }
             .task(id: scrollDir) {
                 while scrollDir != 0 && (store.draggingTask || pull != nil) && !Task.isCancelled {
                     position.scrollTo(y: max(0, offsetY + insetTop + CGFloat(scrollDir) * (pull == nil ? 14 : 5)))
                     try? await Task.sleep(for: .milliseconds(30))
                 }
             }
-            .onChange(of: touching) { _, on in if !on, pull != nil { pull = nil; scrollDir = 0 } }
+            .onChange(of: touching) { _, on in if !on, pull != nil { pull = nil; scrollDir = 0; keepPlace() } }
             // A tap of the haptic engine at each quarter hour.
             .sensoryFeedback(.selection, trigger: pull.map { let t = pulled($0); return t.s * 1440 + t.e })
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.top } action: { _, i in insetTop = i }
@@ -672,13 +672,19 @@ struct DayCalendar: View {
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { v in pinchMoved(startY: v.startLocation.y, by: v.magnification) }
-                    .onEnded { _ in pinch = nil; store.saveZoom() }
+                    .onEnded { _ in pinch = nil; store.saveZoom(); keepPlace() }
             )
-            .onAppear { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
-            .onChange(of: store.newDays) { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
+            // A day opens where the last one was scrolled to, and the days beside the one shown follow
+            // it, so a swipe keeps the hours put. Around now at first, and when a new day has come.
+            .onAppear { openPlace(proxy) }
+            .onChange(of: store.newDays) { openPlace(proxy) }
+            .onChange(of: store.calPlace) { if !sameDay(store.day, day) { openPlace(proxy) } }
+            // Only a scroll by hand counts: as the app opens, phases come before the hours are in place.
+            .onScrollPhaseChange { was, _ in if was == .interacting || was == .decelerating { keepPlace() } }
             // A draft opened low on the screen would be under the keyboard: bring it up.
             .onChange(of: store.calDraft == nil) { _, none in
-                guard !none, let d = store.calDraft, sameDay(d.day, day) else { return }
+                if none { keepPlace(); return }
+                guard let d = store.calDraft, sameDay(d.day, day) else { return }
                 if y(d.s) + topPad - offsetY > viewHeight * 0.4 { withAnimation(.snappy) { proxy.scrollTo(d.s / 60, anchor: UnitPoint(x: 0.5, y: 0.12)) } }
             }
             #if DEBUG
@@ -692,6 +698,17 @@ struct DayCalendar: View {
             }
             #endif
         }
+    }
+
+    /// The day shown says where its hours are scrolled to, for the other days to open at.
+    private func keepPlace() {
+        guard sameDay(store.day, day) else { return }
+        let place = Store.CalPlace(hour: CGFloat(firstHour) + max(-topPad, visibleTop) / hourH, zoom: hourH)
+        if store.calPlace != place { store.calPlace = place }
+    }
+    private func openPlace(_ proxy: ScrollViewProxy) {
+        if let p = store.calPlace { position.scrollTo(y: max(0, (p.hour - CGFloat(firstHour)) * hourH + topPad)) }
+        else { proxy.scrollTo(max(firstHour, cal.component(.hour, from: Date()) - 2), anchor: .top) }
     }
 
     /// The time between your fingers stays where it is; the hours above and below it stretch or
