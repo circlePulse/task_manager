@@ -3,6 +3,7 @@ name: Drag (cloud check)
 on:
   push:
     branches: [claude/project-thread-9mc4yp]
+    paths: ['ios/**']
 permissions:
   contents: read
 concurrency: { group: 'drag-${{ github.sha }}' }

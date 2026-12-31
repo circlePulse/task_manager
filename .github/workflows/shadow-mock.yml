@@ -1,0 +1,19 @@
+# Temporary, for this branch only: draws the drag shadow's before and after.
+name: Shadow mock-up
+on:
+  push:
+    branches: [claude/project-thread-9mc4yp]
+    paths: ['docs/handoff/mockups/drag-shadow-solid.swift']
+permissions: { contents: read }
+jobs:
+  draw:
+    runs-on: xcode-27
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/m
+          xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macos26.0" -o /tmp/draw ios/Planner/Theme.swift ios/Mac/Colors.swift docs/handoff/mockups/drag-shadow-solid.swift
+          /tmp/draw /tmp/m ios/Planner/Fonts/JetBrainsMono.ttf
+      - uses: actions/upload-artifact@v4
+        with: { name: mock, path: /tmp/m }
