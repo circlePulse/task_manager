@@ -30,7 +30,7 @@ build plan at the end.
    - dashed with a dot = routine;
    - grey with a dot = event;
    - coloured edge = your time block or a timed repeating task;
-   - faint green background = focus hours.
+   - faint green background = focus hours, or their space's colour if they have one.
 6. **Moving one occurrence never changes the pattern.** Changing the pattern never changes the history (as in RULES.md principle 3).
 
 ## 3. Where each thing lives
@@ -51,7 +51,7 @@ Opened from the top bar (**My week**, or `r`), over the calendar. It has three t
 1. **Week grid**. One repeating week:
    - Classes from the current term (a term picker shows another), routines, timed repeating tasks, and focus hours underneath.
    - **Layers** switch each kind on or off, so you can paint focus hours on an empty grid.
-   - **Paint focus** mode paints and erases focus hours, as now. Otherwise, dragging moves things and dragging on an empty spot adds a routine (or, holding ⌥, a repeating task's set time).
+   - **Paint focus** mode paints and erases focus hours, with an optional space and note. ✓ Built. These are only a reminder to yourself: nothing is reserved, and every rule about focus hours (free time, Block time, reminders, Screen Time) sees touching stretches as one, whatever they say. The note is in the hours' top corner, or hidden when something on the calendar is there. Otherwise, dragging moves things and dragging on an empty spot adds a routine (or, holding ⌥, a repeating task's set time).
    - Clicking anything opens its editor in the side panel.
    - The Screen Time export stays, under the focus layer.
 2. **Classes & terms.** Exactly today's Settings → Classes: the timeline, a tab per space, term cards, class cards, planning the next term, and .ics import.

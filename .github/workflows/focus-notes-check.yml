@@ -1,0 +1,52 @@
+# Temporary, for this branch only: compiles the iPhone and Mac apps and looks at the focus hours'
+# notes in a simulator. Taken out before anything goes live.
+name: Focus notes (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-s6jorb]
+permissions:
+  contents: read
+concurrency: { group: focus-notes, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac app and quick box compile
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen && set -o pipefail
+          for s in PlannerMac QuickBoxLab; do
+            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
+          done
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/plannerfocus; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: Build
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | grep -E "error:|BUILD" | tail -40
+          xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
+      - name: Rule checks
+        run: |
+          run() { : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner "$@" > /tmp/c.txt 2>&1 &); for i in $(seq 1 60); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done; grep -aE "FAILED|got |want |pass|failed" /tmp/c.txt | tee -a /tmp/plannerfocus/checks.txt; }
+          F="$PWD/spec/fixtures"; S="-shotSample YES"
+          run $S -checkGaps YES; run $S -checkShares "$F/shares.json"; run $S -checkReminders "$F/reminders.json"
+      - name: Looks
+        run: |
+          cd ios && xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/FocusNotesTests | grep -E "error:|passed|failed" | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: /tmp/plannerfocus }

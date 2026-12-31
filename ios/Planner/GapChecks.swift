@@ -115,6 +115,18 @@ private func noteLinking(_ id: String, _ title: String) -> JSON {
     s.tasks.removeAll { $0.id == v }; s.reconcile(); expect(s.records.get("tasks", v)?.deleted == true, "deleted")
     s.tasks = keep; s.reconcile(); s.load(); expect(s.task(v)?.title == "Walk", "a deleted task brought back stays")
 
+    // Focus hours keep their space and note through a sync; plain ones are stored as they always were.
+    s.focus[2] = [FocusRange(start: 480, end: 600, spaceId: "uci", note: "Review reading"), FocusRange(start: 600, end: 720)]
+    s.reconcile()
+    let stored = s.records.get("focus", "singleton")?.data["ranges"]?["1"]?.array ?? []
+    expect(stored.count == 2 && stored[0]["note"]?.string == "Review reading" && stored[0]["spaceId"]?.string == "uci", "a note is stored")
+    expect(stored.last?.object?.keys.sorted() == ["end", "start"], "nothing extra on plain hours")
+    s.load(); let monday = (0..<7).map { addDays(today, $0) }.first { cal.component(.weekday, from: $0) == 2 }!
+    expect(s.focus(on: monday).map(\.note) == ["Review reading", nil] && s.focus(on: monday)[0].spaceId == "uci", "and read back")
+    expect(s.focusJoined(on: monday).count == 1 && s.focusJoined(on: monday)[0] == (480, 720), "finding time sees one stretch")
+    expect(noteRoom(s.focus(on: monday)[0], tall: 20, items: [(s: 540, e: 600, lane: 0, lanes: 1)]) == 1, "its corner is free")
+    expect(noteRoom(s.focus(on: monday)[0], tall: 20, items: [(s: 470, e: 490, lane: 0, lanes: 1)]) == 0, "or an event is there")
+
     print(failed == 0 ? "GAPS: all passed" : "GAPS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

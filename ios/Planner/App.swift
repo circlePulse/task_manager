@@ -146,6 +146,14 @@ struct RootView: View {
         ]
         if let i = store.events.firstIndex(where: { $0.id == "e1" }) { store.events[i].rrule = "FREQ=DAILY" }
     }
+    // Focus hours with a space and a note: one with its corner free, one under an event, and plain ones.
+    if d.bool(forKey: "shotFocusNotes") {
+        let day = startOfDay(Date())
+        store.focus = Dictionary(uniqueKeysWithValues: (1...7).map { ($0, [
+            FocusRange(start: 480, end: 690, spaceId: "uci", note: "Review reading"),
+            FocusRange(start: 780, end: 930, spaceId: "iok", note: "Memorize"), FocusRange(start: 960, end: 1050)]) })
+        store.events.append(CalEvent(id: "fn", title: "Office hours", start: at(day, 770), end: at(day, 830), isClass: false, spaceId: "me", rrule: "FREQ=DAILY"))
+    }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
