@@ -965,8 +965,7 @@ struct LandingGhost: View {
             .font(.mono(min(10.5, size), .medium)).foregroundStyle(Theme.accentInk)
         let name = Text(title).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.ink)
         let shape = RoundedRectangle(cornerRadius: min(6, height / 3))
-        // Solid, as on the laptop: what's under it doesn't show through its words.
-        shape.fill(Theme.card).overlay(shape.fill(Theme.accent.opacity(0.18)))
+        shape.fill(Theme.accent.opacity(0.18))
             .overlay(shape.stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
             .overlay(alignment: two ? .topLeading : .leading) {
                 Group {
