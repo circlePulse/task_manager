@@ -37,6 +37,38 @@ final class CalendarTests: XCTestCase {
         sleep(1); shot("days-33-ahead")
     }
 
+    /// Swiping to another day keeps the hours where they were scrolled to (they used to jump to now,
+    /// so to the end of the day from the afternoon on). Best run late in the day.
+    func testSwipeKeepsTheHours() {
+        launch(["-shotZoom", "90"])
+        // The day in view's "9 AM": the pages beside it have one too.
+        func nine() -> CGFloat? {
+            app.staticTexts.matching(identifier: "9 AM").allElementsBoundByIndex.map(\.frame)
+                .first { $0.minX >= 0 && $0.maxX < app.frame.width / 2 }?.minY
+        }
+        func turn(_ n: Int, _ on: Bool) {
+            at(on ? 0.85 : 0.15, 0.5).press(forDuration: 0.02, thenDragTo: at(on ? 0.1 : 0.9, 0.5), withVelocity: .fast, thenHoldForDuration: 0)
+            XCTAssertTrue(text(date(n)).waitForExistence(timeout: 3), "day \(n)"); sleep(1)
+        }
+        func same(_ y: CGFloat, _ what: String) {
+            guard let now = nine() else { return XCTFail("\(what): no 9 AM") }
+            // The strip above the hours can be a line taller on one day than another.
+            XCTAssertEqual(now, y, accuracy: 45, what)
+        }
+        for _ in 0..<4 { at(0.5, 0.35).press(forDuration: 0.02, thenDragTo: at(0.5, 0.7), withVelocity: .fast, thenHoldForDuration: 0) }
+        sleep(1)
+        guard let top = nine() else { return XCTFail("no 9 AM at the start of the day") }
+        shot("swipe-0")
+        turn(1, true); same(top, "tomorrow"); shot("swipe-1")
+        turn(2, true); same(top, "the day after")
+        // Scrolled there, the days already seen follow.
+        at(0.5, 0.6).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45), withVelocity: .slow, thenHoldForDuration: 0.3); sleep(1)
+        guard let lower = nine() else { return XCTFail("no 9 AM after scrolling") }
+        XCTAssertLessThan(lower, top - 60, "scrolled down a little")
+        turn(1, false); same(lower, "back to tomorrow"); shot("swipe-back-1")
+        turn(0, false); same(lower, "back to today"); shot("swipe-back-0")
+    }
+
     /// Past the pages the calendar holds at once (91 each way): they move along.
     func testFarBack() {
         launch(["-shotDaysBack", "82"])

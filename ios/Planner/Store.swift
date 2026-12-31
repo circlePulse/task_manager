@@ -174,6 +174,11 @@ struct Toast: Equatable {
     @ObservationIgnored private var dayWasToday: Date? = startOfDay(Date())
     /// Goes up when the calendar moves to a new day by itself: its hours open at now again.
     var newDays = 0
+    /// Where Day view's hours are scrolled to: the hour at the top, and the zoom it was read at (so a
+    /// pinch reaches the other days too). Every day opens there, so swiping keeps the hours put, as
+    /// on the laptop. Nil until you scroll: a day then opens at now.
+    struct CalPlace: Equatable { var hour: CGFloat; var zoom: CGFloat }
+    var calPlace: CalPlace?
     var weekView = false
     /// The month to pick a date from, under the calendar's header (GoToDate.swift).
     var showMonth = false
@@ -437,6 +442,7 @@ struct Toast: Equatable {
         if calDraft != nil { return }
         #endif
         day = today
+        calPlace = nil
         newDays += 1
     }
     #if DEBUG
