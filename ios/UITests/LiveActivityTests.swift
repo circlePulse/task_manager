@@ -28,18 +28,27 @@ final class LiveActivityTests: XCTestCase {
     }
 
     private func openIsland() {
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
-        if !button("Pause").waitForExistence(timeout: 5) { shot("island-not-open"); print(springboard.debugDescription) }
+        for _ in 0..<3 {
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035)).press(forDuration: 1.2)
+            if button("Pause").waitForExistence(timeout: 5) { break }
+        }
         sleep(1)
     }
 
-    /// Pauses and resumes, then Done takes it away.
+    /// The timer itself paused (the words above its title say so), not only the button.
+    private var paused: XCUIElement {
+        springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'PAUSED'")).firstMatch
+    }
+
+    /// Pauses and resumes, then Done takes it away. Known to fail in the cloud's simulators (Dec 30):
+    /// the buttons change, but iOS there rarely passes the tap on to the app, with the plain buttons
+    /// before these too. On an iPhone the timer follows.
     private func press(_ name: String) {
         XCTAssert(button("Pause").waitForExistence(timeout: 5), "Pause"); shot("\(name)-1-running")
         button("Pause").tap()
-        XCTAssert(button("Resume").waitForExistence(timeout: 5), "paused: it offers Resume"); sleep(2); shot("\(name)-2-paused")
+        XCTAssert(button("Resume").waitForExistence(timeout: 5), "paused: it offers Resume"); XCTAssert(paused.waitForExistence(timeout: 15), "the timer pauses"); shot("\(name)-2-paused")
         button("Resume").tap()
-        XCTAssert(button("Pause").waitForExistence(timeout: 5), "running again: it offers Pause"); sleep(2); shot("\(name)-3-running")
+        XCTAssert(button("Pause").waitForExistence(timeout: 5), "running again: it offers Pause"); XCTAssert(paused.waitForNonExistence(timeout: 15), "the timer runs again"); shot("\(name)-3-running")
         // Three quick taps: paused at the end, and it stays so.
         for n in ["Pause", "Resume", "Pause"] { button(n).tap() }
         sleep(3); shot("\(name)-4-quick")

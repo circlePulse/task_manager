@@ -97,14 +97,13 @@ import UserNotifications
     }
 
     #if os(iOS)
-    /// What the Live Activity was last told, and the change on its way to it. Several things notice
-    /// one tap (the button, then the app's views): only what's new is sent, or each would start its
-    /// animation over. They go one after another, off the main thread, so nothing there holds them up.
+    /// What the Live Activity was last told. Several things notice one tap (the button, then the
+    /// app's views): only what's new is sent, or each would start its animation over.
     private static var told: (activity: String, state: TimerAttributes.ContentState)?
-    private static var sending: Task<Void, Never>?
-    private static func send(_ change: @escaping @Sendable () async -> Void) {
-        let before = sending
-        sending = Task.detached(priority: .userInitiated) { await before?.value; await change() }
+    /// Off the main thread, so nothing there holds it up. Never waits for the change before it: one
+    /// cut off by the app going to sleep might not come back.
+    private static func send(_ change: @escaping @Sendable () async -> Void) -> Task<Void, Never> {
+        Task.detached(priority: .userInitiated, operation: change)
     }
 
     /// Start, update or end the timer's Live Activity to match the app's timer. Answers with the
@@ -114,8 +113,7 @@ import UserNotifications
         // A pomodoro counts down to its end; a plain timer counts up from its start.
         guard s.timerPhase != .idle else {
             told = nil
-            for a in current { send { await a.end(nil, dismissalPolicy: .immediate) } }
-            return sending
+            return send { for a in current { await a.end(nil, dismissalPolicy: .immediate) } }
         }
         // Keyed by what the time counts toward: a task, a class, a space, or nothing.
         let id = s.timerTask ?? s.timerCourse.map { "c:\($0)" } ?? s.timerSpace.map { "s:\($0)" } ?? "free"
@@ -135,12 +133,11 @@ import UserNotifications
             : left > 600 ? s.timerEnds.addingTimeInterval(-599) : state.ends
         let content = ActivityContent(state: state, staleDate: stale)
         if let a = current.first(where: { $0.attributes.taskId == id }) {
-            if let told, told.activity == a.id, told.state == state { return sending }
+            if let told, told.activity == a.id, told.state == state { return nil }
             told = (a.id, state)
-            send { await a.update(content) }
-            return sending
+            return send { await a.update(content) }
         }
-        for a in current { send { await a.end(nil, dismissalPolicy: .immediate) } }
+        let ended = send { for a in current { await a.end(nil, dismissalPolicy: .immediate) } }
         let attrs: TimerAttributes
         if let t {
             // A subtask: its class or space from its parent if it has none, and the parent named.
@@ -151,7 +148,7 @@ import UserNotifications
             attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? 0xA3ACA8)
         }
         told = (try? Activity.request(attributes: attrs, content: content)).map { ($0.id, state) }
-        return sending
+        return ended
     }
     #else
     /// The Mac has no Live Activities: the menu bar shows the timer instead.
