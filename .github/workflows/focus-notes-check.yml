@@ -19,15 +19,14 @@ jobs:
           mkdir -p dist /tmp/plannerfocus; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
-          xcrun simctl boot $UDID
       - name: Build
         run: |
           cd ios && set -o pipefail
-          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- > /tmp/plannerfocus/build.log 2>&1 & B=$!
-          for i in $(seq 1 60); do sleep 10; kill -0 $B 2>/dev/null || break; done
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "generic/platform=iOS Simulator" ARCHS=arm64 -derivedDataPath build-sim CODE_SIGN_IDENTITY=- > /tmp/plannerfocus/build.log 2>&1 & B=$!
+          for i in $(seq 1 150); do sleep 10; kill -0 $B 2>/dev/null || break; done
           kill -0 $B 2>/dev/null && { ps aux | grep swift-frontend | cut -c1-400 | head -5; tail -5 /tmp/plannerfocus/build.log | cut -c1-600; exit 1; }
           grep -E "error:|BUILD" /tmp/plannerfocus/build.log | tail -40; grep -q "BUILD SUCCEEDED" /tmp/plannerfocus/build.log
-          xcrun simctl bootstatus $UDID -b
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
       - name: Rule checks
         run: |
