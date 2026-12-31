@@ -87,7 +87,7 @@ A task can have either, both or neither. Only the title is required.
 
 **Classes** belong to a space. A class has a name, a quick-add alias (like `wr39b` for Writing 39B) and optional meeting times. A class with no meeting times works as a label, such as *Advising*.
 
-**Focus hours** are a background on the calendar, a faint green band, never an event. They can carry a space and a short note to yourself, such as *Review reading*. They tell you when to do deep work, and the app gives you the exact text to copy into iPhone Screen Time.
+**Focus hours** are a background on the calendar, a faint green band, never an event. They can carry a space and a short note to yourself, such as *Review reading*. They tell you when to do deep work.
 
 **Time blocks** attach a task to a time slot on the calendar. A task can have several.
 
@@ -398,16 +398,9 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 **Painting focus hours**
 
 - Press **Paint focus** (or choose date-specific hours), then drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
-- **A space and a note.** The **Paint with** bar above the grid says what the hours you paint next are for: pick a space, type a note to yourself, or both. Paint over hours you already have to give them the new space and note; drag over hours that already have the same ones to erase them. With **No space** and no note, dragging paints and erases plain hours, so to take a space or note off, erase the hours and paint them again. They're only a reminder: any task can go in any hours, and Screen Time, free time and notifications don't change.
+- **A space and a note.** The **Paint with** bar above the grid says what the hours you paint next are for: pick a space, type a note to yourself, or both. Paint over hours you already have to give them the new space and note; drag over hours that already have the same ones to erase them. With **No space** and no note, dragging paints and erases plain hours, so to take a space or note off, erase the hours and paint them again. They're only a reminder: any task can go in any hours, and free time and notifications don't change. The bar also shows the week's total, and **Reset** clears the grid.
 - Your classes and routines are drawn on top for reference. Click one to edit it.
 - To add a routine, drag on an empty spot of the grid (or use **+ Routine** under **Events**); classes and their meeting times are under **Classes & terms**.
-
-**For Screen Time.** While you paint, the panel beside the grid gives your hours in two forms:
-
-- **Exact hours**, grouping days with the same hours, such as "Mon, Wed: 3:00 PM–5:30 PM, 7:30 PM–9:30 PM".
-- **As one downtime window per day** (earliest start to latest end), because Screen Time's Downtime allows only one window per day.
-
-**Copy hours** copies both. **Reset** clears the grid.
 
 **Terms and every week.** With terms set up, the row above the grid names the ones running and next in each space, and says when each starts, which week it's in, or when it ends. Under it, a line says what the week you're looking at takes in:
 
@@ -424,9 +417,7 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 The grid fits the window and scrolls inside it, its day names staying in view. Its zoom is its own: zooming here doesn't change the calendar's.
 
-On their dates, a term's own hours and hours for specific dates replace your weekly ones everywhere: calendar, phone agenda, stats and the Screen Time text. If two overlap, the one that starts later wins, so Ramadan inside a term has its own. **Delete** brings back the weekly hours.
-
-The web app can't change Screen Time itself; copy the hours into it when they change.
+On their dates, a term's own hours and hours for specific dates replace your weekly ones everywhere: calendar, phone agenda and stats. If two overlap, the one that starts later wins, so Ramadan inside a term has its own. **Delete** brings back the weekly hours.
 
 ---
 

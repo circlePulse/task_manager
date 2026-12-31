@@ -638,7 +638,6 @@ function WeekGrid() {
         overlays={overlays}
         enabled={enabled}
         dayLabel={dayLabel}
-        title={term ? `For Screen Time · ${term.name}` : sel ? `For Screen Time · ${sel.label}` : 'For Screen Time'}
         mode={sel || painting ? 'paint' : 'edit'}
         hideFocus={!sel && hidden.has('focus')}
         onCreate={sel || term ? undefined : (day, start, end) => {
@@ -668,7 +667,6 @@ function WeekGrid() {
           pick(ev.id, `${ev.id}-${day}`);
           toast(`${ev.title}: ${days ? `every ${WEEKDAY_SHORT[day]}` : describeRepeat({ recurrence: ev.rrule }).toLowerCase()} ${fmtRange(fromMinutes(start), fromMinutes(Math.min(end, 1439)))}`, () => store.write('events', ev.id, before));
         }}
-        aside={sel || painting ? undefined : null}
       />
       {selId && !dates && !painting && <GridCard key={selId} id={selId} anchorKey={anchor} close={closeCard} />}
     </div>

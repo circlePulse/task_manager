@@ -100,7 +100,7 @@ export function fmtTime(hhmm: string, withSuffix = true): string {
   return withSuffix ? `${base} ${suf}` : base;
 }
 
-/** "3:00 PM" always with minutes, for Screen Time text. */
+/** "3:00 PM", always with minutes. */
 export function fmtTimeFull(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   const h12 = ((h + 11) % 12) + 1;

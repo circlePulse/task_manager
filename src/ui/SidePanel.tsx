@@ -116,7 +116,7 @@ export function FocusNote() {
   return (
     <button className="panel focus-note" onClick={() => setUI({ routine: true })} style={{ width: '100%', textAlign: 'left', display: 'block' }}>
       <b>Next: focus hours {nc.kind === 'end' ? `end at ${fmtTime(nc.at, false)}` : `start at ${fmtTime(nc.at)}`}</b>
-      <span>Your Screen Time schedule should match. Edit it in Routine.</span>
+      <span>Edit them in My week.</span>
     </button>
   );
 }

@@ -4,10 +4,9 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { spaceById, useSettings, useSpaces } from '../data/app';
 import { EMPTY_FOCUS, type FocusTemplate, type Weekday } from '../data/types';
 import { WEEKDAY_SHORT, fmtTime, fromMinutes, toMinutes } from '../lib/dates';
-import { SLOT, brushPaints, cleanTag, copyText, downtimeLines, exactLines, hasTag, noteRoom, rangesToTags, stretches, tagsToRanges, weeklyMinutes, type FocusTag } from '../lib/focus';
+import { SLOT, brushPaints, cleanTag, hasTag, noteRoom, rangesToTags, stretches, tagsToRanges, weeklyMinutes, type FocusTag } from '../lib/focus';
 import { sc } from './common';
-import { Copy, RotateCcw, ic } from './icons';
-import { toast } from './state';
+import { RotateCcw, ic } from './icons';
 import { askConfirm } from './dialog';
 
 type Ranges = FocusTemplate['ranges'];
@@ -43,7 +42,6 @@ interface Props {
   dayLabel?: (d: Weekday) => string;
   /** Weekdays that can be painted (a short date range covers only some). */
   enabled?: Set<Weekday>;
-  title?: string;
   /**
    * 'paint' (the default): dragging paints and erases focus hours, with the space and note picked
    * in the bar above the grid. 'edit' (My week): dragging an
@@ -55,14 +53,11 @@ interface Props {
   hideFocus?: boolean;
   onCreate?: (day: Weekday, start: number, end: number) => void;
   onMove?: (o: Overlay, day: Weekday, start: number, end: number) => void;
-  /** Shown beside the grid in place of the Screen Time panel (an editor, in edit mode). */
-  /** Beside the grid instead of the Screen Time panel; null: nothing beside it (the grid takes the width). */
-  aside?: ReactNode | null;
 }
 
 const fmtH = (m: number) => (m % 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m / 60}h`);
 
-export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLabel, enabled, title = 'For Screen Time', mode = 'paint', hideFocus, onCreate, onMove, aside }: Props) {
+export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLabel, enabled, mode = 'paint', hideFocus, onCreate, onMove }: Props) {
   const settings = useSettings();
   // Edit mode: a new span being dragged out, or an overlay being moved or resized (in slots).
   const [made, setMade] = useState<{ d: Weekday; a: number; b: number } | null>(null);
@@ -104,13 +99,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
     const d = el?.dataset.d, s = el?.dataset.s;
     return d !== undefined && s !== undefined ? { d: +d as Weekday, s: +s } : null;
   };
-  const weekStart = settings.weekStart;
-  const text = copyText(draft, weekStart);
   const top = (min: number) => ((min - startSlot * SLOT) / SLOT) * cellH;
 
   return (
-    <div className={`fe${aside === null ? ' solo' : ''}`}>
-      {mode === 'paint' && <Brush brush={picked} set={setBrush} />}
+    <div className="fe">
+      {mode === 'paint' && <Brush brush={picked} set={setBrush} total={weeklyMinutes(draft)}
+        reset={async () => { if (await askConfirm({ title: 'Clear these focus hours?', body: 'Every day in this grid is emptied.', ok: 'Clear', danger: true })) { setDraft(EMPTY_FOCUS); onCommit(EMPTY_FOCUS); } }} />}
       <div className={`fp${painting ? ' painting' : ''}`} style={{ '--cell': `${cellH}px` } as CSSProperties}>
         <div className="fp-row fp-head">
           <div />
@@ -209,25 +203,12 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           ))}
         </div>
       </div>
-      {aside === null ? null : aside ?? <div className="fe-out panel screen-time" style={{ margin: 0 }}>
-        <h3>{title}</h3>
-        <div className="muted">Exact hours</div>
-        <ul>{exactLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>{l.text}</li>)}</ul>
-        <div className="muted">As one downtime window per day</div>
-        <ul>{downtimeLines(draft, weekStart).map((l) => <li key={l.label}><b>{l.label}</b>{l.text}</li>)}</ul>
-        {!weeklyMinutes(draft) && <p className="empty">Nothing painted yet. Drag across the grid to paint, and over painted cells to erase.</p>}
-        <div className="row">
-          <button className="btn primary" onClick={() => navigator.clipboard.writeText(text).then(() => toast('Focus hours copied'), () => toast("Couldn't copy"))}><Copy {...ic} /> Copy hours</button>
-          <button className="btn" onClick={async () => { if (await askConfirm({ title: 'Clear these focus hours?', body: 'Every day in this grid is emptied.', ok: 'Clear', danger: true })) { setDraft(EMPTY_FOCUS); onCommit(EMPTY_FOCUS); } }}><RotateCcw {...ic} /> Reset</button>
-        </div>
-        <ul className="stats" style={{ marginTop: 12 }}><li><span>Focus hours a week</span><b>{fmtH(weeklyMinutes(draft))}</b></li></ul>
-      </div>}
     </div>
   );
 }
 
 /** What the next hours painted are for. Neither is needed: without them, plain focus hours. */
-function Brush({ brush, set }: { brush: FocusTag; set: (t: FocusTag) => void }) {
+function Brush({ brush, set, total, reset }: { brush: FocusTag; set: (t: FocusTag) => void; total: number; reset: () => void }) {
   const spaces = useSpaces();
   return (
     <div className="fp-brush" role="group" aria-label="Paint with">
@@ -238,6 +219,7 @@ function Brush({ brush, set }: { brush: FocusTag; set: (t: FocusTag) => void }) 
       ))}
       <input className="input" dir="auto" maxLength={80} value={brush.note ?? ''} placeholder="Note to yourself, like Review reading" aria-label="Note" onChange={(e) => set({ ...brush, note: e.target.value })} />
       <small className="muted">{hasTag(cleanTag(brush)) ? 'Drag to paint, also over hours you already have. Drag over the same hours again to erase.' : 'Drag to paint, and over painted hours to erase.'}</small>
+      {total > 0 && <span className="fp-total"><span className="muted">{fmtH(total)} in a week</span> <button type="button" className="btn small" onClick={reset}><RotateCcw {...ic} size={13} /> Reset</button></span>}
     </div>
   );
 }

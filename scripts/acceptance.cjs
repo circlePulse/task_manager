@@ -23,9 +23,8 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
   const a = await cell(1, 30).boundingBox(), z = await cell(1, 34).boundingBox();
   await p.mouse.move(a.x + 5, a.y + 5); await p.mouse.down();
   await p.mouse.move(z.x + 5, z.y + 5, { steps: 8 }); await p.mouse.up();
-  // Each group of days on one line, its hours on the next.
-  const exact = (await p.locator('.fe-out ul').first().innerText()).trim().replace(/\s*\n\s*/g, ' | ');
-  assert(exact === 'Mon | 3:00 PM–5:30 PM', `focus editor text matches painted grid (${exact})`);
+  const painted = (await p.locator('.fp-total .muted').innerText()).trim();
+  assert(painted === '2h 30m in a week', `the week's total matches the painted grid (${painted})`);
   await p.getByRole('button', { name: 'Start planning' }).click();
   await p.waitForTimeout(300);
   assert(await p.locator('.card').count() === 0, 'fresh account has no tasks');
