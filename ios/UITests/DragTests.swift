@@ -20,14 +20,17 @@ final class DragTests: XCTestCase {
 
     /// Dragged from the card at this height (from a row it shows), dropped high on the calendar:
     /// a block lands there, and nothing is left over after.
+    /// The hold is short: held longer, the simulator's finger only slides over the menu (a real one
+    /// pulls the task out of it).
     func drag(detent: String, row title: String) {
         let app = launch(detent)
-        let row = app.staticTexts[title].firstMatch
+        // In the card: the calendar can have a block of the same name.
+        let row = app.collectionViews.staticTexts[title].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         sleep(2)
         let from = row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        from.press(forDuration: 1.5, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
+        from.press(forDuration: 0.6, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.8)
         let blocked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Blocked'")).firstMatch
         XCTAssertTrue(blocked.waitForExistence(timeout: 3), "dropped on the calendar: a block")
         shot("\(detent)-1-after")

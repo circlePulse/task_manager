@@ -615,14 +615,12 @@ struct DayCalendar: View {
                 // letting go makes the block where the ghost is.
                 .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
                     // Updates that arrive after the drop (iOS can send one) are ignored.
-                    moved: { loc in
-                        dragLog("over calendar y \(Int(loc.y)) task \(store.draggedTaskId ?? "-") block \(store.draggedBlockId ?? "-") len \(dragLength) at \(dropAt ?? -1)")
-                        guard store.draggedBlockId != nil || store.draggedEvent != nil || store.draggedTaskId != nil else { return }
+                    moved: { hold, loc in
+                        guard store.carry(hold) else { return }
                         store.dragMoved(); dropAt = dropMinute(loc.y, dragLength); edgeScroll(loc.y)
                     },
-                    left: { dragLog("left calendar"); dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
+                    left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
                     dropped: { id, loc in
-                        dragLog("dropped \(id ?? "-") y \(Int(loc.y)) task \(store.draggedTaskId ?? "-")")
                         // Where the finger let go (not the last update, which may be missing).
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.
@@ -878,7 +876,7 @@ struct ItemView: View {
             // Tap for its sheet: time, place, space, reminder; skip this date, delete.
             .onTapGesture { store.openEvent = e }
             // Hold and drag to move it (a repeating one asks: just this one, or all of them).
-            .onDrag { let hold = store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded(hold) } } preview: {
+            .onDrag { let hold = store.beginEventDrag(e); return DragItem("event:\(e.id)", hold: hold) { store.dragEnded(hold) } } preview: {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -917,7 +915,7 @@ struct ItemView: View {
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
-            .onDrag { let hold = store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded(hold) } } preview: {
+            .onDrag { let hold = store.beginBlockDrag(b.id); return DragItem("block:\(b.id)", hold: hold) { store.dragEnded(hold) } } preview: {
                 HStack(spacing: 6) { Dot(color: store.color(of: t), size: 8); Text(t.title).font(.system(size: 15, weight: .medium)).lineLimit(1) }
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -965,15 +963,20 @@ struct LandingGhost: View {
         let times = Text((two ? "\(fmtTime(start))–\(fmtTime(end))" : fmtRange(start, end)) + (share.map { " · \($0)" } ?? ""))
             .font(.mono(min(10.5, size), .medium)).foregroundStyle(Theme.accentInk)
         let name = Text(title).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.ink)
-        RoundedRectangle(cornerRadius: min(6, height / 3)).fill(Theme.accent.opacity(0.18))
-            .overlay(RoundedRectangle(cornerRadius: min(6, height / 3)).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
+        let shape = RoundedRectangle(cornerRadius: min(6, height / 3))
+        // Solid, as on the laptop: what's under it doesn't show through its words.
+        shape.fill(Theme.card).overlay(shape.fill(Theme.accent.opacity(0.18)))
+            .overlay(shape.stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
             .overlay(alignment: two ? .topLeading : .leading) {
                 Group {
                     if two { VStack(alignment: .leading, spacing: 1) { name; times }.padding(.vertical, 5) }
                     else { HStack(spacing: 8) { name; times.layoutPriority(1) } }
                 }
                 .lineLimit(1).padding(.horizontal, 8)
+                // The words change at once, and move with the box.
+                .contentTransition(.identity)
             }
+            .geometryGroup()
             .accessibilityElement(children: .combine)
     }
 }
@@ -1052,14 +1055,14 @@ struct WeekCalendar: View {
 /// A task dragged from the list over the day calendar: reports the finger as it moves, when it
 /// leaves, and the dropped task's id.
 struct CalendarDrop: DropDelegate {
-    let moved: (CGPoint) -> Void
+    /// Which hold it carries (DragItem), and where it is.
+    let moved: (Int?, CGPoint) -> Void
     let left: () -> Void
     /// What was dropped, and where (in the calendar's space).
     let dropped: (String?, CGPoint) -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
-    func dropEntered(info: DropInfo) { logItem(info); moved(info.location) }
-    func logItem(_ info: DropInfo) { for p in info.itemProviders(for: [.plainText, .utf8PlainText, .text]) { dragLog("item \(type(of: p)) name \(p.suggestedName ?? "-") ours \((p as? DragItem)?.suggestedName ?? "no")") } }
-    func dropUpdated(info: DropInfo) -> DropProposal? { moved(info.location); return DropProposal(operation: .copy) }
+    func dropEntered(info: DropInfo) { moved(DragItem.hold(info), info.location) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { moved(DragItem.hold(info), info.location); return DropProposal(operation: .copy) }
     func dropExited(info: DropInfo) { left() }
     func performDrop(info: DropInfo) -> Bool {
         let loc = info.location
@@ -1078,7 +1081,7 @@ struct CalendarDrop: DropDelegate {
 struct CardDropZone: ViewModifier {
     let store: Store
     func body(content: Content) -> some View {
-        content.onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { store.dragOverCard() }, cancel: { store.restorePeek() }))
+        content.onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { if store.carry($0) { store.dragOverCard() } }, cancel: { store.restorePeek() }))
     }
 }
 
@@ -1086,12 +1089,12 @@ struct CardDropZone: ViewModifier {
 /// A drag starts over the card, so only coming back to it after reaching the calendar cancels;
 /// letting go over it always does.
 struct CardDrop: DropDelegate {
-    let over: () -> Void
+    let over: (Int?) -> Void
     let cancel: () -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
-    func dropEntered(info: DropInfo) { over() }
+    func dropEntered(info: DropInfo) { over(DragItem.hold(info)) }
     // .move, not .cancel: a drag let go here must reach performDrop to be put away.
-    func dropUpdated(info: DropInfo) -> DropProposal? { over(); return DropProposal(operation: .move) }
+    func dropUpdated(info: DropInfo) -> DropProposal? { over(DragItem.hold(info)); return DropProposal(operation: .move) }
     func performDrop(info: DropInfo) -> Bool { cancel(); return false }
 }
 
