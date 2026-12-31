@@ -1,10 +1,11 @@
 // Focus hours: a weekly template of ranges. Never an event (spec §3.6).
-import type { FocusOverride, FocusTemplate, Range, Weekday } from '../data/types';
+import type { FocusOverride, FocusRange, FocusTemplate, Range, Weekday } from '../data/types';
 import { fmtTimeFull, fromMinutes, toMinutes } from './dates';
 
 export const SLOT = 30; // minutes per cell in the editor
 
-/** Merge overlapping or touching ranges and sort them. */
+/** Merge overlapping or touching ranges and sort them, whatever their space and note: what every
+ * sum, reminder of what's next and free time goes by. `stretches` keeps the space and note. */
 export function normalize(ranges: Range[]): Range[] {
   const xs = ranges
     .map((r) => [toMinutes(r.start), toMinutes(r.end)] as const)
@@ -17,6 +18,54 @@ export function normalize(ranges: Range[]): Range[] {
     else out.push([a, b]);
   }
   return out.map(([a, b]) => ({ start: fromMinutes(a), end: fromMinutes(b) }));
+}
+
+/** What a stretch of focus hours carries: a space and a note, both optional. */
+export interface FocusTag { spaceId?: string; note?: string }
+export const sameTag = (a: FocusTag, b: FocusTag) => (a.spaceId ?? '') === (b.spaceId ?? '') && (a.note ?? '') === (b.note ?? '');
+export const hasTag = (t: FocusTag) => !!(t.spaceId || t.note);
+/** Only the fields that are set, so plain hours are stored as they always were. */
+export const cleanTag = (t: FocusTag): FocusTag => ({ ...(t.spaceId && { spaceId: t.spaceId }), ...(t.note?.trim() && { note: t.note.trim() }) });
+
+/** The stretches as they're drawn: like `normalize`, but touching ones join only when their space
+ * and note are the same. Where different ones overlap, the one that starts first keeps the time. */
+export function stretches(ranges: FocusRange[]): FocusRange[] {
+  const out: { a: number; b: number; tag: FocusTag }[] = [];
+  const xs = ranges.map((r) => ({ a: toMinutes(r.start), b: toMinutes(r.end), tag: cleanTag(r) })).sort((x, z) => x.a - z.a);
+  for (const x of xs) {
+    const last = out[out.length - 1];
+    if (last && x.a <= last.b && sameTag(last.tag, x.tag)) { last.b = Math.max(last.b, x.b); continue; }
+    const a = last ? Math.max(x.a, last.b) : x.a;
+    if (x.b > a) out.push({ ...x, a });
+  }
+  return out.map(({ a, b, tag }) => ({ start: fromMinutes(a), end: fromMinutes(b), ...tag }));
+}
+
+/** The editor's cells (slot indexes from midnight), each with its space and note, and back. */
+export function tagsToRanges(cells: Map<number, FocusTag>): FocusRange[] {
+  return stretches([...cells].map(([c, tag]) => ({ start: fromMinutes(c * SLOT), end: fromMinutes((c + 1) * SLOT), ...tag })));
+}
+export function rangesToTags(ranges: FocusRange[]): Map<number, FocusTag> {
+  const map = new Map<number, FocusTag>();
+  for (const r of stretches(ranges)) for (const c of rangesToCells([r])) if (!map.has(c)) map.set(c, cleanTag(r));
+  return map;
+}
+
+/**
+ * What a brush does, from the cell it's put down on. With no space or note it paints and erases, as
+ * plain hours always have. With one it paints over other hours too, and erases only its own.
+ */
+export const brushPaints = (cell: FocusTag | undefined, brush: FocusTag) => !cell || (hasTag(brush) && !sameTag(cell, brush));
+
+/**
+ * How much of the width (0 to 1) a note has in the top corner of its hours, before anything in the
+ * way: `items` in minutes, side by side in lanes. 0 when there's no room, and the note is left out.
+ */
+export function noteRoom(start: number, end: number, tall: number, items: { s: number; e: number; lane: number; lanes: number }[]): number {
+  if (end - start < tall) return 0;
+  const inWay = items.filter((i) => i.s < start + tall && i.e > start).map((i) => i.lane / i.lanes);
+  const room = Math.min(1, ...inWay);
+  return room >= 0.5 ? room : 0;
 }
 
 /** Cells (slot indexes from midnight) to ranges. */
@@ -118,9 +167,16 @@ export function overrideOn(date: string, overrides: FocusOverride[]): FocusOverr
 
 /** Focus ranges on a specific date: a date override if one covers it, else the weekly hours. */
 export function focusOn(date: string, template: FocusTemplate['ranges'], overrides: FocusOverride[]): Range[] {
+  return normalize(storedOn(date, template, overrides));
+}
+/** The same hours with their spaces and notes, for drawing. */
+export function stretchesOn(date: string, template: FocusTemplate['ranges'], overrides: FocusOverride[]): FocusRange[] {
+  return stretches(storedOn(date, template, overrides));
+}
+function storedOn(date: string, template: FocusTemplate['ranges'], overrides: FocusOverride[]): FocusRange[] {
   const wd = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).getDay() as Weekday;
   const o = overrideOn(date, overrides);
-  return normalize((o ? o.ranges : template)[wd] ?? []);
+  return (o ? o.ranges : template)[wd] ?? [];
 }
 
 /**

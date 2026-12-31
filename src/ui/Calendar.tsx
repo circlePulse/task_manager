@@ -1,12 +1,12 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from 'react';
-import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, spanLeft, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { moveEventOccurrence, moveEventSeries, blockLength, byTask, focusOnDate, focusStretches, spaceById, getSettings, lengthToPlace, moveBlock, newId, now, spanLeft, store, updateTask, useNow, useSettings, useStore, useTimer } from '../data/app';
 import type { CalEvent, Range, Task, TimeBlock, TimeEntry } from '../data/types';
 import { expandEvents, type Occurrence } from '../lib/recur';
 import { addDays, dayName, fmtDuration, fmtMinutes, fmtRange, fmtTime, fromMinutes, localDT, minutesOf, startOfWeek, toMinutes, ymd, daysBetween, hasTime, fmtTimeFull } from '../lib/dates';
 import { isPart, spansOn, unscheduledOn } from '../lib/group';
 import { dayLists, kindOf } from '../lib/occur';
 import { placeDueLabel, type Rect } from '../lib/duePlace';
-import { freeFocusMinutes } from '../lib/focus';
+import { freeFocusMinutes, noteRoom } from '../lib/focus';
 import { isRepeating } from '../lib/repeat';
 import { Check, Repeat, ic } from './icons';
 import { BlockCard, BlockToolbar, useLongPress } from './BlockTools';
@@ -211,6 +211,7 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     return () => window.removeEventListener('keydown', k);
   }, []);
   const focusRanges = useStore((s) => focusOnDate(date, s));
+  const focusShown = useStore((s) => focusStretches(date, s));
   const timer = useTimer();
   const at = useNow(30000);
   const ref = useRef<HTMLDivElement>(null);
@@ -297,6 +298,14 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
     items.push({ item: { kind: 'block', block: b }, s, e });
   }
   const placed = layout(items);
+  // Focus hours as drawn: in their space's colour, with their note (or the space's name) in the top
+  // corner, unless something on the calendar is there.
+  const bands = !showFocus ? [] : focusShown.flatMap((r) => {
+    const s = Math.max(toMinutes(r.start), frame.startMin), e = Math.min(toMinutes(r.end), frame.endMin);
+    if (e <= s) return [];
+    const space = r.spaceId ? spaceById(r.spaceId) : undefined;
+    return [{ s, e, space, label: r.note ?? space?.name, room: noteRoom(s, e, (20 / frame.hourH) * 60, placed) }];
+  });
 
   /** The minute at a pointer height, unrounded. */
   const rawAt = (clientY: number) => frame.startMin + ((clientY - ref.current!.getBoundingClientRect().top) / frame.hourH) * 60;
@@ -526,15 +535,12 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       {Array.from({ length: Math.floor((frame.endMin - frame.startMin) / 60) + 1 }, (_, i) => (
         <div key={i} className="gridline" style={{ top: y(frame, Math.ceil(frame.startMin / 60) * 60 + i * 60) }} />
       ))}
-      {showFocus && focusRanges.map((r) => {
-        const s = Math.max(toMinutes(r.start), frame.startMin), e = Math.min(toMinutes(r.end), frame.endMin);
-        if (e <= s) return null;
-        return (
-          <div key={r.start} className="focus-band" style={{ top: y(frame, s), height: y(frame, e) - y(frame, s) }} aria-hidden>
-            {!compact && !placed.some((p) => p.s < e && p.e > e - 25) && <span>Focus</span>}
-          </div>
-        );
-      })}
+      {bands.map(({ s, e, space, label, room }) => (
+        <div key={s} className={`focus-band${space ? ' of-space' : ''}`} style={{ ...sc(space?.color), top: y(frame, s), height: y(frame, e) - y(frame, s) }} aria-hidden>
+          {label ? room > 0 && <b dir="auto" style={{ maxWidth: `calc(${room * 100}% - 12px)` }}>{label}</b>
+            : !compact && !placed.some((p) => p.s < e && p.e > e - 25) && <span>Focus</span>}
+        </div>
+      ))}
       {placed.map(({ item, s: s0, e: e0, lane, lanes }, i) => {
         const width = `calc((100% - ${inset * 2}px) / ${lanes} - 2px)`;
         const left = `calc(${inset}px + (100% - ${inset * 2}px) * ${lane / lanes})`;
@@ -648,6 +654,8 @@ export function DayColumn({ date, frame, compact, data, showFocus = true }: { da
       <Live of={hover}>{(at) => at !== null && (
         <div className="slot-hint" style={{ top: y(frame, at), height: Math.max(12, y(frame, at + SNAP) - y(frame, at)), left: compact ? 2 : 14, right: compact ? 2 : 14 }} aria-hidden>
           <i>{fmtTimeFull(fromMinutes(at)).replace(/ [AP]M$/, '')}</i>
+          {/* A note with an event in its corner shows here instead. */}
+          {bands.filter((b) => b.label && !b.room && at >= b.s && at < b.e).map((b) => <b key={b.s} className="slot-note" dir="auto" style={sc(b.space?.color)}>{b.label}</b>)}
         </div>
       )}</Live>
       <Live of={span}>{(sp) => {

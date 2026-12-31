@@ -148,8 +148,13 @@ export interface Range {
   start: string; // HH:MM
   end: string;
 }
+/** A stretch of focus hours. Its space and note are only a reminder to yourself: they change how it looks, nothing else. */
+export interface FocusRange extends Range {
+  spaceId?: string;
+  note?: string;
+}
 export interface FocusTemplate extends Meta {
-  ranges: Record<Weekday, Range[]>;
+  ranges: Record<Weekday, FocusRange[]>;
 }
 
 /** Different focus hours for a date range (finals, Ramadan, travel). Replaces the weekly hours on those dates. */
@@ -157,7 +162,7 @@ export interface FocusOverride extends Meta {
   label: string;
   from: string; // YYYY-MM-DD
   to: string; // YYYY-MM-DD, inclusive
-  ranges: Record<Weekday, Range[]>;
+  ranges: Record<Weekday, FocusRange[]>;
 }
 
 export interface Settings extends Meta {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { focusOnDate, now, spaceById, targetOf, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
+import { focusOnDate, focusStretches, now, spaceById, targetOf, trackedMs, useNow, useSettings, useStore, useTimer } from '../data/app';
 import { addDays, dayNameLong, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, minutesOf, startOfWeek, toMinutes, ymd } from '../lib/dates';
 import { nextChange } from '../lib/focus';
+import type { FocusRange } from '../data/types';
 import { finishedOn, groupTasks } from '../lib/group';
 import { DayView, useDayData } from './Calendar';
 import { BlockCard, useLongPress } from './BlockTools';
@@ -20,7 +21,7 @@ interface Row { key: string; blockId?: string; min: number; time: string; title:
 
 function Agenda({ date }: { date: string }) {
   const data = useDayData(date, date);
-  const ranges = useStore((s) => focusOnDate(date, s));
+  const ranges = useStore((s) => focusStretches(date, s));
   const tasks = useStore((s) => s.all('tasks'));
   const timer = useTimer();
   const { filter } = useUI();
@@ -52,7 +53,7 @@ function Agenda({ date }: { date: string }) {
   const inRange = (m: number) => ranges.find((r) => m >= toMinutes(r.start) && m < toMinutes(r.end));
 
   // Group consecutive rows that fall inside the same focus range.
-  const out: (Row | { range: { start: string; end: string }; rows: Row[] })[] = [];
+  const out: (Row | { range: FocusRange; rows: Row[] })[] = [];
   for (const r of rows) {
     const rg = inRange(r.min);
     const last = out[out.length - 1];
@@ -84,8 +85,9 @@ function Agenda({ date }: { date: string }) {
       {!rows.length && <li><span /><span className="muted">Nothing scheduled. Tap a task, then add a time to block it.</span></li>}
       {out.map((x) => ('range' in x ? (
         <li key={x.range.start} style={{ display: 'block', padding: 0 }}>
-          <div className="focus-wrap">
+          <div className={`focus-wrap${spaceById(x.range.spaceId)?.color ? ' of-space' : ''}`} style={sc(spaceById(x.range.spaceId)?.color)}>
             <div className="lbl">Focus hours · {fmtRange(x.range.start, x.range.end).replace(/ [AP]M$/, '')}</div>
+            {(x.range.note || spaceById(x.range.spaceId)) && <div className="focus-says" dir="auto">{x.range.note ?? spaceById(x.range.spaceId)!.name}</div>}
             <ul className="agenda">{x.rows.map((r) => <RowView key={r.key} r={r} />)}</ul>
           </div>
         </li>

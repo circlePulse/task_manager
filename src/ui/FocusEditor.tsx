@@ -1,10 +1,11 @@
 // Paint focus hours on a week grid (spec §5.5). Used by setup, settings and the Routine window,
 // where class and routine events are drawn on top of the grid for reference.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useSettings } from '../data/app';
+import { spaceById, useSettings, useSpaces } from '../data/app';
 import { EMPTY_FOCUS, type FocusTemplate, type Weekday } from '../data/types';
 import { WEEKDAY_SHORT, fmtTime, fromMinutes, toMinutes } from '../lib/dates';
-import { SLOT, cellsToRanges, copyText, downtimeLines, exactLines, rangesToCells, weeklyMinutes } from '../lib/focus';
+import { SLOT, brushPaints, cleanTag, copyText, downtimeLines, exactLines, hasTag, noteRoom, rangesToTags, stretches, tagsToRanges, weeklyMinutes, type FocusTag } from '../lib/focus';
+import { sc } from './common';
 import { Copy, RotateCcw, ic } from './icons';
 import { toast } from './state';
 import { askConfirm } from './dialog';
@@ -44,7 +45,8 @@ interface Props {
   enabled?: Set<Weekday>;
   title?: string;
   /**
-   * 'paint' (the default): dragging paints and erases focus hours. 'edit' (My week): dragging an
+   * 'paint' (the default): dragging paints and erases focus hours, with the space and note picked
+   * in the bar above the grid. 'edit' (My week): dragging an
    * empty spot makes something new (onCreate), dragging a movable overlay moves or resizes it
    * (onMove); focus hours stay, unpaintable.
    */
@@ -68,6 +70,9 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
   const [draft, showDraft] = useState(ranges);
   const [painting, setPainting] = useState(false);
   const paint = useRef<{ on: boolean } | null>(null);
+  /** The space and note that what's painted next carries. */
+  const [picked, setBrush] = useState<FocusTag>({});
+  const brush = cleanTag(picked);
   // Kept as it's painted, not as it's drawn: letting go right after the last cell saves that cell too.
   const draftRef = useRef(ranges);
   const setDraft = (x: Ranges) => { draftRef.current = x; showDraft(x); };
@@ -79,14 +84,14 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
   const startSlot = Math.floor(a / SLOT), endSlot = Math.ceil(b / SLOT);
   const slots = Array.from({ length: endSlot - startSlot }, (_, i) => startSlot + i);
   const order = (settings.weekStart === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6]) as Weekday[];
-  const cells = Object.fromEntries(order.map((d) => [d, rangesToCells(draft[d] ?? [])])) as Record<Weekday, Set<number>>;
+  const cells = Object.fromEntries(order.map((d) => [d, rangesToTags(draft[d] ?? [])])) as Record<Weekday, Map<number, FocusTag>>;
 
   const set = (d: Weekday, slot: number, on: boolean) => {
     if (enabled && !enabled.has(d)) return;
-    const x = draftRef.current, c = rangesToCells(x[d] ?? []);
-    if (on === c.has(slot)) return;
-    if (on) c.add(slot); else c.delete(slot);
-    setDraft({ ...x, [d]: cellsToRanges(c) });
+    const x = draftRef.current, c = rangesToTags(x[d] ?? []);
+    if (on ? !brushPaints(c.get(slot), brush) : !c.has(slot) || brushPaints(c.get(slot), brush)) return;
+    if (on) c.set(slot, brush); else c.delete(slot);
+    setDraft({ ...x, [d]: tagsToRanges(c) });
   };
   const commit = () => {
     if (!paint.current) return;
@@ -105,6 +110,7 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
 
   return (
     <div className={`fe${aside === null ? ' solo' : ''}`}>
+      {mode === 'paint' && <Brush brush={picked} set={setBrush} />}
       <div className={`fp${painting ? ' painting' : ''}`} style={{ '--cell': `${cellH}px` } as CSSProperties}>
         <div className="fp-row fp-head">
           <div />
@@ -159,18 +165,27 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
           </div>
           {order.map((d) => (
             <div key={d} className={`fp-col${enabled && !enabled.has(d) ? ' off' : ''}`}>
-              {slots.map((s) => (
-                <div key={s} data-d={d} data-s={s} className={`c${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) && !hideFocus ? ' on' : ''}${made && made.d === d && s >= Math.min(made.a, made.b) && s <= Math.max(made.a, made.b) ? ' making' : ''}`}
+              {slots.map((s) => {
+                const color = hideFocus ? undefined : spaceById(cells[d].get(s)?.spaceId)?.color;
+                return (
+                <div key={s} data-d={d} data-s={s} style={sc(color)} className={`c${color ? ' of-space' : ''}${(s * SLOT) % 60 === 0 ? ' hr' : ''}${cells[d].has(s) && !hideFocus ? ' on' : ''}${made && made.d === d && s >= Math.min(made.a, made.b) && s <= Math.max(made.a, made.b) ? ' making' : ''}`}
                   onPointerDown={(e) => {
                     if (enabled && !enabled.has(d)) return;
                     e.preventDefault();
                     if (mode === 'edit') { (e.target as HTMLElement).releasePointerCapture?.(e.pointerId); if (onCreate) setMade({ d, a: s, b: s }); return; }
                     (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-                    paint.current = { on: !cells[d].has(s) };
+                    paint.current = { on: brushPaints(cells[d].get(s), brush) };
                     setPainting(true);
                     set(d, s, paint.current.on);
                   }} />
-              ))}
+                );
+              })}
+              {!hideFocus && stretches(draft[d] ?? []).map((r) => {
+                const space = spaceById(r.spaceId), label = r.note ?? space?.name;
+                const s = Math.max(toMinutes(r.start), startSlot * SLOT), e = Math.min(toMinutes(r.end), endSlot * SLOT);
+                const room = label ? noteRoom(s, e, Math.min(SLOT, (15 / cellH) * SLOT), overlays.filter((o) => !o.anytime && o.day === d).map((o) => ({ s: o.start, e: o.end, lane: o.col ?? 0, lanes: o.cols ?? 1 }))) : 0;
+                return room > 0 && <b key={r.start} className="fp-note" dir="auto" style={{ ...sc(space?.color), top: top(s), maxWidth: `calc(${room * 100}% - 8px)`, ...(space ? {} : { color: 'var(--focus-ink)' }) }}>{label}</b>;
+              })}
               {overlays.filter((o) => (drag?.o.key === o.key ? drag.d === d && !Number.isNaN(drag.start) : !o.anytime && o.day === d)).map((o) => {
                 const moving = drag?.o.key === o.key;
                 const st = moving ? drag.start : o.start, en = moving ? drag.end : o.end;
@@ -207,6 +222,22 @@ export function FocusEditor({ ranges, onCommit, cellH = 13, overlays = [], dayLa
         </div>
         <ul className="stats" style={{ marginTop: 12 }}><li><span>Focus hours a week</span><b>{fmtH(weeklyMinutes(draft))}</b></li></ul>
       </div>}
+    </div>
+  );
+}
+
+/** What the next hours painted are for. Neither is needed: without them, plain focus hours. */
+function Brush({ brush, set }: { brush: FocusTag; set: (t: FocusTag) => void }) {
+  const spaces = useSpaces();
+  return (
+    <div className="fp-brush" role="group" aria-label="Paint with">
+      <span className="label">Paint with</span>
+      <button type="button" className="chip" aria-pressed={!brush.spaceId} onClick={() => set({ ...brush, spaceId: undefined })}>No space</button>
+      {spaces.map((s) => (
+        <button key={s.id} type="button" className="chip" aria-pressed={brush.spaceId === s.id} style={sc(s.color)} onClick={() => set({ ...brush, spaceId: s.id })}><i className="dot" /> <span dir="auto">{s.name}</span></button>
+      ))}
+      <input className="input" dir="auto" maxLength={80} value={brush.note ?? ''} placeholder="Note to yourself, like Review reading" aria-label="Note" onChange={(e) => set({ ...brush, note: e.target.value })} />
+      <small className="muted">{hasTag(cleanTag(brush)) ? 'Drag to paint, also over hours you already have. Drag over the same hours again to erase.' : 'Drag to paint, and over painted hours to erase.'}</small>
     </div>
   );
 }

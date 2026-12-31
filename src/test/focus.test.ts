@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsToRanges, downtimeLines, exactLines, rangesToCells, weeklyMinutes, freeFocusMinutes } from '../lib/focus';
+import { brushPaints, noteRoom, rangesToTags, stretches, tagsToRanges, cellsToRanges, downtimeLines, exactLines, rangesToCells, weeklyMinutes, freeFocusMinutes } from '../lib/focus';
 import sample from '../dev/sample-data.json';
 import type { FocusTemplate } from '../data/types';
 
@@ -46,5 +46,38 @@ describe('free focus time', () => {
     expect(freeFocusMinutes(ranges, busy)).toBe(60);
     expect(freeFocusMinutes(ranges, busy, 16 * 60)).toBe(30);
     expect(freeFocusMinutes(ranges, [], 22 * 60)).toBe(0);
+  });
+});
+
+describe('focus hours with a space and a note', () => {
+  const read = { spaceId: 'uci', note: 'Review reading' };
+  const day = [{ start: '08:00', end: '10:00', ...read }, { start: '10:00', end: '12:00' }, { start: '12:00', end: '13:00' }];
+  it('touching stretches join only when they say the same; every sum still sees one stretch', async () => {
+    const { focusOn, stretchesOn } = await import('../lib/focus');
+    expect(stretches(day)).toEqual([day[0], { start: '10:00', end: '13:00' }]);
+    expect(stretches([{ start: '08:00', end: '10:00', ...read }, { start: '10:00', end: '11:00', ...read }])).toEqual([{ start: '08:00', end: '11:00', ...read }]);
+    const week = { 0: [], 1: day, 2: [], 3: [], 4: [], 5: [], 6: [] };
+    expect(focusOn('2027-01-11', week, [])).toEqual([{ start: '08:00', end: '13:00' }]);
+    expect(stretchesOn('2027-01-11', week, [])).toHaveLength(2);
+    expect(weeklyMinutes(week)).toBe(300);
+  });
+  it('overlapping ones never count or draw the same time twice', () => {
+    expect(stretches([{ start: '09:00', end: '12:00' }, { start: '08:00', end: '10:00', ...read }])).toEqual([{ start: '08:00', end: '10:00', ...read }, { start: '10:00', end: '12:00' }]);
+  });
+  it('cells keep the space and note, and plain hours are stored as before', () => {
+    expect(tagsToRanges(rangesToTags(day))).toEqual(stretches(day));
+    expect(tagsToRanges(rangesToTags([{ start: '08:00', end: '09:00', note: '  ' }]))).toEqual([{ start: '08:00', end: '09:00' }]);
+  });
+  it('a plain brush paints and erases; one with a space or note paints over others and erases its own', () => {
+    expect([brushPaints(undefined, {}), brushPaints({}, {}), brushPaints(read, {})]).toEqual([true, false, false]);
+    expect([brushPaints(undefined, read), brushPaints({}, read), brushPaints(read, read), brushPaints({ spaceId: 'uci' }, read)]).toEqual([true, true, false, true]);
+  });
+  it('the note gives way to an event in its corner', () => {
+    const at = (s: number, e: number, lane = 0, lanes = 1) => ({ s, e, lane, lanes });
+    expect(noteRoom(480, 720, 24, [at(600, 650)])).toBe(1);
+    expect(noteRoom(480, 720, 24, [at(500, 560)])).toBe(0);
+    expect(noteRoom(480, 720, 24, [at(420, 490)])).toBe(0);
+    expect(noteRoom(480, 720, 24, [at(450, 510, 1, 2)])).toBe(0.5);
+    expect(noteRoom(480, 495, 24, [])).toBe(0);
   });
 });

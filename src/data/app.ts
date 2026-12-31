@@ -7,7 +7,7 @@ import {
 } from './types';
 import { addDays, daysBetween, fromMinutes, localDT, minutesOf, weekday, ymd } from '../lib/dates';
 
-import { focusOn } from '../lib/focus';
+import { focusOn, stretchesOn } from '../lib/focus';
 import { isMultiDay, lastDoDay, moveSpan, onDoDay, spanDays, startedSpan } from '../lib/span';
 import { dayShare, workLeft } from '../lib/slots';
 import { isRepeating } from '../lib/repeat';
@@ -77,6 +77,10 @@ export const useFocus = () => useStore(getFocus);
 /** Focus ranges on a date, with any date override applied. */
 export function focusOnDate(date: string, s: Store = store) {
   return focusOn(date, getFocus(s), s.all('overrides'));
+}
+/** The same, as drawn: stretches with their space and note. */
+export function focusStretches(date: string, s: Store = store) {
+  return stretchesOn(date, getFocus(s), s.all('overrides'));
 }
 export const useOverrides = () => useStore((s) => [...s.all('overrides')].sort((a, b) => a.from.localeCompare(b.from)));
 export function saveFocus(ranges: FocusTemplate['ranges']) {

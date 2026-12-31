@@ -8,7 +8,7 @@ import { WEEKDAY_SHORT, fromMinutes, toMinutes, doLabel, startOfWeek, addDays, d
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
 import { fmtDay, hoursBetween, hoursOfTerm, runsText, sideBySide, termOfHours, termPlaces, typicalWeek, type WeekItem } from '../lib/termWeek';
 import { termState, weekOf } from '../lib/terms';
-import { normalize, overrideOn } from '../lib/focus';
+import { overrideOn, stretches } from '../lib/focus';
 import { sc, shortSpace, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
 import { CalendarRange, ChevronLeft, Plus, Trash2, X, ic } from './icons';
@@ -374,7 +374,7 @@ function GridCard({ id, anchorKey, close }: { id: string; anchorKey?: string; cl
 }
 
 const sameHours = (a: FocusOverride['ranges'], b: FocusOverride['ranges']) =>
-  ([0, 1, 2, 3, 4, 5, 6] as Weekday[]).every((d) => JSON.stringify(normalize(a[d] ?? [])) === JSON.stringify(normalize(b[d] ?? [])));
+  ([0, 1, 2, 3, 4, 5, 6] as Weekday[]).every((d) => JSON.stringify(stretches(a[d] ?? [])) === JSON.stringify(stretches(b[d] ?? [])));
 
 /** "week 3 of 11", "ends Fri, Mar 19" (its last two weeks), "starts Mon, Jan 4" or "ended Dec 11". */
 function termWhen(t: Term, today: string): string {
