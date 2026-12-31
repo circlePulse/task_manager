@@ -441,9 +441,6 @@ struct TaskDrag: ViewModifier {
                 let hold = store.beginDrag(task.id)
                 return DragItem("task:\(task.id)", hold: hold) { store.dragEnded(hold) }
             } preview: { DragChip(store: store, task: task) }
-            // Its first move is over the row itself. When iOS uses an earlier hold again (Store.holds),
-            // this is how the card hears of the drag; from then on the whole card listens (SheetRoot).
-            .modifier(CardDropZone(store: store))
         }
     }
 }

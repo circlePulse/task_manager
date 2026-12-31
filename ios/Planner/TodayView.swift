@@ -334,6 +334,7 @@ struct TaskLists: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
+        .background(ListDropsPass())
         // The space being shown was archived or deleted: its chip is gone, so show them all.
         .onChange(of: store.activeSpaces.map(\.id), initial: true) { _, ids in if let f = store.filter, !ids.contains(f) { store.filter = nil } }
         .sheet(isPresented: $reviewing) { RolledReview().environment(store).tint(Theme.accent).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
@@ -1099,6 +1100,42 @@ struct CardDropZone: ViewModifier {
     let store: Store
     func body(content: Content) -> some View {
         content.onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CardDrop(over: { if store.carry($0) { store.dragOverCard() } }, cancel: { store.restorePeek() }))
+    }
+}
+
+/// Laid behind a List: drags over the list go to the card around it. A List takes every drag over
+/// it for itself and says nothing of it, so when iOS used a row's earlier hold again (Store.holds)
+/// the card never heard that a drag had begun. (UIKit's: SwiftUI has no word for it. If a later iOS
+/// builds its lists another way, this finds nothing and only that second drag suffers.)
+struct ListDropsPass: UIViewRepresentable {
+    func makeUIView(context: Context) -> Finder { Finder() }
+    func updateUIView(_ v: Finder, context: Context) { v.setNeedsLayout() }
+    final class Finder: UIView {
+        private weak var list: UICollectionView?
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false }
+        required init?(coder: NSCoder) { fatalError() }
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            DispatchQueue.main.async { [weak self] in self?.pass() }
+        }
+        private func pass() {
+            guard window != nil else { return }
+            if list?.window == nil { list = find() }
+            guard let list, list.dropDelegate != nil else { return }
+            list.dropDelegate = nil
+            for i in list.interactions where i is UIDropInteraction { list.removeInteraction(i) }
+        }
+        /// The list in the same place on screen as this.
+        private func find() -> UICollectionView? {
+            let here = convert(bounds, to: nil)
+            var up = superview
+            while let v = up {
+                if let c = Self.lists(in: v).first(where: { $0.convert($0.bounds, to: nil).intersects(here) }) { return c }
+                up = v.superview
+            }
+            return nil
+        }
+        private static func lists(in v: UIView) -> [UICollectionView] { v.subviews.flatMap { ($0 as? UICollectionView).map { [$0] } ?? lists(in: $0) } }
     }
 }
 
