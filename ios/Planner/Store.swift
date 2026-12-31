@@ -853,17 +853,19 @@ struct Toast: Equatable {
     /// A hold on a task in the list notes it, and nothing more (iOS starts a drag as a hold begins,
     /// even one that only opens the menu). Moving it over the card (dragOverCard) lowers the card to
     /// show the calendar; moving over the calendar shows its ghost (dragMoved).
-    func beginDrag(_ id: String) { draggedTaskId = id; draggedBlockId = nil; draggedEvent = nil }
+    func beginDrag(_ id: String) { dragLog("beginDrag \(id), was \(draggedTaskId ?? "-") dragging \(draggingTask)"); draggedTaskId = id; draggedBlockId = nil; draggedEvent = nil }
     /// A held task's menu closed. Dragged, its first move came over the card (dragOverCard);
     /// otherwise it was only held, and nothing of it is kept.
     func menuClosed(_ id: String) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
+            dragLog("menuClosed \(id) task \(draggedTaskId ?? "-") dragging \(draggingTask)")
             if draggedTaskId == id, !draggingTask { draggedTaskId = nil }
         }
     }
     /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
     func dragOverCard() {
+        dragLog("overCard task \(draggedTaskId ?? "-") dragging \(draggingTask)")
         lastDragMove = Date()
         dragOverCalendar = false
         guard draggedTaskId != nil, !draggingTask else { return }
@@ -945,9 +947,10 @@ struct Toast: Equatable {
         dayFollowsOnlyBlock(blocks[i])
     }
     /// The card was moved by hand while it was down: that's where it stays.
-    func peekOverridden() { heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragReachedCalendar = false; dragOverCalendar = false }
+    func peekOverridden() { dragLog("peekOverridden"); heightBeforePeek = nil; draggingTask = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragReachedCalendar = false; dragOverCalendar = false }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
+        dragLog("restorePeek task \(draggedTaskId ?? "-") dragging \(draggingTask)")
         // However a drag ends, nothing of it is left: no dimming, no ghost, the card back up.
         draggingTask = false; dragReachedCalendar = false; draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil; dragOverCalendar = false
         if let h = heightBeforePeek { withAnimation(.snappy) { detent = h } }
@@ -1079,6 +1082,15 @@ struct Toast: Equatable {
 /// What a held block or event carries while it's dragged. iOS says nothing when a drag ends
 /// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
 /// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
+/// Temporary: what a drag does, for the cloud check.
+func dragLog(_ s: String) {
+    #if targetEnvironment(simulator)
+    let u = URL(fileURLWithPath: "/tmp/plannerdrag/trace.log")
+    let line = Data(("\(Date().timeIntervalSince1970) app \(s)\n").utf8)
+    if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: u) }
+    #endif
+}
+
 final class DragItem: NSItemProvider {
     var onEnd: (() -> Void)?
     convenience init(_ text: String, onEnd: @escaping () -> Void) {
@@ -1091,6 +1103,7 @@ final class DragItem: NSItemProvider {
 extension Store {
     /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
     func dragEnded(_ key: String) {
+        dragLog("dragEnded \(key) dragging \(draggingTask) task \(draggedTaskId ?? "-") since \(Date().timeIntervalSince(lastDragMove))")
         // Only the drag this item belongs to: one left from an earlier hold can be let go of just
         // as a new one starts.
         let mine = key == "block:\(draggedBlockId ?? "")" || key == "event:\(draggedEvent?.id ?? "")" || key == "task:\(draggedTaskId ?? "")"

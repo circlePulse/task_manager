@@ -621,11 +621,13 @@ struct DayCalendar: View {
                 .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: CalendarDrop(
                     // Updates that arrive after the drop (iOS can send one) are ignored.
                     moved: { loc in
+                        dragLog("over calendar y \(Int(loc.y)) task \(store.draggedTaskId ?? "-") block \(store.draggedBlockId ?? "-") len \(dragLength) at \(dropAt ?? -1)")
                         guard store.draggedBlockId != nil || store.draggedEvent != nil || store.draggedTaskId != nil else { return }
                         store.dragMoved(); dropAt = dropMinute(loc.y, dragLength); edgeScroll(loc.y)
                     },
-                    left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
+                    left: { dragLog("left calendar"); dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
                     dropped: { id, loc in
+                        dragLog("dropped \(id ?? "-") y \(Int(loc.y)) task \(store.draggedTaskId ?? "-")")
                         // Where the finger let go (not the last update, which may be missing).
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.

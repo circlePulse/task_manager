@@ -1,0 +1,43 @@
+# Temporary, for this branch only: films drags from the task card in the simulator.
+name: Drag (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-9mc4yp]
+permissions:
+  contents: read
+concurrency: { group: drag-cloud, cancel-in-progress: true }
+jobs:
+  drags:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out /tmp/plannerdrag; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: Build
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+      - name: Drags
+        run: |
+          xcrun simctl bootstatus $UDID -b
+          cd ios/build-sim/Build
+          for t in $(grep -oE "func test[A-Za-z0-9]+" ../../UITests/DragLab.swift | awk '{print $2}'); do
+            xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/plannerdrag/$t.mp4 & R=$!
+            sleep 1
+            xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/DragLab/$t 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|passed|failed" | tail -6
+            kill -INT $R; wait $R || true
+          done
+      - if: always()
+        run: cp -R /tmp/plannerdrag /tmp/out/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: drags, path: /tmp/out }
