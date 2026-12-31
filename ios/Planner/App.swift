@@ -438,8 +438,8 @@ struct TaskDrag: ViewModifier {
     func body(content: Content) -> some View {
         if task.done { content } else {
             content.onDrag {
-                store.beginDrag(task.id)
-                return DragItem("task:\(task.id)") { store.dragEnded("task:\(task.id)") }
+                let hold = store.beginDrag(task.id)
+                return DragItem("task:\(task.id)") { store.dragEnded(hold) }
             } preview: { DragChip(store: store, task: task) }
         }
     }

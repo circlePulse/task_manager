@@ -497,11 +497,13 @@ enum Occur {
     s.placeTask("juz", at: at(today, 660))
     expect(s.task("juz")!.doDate == nil, "a part never gets a day from a block")
     // A hold notes the task; only moving it starts the drag; however it ends, nothing is left.
-    s.beginDrag("one")
+    let held = s.beginDrag("one"), hold = s.beginDrag("one")
+    s.dragEnded(held)
+    expect(s.draggedTaskId == "one", "an earlier hold of the same task, let go of late, doesn't end this one")
     expect(!s.draggingTask, "a hold alone isn't a drag")
     s.dragOverCard()
     expect(s.draggingTask, "moving it is")
-    s.dragEnded("task:one"); s.lastDragMove = .distantPast; s.dragEnded("task:one")
+    s.dragEnded(hold); s.lastDragMove = .distantPast; s.dragEnded(hold)
     expect(!s.draggingTask && s.draggedTaskId == nil, "a drag let go anywhere leaves nothing behind")
     // Moving (spec/RULES.md §9): blocks go with the days that move; only a one-day task's only block moves its day.
     let d5 = addDays(today, 5), d7 = addDays(today, 7)

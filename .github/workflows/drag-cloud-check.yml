@@ -5,9 +5,9 @@ on:
     branches: [claude/project-thread-9mc4yp]
 permissions:
   contents: read
-concurrency: { group: drag-cloud, cancel-in-progress: true }
+concurrency: { group: 'drag-${{ github.sha }}' }
 jobs:
-  drags:
+  build:
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -18,7 +18,7 @@ jobs:
           Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
           sudo systemsetup -settimezone ${Z[$((OFF + 11))]}
           which xcodegen || brew install xcodegen
-          mkdir -p dist /tmp/out /tmp/plannerdrag; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
           xcrun simctl boot $UDID
@@ -26,18 +26,28 @@ jobs:
         run: |
           cd ios && set -o pipefail
           xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
-      - name: Drags
-        run: |
-          xcrun simctl bootstatus $UDID -b
-          cd ios/build-sim/Build
-          for t in $(grep -oE "func test[A-Za-z0-9]+" ../../UITests/DragLab.swift | awk '{print $2}'); do
-            xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/plannerdrag/$t.mp4 & R=$!
-            sleep 1
-            xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/DragLab/$t 2>&1 | tee -a /tmp/out/uitest.log | grep -E ": error:|passed|failed" | tail -6
-            kill -INT $R; wait $R || true
-          done
-      - if: always()
-        run: cp -R /tmp/plannerdrag /tmp/out/ || true
+          tar -C build-sim/Build -czf /tmp/products.tgz Products
+      - uses: actions/upload-artifact@v4
+        with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
+  drags:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { t: [testHolds, testFast, testRunOfTasks, testLarge] }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: products }
+      - run: |
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}
+          tar -xzf products.tgz; mkdir -p /tmp/plannerdrag
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/plannerdrag/${{ matrix.t }}.mp4 & R=$!
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/DragLab/${{ matrix.t }} 2>&1 | tee /tmp/plannerdrag/uitest.log | grep -E ": error:|passed|failed" | tail -12
+          kill -INT $R; wait $R || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: drags, path: /tmp/out }
+        with: { name: "drags-${{ matrix.t }}", path: /tmp/plannerdrag }

@@ -551,18 +551,13 @@ struct DayCalendar: View {
                             let t = store.task(moving?.taskId ?? store.draggedTaskId)
                             let ev = store.draggedEvent
                             let len = min(dragLength, 1439 - m)
-                            RoundedRectangle(cornerRadius: 6).fill(Theme.accent.opacity(0.18))
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
-                                .overlay(alignment: .topLeading) {
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        if let title = ev?.title ?? t?.title { Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.ink).lineLimit(1) }
-                                        // A multi-day task's: that day's share, of how much is left.
-                                        let left = moving == nil ? t.flatMap { store.spanLeft($0) } ?? 0 : 0
-                                        Text("\(fmtTime(at(day, m)))–\(fmtTime(at(day, m + len)))" + (left > 0 ? " · \(fmtMinutes(len)) of \(fmtMinutes(left)) left" : "")).font(.mono(10.5, .medium)).foregroundStyle(Theme.accentInk).lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 8).padding(.vertical, 5)
-                                }
-                                .frame(width: geo.size.width - 54, height: max(26, y(m + len) - y(m) - 2))
+                            // A multi-day task's: that day's share, of how much is left.
+                            let left = moving == nil ? t.flatMap { store.spanLeft($0) } ?? 0 : 0
+                            // As tall as the block it will be (the hours' own rule, above).
+                            let h = max(12, y(m + len) - y(m) - 2)
+                            LandingGhost(title: ev?.title ?? t?.title ?? "", start: at(day, m), end: at(day, m + len),
+                                         share: left > 0 ? "\(fmtMinutes(len)) of \(fmtMinutes(left)) left" : nil, height: h)
+                                .frame(width: geo.size.width - 54, height: h)
                                 .offset(x: 50, y: y(m))
                                 .allowsHitTesting(false)
                                 .animation(.snappy(duration: 0.15), value: m)
@@ -883,7 +878,7 @@ struct ItemView: View {
             // Tap for its sheet: time, place, space, reminder; skip this date, delete.
             .onTapGesture { store.openEvent = e }
             // Hold and drag to move it (a repeating one asks: just this one, or all of them).
-            .onDrag { store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded("event:\(e.id)") } } preview: {
+            .onDrag { let hold = store.beginEventDrag(e); return DragItem("event:\(e.id)") { store.dragEnded(hold) } } preview: {
                 Text(e.title).font(.system(size: 15, weight: .medium)).lineLimit(1)
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -922,7 +917,7 @@ struct ItemView: View {
             .opacity(store.draggingTask && store.draggedBlockId == b.id ? (store.dragOverCalendar ? 0 : 0.3) : b.done ? 0.55 : 1)
             .onTapGesture { store.openTask = t.id }
             // Hold and drag to move it, as with a task from the list (a ghost shows where it lands).
-            .onDrag { store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded("block:\(b.id)") } } preview: {
+            .onDrag { let hold = store.beginBlockDrag(b.id); return DragItem("block:\(b.id)") { store.dragEnded(hold) } } preview: {
                 HStack(spacing: 6) { Dot(color: store.color(of: t), size: 8); Text(t.title).font(.system(size: 15, weight: .medium)).lineLimit(1) }
                     .padding(.horizontal, 12).padding(.vertical, 8).background(Theme.raised, in: Capsule())
             }
@@ -952,6 +947,34 @@ struct ItemView: View {
                 .padding(16).frame(width: 280, alignment: .leading).background(Theme.card)
             }
         }
+    }
+}
+
+/// Where something dragged would land: its name and times, in a dashed box exactly as tall as the
+/// block it will be. Too short for two lines, the times go beside the name, in type that fits.
+struct LandingGhost: View {
+    let title: String
+    let start: Date
+    let end: Date
+    /// A multi-day task's: "2h of 8h left".
+    var share: String?
+    let height: CGFloat
+    var body: some View {
+        let two = height >= 38
+        let size = min(12.5, height * 0.8)
+        let times = Text((two ? "\(fmtTime(start))–\(fmtTime(end))" : fmtRange(start, end)) + (share.map { " · \($0)" } ?? ""))
+            .font(.mono(min(10.5, size), .medium)).foregroundStyle(Theme.accentInk)
+        let name = Text(title).font(.system(size: size, weight: .semibold)).foregroundStyle(Theme.ink)
+        RoundedRectangle(cornerRadius: min(6, height / 3)).fill(Theme.accent.opacity(0.18))
+            .overlay(RoundedRectangle(cornerRadius: min(6, height / 3)).stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3])))
+            .overlay(alignment: two ? .topLeading : .leading) {
+                Group {
+                    if two { VStack(alignment: .leading, spacing: 1) { name; times }.padding(.vertical, 5) }
+                    else { HStack(spacing: 8) { name; times.layoutPriority(1) } }
+                }
+                .lineLimit(1).padding(.horizontal, 8)
+            }
+            .accessibilityElement(children: .combine)
     }
 }
 
@@ -1034,7 +1057,8 @@ struct CalendarDrop: DropDelegate {
     /// What was dropped, and where (in the calendar's space).
     let dropped: (String?, CGPoint) -> Void
     func validateDrop(info: DropInfo) -> Bool { info.hasItemsConforming(to: [.plainText, .utf8PlainText, .text]) }
-    func dropEntered(info: DropInfo) { moved(info.location) }
+    func dropEntered(info: DropInfo) { logItem(info); moved(info.location) }
+    func logItem(_ info: DropInfo) { for p in info.itemProviders(for: [.plainText, .utf8PlainText, .text]) { dragLog("item \(type(of: p)) name \(p.suggestedName ?? "-") ours \((p as? DragItem)?.suggestedName ?? "no")") } }
     func dropUpdated(info: DropInfo) -> DropProposal? { moved(info.location); return DropProposal(operation: .copy) }
     func dropExited(info: DropInfo) { left() }
     func performDrop(info: DropInfo) -> Bool {
