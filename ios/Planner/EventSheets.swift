@@ -238,6 +238,12 @@ private struct Note: View {
     var body: some View { if !text.isEmpty { Text(text) } }
 }
 
+extension View {
+    /// A form on the same background as the main card (SheetRoot): the sheet's own glass with its
+    /// dark-mode shade, not the form's grey.
+    func cardBackground() -> some View { scrollContentBackground(.hidden).background(Theme.sheetShade.ignoresSafeArea()) }
+}
+
 /// Tap an event: its occurrence's date and time, how it repeats, and its place, space and reminder.
 /// Swiping it down saves, as Save does; Cancel doesn't.
 struct EventDetail: View {
@@ -297,6 +303,7 @@ struct EventDetail: View {
             }
             // Halfway up, it shows down to Repeats.
             .listSectionSpacing(.compact)
+            .cardBackground()
             .navigationTitle(occ.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dropped = true; dismiss() } }
@@ -365,6 +372,7 @@ struct NewEventForm: View {
                     Picker("Space", selection: $spaceId) { ForEach(store.spaces.filter { !$0.archived }) { s in Text(s.name).tag(s.id) } }
                 }
             }
+            .cardBackground()
             .navigationTitle("New event").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

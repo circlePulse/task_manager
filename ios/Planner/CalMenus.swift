@@ -295,6 +295,7 @@ private struct ChangeTimeSheet: View {
                     DatePicker("Ends", selection: $end, displayedComponents: .hourAndMinute)
                 }
             }
+            .cardBackground()
             .navigationTitle(e.title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
