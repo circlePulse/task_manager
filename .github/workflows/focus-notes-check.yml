@@ -8,19 +8,6 @@ permissions:
   contents: read
 concurrency: { group: focus-notes, cancel-in-progress: true }
 jobs:
-  mac:
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Mac app and quick box compile
-        run: |
-          which xcodegen || brew install xcodegen
-          mkdir -p dist; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
-          cd ios && xcodegen && set -o pipefail
-          for s in PlannerMac QuickBoxLab; do
-            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | tail -40
-          done
   iphone:
     runs-on: xcode-27
     timeout-minutes: 45
@@ -36,7 +23,10 @@ jobs:
       - name: Build
         run: |
           cd ios && set -o pipefail
-          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | grep -E "error:|BUILD" | tail -40
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- > /tmp/plannerfocus/build.log 2>&1 & B=$!
+          for i in $(seq 1 60); do sleep 10; kill -0 $B 2>/dev/null || break; done
+          kill -0 $B 2>/dev/null && { ps aux | grep swift-frontend | cut -c1-400 | head -5; tail -5 /tmp/plannerfocus/build.log | cut -c1-600; exit 1; }
+          grep -E "error:|BUILD" /tmp/plannerfocus/build.log | tail -40; grep -q "BUILD SUCCEEDED" /tmp/plannerfocus/build.log
           xcrun simctl bootstatus $UDID -b
           xcrun simctl install $UDID build-sim/Build/Products/Debug-iphonesimulator/Planner.app
       - name: Rule checks

@@ -499,12 +499,7 @@ struct DayCalendar: View {
                         let items = layout()
                         // Focus hours: a faint band with a dashed edge, in their space's colour and with
                         // their note if they have one, else green and labelled FOCUS.
-                        let lanes = items.map { i in (s: minutesOf(i.start), e: sameDay(i.start, i.end) ? minutesOf(i.end) : 1440, lane: i.lane, lanes: i.lanes) }
-                        let tall = max(1, Int(22 / hourH * 60))
-                        ForEach(store.focus(on: day)) { r in
-                            FocusBand(range: r, room: noteRoom(r, tall: tall, items: lanes), size: CGSize(width: geo.size.width - 50, height: y(r.end) - y(r.start)))
-                                .offset(x: 48, y: y(r.start))
-                        }
+                        focusBands(items, width: geo.size.width - 50)
                         ForEach(items, id: \.id) { stored in
                             // One whose edge is being pulled shows its new times; the others stay put.
                             let live = stored.key == store.resizing ? pull.map { pulled($0) } : nil
@@ -541,10 +536,7 @@ struct DayCalendar: View {
                                 .allowsHitTesting(false)
                         }
                         // Adding in hours whose note is under an event: it shows on their top edge meanwhile.
-                        if let d = store.calDraft, sameDay(d.day, day),
-                           let r = store.focus(on: day).first(where: { $0.start <= d.s && $0.end > d.s }), store.says(r) != nil, noteRoom(r, tall: tall, items: lanes) < 1 {
-                            FocusTag(range: r).frame(maxWidth: geo.size.width - 70, alignment: .leading).offset(x: 56, y: y(r.start) - 11).zIndex(7)
-                        }
+                        hiddenNote(items, width: geo.size.width - 70)
                         // The draft being added (CalDraft.swift): drag it, or its top or bottom edge.
                         if let d = store.calDraft, sameDay(d.day, day) { draftBlock(d, width: geo.size.width - 54) }
                         // Tasks due at a time: a dashed line with a label clear of block words.
@@ -732,6 +724,28 @@ struct DayCalendar: View {
 
     private func hourLabel(_ h: Int) -> String { h == 12 ? "12 PM" : h < 12 ? "\(h) AM" : "\(h - 12) PM" }
     private func y(_ m: Int) -> CGFloat { CGFloat(m - firstHour * 60) / 60 * hourH }
+    /// How much room each stretch's note has beside what's on the calendar (FocusBands.swift).
+    private func room(_ r: FocusRange, _ items: [Item]) -> CGFloat {
+        let tall = max(1, Int(22 / hourH * 60))
+        let taken: [(s: Int, e: Int, lane: Int, lanes: Int)] = items.map { i in
+            let end = sameDay(i.start, i.end) ? minutesOf(i.end) : 1440
+            return (s: minutesOf(i.start), e: end, lane: i.lane, lanes: i.lanes)
+        }
+        return noteRoom(r, tall: tall, items: taken)
+    }
+    private func focusBands(_ items: [Item], width: CGFloat) -> some View {
+        ForEach(store.focus(on: day)) { r in
+            FocusBand(range: r, room: room(r, items), size: CGSize(width: width, height: y(r.end) - y(r.start)))
+                .offset(x: 48, y: y(r.start))
+        }
+    }
+    @ViewBuilder private func hiddenNote(_ items: [Item], width: CGFloat) -> some View {
+        if let d = store.calDraft, sameDay(d.day, day),
+           let r = store.focus(on: day).first(where: { $0.start <= d.s && $0.end > d.s }), store.says(r) != nil, room(r, items) < 1 {
+            FocusTag(range: r).frame(maxWidth: width, alignment: .leading).offset(x: 56, y: y(r.start) - 11).zIndex(7)
+        }
+    }
+
     /// The draft on the calendar: its title and times, in its space's colour, with edges to drag.
     @ViewBuilder private func draftBlock(_ d: CalDraft, width: CGFloat) -> some View {
         let (p, _) = store.draftParse(d.text)

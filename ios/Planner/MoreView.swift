@@ -198,33 +198,8 @@ struct DayEditor: View {
             List {
                 ForEach($rows) { $r in
                     Section {
-                        HStack {
-                            DatePicker("", selection: time($r.start), displayedComponents: .hourAndMinute).labelsHidden()
-                            Text("–")
-                            DatePicker("", selection: time($r.end), displayedComponents: .hourAndMinute).labelsHidden()
-                            Spacer()
-                            Button(role: .destructive) { rows.removeAll { $0.id == r.id } } label: { Image(systemName: "minus.circle").foregroundStyle(.secondary) }
-                                .buttonStyle(.borderless).accessibilityLabel("Remove these hours")
-                        }
-                        HStack(spacing: 10) {
-                            Menu {
-                                Picker("Space", selection: $r.spaceId) {
-                                    Text("No space").tag(String?.none)
-                                    ForEach(store.activeSpaces) { Text($0.name).tag(String?.some($0.id)) }
-                                }
-                            } label: {
-                                HStack(spacing: 7) {
-                                    if let c = store.space(r.spaceId)?.color { Circle().fill(c).frame(width: 9, height: 9) }
-                                    Text(store.space(r.spaceId)?.name ?? "No space").lineLimit(1).foregroundStyle(store.space(r.spaceId) == nil ? .secondary : .primary)
-                                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(.tertiary)
-                                }
-                                .frame(maxWidth: 130, alignment: .leading)
-                            }
-                            .foregroundStyle(.primary).accessibilityIdentifier("focus-space")
-                            Divider()
-                            TextField("Add a note", text: Binding(get: { r.note ?? "" }, set: { r.note = $0.isEmpty ? nil : String($0.prefix(80)) }))
-                                .focused($typing, equals: r.id).submitLabel(.done).accessibilityIdentifier("focus-note")
-                        }
+                        StretchTimes(range: $r) { rows.removeAll { $0.id == r.id } }
+                        StretchSays(range: $r, typing: $typing)
                     }
                 }
                 Section {
@@ -253,9 +228,54 @@ struct DayEditor: View {
         }
         if now.count != ranges.count || zip(now, ranges).contains(where: { !$0.same(as: $1) }) { ranges = now }
     }
+}
 
+private struct StretchTimes: View {
+    @Binding var range: FocusRange
+    let remove: () -> Void
+    var body: some View {
+        HStack {
+            DatePicker("", selection: time($range.start), displayedComponents: .hourAndMinute).labelsHidden()
+            Text("–")
+            DatePicker("", selection: time($range.end), displayedComponents: .hourAndMinute).labelsHidden()
+            Spacer()
+            Button(role: .destructive, action: remove) { Image(systemName: "minus.circle").foregroundStyle(Color.secondary) }
+                .buttonStyle(.borderless).accessibilityLabel("Remove these hours")
+        }
+    }
     private func time(_ m: Binding<Int>) -> Binding<Date> {
         Binding(get: { at(Date(), m.wrappedValue) }, set: { m.wrappedValue = minutesOf($0) / 30 * 30 })
+    }
+}
+
+private struct StretchSays: View {
+    @Environment(Store.self) private var store
+    @Binding var range: FocusRange
+    var typing: FocusState<UUID?>.Binding
+    var body: some View {
+        let space = store.space(range.spaceId)
+        HStack(spacing: 10) {
+            Menu {
+                Picker("Space", selection: $range.spaceId) {
+                    Text("No space").tag(String?.none)
+                    ForEach(store.activeSpaces) { s in Text(s.name).tag(String?.some(s.id)) }
+                }
+            } label: {
+                HStack(spacing: 7) {
+                    if let space { Circle().fill(space.color).frame(width: 9, height: 9) }
+                    Text(space?.name ?? "No space").lineLimit(1).foregroundStyle(space == nil ? Color.secondary : Color.primary)
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(Color.secondary)
+                }
+                .frame(maxWidth: 130, alignment: .leading)
+            }
+            .accessibilityIdentifier("focus-space")
+            Divider()
+            TextField("Add a note", text: note)
+                .focused(typing, equals: range.id).submitLabel(.done).accessibilityIdentifier("focus-note")
+        }
+    }
+    private var note: Binding<String> {
+        Binding(get: { range.note ?? "" }, set: { range.note = $0.isEmpty ? nil : String($0.prefix(80)) })
     }
 }
 
