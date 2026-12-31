@@ -621,6 +621,7 @@ struct DayCalendar: View {
                     },
                     left: { dropAt = nil; scrollDir = 0; store.dragOverCalendar = false },
                     dropped: { id, loc in
+                        dragLog("DROPPED \(id ?? "-") ghost \(store.draggedTaskId ?? store.draggedBlockId ?? store.draggedEvent?.id ?? "-") len \(dragLength) at \(dropAt ?? -1)")
                         // Where the finger let go (not the last update, which may be missing).
                         dropAt = nil; scrollDir = 0
                         // A block already on the calendar, moved: same length, new start.

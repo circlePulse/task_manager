@@ -25,7 +25,7 @@ jobs:
       - name: Build
         run: |
           cd ios && set -o pipefail
-          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile ONLY_ACTIVE_ARCH=YES | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
           tar -C build-sim/Build -czf /tmp/products.tgz Products
       - uses: actions/upload-artifact@v4
         with: { name: products, path: /tmp/products.tgz, retention-days: 1 }
@@ -35,7 +35,11 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { t: [testHolds, testFast, testRunOfTasks, testLarge] }
+      matrix:
+        include:
+          - { t: list, only: DragLab/testList }
+          - { t: large, only: DragLab/testLarge }
+          - { t: moves, only: DragLab/testMoves, more: DragTests, rules: "yes" }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: products }
@@ -45,8 +49,16 @@ jobs:
           sudo systemsetup -settimezone ${Z[$((OFF + 11))]}
           tar -xzf products.tgz; mkdir -p /tmp/plannerdrag
           UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          if [ "${{ matrix.rules }}" = yes ]; then
+            xcrun simctl install $UDID Products/Debug-iphonesimulator/Planner.app
+            for c in checkDayActions checkCalendar checkMenuActions; do
+              : > /tmp/c.txt; (xcrun simctl launch --console-pty --terminate-running-process $UDID io.circlepulse.planner -shotSample YES -$c YES > /tmp/c.txt 2>&1 &)
+              for i in $(seq 1 60); do sleep 1; grep -aqE "pass|failed" /tmp/c.txt && break; done
+              echo "== $c"; grep -aE "FAILED|pass|failed" /tmp/c.txt
+            done | tee /tmp/plannerdrag/checks.txt
+          fi
           xcrun simctl io $UDID recordVideo --codec h264 --force /tmp/plannerdrag/${{ matrix.t }}.mp4 & R=$!
-          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/DragLab/${{ matrix.t }} 2>&1 | tee /tmp/plannerdrag/uitest.log | grep -E ": error:|passed|failed" | tail -12
+          xcodebuild test-without-building -xctestrun Products/*.xctestrun -destination "id=$UDID" -only-testing:PlannerUITests/${{ matrix.only }} ${{ matrix.more && format('-only-testing:PlannerUITests/{0}', matrix.more) }} 2>&1 | tee /tmp/plannerdrag/uitest.log | grep -E ": error:|passed|failed" | tail -12
           kill -INT $R; wait $R || true
       - uses: actions/upload-artifact@v4
         if: always()

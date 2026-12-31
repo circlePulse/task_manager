@@ -33,18 +33,23 @@ final class DragLab: XCTestCase {
         sleep(1)
         if !ok { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.97)).tap(); sleep(1) }
     }
-    func testHolds() {
-        for h in [0.4, 0.55, 0.7, 0.9, 1.5] { launch("medium"); drag("Call home", hold: h) }
-    }
-    func testFast() {
-        for h in [0.55, 0.7, 1.0] { launch("medium"); drag("Call home", hold: h, v: .fast) }
-    }
-    func testRunOfTasks() {
+    func testList() {
         launch("medium")
-        for (i, t) in ["Fiqh: review lesson 8", "Anki", "Call home", "Read ch. 3", "Buy notebook"].enumerated() { drag(t, hold: 0.6, y: 0.3 + 0.07 * Double(i)) }
+        for (i, t) in ["Call home", "Anki", "Read ch. 3", "Call home", "Final Paper", "Compile sources", "Call home", "Anki"].enumerated() { drag(t, hold: 0.55, y: 0.35 + 0.03 * Double(i)) }
     }
     func testLarge() {
         launch("large")
-        for t in ["Final Paper", "Anki", "Call home"] { drag(t, hold: 0.6) }
+        for t in ["Call home", "Read ch. 3", "Compile sources", "Call home"] { drag(t, hold: 0.7) }
+    }
+    /// Blocks and events already on the calendar, moved.
+    func testMoves() {
+        app = XCUIApplication(); app.launchArguments = ["-shotSample", "YES", "-shotDetent", "small"]; app.launch(); sleep(4)
+        for (t, y) in [("Final Paper", 0.35), ("Juma", 0.6), ("Read ch. 3", 0.5)] {
+            let all = app.staticTexts.matching(NSPredicate(format: "label == %@", t)).allElementsBoundByIndex.filter { $0.isHittable && $0.frame.minY > 200 }
+            guard let e = all.last else { note("no block \(t)"); continue }
+            note("move \(t)")
+            e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.55, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: y)), withVelocity: .slow, thenHoldForDuration: 1)
+            sleep(2)
+        }
     }
 }
