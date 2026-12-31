@@ -859,14 +859,20 @@ struct Toast: Equatable {
     /// Everything iOS has said is held and hasn't let go of, by number. It can be more than one: as a
     /// finger slides out of a task's menu over the list, iOS also reports a row it passes as held.
     /// Only the first is under the finger, so what counts is what the drag itself carries (carry).
+    /// The list also keeps a row's hold and uses it again the next time that row is dragged, without
+    /// a word: a task's stays here until iOS lets go of it, not just until its drag is over.
     @ObservationIgnored private var holds: [Int: Held] = [:]
     @ObservationIgnored private var holdNumber = 0
     /// The hold the drag under way carries, once it has moved over the card or the calendar.
     @ObservationIgnored private var carried: Int?
+    /// The hold that what's lifted is from.
+    @ObservationIgnored private var lifted: Int?
+    /// The last drag to end, and when: iOS can send a last move just after a drop.
+    @ObservationIgnored var lastEnded: (hold: Int, at: Date)?
     private func hold(_ h: Held) -> Int {
         holdNumber += 1
         holds[holdNumber] = h
-        if !draggingTask { lift(h) }
+        if !draggingTask { lifted = holdNumber; lift(h) }
         return holdNumber
     }
     private func lift(_ h: Held) {
@@ -875,12 +881,13 @@ struct Toast: Equatable {
         draggedTaskId = t; draggedBlockId = b; draggedEvent = e
     }
     /// The drag moved, carrying this hold: that's what the ghost, its length and the dimming are of.
-    /// False if it's over (iOS can send a last move after the drop) or isn't one of ours.
+    /// False if it's just over or isn't one of ours.
     @discardableResult func carry(_ n: Int?) -> Bool {
         guard let n else { return false }
         if carried == n { return true }
         guard let h = holds[n] else { return false }
-        carried = n
+        if let l = lastEnded, l.hold == n, Date().timeIntervalSince(l.at) < 0.7 { return false }
+        carried = n; lifted = n
         lift(h)
         return true
     }
@@ -985,7 +992,9 @@ struct Toast: Equatable {
     private func endDrag() {
         draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
-        holds = [:]; carried = nil
+        if let carried { lastEnded = (carried, Date()) }
+        carried = nil; lifted = nil
+        holds = holds.filter { if case .task = $0.value { true } else { false } }
     }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
     func restorePeek() {
@@ -1140,9 +1149,8 @@ extension Store {
     /// A drag of a block or event is over (dropped or not): nothing stays dimmed, the card comes back.
     func dragEnded(_ n: Int) {
         guard holds.removeValue(forKey: n) != nil else { return }
-        // Another is under the finger, or still held: it goes on.
-        if let carried { guard carried == n else { return } }
-        else if let last = holds.keys.max() { lift(holds[last]!); return }
+        // Another is what's lifted: it goes on.
+        guard lifted == n else { return }
         // Still moving over the calendar a moment ago: the drag isn't over (iOS can let go of the
         // item early); its drop, or a tap, ends it.
         if draggingTask && Date().timeIntervalSince(lastDragMove) < 0.3 { return }
