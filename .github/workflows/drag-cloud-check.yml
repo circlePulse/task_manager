@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { t: list, only: DragLab/testList, rules: "yes" }
+          - { t: list, only: DragLab, rules: "yes" }
     steps:
       - uses: actions/download-artifact@v4
         with: { name: products }

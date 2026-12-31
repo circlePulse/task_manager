@@ -865,6 +865,7 @@ struct Toast: Equatable {
     @ObservationIgnored private var holdNumber = 0
     /// The hold the drag under way carries, once it has moved over the card or the calendar.
     @ObservationIgnored private var carried: Int?
+    var dragEpoch = 0
     /// The hold that what's lifted is from.
     @ObservationIgnored private var lifted: Int?
     /// The last drag to end, and when: iOS can send a last move just after a drop.
@@ -996,6 +997,7 @@ struct Toast: Equatable {
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
         if let carried { lastEnded = (carried, Date()) }
         carried = nil; lifted = nil
+        if dragFix("A") { dragEpoch += 1 }
         holds = holds.filter { if case .task = $0.value { true } else { false } }
     }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
@@ -1131,6 +1133,7 @@ struct Toast: Equatable {
 /// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
 /// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
 /// Temporary: what a drag does, for the cloud check.
+func dragFix(_ s: String) -> Bool { UserDefaults.standard.string(forKey: "dragFix")?.contains(s) == true }
 func dragLog(_ s: String) {
     #if targetEnvironment(simulator)
     let u = URL(fileURLWithPath: "/tmp/plannerdrag/trace.log")

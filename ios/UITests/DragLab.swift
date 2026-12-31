@@ -9,9 +9,10 @@ final class DragLab: XCTestCase {
         let line = Data(("\(Date().timeIntervalSince1970) TEST \(s)\n").utf8)
         if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: u) }
     }
-    func launch(_ detent: String) {
+    func launch(_ detent: String, fix: String) {
         app = XCUIApplication()
-        app.launchArguments = ["-shotSample", "YES", "-shotDetent", detent]
+        note("== fix \(fix)")
+        app.launchArguments = ["-shotSample", "YES", "-shotDetent", detent, "-dragFix", fix]
         app.launch(); sleep(4)
     }
     /// The task's row in the card: the lowest of its texts on screen that can be pressed.
@@ -33,8 +34,11 @@ final class DragLab: XCTestCase {
         sleep(1)
         if !ok { app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.97)).tap(); sleep(1) }
     }
-    func testList() {
-        launch("medium")
-        for (i, t) in ["Call home", "Anki", "Call home", "Final Paper", "Anki", "Call home", "Read ch. 3"].enumerated() { drag(t, hold: 0.55, y: 0.38 + 0.03 * Double(i)) }
+    func run(_ fix: String) {
+        launch("medium", fix: fix)
+        for (i, t) in ["Call home", "Call home", "Read ch. 3", "Call home", "Anki", "Read ch. 3"].enumerated() { drag(t, hold: 0.55, y: 0.38 + 0.03 * Double(i)) }
     }
+    func testA() { run("A") }
+    func testB() { run("B") }
+    func testNone() { run("0") }
 }
