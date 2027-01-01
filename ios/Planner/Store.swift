@@ -927,7 +927,11 @@ struct Toast: Equatable {
         let n = holdNumber
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if n == holdNumber, !draggingTask { draggedTaskId = nil }
+            if n == holdNumber, !draggingTask {
+                // iOS keeps a row's hold for its next drag without asking again: a new row, a new hold.
+                if let t = draggedTaskId { draggedRow = t; rowsHeld += 1 }
+                draggedTaskId = nil
+            }
         }
     }
     /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
@@ -1020,7 +1024,7 @@ struct Toast: Equatable {
     }
     /// However a drag ends, nothing of it is left: no dimming, no ghost.
     private func endDrag() {
-        if draggingTask, let t = draggedTaskId { draggedRow = t }
+        if draggingTask, let t = draggedTaskId { draggedRow = t; rowsHeld += 1 }
         draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
         if let carried { lastEnded = (carried, Date()) }
@@ -1031,7 +1035,9 @@ struct Toast: Equatable {
     /// next hold lifted the task but didn't open its menu. A new row has nothing left of the drag.
     var rowTurns: [String: Int] = [:]
     @ObservationIgnored private var draggedRow: String?
-    /// The list has finished a drag (ListDropsPass): the dragged task gets a new row.
+    /// Goes up when a task was dragged, or held and let go of: the list sees to it once it's at rest.
+    var rowsHeld = 0
+    /// The list has finished with it (ListDropsPass): the task held gets a new row.
     func renewDraggedRow() {
         guard let t = draggedRow else { return }
         draggedRow = nil

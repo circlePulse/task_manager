@@ -211,6 +211,7 @@ struct RootView: View {
 /// What the sheet holds: Today's search and lists, or the Timer, or More.
 struct SheetRoot: View {
     @Environment(Store.self) private var store
+    @AppStorage("dragTry") private var dragTry = "A"
     @Environment(SyncService.self) private var sync
 
     /// Signed out and not chosen to stay on this phone: ask to sign in first.
@@ -230,7 +231,7 @@ struct SheetRoot: View {
         // While a task is held, the whole card listens for its drag (the list would keep it to
         // itself). A tap puts away a hold that somehow lingers.
         .overlay {
-            if store.draggedTaskId != nil {
+            if store.draggedTaskId != nil, dragTry != "C" {
                 Color.clear.contentShape(Rectangle()).onTapGesture { store.restorePeek() }.modifier(CardDropZone(store: store))
             }
         }
@@ -497,6 +498,7 @@ struct LookSettings: View {
     @AppStorage("lookDots") private var dots = false
     @AppStorage("toastPlace") private var toastPlace = "top"
     @AppStorage("stripChipWidth") private var chipWidth = 200.0
+    @AppStorage("dragTry") private var dragTry = "A"
     @Environment(Store.self) private var store
     var body: some View {
         Form {
@@ -517,6 +519,10 @@ struct LookSettings: View {
                     Text("Above the card").tag("card")
                 }
                 Button("Show an example") { store.rollUp("Finished Final Paper", "All 3 parts ticked") {} }
+            }
+            // Temporary: four ways to end a drag, to find the one whose menu opens on the next hold.
+            Section(footer: Text("A test, here for now: pick one, drag a task to the calendar, then hold that task. Its menu should open.")) {
+                Picker("After a drag", selection: $dragTry) { ForEach(["A", "B", "C", "D"], id: \.self) { Text($0).tag($0) } }.pickerStyle(.segmented)
             }
         }
         .navigationTitle("Look")

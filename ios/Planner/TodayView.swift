@@ -298,6 +298,8 @@ struct TaskLists: View {
     private var isToday: Bool { sameDay(store.day, Date()) }
     /// The tasks that keep rolling over, being looked at (Rolled.swift).
     @State private var reviewing = false
+    @AppStorage("dragTry") private var dragTry = "A"
+    @State private var listTurn = 0
 
     var body: some View {
         let g = store.groups(listDay)
@@ -341,7 +343,12 @@ struct TaskLists: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, 0, for: .scrollContent)
-        .background(ListDropsPass(dragging: store.draggingTask, settled: { store.renewDraggedRow() }))
+        .background(ListDropsPass(held: store.rowsHeld, dragging: store.draggingTask, way: dragTry) {
+            if dragTry == "C" { return }
+            store.renewDraggedRow()
+            if dragTry == "D" { listTurn += 1 }
+        })
+        .id("\(dragTry)\(listTurn)")
         // The space being shown was archived or deleted: its chip is gone, so show them all.
         .onChange(of: store.activeSpaces.map(\.id), initial: true) { _, ids in if let f = store.filter, !ids.contains(f) { store.filter = nil } }
         .sheet(isPresented: $reviewing) { RolledReview().environment(store).tint(Theme.accent).presentationDetents([.medium, .large]).presentationDragIndicator(.visible) }
@@ -1136,19 +1143,27 @@ struct CardDropZone: ViewModifier {
 /// builds its lists another way, this finds nothing and only that second drag suffers.)
 /// It also says when a drag is over for the list too, for its row to be made anew (Store.rowTurns).
 struct ListDropsPass: UIViewRepresentable {
+    /// How many holds and drags are over (Store.rowsHeld).
+    let held: Int
     /// A drag is under way (Store.draggingTask).
     let dragging: Bool
+    /// Temporary: the way being tried (More, Look).
+    let way: String
     let settled: () -> Void
     func makeUIView(context: Context) -> Finder { Finder() }
     func updateUIView(_ v: Finder, context: Context) {
         v.setNeedsLayout()
         v.settled = settled
-        if v.dragging, !dragging { v.settle() }
         v.dragging = dragging
+        v.way = way
+        if let h = v.held, h != held { v.settle() }
+        v.held = held
     }
     final class Finder: UIView {
         private weak var list: UICollectionView?
         var dragging = false
+        var held: Int?
+        var way = "A"
         var settled: () -> Void = {}
         private var settling: Task<Void, Never>?
         /// Half a second after a drag, once the list has finished it (a second at most, in case it's
@@ -1164,6 +1179,10 @@ struct ListDropsPass: UIViewRepresentable {
                         let touched = (list.gestureRecognizers ?? []).contains { $0.numberOfTouches > 0 }
                         if touched || (list.hasActiveDrag && i < 6) { continue }
                     }
+                    if self.way == "B", let list = self.list {
+                        list.contextMenuInteraction?.dismissMenu()
+                        for g in list.gestureRecognizers ?? [] where g.isEnabled { g.isEnabled = false; g.isEnabled = true }
+                    }
                     self.settled()
                     return
                 }
@@ -1178,7 +1197,7 @@ struct ListDropsPass: UIViewRepresentable {
         private func pass() {
             guard window != nil else { return }
             if list?.window == nil { list = find() }
-            guard let list, list.dropDelegate != nil else { return }
+            guard way == "C", let list, list.dropDelegate != nil else { return }
             list.dropDelegate = nil
             for i in list.interactions where i is UIDropInteraction { list.removeInteraction(i) }
         }
