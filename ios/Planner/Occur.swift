@@ -516,6 +516,13 @@ enum Occur {
     expect(s.draggedTaskId == "one", "an earlier hold of the same task, let go of late, doesn't end this one")
     s.dragEnded(held)
     expect(s.draggedTaskId == nil, "held and let go: nothing is kept")
+    // The list uses a row's hold again, without a word, the next time it's dragged.
+    let kept = s.beginDrag("one")
+    s.carry(kept); s.dragOverCard(); s.restorePeek()
+    expect(!s.carry(kept), "a last move just after the drop starts nothing")
+    s.lastEnded = nil
+    expect(s.carry(kept) && s.draggedTaskId == "one", "the same task dragged again: it's a drag like the first")
+    s.restorePeek()
     // Moving (spec/RULES.md §9): blocks go with the days that move; only a one-day task's only block moves its day.
     let d5 = addDays(today, 5), d7 = addDays(today, 7)
     s.tasks.append(PTask(id: "lab", title: "Lab", doDate: d5))
