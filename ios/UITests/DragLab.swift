@@ -19,7 +19,7 @@ final class DragLab: XCTestCase {
     func row(_ title: String) -> XCUIElement? {
         for _ in 0..<4 {
             let all = app.collectionViews.staticTexts.matching(NSPredicate(format: "label == %@", title)).allElementsBoundByIndex
-            if let e = all.last(where: { $0.isHittable }) { return e }
+            if let e = all.last(where: { $0.isHittable && $0.frame.midY > app.frame.height * 0.5 }) { return e }
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)).press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)), withVelocity: .default, thenHoldForDuration: 0.1)
             sleep(1)
         }
