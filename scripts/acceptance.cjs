@@ -155,13 +155,14 @@ const assert = (c, m) => { if (!c) throw new Error('FAIL: ' + m); console.log('o
     assert(await card.count() === 1 && /from /.test(await card.innerText()), `moving the only block to another day moves the do day (yesterday: rolled into Today, ${JSON.stringify((await card.innerText().catch(() => '')).replace(/\n/g, ' '))})`);
   }
 
-  // Focus hours for specific dates replace the weekly hours on those dates.
+  // Focus hours for a custom day replace the weekly hours on those dates.
   await p.locator('.topbar .routine-btn').click();
   assert(await p.locator('.routine-modal').waitFor({ timeout: 3000 }).then(() => true, () => false), 'My week opens as a window over the calendar');
-  await p.getByRole('button', { name: 'Specific dates' }).click();
-  await p.locator('.preset-menu').getByRole('menuitem', { name: /^Today/ }).click(); // ready-made range: today only
   const now = await p.evaluate(() => { const d = new Date(); return { ymd: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, wd: d.getDay() }; });
-  if ((await p.getByRole('button', { name: 'From', exact: true }).getAttribute('data-value')) !== now.ymd || (await p.getByRole('button', { name: 'To', exact: true }).getAttribute('data-value')) !== now.ymd) throw new Error('FAIL: the Today preset should cover today only');
+  await p.getByRole('button', { name: 'Custom days' }).click();
+  await p.locator(`.dr [data-day="${now.ymd}"]`).click();
+  if ((await p.getByRole('button', { name: 'From', exact: true }).getAttribute('data-value')) !== now.ymd || (await p.getByRole('button', { name: 'To', exact: true }).getAttribute('data-value')) !== now.ymd) throw new Error('FAIL: one click on the line should be one custom day');
+  await p.getByRole('button', { name: 'Add', exact: true }).click();
   await p.waitForTimeout(200);
   const c1 = await cell(now.wd, 22).boundingBox(), c2 = await cell(now.wd, 25).boundingBox();
   await p.mouse.move(c1.x + 5, c1.y + 3); await p.mouse.down();

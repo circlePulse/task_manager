@@ -50,7 +50,7 @@ export function barsOf(d: Pick<MonthData, 'tasks' | 'overrides' | 'terms'>, filt
     out.push({ key: `t|${t.id}`, title: t.title, from: t.doDate!, to, spaceId: t.spaceId, done, task: t });
   }
   for (const o of d.overrides) {
-    if (o.deletedAt || !o.from || !o.to || o.to < o.from || ofTerm(o)) continue;
+    if (o.deletedAt || o.block || !o.from || !o.to || o.to < o.from || ofTerm(o)) continue;
     out.push({ key: `o|${o.id}`, title: o.label, from: o.from, to: o.to, override: o });
   }
   // The longest first among those starting together, so short ones sit under it.

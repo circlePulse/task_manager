@@ -15,7 +15,7 @@ build plan at the end.
 | **Class** | A course's meeting times, within its terms | No | Weekly, during its terms |
 | **Routine** (weekly event) | Something you attend every week (Jumu'ah, Jiu-Jitsu) | No | Weekly |
 | **Event** | Something you attend once (an allergy shot) | No | No |
-| **Focus hours** | When you mean to do focused work: painted availability, not a thing you attend | No | Weekly, with date-specific versions (Ramadan, finals) |
+| **Focus hours** | When you mean to do focused work: painted availability, not a thing you attend | No | Weekly within a block of the year (§7), with custom days (Ramadan, finals) |
 | **Repeating task** | Something you do and tick off again and again (Quran, Anki, Workout) | Yes | By its rule |
 | **Time block** | Your plan for a task, on a date | Through its task | No |
 
@@ -40,7 +40,7 @@ build plan at the end.
 | **Classes and terms** | **My week → Classes & terms** (moved from Settings, unchanged) | Each meeting, filled | Its class (same as now) |
 | **Routines** | **My week → Week grid**: drag to move or resize; drag on an empty spot to add | Each meeting, dashed | The event editor; moving one meeting asks "Just this one, or all of them" |
 | **Events (one-off)** | The calendar: drag on an empty slot, choose **New event** | Grey with a dot | The event editor |
-| **Focus hours** | **My week → Week grid**, painted (Focus layer); **My week → Dates** for date-specific hours | Faint green background | Not editable on the calendar |
+| **Focus hours** | **My week → Week grid**, painted for the block picked on the line; **+ Custom days** for dates with their own | Faint green background | Not editable on the calendar |
 | **Repeating task, with a set time** | Its task page, or **My week → Week grid** (drag to set its usual time) | As a time block each of its days | Its task |
 | **Repeating task, no set time** | Its task page | Not on the calendar; in the Tasks list | Its task |
 
@@ -49,12 +49,12 @@ build plan at the end.
 Opened from the top bar (**My week**, or `r`), over the calendar. It has three tabs:
 
 1. **Week grid**. One repeating week:
-   - Classes from the current term (a term picker shows another), routines, timed repeating tasks, and focus hours underneath.
+   - Classes from the block picked on the line above the grid (§7), routines, timed repeating tasks, and focus hours underneath.
    - **Layers** switch each kind on or off, so you can paint focus hours on an empty grid.
    - **Paint focus** mode paints and erases focus hours, with an optional space and note. ✓ Built. These are only a reminder to yourself: nothing is reserved, and every rule about focus hours (free time, Block time, reminders) sees touching stretches as one, whatever they say. The note is in the hours' top corner, or hidden when something on the calendar is there. Otherwise, dragging moves things and dragging on an empty spot adds a routine (or, holding ⌥, a repeating task's set time).
    - Clicking anything opens its editor in the side panel.
 2. **Classes & terms.** Exactly today's Settings → Classes: the timeline, a tab per space, term cards, class cards, planning the next term, and .ics import.
-3. **Dates.** Date-specific hours (Ramadan, finals, travel), and the routines skipped or moved on given dates, in one list.
+3. **Dates.** Custom days (Ramadan, finals, travel), and the routines skipped or moved on given dates, in one list.
 
 Plus a compact **Events** list, a search box at the top of the window, so you can find any event (routines, coming up, past). Clicking a result opens its editor.
 
@@ -92,16 +92,22 @@ Plus a compact **Events** list, a search box at the top of the window, so you ca
 - Moving a repeating event on the calendar always asks "Just this one, or all of them"; a class meeting moves just that meeting.
 - Event colours: grey with a dot in the space colour.
 
-## 7. Terms and "every week"
+## 7. Blocks: terms, breaks and custom days
 
-1. **Every week means every week.** Routines, repeating tasks and the weekly focus hours run through terms and breaks alike. **Classes keep to their terms**, a year-long one included: during a break it's off the week.
-2. **The grid says so.** Every week shows the coming seven days' classes, and says when a space is on a break, when its next term starts, or that a starting term's classes are already on. The terms running and next in each space sit in a row above the grid, one click from their week.
-3. **A term follows every week's focus hours until it's given its own** (Same as every week / Its own). Looking at a term changes nothing. Its own are a date override with the term's name and dates; changing the term's name or dates changes them too (`editTerm`).
-4. **Where focus hours overlap**, the ones starting latest win, then the shortest (`overrideOn`): Ramadan inside a term replaces the term's own on its dates. Each week names the dates where others apply.
-5. **A term's week is its typical one**: everything that runs in it, not just its first days. What covers only part of it (another school's next semester) says from or until when.
-6. **A routine's or class's card says when it runs**, against the terms.
+Replaces "every week" (Omar, Dec 2026: "linear blocks based on what terms are happening right now").
 
-Built in `src/lib/termWeek.ts` (pure, tested) and `src/ui/RoutineView.tsx`.
+1. **The year is a line of blocks**, one per mix of terms running: *UCI*, *UCI + Seminary*, *Seminary*, *Break*. A block starts or ends wherever a term does, or a break inside a term (`breaks`). It's named after its spaces.
+2. **Fewer than five days isn't a block.** It joins the next one if everything running in it runs there too, else the one before: a weekend between terms, or a term that outlasts another by three days.
+3. **Each block has its own focus hours, and changing one never changes another**, later ones with the same terms included. Until it's painted, a block shows the weekly hours (`focus`); painting stores an override with `block` set to the block's key, on its dates.
+4. **A block that comes to be starts as a copy** of the last one before it with the same spaces, if that one has hours of its own. Blocks that were already there are left alone.
+5. **Hours belong to the block, not its dates.** Change a term's dates and they move along (`refit`). A block that's gone takes its hours with it, unless one with the same spaces is in its place.
+6. **Custom days sit inside the blocks** (Ramadan, finals, one day): overrides without `block`. They win over any block, also one that starts after them; between two, the one starting latest, then the shortest (`overrideOn`).
+7. **Routines and repeating tasks run through every block. Classes keep to their terms** and skip the breaks inside them.
+8. **A block's week is its typical one**: everything that runs in it. What covers only part of it says from or until when.
+9. **Without terms** there's one block, *Your week*: the weekly hours themselves.
+10. **Older data:** focus hours once made for a term (an override with its name or dates) count for its blocks, and become the blocks' own the first time one is painted.
+
+Built in `src/lib/termBlocks.ts` (pure; shared cases in `spec/fixtures/term-blocks.json`), `src/data/termBlocks.ts`, `src/ui/TermLine.tsx` and `src/ui/RoutineView.tsx`.
 
 ## Build plan (laptop)
 

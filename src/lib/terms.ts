@@ -102,12 +102,26 @@ export function suggestNext(terms: T[], system: TermSystem, today: string, custo
   return { name, start, end: addDays(start, len) };
 }
 
-/** Date ranges a class meets in: its terms', merged where they touch. */
-export function rangesFor(terms: { start: string; end: string }[]): { from: string; to: string }[] {
+interface Dates { start: string; end: string; breaks?: { from: string; to: string }[] }
+/** A term without its breaks. */
+function runsOf(t: Dates): { from: string; to: string }[] {
   const out: { from: string; to: string }[] = [];
-  for (const t of [...terms].sort((a, b) => a.start.localeCompare(b.start))) {
+  let from = t.start;
+  for (const b of [...(t.breaks ?? [])].sort((x, y) => x.from.localeCompare(y.from))) {
+    if (b.to < from || b.from > t.end || b.to < b.from) continue;
+    if (b.from > from) out.push({ from, to: addDays(b.from, -1) });
+    from = addDays(b.to, 1);
+  }
+  if (from <= t.end) out.push({ from, to: t.end });
+  return out;
+}
+
+/** Date ranges a class meets in: its terms' (without their breaks), merged where they touch. */
+export function rangesFor(terms: Dates[]): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = [];
+  for (const r of terms.flatMap(runsOf).sort((a, b) => a.from.localeCompare(b.from))) {
     const last = out[out.length - 1];
-    if (last && t.start <= addDays(last.to, 1)) { if (t.end > last.to) last.to = t.end; } else out.push({ from: t.start, to: t.end });
+    if (last && r.from <= addDays(last.to, 1)) { if (r.to > last.to) last.to = r.to; } else out.push({ ...r });
   }
   return out;
 }

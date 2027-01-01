@@ -92,7 +92,7 @@ export interface ReminderData {
   /** Meetings on the day asked about and the next (for "1 day before"). */
   meetings?: Meeting[];
   focus?: Week;
-  overrides: { from: string; to: string; ranges: Week; deletedAt?: string }[];
+  overrides: { from: string; to: string; ranges: Week; block?: string; deletedAt?: string }[];
   timer?: { mode: string; taskId?: string; phase?: string; phaseStartedAt?: string; pausedAt?: string; elapsedBeforeMs?: number };
   pomodoro: { work: number; short: number; long: number };
   prefs: DevicePrefs;
@@ -120,11 +120,12 @@ function shift(dt: string, by: number): { date: string; min: number } {
 }
 const leadText = (n: number) => (n >= 1440 ? (n === 1440 ? 'Tomorrow' : `In ${n / 1440} days`) : n >= 60 ? `In ${n / 60 === 1 ? '1 hour' : `${n / 60} hours`}` : `In ${n} min`);
 
-/** Focus ranges on a date: a date override if one covers it (latest start, then shortest), else the week. */
+/** Focus ranges on a date: a date override if one covers it (custom days before a block's, latest start, then shortest), else the week. */
 function focusOn(date: string, data: ReminderData): Range[] {
   let best: ReminderData['overrides'][number] | undefined;
   for (const o of data.overrides) {
     if (o.deletedAt || date < o.from || date > o.to) continue;
+    if (best && !o.block !== !best.block) { if (best.block) best = o; continue; }
     if (!best || o.from > best.from || (o.from === best.from && o.to < best.to)) best = o;
   }
   const ranges = [...((best ? best.ranges : data.focus ?? {})[String(weekday(date))] ?? [])].sort((a, b) => a.start.localeCompare(b.start));

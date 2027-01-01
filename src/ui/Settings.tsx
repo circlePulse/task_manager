@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { MenuBarSection, nativeMenuBar } from './MenuBarSettings';
 import { makeTaskOf } from './convertActions';
-import { now, newId, saveFocus, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore, useSyncState } from '../data/app';
+import { now, newId, saveSettings, store, useAllSpaces, useFocus, useOverrides, useSettings, useStore, useSyncState } from '../data/app';
 import { devicePrefs, disablePush, enablePush, onDevicePrefs, openSystemNotificationSettings, permission, pushOnHere, pushSupported, refreshPermission, requestPermission, saveDevicePrefs, show } from '../data/notify';
 import type { CalEvent, Space } from '../data/types';
 import { WEEKDAY_SHORT, fmtMonthDay, ymd, toMinutes, fromMinutes, dayName, weekday } from '../lib/dates';
@@ -10,6 +10,8 @@ import { describeRepeat } from '../lib/repeat';
 import { cloudConfigured } from '../data/supabase';
 import { changePassword, signOut, useSession } from '../data/auth';
 import { SignInForm } from './SignIn';
+import { ALL_KEY, blockOn, customDays } from '../lib/termBlocks';
+import { blockName, hoursOfBlock, saveBlockHours, useTermBlocks } from '../data/termBlocks';
 import { sc, shortSpace, useDialogFocus, useEscape } from './common';
 import { PALETTE } from './colors';
 import { FocusEditor } from './FocusEditor';
@@ -210,20 +212,24 @@ export function EventsSection({ focusEvent, skipDate }: { focusEvent?: string; s
 // ---------- focus hours ----------
 
 export function FocusSection({ inSetup }: { inSetup?: boolean }) {
-  const focus = useFocus();
-  const overrides = useOverrides();
+  useFocus();
+  const terms = useStore((s) => s.all('terms'));
+  const overrides = customDays(useOverrides(), terms);
+  // With terms set up, hours belong to My week's blocks: this is the one running.
+  const block = blockOn(ymd(now()), useTermBlocks());
   return (
     <>
       <h2>Focus hours</h2>
       <p className="lead">Drag across the grid to paint focus time, and drag over painted cells to erase. Focus hours show as a background on the calendar, never as events.</p>
-      <FocusEditor ranges={focus} onCommit={saveFocus} />
+      {block.key !== ALL_KEY && <p className="lead">These are the hours of the block you're in now, <b dir="auto">{blockName(block)}</b>. The others are on My week's line.</p>}
+      <FocusEditor key={block.key} ranges={hoursOfBlock(block)} onCommit={(r) => saveBlockHours(block, r)} />
       {!inSetup && (
         <div className="subcard row" style={{ marginTop: 16 }}>
           <span style={{ flex: 1, minWidth: 200 }}>
             <b>Different hours for some dates?</b><br />
-            <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in Routine, beside your classes.</span>
+            <span className="muted">{overrides.length ? `${overrides.length} set: ${overrides.map((o) => o.label).join(', ')}.` : 'Finals week, Ramadan or travel can have their own hours.'} Set them in My week, as custom days.</span>
           </span>
-          <button className="btn" onClick={() => setUI({ settings: undefined, routine: true, routineTab: 'dates' })}>Open My week</button>
+          <button className="btn" onClick={() => setUI({ settings: undefined, routine: true, routineTab: 'grid' })}>Open My week</button>
         </div>
       )}
     </>

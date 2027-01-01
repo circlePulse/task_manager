@@ -1,11 +1,9 @@
-// How My week and terms fit together (spec/SCHEDULE.md §7): which terms are running or next, what
-// a term's typical week holds, and on which dates "every week" focus hours give way to a term's
-// own or to specific dates. Pure: no store, no clock.
+// What a stretch of dates holds on My week's grid (spec/SCHEDULE.md §7), and when a class or routine
+// runs, said against the terms. Pure: no store, no clock.
 import type { CalEvent, FocusOverride, Term, Weekday } from '../data/types';
-import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, minutesOf, weekday } from './dates';
-import { overrideOn } from './focus';
+import { WEEKDAY_SHORT, daysBetween, fmtMonthDay, minutesOf, weekday } from './dates';
 import { ruleUntil, ruleWeekdays } from './recur';
-import { rangesFor, termState } from './terms';
+import { rangesFor } from './terms';
 
 type T = Pick<Term, 'name' | 'start' | 'end'>;
 type O = Pick<FocusOverride, 'label' | 'from' | 'to'>;
@@ -19,28 +17,6 @@ export function hoursOfTerm(t: T, overrides: FocusOverride[]): FocusOverride | u
   const mine = overrides.filter((o) => !o.deletedAt && isHoursOf(o, t));
   return mine.find((o) => o.label === t.name && o.from === t.start && o.to === t.end)
     ?? mine.find((o) => o.from === t.start && o.to === t.end) ?? mine[0];
-}
-
-/** The term these focus hours were made for: the one with their name and dates, else the closest. */
-export function termOfHours(o: O, terms: Term[]): Term | undefined {
-  const mine = terms.filter((t) => !t.deletedAt && isHoursOf(o, t));
-  return mine.find((t) => t.name === o.label && t.start === o.from) ?? mine.find((t) => t.name === o.label) ?? mine[0];
-}
-
-/** One space's place in its terms: the one running, the next one, or neither (undefined: no terms). */
-export interface TermPlace { spaceId: string; running?: Term; next?: Term; last?: Term }
-export function termPlaces(terms: Term[], today: string): TermPlace[] {
-  const by = new Map<string, Term[]>();
-  for (const t of terms) if (!t.deletedAt) by.set(t.spaceId, [...(by.get(t.spaceId) ?? []), t]);
-  return [...by].map(([spaceId, list]) => {
-    list.sort((a, b) => a.start.localeCompare(b.start));
-    return {
-      spaceId,
-      running: list.find((t) => termState(t, today) === 'now'),
-      next: list.find((t) => termState(t, today) === 'next'),
-      last: [...list].reverse().find((t) => termState(t, today) === 'past'),
-    };
-  });
 }
 
 /** What repeats, on one weekday of a stretch of dates. */
@@ -94,28 +70,6 @@ export function sideBySide<X extends { day: number; start: number; end: number }
     }
     close();
   }
-  return out;
-}
-
-export interface Stretch { from: string; to: string; hours?: FocusOverride }
-
-/**
- * Whose focus hours apply between two dates, in order: a stretch with `hours` has its own (a term's
- * or specific dates'), one without uses every week's. Days are only looked at where that can change.
- */
-export function hoursBetween(from: string, to: string, overrides: FocusOverride[]): Stretch[] {
-  if (to < from) return [];
-  const cuts = new Set([from]);
-  for (const o of overrides) {
-    if (o.deletedAt) continue;
-    for (const d of [o.from, addDays(o.to, 1)]) if (d > from && d <= to) cuts.add(d);
-  }
-  const days = [...cuts].sort(), out: Stretch[] = [];
-  days.forEach((d, i) => {
-    const hours = overrideOn(d, overrides), end = i + 1 < days.length ? addDays(days[i + 1], -1) : to;
-    const last = out[out.length - 1];
-    if (last && last.hours?.id === hours?.id) last.to = end; else out.push({ from: d, to: end, ...(hours ? { hours } : {}) });
-  });
   return out;
 }
 

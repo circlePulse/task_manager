@@ -4,6 +4,7 @@ import type { CalEvent, Course, Term } from './types';
 import { newId, store } from './app';
 import { rangesFor } from '../lib/terms';
 import { hoursOfTerm } from '../lib/termWeek';
+import { withBlocks } from './termBlocks';
 import { ruleWeekdays, weeklyRule } from '../lib/recur';
 
 export const termsOf = (spaceId: string) => store.all('terms').filter((t) => t.spaceId === spaceId).sort((a, b) => a.start.localeCompare(b.start));
@@ -37,11 +38,14 @@ export function syncTerm(termId: string) {
 }
 
 /**
- * Rename a term or change its dates. Its classes are refitted, and its own focus hours (My week)
- * move with it: without that they'd stay on the old dates, and part of the term would quietly go
- * back to every week's hours.
+ * Rename a term, or change its dates or breaks. Its classes are refitted, and the focus hours of
+ * My week's blocks move with it (and any an older version made for the term): without that they'd
+ * stay on the old dates.
  */
-export function editTerm(termId: string, patch: Partial<Pick<Term, 'name' | 'start' | 'end' | 'finals'>>) {
+export function editTerm(termId: string, patch: Partial<Pick<Term, 'name' | 'start' | 'end' | 'finals' | 'breaks'>>) {
+  withBlocks(() => changeTerm(termId, patch));
+}
+function changeTerm(termId: string, patch: Partial<Pick<Term, 'name' | 'start' | 'end' | 'finals' | 'breaks'>>) {
   const t = store.get('terms', termId);
   if (!t) return;
   const own = hoursOfTerm(t, store.all('overrides'));
@@ -53,7 +57,7 @@ export function editTerm(termId: string, patch: Partial<Pick<Term, 'name' | 'sta
     const change = { ...named, ...start, ...end };
     if (Object.keys(change).length) store.write('overrides', own.id, change);
   }
-  if (patch.start !== undefined || patch.end !== undefined) syncTerm(termId);
+  if ('start' in patch || 'end' in patch || 'breaks' in patch) syncTerm(termId);
 }
 
 /** A new meeting time for a class: in its terms if it has them. */
@@ -78,7 +82,7 @@ export type CarryMode = 'copy' | 'continue';
  */
 export function createTerm(spaceId: string, name: string, start: string, end: string, carry: { courseId: string; mode: CarryMode }[]): string {
   const termId = newId();
-  store.write('terms', termId, { spaceId, name, start, end });
+  withBlocks(() => store.write('terms', termId, { spaceId, name, start, end }));
   for (const { courseId, mode } of carry) {
     const c = store.get('courses', courseId);
     if (!c) continue;
@@ -102,7 +106,7 @@ export function createTerm(spaceId: string, name: string, start: string, end: st
 
 /** Delete a term. Its classes lose it; one left with no term keeps its meetings as they are. */
 export function deleteTerm(termId: string) {
-  store.remove('terms', termId);
+  withBlocks(() => store.remove('terms', termId));
   for (const c of store.all('courses')) {
     if (!c.termIds?.includes(termId)) continue;
     store.write('courses', c.id, { termIds: c.termIds.filter((x) => x !== termId) });

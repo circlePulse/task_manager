@@ -30,6 +30,8 @@ export interface Term extends Meta {
   end: string; // YYYY-MM-DD, inclusive
   /** The first day of finals (YYYY-MM-DD), if given: the Year view marks from here to the end. */
   finals?: string;
+  /** Weeks off inside the term: no classes then, and My week counts the term as not running. */
+  breaks?: { from: string; to: string }[];
 }
 
 export interface Course extends Meta {
@@ -157,12 +159,15 @@ export interface FocusTemplate extends Meta {
   ranges: Record<Weekday, FocusRange[]>;
 }
 
-/** Different focus hours for a date range (finals, Ramadan, travel). Replaces the weekly hours on those dates. */
+/** Different focus hours for a date range. Replaces the weekly hours on those dates: custom days
+ * (finals, Ramadan, travel), or with `block`, the hours of one of My week's blocks. */
 export interface FocusOverride extends Meta {
   label: string;
   from: string; // YYYY-MM-DD
   to: string; // YYYY-MM-DD, inclusive
   ranges: Record<Weekday, FocusRange[]>;
+  /** The block these are for (src/lib/termBlocks.ts). Custom days win over it. */
+  block?: string;
 }
 
 export interface Settings extends Meta {

@@ -2,19 +2,20 @@
 // Week grid: classes, routines and focus hours, painted straight onto the week (date overrides
 // for finals, Ramadan, travel get their own painted week). Classes & terms: moved from Settings.
 // Events: a compact list to find and tidy. Dates: date-specific hours, skipped and moved meetings.
-import { addTask, newId, now, saveFocus, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
-import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Term, type Weekday } from '../data/types';
+import { addTask, newId, now, subtasksOf, useSettings, spaceById, store, useFocus, useOverrides, useStore } from '../data/app';
+import { EMPTY_FOCUS, type CalEvent, type FocusOverride, type Weekday } from '../data/types';
 import { WEEKDAY_SHORT, fromMinutes, toMinutes, doLabel, startOfWeek, addDays, daysBetween, fmtMonthDay, fmtRange, minutesOf, parseLocal, weekday, ymd } from '../lib/dates';
 import { expandEvents, ruleUntil, ruleWeekdays, weeklyRule } from '../lib/recur';
-import { fmtDay, hoursBetween, hoursOfTerm, runsText, sideBySide, termOfHours, termPlaces, typicalWeek, type WeekItem } from '../lib/termWeek';
-import { termState, weekOf } from '../lib/terms';
-import { overrideOn, stretches } from '../lib/focus';
-import { sc, shortSpace, useDialogFocus, useEscape } from './common';
+import { fmtDay, runsText, sideBySide, typicalWeek, type WeekItem } from '../lib/termWeek';
+import { ALL_KEY, blockOn, customDays, type TermBlock } from '../lib/termBlocks';
+import { blockHoursOn, blockName, hoursOfBlock, saveBlockHours, useTermBlocks } from '../data/termBlocks';
+import { sameWeek } from '../lib/focus';
+import { DayRuler, TermLine, blockDates, daysIn, fmtRangeOf, howLong, type NewDays } from './TermLine';
+import { sc, useDialogFocus, useEscape } from './common';
 import { FocusEditor, type Overlay } from './FocusEditor';
-import { CalendarRange, ChevronLeft, Plus, Trash2, X, ic } from './icons';
+import { ChevronLeft, Plus, Trash2, X, ic } from './icons';
 import { noteDismiss, setUI, toast, useUI } from './state';
 import { ZoomControl, weekZoom } from './zoom';
-import { askConfirm } from './dialog';
 import { describeRepeat, isRepeating } from '../lib/repeat';
 import { nextOpenDay, occursOn } from '../lib/occur';
 import { setUsual } from '../data/usual';
@@ -47,33 +48,23 @@ export function overridePresets(today: string, weekStart: 0 | 1): { label: strin
   return list.map((p) => ({ ...p, hint: span(p.from, p.to) }));
 }
 
-function AddOverrideMenu({ today, weekStart, onAdd, onTerm }: { today: string; weekStart: 0 | 1; onAdd: (label: string, from: string, to: string) => void; onTerm: (id: string) => void }) {
+function AddOverrideMenu({ today, weekStart, onAdd }: { today: string; weekStart: 0 | 1; onAdd: (label: string, from: string, to: string) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   const pick = (label: string, from: string, to: string) => { setOpen(false); onAdd(label, from, to); };
   return (
     <div className="add-override" ref={ref}>
-      <button className="btn ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title="Different focus hours for some dates: Ramadan, finals, travel"><Plus {...ic} size={14} /> Specific dates</button>
-      {open && <PresetMenu anchor={ref} close={close} today={today} weekStart={weekStart} pick={pick} pickTerm={(id) => { setOpen(false); onTerm(id); }} />}
+      <button className="btn ghost small" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} title="Different focus hours for some dates: Ramadan, finals, travel"><Plus {...ic} size={14} /> Custom days</button>
+      {open && <PresetMenu anchor={ref} close={close} today={today} weekStart={weekStart} pick={pick} />}
     </div>
   );
 }
-function PresetMenu({ anchor, close, today, weekStart, pick, pickTerm }: { anchor: React.RefObject<HTMLDivElement | null>; close: () => void; today: string; weekStart: 0 | 1; pick: (label: string, from: string, to: string) => void; pickTerm: (id: string) => void }) {
+function PresetMenu({ anchor, close, today, weekStart, pick }: { anchor: React.RefObject<HTMLDivElement | null>; close: () => void; today: string; weekStart: 0 | 1; pick: (label: string, from: string, to: string) => void }) {
   useDismiss(anchor, close);
   const custom = addDays(today, 1);
-  // Terms first (the one running and those to come): each opens its week. It keeps following every
-  // week's focus hours until it's given its own there.
-  const terms = useStore((s) => s.all('terms')).filter((t) => !t.deletedAt && t.end >= today).sort((a, b) => a.start.localeCompare(b.start));
   return (
     <div className="menu preset-menu" role="menu">
-      {terms.length > 0 && <div className="menu-h">Terms</div>}
-      {terms.map((t) => (
-        <button key={t.id} role="menuitem" className="term-item" style={sc(spaceById(t.spaceId)?.color)} onClick={() => pickTerm(t.id)}>
-          <span><i className="dot" />{t.name} <span className="term-space">{spaceById(t.spaceId)?.name}</span></span><small>{fmtMonthDay(t.start)} – {fmtMonthDay(t.end)}</small>
-        </button>
-      ))}
-      {terms.length > 0 && <div className="menu-h">Dates</div>}
       {overridePresets(today, weekStart).map((p) => (
         <button key={p.label} role="menuitem" onClick={() => pick(p.label, p.from, p.to)}>{p.label}<small>{p.hint}</small></button>
       ))}
@@ -251,8 +242,8 @@ function EventsList({ focus }: { focus?: string }) {
 
 /** Dates: date-specific hours (Ramadan, finals, travel), and meetings skipped or moved on given dates. */
 function DatesTab() {
-  const overrides = useOverrides();
-  const template = useFocus();
+  const terms = useStore((s) => s.all('terms'));
+  const overrides = customDays(useOverrides(), terms);
   const events = useStore((s) => s.all('events')).filter((e) => !e.deletedAt);
   const { weekStart } = useSettings();
   const today = ymd(now());
@@ -260,22 +251,22 @@ function DatesTab() {
     const same = store.all('overrides').find((o) => !o.deletedAt && o.label === label && o.from === from && o.to === to);
     if (same) { setUI({ routineSel: same.id }); return; }
     const id = newId();
-    store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
+    store.write('overrides', id, { label, from, to, ranges: blockHoursOn(from) });
     setUI({ routineSel: id, routineTab: 'grid' });
   };
   const skipped = events.flatMap((e) => (e.exdates ?? []).map((d) => ({ e, d }))).sort((a, b) => b.d.localeCompare(a.d));
   const moved = events.flatMap((e) => Object.entries(e.moved ?? {}).map(([d, m]) => ({ e, d, m }))).sort((a, b) => b.d.localeCompare(a.d));
   return (
     <div className="week-pane dates">
-      <h3 className="ev-h">Date-specific hours <span>{overrides.length}</span></h3>
-      <p className="hint">These replace your weekly focus hours on their dates.</p>
+      <h3 className="ev-h">Custom days <span>{overrides.length}</span></h3>
+      <p className="hint">Dates with focus hours of their own. They replace the block's on those dates.</p>
       {overrides.map((o) => (
         <div key={o.id} className="date-row" style={o.to < today ? { opacity: 0.6 } : undefined}>
           <span><b dir="auto">{o.label}</b><span className="muted"> · {fmtSpan(o)}{o.to < today ? ' · past' : ''}</span></span>
           <button className="btn small" onClick={() => setUI({ routineSel: o.id, routineTab: 'grid' })}>Paint its hours</button>
         </div>
       ))}
-      <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} onTerm={(id) => setUI({ routineSel: `term:${id}`, routineTab: 'grid' })} />
+      <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} />
       <h3 className="ev-h">Skipped <span>{skipped.length}</span></h3>
       {skipped.length ? skipped.map(({ e, d }) => (
         <div key={`${e.id}-${d}`} className="date-row" style={sc(spaceById(e.spaceId)?.color)}>
@@ -373,94 +364,36 @@ function GridCard({ id, anchorKey, close }: { id: string; anchorKey?: string; cl
   );
 }
 
-const sameHours = (a: FocusOverride['ranges'], b: FocusOverride['ranges']) =>
-  ([0, 1, 2, 3, 4, 5, 6] as Weekday[]).every((d) => JSON.stringify(stretches(a[d] ?? [])) === JSON.stringify(stretches(b[d] ?? [])));
-
-/** "week 3 of 11", "ends Fri, Mar 19" (its last two weeks), "starts Mon, Jan 4" or "ended Dec 11". */
-function termWhen(t: Term, today: string): string {
-  const st = termState(t, today);
-  if (st === 'past') return `ended ${fmtMonthDay(t.end)}`;
-  if (st === 'next') return `starts ${fmtDay(t.start)}`;
-  const w = weekOf(t, today)!;
-  return daysBetween(today, t.end) < 14 ? `ends ${fmtDay(t.end)}` : `week ${w.n} of ${w.of}`;
-}
-
-/** The terms running and next in each space (and the one on show), one click from their week. */
-function TermChips({ terms, overrides, today, term, show }: { terms: Term[]; overrides: FocusOverride[]; today: string; term?: Term; show: (id: string) => void }) {
-  const list = [...new Set([...termPlaces(terms, today).flatMap((p) => [p.running, p.next]), term])].filter((t): t is Term => !!t).sort((a, b) => a.start.localeCompare(b.start));
-  if (!list.length) return null;
+/** Another block's focus hours to start from: this one becomes a copy, and stays its own. */
+function CopyMenu({ block, blocks, today }: { block: TermBlock; blocks: TermBlock[]; today: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(ref, close);
+  // The nearest first, and only those that would change something.
+  const mine = hoursOfBlock(block);
+  const others = blocks.filter((b) => b.key !== block.key && !(b.open === 'start' && b.to < today) && !sameWeek(hoursOfBlock(b), mine))
+    .sort((a, b) => Math.abs(daysBetween(a.core, block.core)) - Math.abs(daysBetween(b.core, block.core))).slice(0, 8);
+  if (!others.length) return null;
+  const copy = (b: TermBlock) => {
+    setOpen(false);
+    saveBlockHours(block, hoursOfBlock(b));
+    toast(`${blockName(block)}: copied the focus hours of ${blockName(b)} (${blockDates(b)})`, () => saveBlockHours(block, mine));
+  };
   return (
-    <div className="term-chips" role="group" aria-label="Terms">
-      <span className="tc-k">Terms</span>
-      {list.map((t) => {
-        const space = spaceById(t.spaceId);
-        return (
-          <button key={t.id} className="chip" aria-pressed={t.id === term?.id} style={sc(space?.color)} onClick={() => show(`term:${t.id}`)}
-            title={`${space?.name ?? ''} · ${fmtSpan({ from: t.start, to: t.end })}: see its week`}>
-            <i className="dot" /><span dir="auto">{t.name}</span>{space && <span className="tc-s">{shortSpace(space)}</span>}<span className="tc-w">{termWhen(t, today)}</span>
-            {hoursOfTerm(t, overrides) && <span className="tc-own">own focus hours</span>}
-          </button>
-        );
-      })}
-    </div>
+    <span className="add-override" ref={ref}>
+      <button type="button" className="note-link" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>Copy from another block</button>
+      {open && <div className="menu preset-menu copy-menu" role="menu">{others.map((b) => <button key={b.key} type="button" role="menuitem" onClick={() => copy(b)}><span dir="auto">{blockName(b)}</span><small>{blockDates(b)}</small></button>)}</div>}
+    </span>
   );
 }
 
-/** Dates or terms with their own focus hours, named and dated, each opening its week. */
-function HoursList({ hours, show }: { hours: FocusOverride[]; show: (id: string) => void }) {
-  const few = hours.slice(0, 3), more = hours.length - few.length;
-  return <>{few.map((o, i) => (
-    <span key={o.id}>{i > 0 && (i === few.length - 1 && !more ? ' and ' : ', ')}<button className="note-link" onClick={() => show(o.id)}><span dir="auto">{o.label}</span></button> ({fmtSpan(o)})</span>
-  ))}{more > 0 && <> and <button className="note-link" onClick={() => setUI({ routineTab: 'dates' })}>{more} more</button></>}</>;
-}
-const otherHours = (from: string, to: string, overrides: FocusOverride[], but?: string) =>
-  [...new Map(hoursBetween(from, to, overrides).flatMap((x) => (x.hours && x.hours.id !== but ? [[x.hours.id, x.hours] as const] : []))).values()];
-
-/** Every week: what it takes in. Which classes are on it (a break, a term about to start), and where its focus hours don't apply. */
-function EveryWeekNote({ terms, overrides, today, inUse, show }: { terms: Term[]; overrides: FocusOverride[]; today: string; inUse?: FocusOverride; show: (id: string) => void }) {
-  const waiting = termPlaces(terms, today).filter((p) => !p.running && (p.next || (p.last && daysBetween(p.last.end, today) <= 60)));
-  const others = otherHours(today, addDays(today, 365), overrides, inUse?.id);
-  return (
-    <div className="week-note">
-      {waiting.map((p) => {
-        const name = spaceById(p.spaceId), who = name ? shortSpace(name) : 'This space';
-        if (!p.next) return <p key={p.spaceId}>{who} has no term planned after {p.last!.name}, which ended {fmtMonthDay(p.last!.end)}. <button className="note-link" onClick={() => setUI({ routineTab: 'classes', routineFocus: undefined })}>Plan the next one</button></p>;
-        return daysBetween(today, p.next.start) <= 6
-          ? <p key={p.spaceId}><b dir="auto">{p.next.name}</b> ({who}) starts {fmtDay(p.next.start)}, so its classes are already on this week.</p>
-          : <p key={p.spaceId}>{p.last ? `${who} is on a break. ` : ''}Classes in <b dir="auto">{p.next.name}</b>{p.last ? '' : ` (${who})`} join this week when it starts, {fmtDay(p.next.start)}. <button className="note-link" onClick={() => show(`term:${p.next!.id}`)}>See its week</button></p>;
-      })}
-      {inUse
-        ? <p><b>The focus hours here aren't in use now.</b> <HoursList hours={[inUse, ...others]} show={show} /> {others.length ? 'have their own' : 'has its own'}. Routines and repeating tasks carry on every week.</p>
-        : <p>{terms.length > 0 ? 'Every week includes terms and breaks: routines, repeating tasks and focus hours carry on through both' : 'Routines, repeating tasks and focus hours carry on every week'}{others.length > 0 && <>. Focus hours differ only in <HoursList hours={others} show={show} /></>}.</p>}
-    </div>
-  );
-}
-
-/** A term's week: when it runs, and whether it follows every week's focus hours or has its own. */
-function TermNote({ term, own, template, overrides, today, classes, setHours, show }: {
-  term: Term; own?: FocusOverride; template: FocusOverride['ranges']; overrides: FocusOverride[]; today: string; classes: boolean; setHours: (its: boolean) => void; show: (id: string) => void;
-}) {
-  const others = otherHours(term.start, term.end, overrides, own?.id);
-  // Its dates moved elsewhere (another device, an older version): the part its own hours miss.
-  const gaps = own ? hoursBetween(term.start, term.end, overrides).filter((x) => !x.hours) : [];
-  return (
-    <div className="week-note term-note" style={sc(spaceById(term.spaceId)?.color)}>
-      <div className="tn-head">
-        <p><b dir="auto">{term.name}</b> · {fmtSpan({ from: term.start, to: term.end })} · {termWhen(term, today)}{term.finals ? ` · finals from ${fmtMonthDay(term.finals)}` : ''}</p>
-        <span className="tn-hours">Focus hours
-          <span className="seg" role="group" aria-label={`Focus hours in ${term.name}`}>
-            <button aria-pressed={!own} onClick={() => setHours(false)}>Same as every week</button>
-            <button aria-pressed={!!own} onClick={() => setHours(true)}>Its own</button>
-          </span>
-        </span>
-      </div>
-      {!classes && <p>No classes in this term yet. <button className="note-link" onClick={() => setUI({ routineTab: 'classes', routineFocus: undefined })}>Add them in Classes &amp; terms</button></p>}
-      <p>{own
-        ? <>Drag on the grid to paint this term's focus hours. They're used instead of every week's{others.length > 0 && <>, except in <HoursList hours={others} show={show} /></>}.{sameHours(own.ranges, template) && " They match every week's for now, but won't change with them."}</>
-        : <>Every week includes this term: its focus hours, routines and repeating tasks carry on here{others.length > 0 && <>, with other focus hours in <HoursList hours={others} show={show} /></>}.</>}</p>
-      {gaps.length > 0 && <p>Every week's hours still apply {gaps.map((g) => fmtSpan(g)).join(' and ')}. <button className="note-link" onClick={() => store.write('overrides', own!.id, { from: term.start, to: term.end })}>Use its own for the whole term</button></p>}
-    </div>
-  );
+/** Where today is in a block: "week 2 of 8", "starts Mon, Jan 4" or "ended". */
+function blockWhen(b: TermBlock, today: string): string {
+  if (b.to < today) return `ended, ${howLong(b)}`;
+  if (b.from > today) return `starts ${fmtDay(b.from)}`;
+  if (b.open) return 'now';
+  return daysIn(b) < 14 ? `now, until ${fmtDay(b.to)}` : `week ${Math.floor(daysBetween(b.from, today) / 7) + 1} of ${Math.ceil(daysIn(b) / 7)}`;
 }
 
 /** The week grid: classes, routines and focus hours on one painted week. */
@@ -480,30 +413,37 @@ function WeekGrid() {
   const pick = (id: string, key: string) => { setSelId(id); setAnchor(key); };
   const closeCard = useCallback(() => setSelId(undefined), []);
   const toggleLayer = (k: 'classes' | 'routines' | 'tasks' | 'focus') => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
-  const template = useFocus();
   const overrides = useOverrides();
   const terms = useStore((s) => s.all('terms')).filter((t) => !t.deletedAt);
   const events = useStore((s) => s.all('events'));
   const allTasks = useStore((s) => s.all('tasks'));
   const today = ymd(now());
-  // What the grid shows: every week, a term's week, or specific dates. Hours made for a term open
-  // as that term. A term follows every week's focus hours until it's given its own.
-  const picked = overrides.find((o) => o.id === routineSel);
-  const term = routineSel?.startsWith('term:') ? terms.find((t) => `term:${t.id}` === routineSel) : picked && termOfHours(picked, terms);
-  const own = term && (picked ?? hoursOfTerm(term, overrides));
-  const dates = term ? undefined : picked;
-  /** Its own focus hours, painted straight onto the grid. */
-  const sel = dates ?? own;
-  const inUse = overrideOn(today, overrides);
-  const show = (id: string) => { setSelId(undefined); setPainting(false); setUI({ routineSel: id }); };
+  const blocks = useTermBlocks();
+  const customs = customDays(overrides, terms);
+  // What the grid shows: custom days, or a block (today's unless another is picked). Links from
+  // elsewhere may name focus hours or a term: they open the block those are in.
+  const dates = customs.find((o) => o.id === routineSel);
+  const other = dates ? undefined : overrides.find((o) => o.id === routineSel && !o.deletedAt);
+  const asked = routineSel?.startsWith('term:') ? terms.find((t) => `term:${t.id}` === routineSel) : undefined;
+  const block = blocks.find((b) => `block:${b.key}` === routineSel)
+    ?? (other ? blocks.find((b) => b.key === other.block) : undefined)
+    ?? (asked ? blocks.find((b) => b.terms.includes(asked.id) && b.to >= today) ?? blocks.find((b) => b.terms.includes(asked.id)) : undefined)
+    ?? blockOn(dates?.from ?? (other ? other.from : today), blocks);
+  useFocus(); // the weekly hours behind a block with none of its own
+  const hours = hoursOfBlock(block);
+  const show = (id: string) => { setSelId(undefined); setPainting(false); setAdding(false); setUI({ routineSel: id }); };
+  const [adding, setAdding] = useState(false);
   const zoom = weekZoom.use();
   const { weekStart } = useSettings();
+  const inBlock = customs.filter((o) => o.from <= block.to && o.to >= block.from);
 
-  // Up to a week of dates: just what's on them. A term or longer: its typical week.
-  const placed: WeekItem[] = term ? typicalWeek(events, term.start, term.end)
-    : !dates ? weeklyOverlays(events, today)
-      : daysBetween(dates.from, dates.to) > 6 ? typicalWeek(events, dates.from, dates.to)
-        : expandEvents(events, dates.from, dates.to).map((o) => ({ ev: o.event, day: weekday(o.date) as Weekday, start: minutesOf(o.start), end: minutesOf(o.end) }));
+  // Up to a week of dates: just what's on them. A block or longer: its typical week, from today in
+  // the one that's running.
+  const running = block.from <= today && block.to >= today;
+  const placed: WeekItem[] = dates
+    ? (daysBetween(dates.from, dates.to) > 6 ? typicalWeek(events, dates.from, dates.to)
+      : expandEvents(events, dates.from, dates.to).map((o) => ({ ev: o.event, day: weekday(o.date) as Weekday, start: minutesOf(o.start), end: minutesOf(o.end) })))
+    : block.key === ALL_KEY ? weeklyOverlays(events, today) : typicalWeek(events, running ? today : block.from, block.to);
   const shown = placed.filter(({ ev }) => !hidden.has(ev.courseId ? 'classes' : 'routines'));
   const byKey = new Map(shown.map((p) => [`${p.ev.id}-${p.day}`, p.ev]));
   const overlays: Overlay[] = shown.map(({ ev, day, start, end, from, until }) => {
@@ -517,13 +457,13 @@ function WeekGrid() {
       style: sc(spaceById(ev.spaceId)?.color),
       title: `${ev.title} · ${time}${part ? ` · ${part}` : ''}`,
       onClick: () => (dates ? setUI({ eventPop: { id: ev.id } }) : pick(ev.id, `${ev.id}-${day}`)),
-      movable: !ev.courseId && !term && !dates,
+      movable: !ev.courseId && !dates,
       selected: ev.id === selId,
       node: <><b dir="auto">{ev.title}</b>{part ? <small>{part}</small> : end - start >= 45 && <small>{time.replace(/ [AP]M$/, '')}</small>}</>,
     };
   });
-  // Repeating tasks with a usual time, on their days in the coming week (in a term's: its first week, or this one).
-  const week = term && !(term.start <= today && term.end >= today) ? term.start : today;
+  // Repeating tasks with a usual time, on their days in the coming week (in another block: its first week).
+  const week = running || dates ? today : block.from;
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const timed = dates || hidden.has('tasks') ? [] : allTasks.filter((t) => t.status === 'open' && !t.deletedAt && t.usualAt && isRepeating(t));
   // Repeating tasks without a usual time: in the Any time row on their days; drag one into the
@@ -537,9 +477,9 @@ function WeekGrid() {
       key: `task:${t.id}-${day}`, day, start: 0, end: len, anytime: true,
       className: 'item block',
       style: sc(spaceById(t.spaceId)?.color),
-      title: `${t.title} · ${describeRepeat(t)} · no usual time${term ? '' : ': drag it into the hours to give it one'}`,
+      title: `${t.title} · ${describeRepeat(t)} · no usual time: drag it into the hours to give it one`,
       onClick: () => pick(`task:${t.id}`, `task:${t.id}-${day}`),
-      movable: !term,
+      movable: true,
       selected: selId === `task:${t.id}`,
       node: <b dir="auto">{t.title}</b>,
     });
@@ -553,7 +493,7 @@ function WeekGrid() {
       style: sc(spaceById(t.spaceId)?.color),
       title: `${t.title} · ${describeRepeat(t)} · ${fmtRange(fromMinutes(s), fromMinutes(e))}`,
       onClick: () => pick(`task:${t.id}`, `task:${t.id}-${day}`),
-      movable: !term,
+      movable: true,
       selected: selId === `task:${t.id}`,
       node: <><b dir="auto">{t.title}</b>{e - s >= 45 && <small>{fmtRange(fromMinutes(s), fromMinutes(e)).replace(/ [AP]M$/, '')}</small>}</>,
     });
@@ -576,71 +516,80 @@ function WeekGrid() {
   }
 
   // Dates picked again open the one already there rather than a copy.
-  const addOverride = (label: string, from: string, to: string) => {
-    const same = store.all('overrides').find((o) => !o.deletedAt && o.label === label && o.from === from && o.to === to);
-    if (same) { setUI({ routineSel: same.id }); return; }
-    const id = newId();
-    store.write('overrides', id, { label, from, to, ranges: template ?? EMPTY_FOCUS });
-    setUI({ routineSel: id });
+  const addDaysOf = ({ label, from, to, copy }: NewDays) => {
+    const same = customs.find((o) => o.label === label && o.from === from && o.to === to);
+    const id = same?.id ?? newId();
+    if (!same) store.write('overrides', id, { label, from, to, ranges: copy ? blockHoursOn(from) : EMPTY_FOCUS });
+    show(id);
   };
-
-
-  const setHours = async (its: boolean) => {
-    if (!term || its === !!own) return;
-    if (its) { store.write('overrides', newId(), { label: term.name, from: term.start, to: term.end, ranges: template }); return; }
-    if (!sameHours(own!.ranges, template) && !await askConfirm({ title: `Use every week's focus hours in ${term.name}?`, body: `The hours you painted for ${term.name} are deleted.`, ok: "Use every week's", danger: true })) return;
-    store.remove('overrides', own!.id);
-    setUI({ routineSel: `term:${term.id}` });
+  const removeDays = (o: FocusOverride) => {
+    store.remove('overrides', o.id);
+    show('weekly');
+    toast(`Removed ${o.label}. ${blockName(block)}'s focus hours apply there again.`, () => { store.write('overrides', o.id, { deletedAt: undefined }); show(o.id); });
   };
+  const noClasses = !dates && block.terms.length > 0 && !placed.some((p) => p.ev.courseId);
+  const lastTerm = block.open === 'end' ? [...terms].sort((a, b) => b.end.localeCompare(a.end))[0] : undefined;
+  const termNames = terms.filter((t) => block.terms.includes(t.id)).map((t) => t.name).join(' and ');
 
   return (
     <div className="week-pane grid-pane">
+      <TermLine blocks={blocks} customs={customs} today={today} block={block} custom={dates} showBlock={(k) => show(`block:${k}`)} showCustom={show} />
       <div className="week-tools">
-      <div className="seg" role="tablist" aria-label="Which week">
-        <button role="tab" className="seg-b" aria-pressed={!term && !dates} aria-selected={!term && !dates} onClick={() => show('weekly')} title="Your week as it is now">Every week <span className="muted">· now</span></button>
-        {overrides.filter((o) => !termOfHours(o, terms)).map((o) => (
-          <button key={o.id} role="tab" className="seg-b" aria-pressed={dates?.id === o.id} aria-selected={dates?.id === o.id} onClick={() => show(o.id)}
-            style={o.to < today ? { opacity: 0.55 } : undefined} title={o.to < today ? 'Past' : undefined}>
-            <CalendarRange {...ic} size={14} /> <span dir="auto">{o.label}</span> <span className="muted">· {fmtSpan(o)}</span>
-          </button>
-        ))}
-      </div>
-        <AddOverrideMenu today={today} weekStart={weekStart} onAdd={addOverride} onTerm={(id) => show(`term:${id}`)} />
-        <span style={{ flex: 1 }} />
-        {!dates && (
-          <div className="layers" role="group" aria-label="Show">
-            {([['classes', 'Classes'], ['routines', 'Routines'], ['tasks', 'Repeating tasks'], ['focus', 'Focus hours']] as const).filter(([k]) => k !== 'focus' || !own).map(([k, l]) => (
-              <label key={k} className={`layer layer-${k}`}><input type="checkbox" checked={!hidden.has(k)} onChange={() => toggleLayer(k)} />{l}</label>
-            ))}
-          </div>
+        {dates ? (
+          <>
+            <span className="tl-what"><b dir="auto">{dates.label}</b> {fmtRangeOf(dates)} · {dates.from === dates.to ? 'one day' : `${daysIn(dates)} days`} in {block.key === ALL_KEY ? 'your week' : blockName(block)}</span>
+            <span style={{ flex: 1 }} />
+            <ZoomControl current={zoom ?? 36} store={weekZoom} />
+            <button className="btn" aria-pressed={adding} onClick={() => setAdding(!adding)}>{adding ? 'Done' : 'Change name or dates'}</button>
+            <button className="btn" onClick={() => removeDays(dates)}><Trash2 {...ic} size={14} /> Remove</button>
+          </>
+        ) : (
+          <>
+            <span className="tl-what" title={termNames || undefined}><b dir="auto">{blockName(block)}</b> {[blockDates(block), block.key === ALL_KEY ? '' : blockWhen(block, today)].filter(Boolean).join(' · ')}</span>
+            <span style={{ flex: 1 }} />
+            <div className="layers" role="group" aria-label="Show">
+              {([['classes', 'Classes'], ['routines', 'Routines'], ['tasks', 'Repeating tasks'], ['focus', 'Focus hours']] as const).map(([k, l]) => (
+                <label key={k} className={`layer layer-${k}`}><input type="checkbox" checked={!hidden.has(k)} onChange={() => toggleLayer(k)} />{l}</label>
+              ))}
+            </div>
+            <ZoomControl current={zoom ?? 36} store={weekZoom} />
+            <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>
+          </>
         )}
-        <ZoomControl current={zoom ?? 36} store={weekZoom} />
-        {!term && !dates && <button className={`btn${painting ? ' primary' : ''}`} aria-pressed={painting} onClick={() => setPainting(!painting)}>{painting ? 'Done painting' : 'Paint focus'}</button>}
       </div>
-      <TermChips terms={terms} overrides={overrides} today={today} term={term} show={show} />
-      {!dates && !term && (terms.length > 0 || overrides.length > 0) && <EveryWeekNote terms={terms} overrides={overrides} today={today} inUse={inUse} show={show} />}
-      {term && <TermNote term={term} own={own} template={template} overrides={overrides} today={today} classes={placed.some((p) => p.ev.courseId && p.ev.spaceId === term.spaceId)} setHours={setHours} show={show} />}
-      {dates && <p className="muted" style={{ marginTop: 0 }}>Drag on the grid to paint these dates' focus hours.</p>}
-      {dates && (
-        <div className="subcard row">
-          <input className="input" style={{ flex: 1, minWidth: 140 }} value={dates.label} dir="auto" aria-label="Name" onChange={(e) => store.write('overrides', dates.id, { label: e.target.value })} />
-          <span className="row muted">From <DateField value={dates.from} ariaLabel="From" onChange={(d) => store.write('overrides', dates.id, { from: d, to: d > dates.to ? d : dates.to })} /></span>
-          <span className="row muted">to <DateField value={dates.to} min={dates.from} ariaLabel="To" onChange={(d) => store.write('overrides', dates.id, { to: d < dates.from ? dates.from : d })} /></span>
-          <button className="btn small danger" onClick={async () => { if (await askConfirm({ title: `Delete "${dates.label}"?`, body: 'Your weekly focus hours apply again on these dates.', ok: 'Delete', danger: true })) { store.remove('overrides', dates.id); setUI({ routineSel: 'weekly' }); } }}><Trash2 {...ic} size={14} /> Delete</button>
-          <p className="muted" style={{ margin: 0, flexBasis: '100%' }}>These hours replace the weekly focus hours from {fmtMonthDay(dates.from)} to {fmtMonthDay(dates.to)}.</p>
+      {dates ? (adding ? (
+        <div className="tl-row">
+          <input className="input" value={dates.label} dir="auto" aria-label="Name" onChange={(e) => store.write('overrides', dates.id, { label: e.target.value })} />
+          <span className="muted">From</span><DateField value={dates.from} ariaLabel="From" onChange={(d) => store.write('overrides', dates.id, { from: d, to: d > dates.to ? d : dates.to })} />
+          <span className="muted">to</span><DateField value={dates.to} min={dates.from} ariaLabel="To" onChange={(d) => store.write('overrides', dates.id, { to: d < dates.from ? dates.from : d })} />
+        </div>
+      ) : (
+        <div className="tl-row"><span className="muted">{dates.from === dates.to ? 'Only this day has' : 'Only these days have'} the focus hours you paint here. {block.key === ALL_KEY ? 'Your usual ones carry' : 'The block carries'} on after.</span></div>
+      )) : (
+        <div className="tl-row">
+          <span className="tc-k">Custom days</span>
+          {inBlock.slice(0, 4).map((o) => <button key={o.id} type="button" className="chip" onClick={() => show(o.id)}><i className="cd" /><span dir="auto">{o.label}</span><span className="muted">{fmtRangeOf(o)}</span></button>)}
+          {inBlock.length > 4 && <button type="button" className="note-link" onClick={() => setUI({ routineTab: 'dates' })}>{inBlock.length - 4} more</button>}
+          <button type="button" className="chip cd-add" aria-pressed={adding} onClick={() => { setSelId(undefined); setAdding(!adding); }}><Plus {...ic} size={13} /> Custom days</button>
+          <span className="tl-note muted">{adding ? 'Click one day, or drag across several.'
+            : block.key === ALL_KEY ? <>Once you add your terms, this line shows a block for each. <button type="button" className="note-link" onClick={() => setUI({ routineTab: 'classes', routineFocus: undefined })}>Classes &amp; terms</button></>
+              : lastTerm ? <>No term planned after {lastTerm.name}. <button type="button" className="note-link" onClick={() => setUI({ routineTab: 'classes', routineFocus: undefined })}>Plan the next one</button></>
+                : noClasses ? <>No classes here yet. <button type="button" className="note-link" onClick={() => setUI({ routineTab: 'classes', routineFocus: undefined })}>Add them</button></>
+                  : <>Focus hours you paint here stay in this block. <CopyMenu block={block} blocks={blocks} today={today} /></>}</span>
         </div>
       )}
+      {adding && !dates && <DayRuler key={`days-${block.key}`} block={block} customs={inBlock} today={today} weekStart={weekStart} onAdd={addDaysOf} close={() => setAdding(false)} />}
       <FocusEditor
-        key={sel?.id ?? term?.id ?? 'weekly'}
-        ranges={sel ? sel.ranges : template}
-        onCommit={(r) => (sel ? store.write('overrides', sel.id, { ranges: r }) : saveFocus(r))}
+        key={dates?.id ?? block.key}
+        ranges={dates ? dates.ranges : hours}
+        onCommit={(r) => (dates ? store.write('overrides', dates.id, { ranges: r }) : saveBlockHours(block, r))}
         cellH={zoom === null ? 18 : Math.max(10, Math.round(zoom / 2))}
         overlays={overlays}
         enabled={enabled}
         dayLabel={dayLabel}
-        mode={sel || painting ? 'paint' : 'edit'}
-        hideFocus={!sel && hidden.has('focus')}
-        onCreate={sel || term ? undefined : (day, start, end) => {
+        mode={dates || painting ? 'paint' : 'edit'}
+        hideFocus={!dates && !painting && hidden.has('focus')}
+        onCreate={dates ? undefined : (day, start, end) => {
           const space = store.all('spaces').find((s) => /personal/i.test(s.name)) ?? store.all('spaces')[0];
           if (!space) { setUI({ settings: 'spaces' }); return; }
           const id = newId();

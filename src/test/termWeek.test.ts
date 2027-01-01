@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CalEvent, FocusOverride, Term } from '../data/types';
 import { store } from '../data/app';
 import { editTerm } from '../data/terms';
-import { hoursBetween, hoursOfTerm, runsText, sideBySide, termOfHours, termPlaces, typicalWeek } from '../lib/termWeek';
+import { hoursOfTerm, runsText, sideBySide, typicalWeek } from '../lib/termWeek';
 import { EMPTY_FOCUS } from '../data/types';
 
 const term = (id: string, spaceId: string, name: string, start: string, end: string): Term => ({ id, spaceId, name, start, end, updatedAt: '' });
@@ -17,16 +17,6 @@ const ev = (title: string, start: string, rrule: string, p: Partial<CalEvent> = 
 const inTerms = (title: string, rule: string, ...ts: Term[]) => ev(title, ts[0].start, `${rule};UNTIL=${ts[ts.length - 1].end.replace(/-/g, '')}T235959Z`,
   { kind: 'class', courseId: title, spaceId: ts[0].spaceId, within: ts.map((t) => ({ from: t.start, to: t.end })) });
 const titles = (events: CalEvent[], from: string, to: string) => [...new Set(typicalWeek(events, from, to).map((x) => x.ev.title))];
-
-describe('which terms are running and next', () => {
-  it('in a break, on the first and last day, and in each space on its own', () => {
-    const uci = (d: string) => termPlaces(all, d).find((p) => p.spaceId === 'uci')!;
-    expect([uci('2026-12-11').running?.id, uci('2026-12-12').running?.id, uci('2027-01-03').running?.id, uci('2027-01-04').running?.id]).toEqual(['f', undefined, undefined, 'w']);
-    expect(uci('2026-12-20')).toMatchObject({ next: winter, last: fall });
-    expect(uci('2027-03-20')).toMatchObject({ running: undefined, next: undefined, last: winter });
-    expect(termPlaces(all, '2026-12-20').find((p) => p.spaceId === 'iok')).toMatchObject({ next: sem2, last: undefined });
-  });
-});
 
 describe('a typical week', () => {
   const yearLong = inTerms('Year-long', 'FREQ=WEEKLY;BYDAY=MO', fall, winter);
@@ -56,17 +46,9 @@ describe('a typical week', () => {
 
 describe('whose focus hours', () => {
   const ramadan = hours('r', 'Ramadan', '2027-02-08', '2027-03-09'), own = hours('o', 'Winter 2027', winter.start, winter.end);
-  it('every week, then the term, then Ramadan inside it, then the term again', () => {
-    expect(hoursBetween('2026-12-20', '2027-04-01', [ramadan, own]).map((x) => [x.from, x.to, x.hours?.id])).toEqual([
-      ['2026-12-20', '2027-01-03', undefined], ['2027-01-04', '2027-02-07', 'o'], ['2027-02-08', '2027-03-09', 'r'], ['2027-03-10', '2027-03-19', 'o'], ['2027-03-20', '2027-04-01', undefined],
-    ]);
-    expect(hoursBetween('2027-01-10', '2027-01-20', [])).toEqual([{ from: '2027-01-10', to: '2027-01-20' }]);
-  });
   it("knows a term's hours from other dates", () => {
     expect(hoursOfTerm(winter, [ramadan, own])?.id).toBe('o');
     expect(hoursOfTerm(fall, [ramadan, own])).toBeUndefined();
-    expect(termOfHours(own, all)?.id).toBe('w');
-    expect(termOfHours(ramadan, all)).toBeUndefined();
   });
 });
 

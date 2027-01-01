@@ -1,0 +1,22 @@
+{
+  "about": "My week's blocks (src/lib/termBlocks.ts, ios/Planner/TermBlocks.swift; spec/SCHEDULE.md §7). Each case: terms (id, space, start, end, breaks), and the blocks they make: [key, spaces joined by +, from, to]. Spaces are in the order uci, sem. `hours`: which focus hours apply on a date, by id.",
+  "cases": [
+    { "name": "a seminary and a quarter, with a break inside the semester",
+      "terms": [["w", "uci", "2027-01-04", "2027-03-19"], ["sp", "uci", "2027-03-29", "2027-06-11"], ["s2", "sem", "2027-01-04", "2027-05-14", [["2027-02-27", "2027-03-14"]]]],
+      "blocks": [["after_start", "", "2026-01-04", "2027-01-03"], ["s2_w", "uci+sem", "2027-01-04", "2027-02-26"], ["w", "uci", "2027-02-27", "2027-03-14"], ["s2_w_2", "uci+sem", "2027-03-15", "2027-03-19"], ["s2", "sem", "2027-03-20", "2027-03-28"], ["s2_sp", "uci+sem", "2027-03-29", "2027-05-14"], ["sp", "uci", "2027-05-15", "2027-06-11"], ["after_sp", "", "2027-06-12", "2029-06-11"]] },
+    { "name": "a few days apart are folded in: early ones into the next block, late ones into the one before",
+      "terms": [["w", "uci", "2027-01-03", "2027-03-19"], ["s2", "sem", "2027-01-04", "2027-03-22"]],
+      "blocks": [["after_start", "", "2026-01-03", "2027-01-02"], ["s2_w", "uci+sem", "2027-01-03", "2027-03-22"], ["after_s2_w", "", "2027-03-23", "2029-03-22"]] },
+    { "name": "a weekend between two semesters is no break",
+      "terms": [["s1", "sem", "2026-09-01", "2027-01-22"], ["s2", "sem", "2027-01-25", "2027-05-14"]],
+      "blocks": [["after_start", "", "2025-09-01", "2026-08-31"], ["s1", "sem", "2026-09-01", "2027-01-22"], ["s2", "sem", "2027-01-23", "2027-05-14"], ["after_s2", "", "2027-05-15", "2029-05-14"]] },
+    { "name": "two days off inside a term leave it whole",
+      "terms": [["f", "uci", "2026-09-24", "2026-12-11", [["2026-11-26", "2026-11-27"]]]],
+      "blocks": [["after_start", "", "2025-09-24", "2026-09-23"], ["f", "uci", "2026-09-24", "2026-12-11"], ["after_f", "", "2026-12-12", "2028-12-11"]] },
+    { "name": "no terms: one block, the weekly hours",
+      "terms": [],
+      "blocks": [["all", "", "2000-01-01", "2099-12-31"]] }
+  ],
+  "hours": { "overrides": [{"id": "b1", "block": "s2_w", "from": "2027-01-04", "to": "2027-02-26"}, {"id": "b2", "block": "w", "from": "2027-02-27", "to": "2027-03-14"}, {"id": "ramadan", "from": "2027-02-08", "to": "2027-03-09"}, {"id": "fair", "from": "2027-02-10", "to": "2027-02-10"}],
+    "on": [["2027-02-07", "b1"], ["2027-02-08", "ramadan"], ["2027-02-10", "fair"], ["2027-02-27", "ramadan"], ["2027-03-10", "b2"], ["2027-03-15", null]] }
+}

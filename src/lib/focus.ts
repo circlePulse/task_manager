@@ -68,6 +68,10 @@ export function noteRoom(start: number, end: number, tall: number, items: { s: n
   return room >= 0.5 ? room : 0;
 }
 
+/** Two weeks of focus hours that look the same. */
+export const sameWeek = (a: FocusTemplate['ranges'], b: FocusTemplate['ranges']) =>
+  ([0, 1, 2, 3, 4, 5, 6] as Weekday[]).every((d) => JSON.stringify(stretches(a[d] ?? [])) === JSON.stringify(stretches(b[d] ?? [])));
+
 /** Cells (slot indexes from midnight) to ranges. */
 export function cellsToRanges(cells: Set<number>): Range[] {
   const sorted = [...cells].sort((a, b) => a - b);
@@ -119,11 +123,12 @@ export function nextChange(ranges: Range[], nowMin: number): { kind: 'start' | '
   return null;
 }
 
-/** The override that applies on a date: the one starting latest, then the shortest. */
+/** The override that applies on a date: custom days before a block's hours, then the one starting latest, then the shortest. */
 export function overrideOn(date: string, overrides: FocusOverride[]): FocusOverride | undefined {
   let best: FocusOverride | undefined;
   for (const o of overrides) {
     if (o.deletedAt || date < o.from || date > o.to) continue;
+    if (best && !o.block !== !best.block) { if (best.block) best = o; continue; }
     if (!best || o.from > best.from || (o.from === best.from && o.to < best.to)) best = o;
   }
   return best;

@@ -9,7 +9,6 @@ import type { Course, Space, Term } from '../data/types';
 import { WEEKDAY_SHORT, addDays, daysBetween, fmtMonthDay, fmtTime, ymd } from '../lib/dates';
 import { groupByTitle, parseIcs, type IcsEvent } from '../lib/ics';
 import { ruleWeekdays } from '../lib/recur';
-import { hoursOfTerm } from '../lib/termWeek';
 import { SYSTEM_LABEL, SYSTEM_SINGULAR, defaultTerm, suggestNext, termState, weekOf } from '../lib/terms';
 import { sc, shortSpace } from './common';
 import { askConfirm } from './dialog';
@@ -156,6 +155,36 @@ function ClassCard({ c, space, spaceTerms, open, onToggle, focusEvent, skipDate 
 
 // ---------- terms ----------
 
+/** Weeks off inside a term (a fall break, Eid): its classes don't meet, and My week counts it as not running. */
+function TermBreaks({ term }: { term: Term }) {
+  const breaks = term.breaks ?? [];
+  const save = (list: { from: string; to: string }[]) => editTerm(term.id, { breaks: list.length ? list : undefined });
+  const set = (i: number, b: { from: string; to: string }) => {
+    if (b.from < term.start || b.to > term.end) { toast(`A break is inside the term, ${fmtSpan(term.start, term.end)}.`); return; }
+    save(breaks.map((x, j) => (j === i ? b : x)));
+  };
+  const add = () => {
+    // After the last one, or halfway through; a week to begin with.
+    const last = [...breaks].sort((a, b) => a.to.localeCompare(b.to)).pop();
+    const from = addDays(last ? last.to : term.start, last ? 14 : Math.floor(daysBetween(term.start, term.end) / 2));
+    const a = from > term.end ? term.end : from, z = addDays(a, 6);
+    save([...breaks, { from: a, to: z > term.end ? term.end : z }]);
+  };
+  return (
+    <div className="field cz-breaks"><span>Breaks inside it (optional)</span>
+      {breaks.map((b, i) => (
+        <span key={i} className="row">
+          <DateField value={b.from} min={term.start} ariaLabel="Break starts" onChange={(d) => set(i, { from: d, to: d > b.to ? d : b.to })} />
+          <span className="muted">to</span>
+          <DateField value={b.to} min={b.from} ariaLabel="Break ends" onChange={(d) => set(i, { from: b.from, to: d < b.from ? b.from : d })} />
+          <button type="button" className="iconbtn" aria-label="Remove this break" title="Remove" onClick={() => save(breaks.filter((_, j) => j !== i))}><X {...ic} size={13} /></button>
+        </span>
+      ))}
+      <button type="button" className="btn small" onClick={add}><Plus {...ic} size={13} /> Break</button>
+    </div>
+  );
+}
+
 function TermHeader({ term, today }: { term: Term; today: string }) {
   const [editing, setEditing] = useState(false);
   const w = weekOf(term, today);
@@ -170,9 +199,10 @@ function TermHeader({ term, today }: { term: Term; today: string }) {
         <div className="field"><span>Finals start (optional)</span><span className="cz-finals"><DateField value={term.finals ?? ''} min={term.start} ariaLabel="Finals start"
           onChange={(d) => { if (d >= term.start && d <= term.end) store.write('terms', term.id, { finals: d }); else toast(`Finals start inside the term, by ${fmtMonthDay(term.end)}.`); }} />
           {term.finals && <button type="button" className="iconbtn" aria-label="Clear the finals date" title="Clear" onClick={() => store.write('terms', term.id, { finals: undefined })}><X {...ic} size={13} /></button>}</span></div>
+        <TermBreaks term={term} />
         <button className="btn small primary" onClick={() => setEditing(false)}>Done</button>
         <button className="btn small danger" onClick={async () => {
-          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.' + (hoursOfTerm(term, store.all('overrides')) ? ' Its own focus hours stay too, under Exceptions.' : ''), ok: 'Delete term', danger: true })) deleteTerm(term.id);
+          if (await askConfirm({ title: `Delete ${term.name}?`, body: 'Its classes stay; one that was only in this term is left without a term, with its meeting times as they are.', ok: 'Delete term', danger: true })) deleteTerm(term.id);
         }}><Trash2 {...ic} size={13} /> Delete term</button>
       </div>
     );

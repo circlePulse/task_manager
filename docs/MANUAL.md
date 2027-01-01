@@ -379,11 +379,11 @@ The calendar is private to this app and separate from any other calendar. Switch
 
 **My week** (top right, or `r`; it used to be called Routine) opens a window over the calendar for everything that repeats (spec/SCHEDULE.md), with five tabs:
 
-- **Week grid**: your classes, routines, repeating tasks and focus hours on one week, so you can plan your week's shape. A repeating task with a usual time is drawn at that time; one without is in the **Any time** row at the top of each of its days: click it to open it in a card beside it, or drag it down into the hours to give it a usual time there. **Every week** shows the week as it is now (the coming seven days): a class whose term hasn't started yet, or has ended, isn't on it, and neither is a year-long class during a break. Things at the same time sit side by side. Your terms are in a row above the grid (see Terms and every week, below). **Show** switches each kind on or off (remembered on this device).
+- **Week grid**: your classes, routines, repeating tasks and focus hours on one week, so you can plan your week's shape. A repeating task with a usual time is drawn at that time; one without is in the **Any time** row at the top of each of its days: click it to open it in a card beside it, or drag it down into the hours to give it a usual time there. The line above the grid is your year in blocks, one for each mix of terms; the grid shows the one you pick (see **The line of blocks**, below). Things at the same time sit side by side. **Show** switches each kind on or off (remembered on this device).
 - **Classes & terms**: your terms and classes (see Classes and terms under Settings, below); it used to be Settings → Classes. **Edit** on a class meeting opens it here.
 - **Events**: every event on one line each, to find and tidy: **Weekly routines**, **Coming up**, and, folded, **Past** (the last month; older ones stay on the calendar). Type to find one; click a line to change it right there (title, space, style, **Once** or **Weekly** and its days, times, location, dates, skipped dates, delete). One that repeats daily or monthly (from quick add or the iPhone) says so there, and keeps it when you change its time. **+ Routine** and **+ One-off event** add one. It used to be Settings → Events; **Edit** on an event opens it here.
 - **Repeating tasks**: every task that comes back, with its schedule and next day; click one to open it (the window closes), or type a new one in the box (`workout every 3 days`, `anki every day`; with no schedule typed, it repeats every day).
-- **Exceptions** (it used to be called Dates): date-specific hours (Ramadan, finals, travel; **Paint its hours** opens it on the grid), and the meetings you skipped or moved on given dates, with **Restore** and **Put back**.
+- **Exceptions** (it used to be called Dates): your custom days (Ramadan, finals, travel; **Paint its hours** opens them on the grid, and **+ Custom days** has ready-made ones such as **This weekend**), and the meetings you skipped or moved on given dates, with **Restore** and **Put back**.
 
 One-off events are made on the calendar (drag on an empty slot, then **New event…**). Close it with **✕**, **Esc** or a click outside it; you're back on the day or week you were looking at. On a phone it fills the screen, with a back arrow.
 
@@ -397,23 +397,27 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 
 **Painting focus hours**
 
-- Press **Paint focus** (or choose date-specific hours), then drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
+- Press **Paint focus** (or pick custom days), then drag across the grid to paint focus time in half-hour steps. Drag over painted cells to erase.
 - **A space and a note.** The **Paint with** bar above the grid says what the hours you paint next are for: pick a space, type a note to yourself, or both. Paint over hours you already have to give them the new space and note; drag over hours that already have the same ones to erase them. With **No space** and no note, dragging paints and erases plain hours, so to take a space or note off, erase the hours and paint them again. They're only a reminder: any task can go in any hours, and free time and notifications don't change. The bar also shows the week's total, and **Reset** clears the grid.
 - Your classes and routines are drawn on top for reference. Click one to edit it.
 - To add a routine, drag on an empty spot of the grid (or use **+ Routine** under **Events**); classes and their meeting times are under **Classes & terms**.
 
-**Terms and every week.** With terms set up, the row above the grid names the ones running and next in each space, and says when each starts, which week it's in, or when it ends. Under it, a line says what the week you're looking at takes in:
+**The line of blocks.** Above the grid is a line of blocks, worked out from your terms: for example **UCI** for two weeks, **UCI + Seminary** for eight, **Seminary** for one, then a **Break** for four. Each is as wide as it is long, and **Today** is marked. Scroll it sideways, or use the arrows at its ends.
 
-- **Every week** runs through terms and breaks: routines, repeating tasks and focus hours carry on, while classes keep to their terms. During a break it says when the next term's classes join; in the six days before a term, they're already on the week. If a term or dates with their own focus hours are running, it says that the hours you see there aren't the ones in use.
-- **Click a term** to see its week: its classes, plus everything else that runs in it. What covers only part of the term (another school's next semester) is dimmer and says **from** or **until** when. You can click things there to open them; move routines on **Every week**, since they're the same all year.
-- **Focus hours: Same as every week / Its own.** A term follows every week's focus hours, later changes too, until you choose **Its own**; then it starts from a copy, and you drag on its grid to paint. **Same as every week** goes back (it asks first if you'd painted something different). A term's own hours move with it when you change its dates. Terms you opened in an older version were given their own hours then: switch any that should follow every week.
+- **Click a block** for its week: its classes, plus the routines and repeating tasks that run in every block. Under the line are its dates and which week of it you're in. A break inside a term (set under **Classes & terms**, the pencil next to the term's name) gets a block of its own.
+- **Each block has its own focus hours.** Press **Paint focus** and what you paint stays in that block: no other block changes, not even a later one with the same terms. To reuse hours, **Copy from another block** (with **Undo**). When you plan a new term, its block starts as a copy of the last one with the same spaces, if you painted that one.
+- **A few days between terms** (fewer than five) don't get a block: they join the one beside them.
+- When you change a term's dates, its blocks' focus hours move with it. A block you haven't painted shows your usual weekly hours.
+- **Without terms** there's one block, **Your week**.
 - **A routine's or class's card** says when it runs: in terms and breaks alike, only in its terms, or from or until a date. A class that isn't in any term says that it meets in breaks too.
 
-**Hours for specific dates.** Finals week, Ramadan or travel can have their own focus hours:
+**Custom days.** Finals week, Ramadan, a trip or a single odd day can have focus hours of their own. They're amber bars inside the blocks, and the block carries on around them:
 
-1. Tap **+ Specific dates** (beside **Every week**, above the grid). Your terms come first (the one running and those to come, each with its space): choose one to open its week, as above. Or choose **Today**, **Tomorrow**, **This week** (today to the end of the week), **Next week** or **This weekend**; each shows its dates. **Pick dates…** starts with the next seven days for you to change. It starts as a copy of your weekly hours; choosing the same dates again opens the one you made.
-2. Rename it or change its **From** and **to** dates if you like.
-3. Paint its hours. For a range shorter than a week, only the days it covers can be painted.
+1. Pick the block and press **+ Custom days**. It opens into its days: **click** one, or **drag** across several. (On a phone, tap the first day and set the last one in the card.) With the keyboard, the arrows move between days and **Enter** picks one.
+2. Name them, and choose whether their focus hours start as a **copy of this block** or **empty**. The **from** and **to** dates can be changed here too, and can run past the end of the block.
+3. Paint their hours. For fewer than seven days, only the days they cover can be painted.
+
+Click an amber bar (or its name under the line) to see those days. **Change name or dates** edits them; **Remove** gives their dates back to the block, with **Undo**. If two custom stretches overlap, the one that starts later wins. Blocks and custom days count everywhere: calendar, phone agenda, stats and reminders.
 
 The grid fits the window and scrolls inside it, its day names staying in view. Its zoom is its own: zooming here doesn't change the calendar's.
 
@@ -554,7 +558,7 @@ Open with the gear at the foot of the left bar (on a phone, the gear at the top 
 | Section | What you can do |
 | --- | --- |
 | **Spaces** | Add, rename, recolour, reorder and archive spaces. Set a **short name** for the filter chips, and **Terms**: how its classes are grouped in time (No terms, Quarters, Semesters, or Custom with a length in weeks). |
-| **Focus hours** | The weekly focus grid, with the space and note to paint with, and a link to My week for date-specific hours. Classes and events are in **My week** (Classes & terms, Events). |
+| **Focus hours** | The focus hours of the block you're in now (without terms, your week's), with the space and note to paint with, and a link to My week for the other blocks and custom days. Classes and events are in **My week** (Classes & terms, Events). |
 | **Timer** | Pomodoro lengths, rounds before a long break, and sound. The same settings are under ⚙ in the Timer panel and the iPhone app's Timer tab. |
 | **Notifications** | This device's own reminders: turn them on, send a test, get them when the app is closed; what to be reminded about and how early (time blocks, events and classes, focus hours, due dates, morning and evening summaries, the timer), which spaces, and quiet hours. |
 | **Calendar** | Day start and end, first day of the week, default block length, how soon a due date gets an Inbox task flagged (**Inbox: flag due within**, 3 days), whether Week view shows focus hours (set per device), and whether ticking a time block done logs its time (on by default). The iPhone app follows the first day of the week and the default block length set here, whatever its region. |
@@ -570,7 +574,7 @@ A space's **Terms** setting (in Spaces) decides how its classes are grouped: UCI
 - **The timeline**: the year for every space, with each term as a bar and a red line for today. Click a bar to open that term below.
 - **A tab per space**, then that space's **terms as cards** (the most recent finished one, the current one, and any coming ones; **earlier** shows older ones).
 - **The chosen term's classes.** Each shows its alias and meeting times; the pencil opens it to change its name, alias, terms and meeting times. A class meets only during its terms, so its meetings start and end with them.
-- **Import .ics…** reads a calendar file into the chosen term; **Add to …** adds a class by hand. The pencil next to a term's name renames it, changes its dates (its classes' meetings follow, and its own focus hours if it has them), sets when its **finals start** (optional: Month view marks the day, and Year view brightens the term from there) or deletes it.
+- **Import .ics…** reads a calendar file into the chosen term; **Add to …** adds a class by hand. The pencil next to a term's name renames it, changes its dates (its classes' meetings follow, and so do the focus hours of its blocks on My week's line), adds **breaks inside it** (a fall break, Eid: its classes don't meet then, and My week's line shows the term as not running), sets when its **finals start** (optional: Month view marks the day, and Year view brightens the term from there) or deletes it.
 
 **Planning the next term.** The dashed card at the end (for example **+ Spring 2027**) suggests the next term: its name follows yours (Winter 2027 → Spring 2027, Year 2 · Semester 2 → Year 3 · Semester 1), and its dates copy the last term's length and break, or the same term last year, so summer is kept. Correct them, then tick the classes that carry over: **as a new class** copies it with its meeting times (rename or change the copy freely), or **same class, year-long** keeps one class across both terms (it's marked **Year-long**, and skips the break between them). You can plan a term while the current one is still running.
 
