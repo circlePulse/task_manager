@@ -127,6 +127,29 @@ private func noteLinking(_ id: String, _ title: String) -> JSON {
     expect(noteRoom(s.focus(on: monday)[0], tall: 20, items: [(s: 540, e: 600, lane: 0, lanes: 1)]) == 1, "its corner is free")
     expect(noteRoom(s.focus(on: monday)[0], tall: 20, items: [(s: 470, e: 490, lane: 0, lanes: 1)]) == 0, "or an event is there")
 
+    // A block's own hours (painted on the laptop) replace the weekly ones, and custom days replace a block's, whichever starts first.
+    func clock(_ m: Int) -> String { String(format: "%02d:%02d", m / 60, m % 60) }
+    func hours(_ id: String, _ from: Int, _ to: Int, _ start: Int, block: String? = nil) -> RecordData {
+        let day: JSON = .array([.object(["start": .string(clock(start)), "end": .string(clock(start + 60))])])
+        var d: RecordData = ["label": .string(id), "from": .string(ymd(addDays(today, from))), "to": .string(ymd(addDays(today, to))),
+                             "ranges": .object(Dictionary(uniqueKeysWithValues: (0..<7).map { ("\($0)", day) }))]
+        if let block { d["block"] = .string(block) }
+        return d
+    }
+    s.records.write("overrides", "trip", hours("trip", -3, 2, 600)); s.records.write("overrides", "block-uci", hours("block-uci", -1, 40, 480, block: "uci"))
+    s.records.write("overrides", "block-short", hours("block-short", 41, 45, 420, block: "short"))
+    s.load()
+    func first(_ n: Int) -> Int? { s.focus(on: addDays(today, n)).first?.start }
+    expect([first(-2), first(0), first(2), first(3), first(40), first(43)] == [600, 600, 600, 480, 480, 420], "custom days, then the block, then the next block")
+    expect(s.blockNow?.id == "block-uci", "the block that's on")
+    let wd = cal.component(.weekday, from: today), i = s.dateHours.firstIndex { $0.id == "block-uci" }!
+    s.dateHours[i][weekday: wd] = [FocusRange(start: 900, end: 960)]; s.reconcile(); s.load()
+    expect(first(7) == 900 && first(14) == 900 && first(8) == 480 && first(0) == 600, "a block's weekday changed here changes every week of it")
+    expect(s.records.get("overrides", "block-uci")?.data["block"]?.string == "uci", "and it stays a block")
+    let k = s.dateHours.firstIndex { $0.id == "block-short" }!, off = cal.component(.weekday, from: addDays(today, 46))
+    s.dateHours[k][weekday: off] = []; s.reconcile(); s.load()
+    expect(s.dateHours[k][weekday: off].isEmpty && first(43) == 420, "a block shorter than a week keeps all seven days")
+
     print(failed == 0 ? "GAPS: all passed" : "GAPS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }
 #endif

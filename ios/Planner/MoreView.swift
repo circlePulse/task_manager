@@ -77,12 +77,20 @@ struct RoutineView: View {
     @State private var editingDate: Date?
     @State private var newRepeat = ""
 
+    /// The block of the year that's on, if its hours were painted on the laptop: the days below are then its own.
+    private var now: DateHours? { store.blockNow }
+    private var custom: [DateHours] { store.dateHours.filter { $0.block == nil } }
+    private func week(_ wd: Int) -> [FocusRange] { now?[weekday: wd] ?? store.focus[wd] ?? [] }
+    private func setWeek(_ wd: Int, _ r: [FocusRange]) {
+        if let id = now?.id, let i = store.dateHours.firstIndex(where: { $0.id == id }) { store.dateHours[i][weekday: wd] = r } else { store.focus[wd] = r }
+    }
+
     var body: some View {
         List {
             Section {
                 Picker("Which hours", selection: $sel) {
-                    Text("Every week").tag("weekly")
-                    ForEach(store.dateHours) { Text($0.name).tag($0.id) }
+                    Text(now?.name ?? "Every week").tag("weekly")
+                    ForEach(custom) { Text($0.name).tag($0.id) }
                 }
                 .pickerStyle(.segmented)
                 Menu {
@@ -92,14 +100,16 @@ struct RoutineView: View {
                 } label: { Label("Hours for specific dates", systemImage: "plus") }
             }
             if sel == "weekly" {
-                let total = store.focus.values.flatMap { $0 }.reduce(0) { $0 + $1.end - $1.start }
-                Section("Focus hours · \(fmtMinutes(total)) a week") {
+                let total = (1...7).flatMap(week).reduce(0) { $0 + $1.end - $1.start }
+                Section {
                     ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
                         Button { editingDay = wd } label: {
-                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(store.focus[wd] ?? [])).foregroundStyle((store.focus[wd] ?? []).isEmpty ? .secondary : .primary); FocusSays(ranges: store.focus[wd] ?? []) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(week(wd))).foregroundStyle(week(wd).isEmpty ? .secondary : .primary); FocusSays(ranges: week(wd)) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                         }
                         .foregroundStyle(.primary)
                     }
+                } header: { Text("Focus hours · \(fmtMinutes(total)) a week") } footer: {
+                    if let now { Text("Only for \(now.name), until \(fmtDay(now.to)). The other blocks are on the laptop.") }
                 }
             } else if let o = store.dateHours.first(where: { $0.id == sel }) {
                 Section {
@@ -138,8 +148,8 @@ struct RoutineView: View {
         .sheet(item: Binding(get: { editingDay.map { DayRef(id: "\($0)") } }, set: { editingDay = $0.flatMap { Int($0.id) } })) { ref in
             let wd = Int(ref.id)!
             DayEditor(title: ["", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wd],
-                      ranges: Binding(get: { store.focus[wd] ?? [] }, set: { store.focus[wd] = $0 }),
-                      copyToWeekdays: { let r = store.focus[wd] ?? []; for d in 2...6 { store.focus[d] = r.map(\.copy) } })
+                      ranges: Binding(get: { week(wd) }, set: { setWeek(wd, $0) }),
+                      copyToWeekdays: { let r = week(wd); for d in 2...6 { setWeek(d, r.map(\.copy)) } })
                 .presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { editingDate.map { DayRef(id: "\($0.timeIntervalSince1970)") } }, set: { if $0 == nil { editingDate = nil } })) { _ in
@@ -153,7 +163,7 @@ struct RoutineView: View {
     private func addDates(_ name: String, _ a: Int, _ b: Int) {
         let from = addDays(startOfDay(Date()), a), to = addDays(startOfDay(Date()), b)
         var hours: [Date: [FocusRange]] = [:]
-        for i in 0...daysBetween(from, to) { let d = addDays(from, i); hours[d] = (store.focus[cal.component(.weekday, from: d)] ?? []).map(\.copy) }
+        for i in 0...daysBetween(from, to) { let d = addDays(from, i); hours[d] = (store.dateHours.first { $0.block != nil && $0.covers(d) }?[weekday: cal.component(.weekday, from: d)] ?? store.focus[cal.component(.weekday, from: d)] ?? []).map(\.copy) }
         let o = DateHours(id: UUID().uuidString, name: name, from: from, to: to, hours: hours)
         store.dateHours.append(o)
         sel = o.id

@@ -372,8 +372,9 @@ extension Store {
             guard let from = parseYMD(d["from"]?.string), let to = parseYMD(d["to"]?.string), to >= from else { return nil }
             let byDay = weekdayRanges(d["ranges"])
             var hours: [Date: [FocusRange]] = [:]
-            for i in 0...min(daysBetween(from, to), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
-            return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours)
+            // (A block shorter than a week still has hours for all seven days.)
+            for i in 0...min(max(daysBetween(from, to), d["block"]?.string == nil ? 0 : 6), 366) { let day = addDays(from, i); hours[day] = byDay[cal.component(.weekday, from: day)] ?? [] }
+            return DateHours(id: rec.id, name: d["label"]?.string ?? "Dates", from: from, to: to, hours: hours, block: d["block"]?.string)
         }.sorted { $0.from < $1.from })
         if let s = r.get("settings", "singleton")?.data {
             if let h = s["dayStart"]?.string?.prefix(2), let n = Int(h) { set(\.dayStartHour, n) }

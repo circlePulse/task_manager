@@ -124,7 +124,22 @@ struct FocusRange: Identifiable, Hashable {
     var copy: FocusRange { FocusRange(start: start, end: end, spaceId: spaceId, note: note) }
     func same(as o: FocusRange) -> Bool { start == o.start && end == o.end && spaceId == o.spaceId && note == o.note }
 }
-struct DateHours: Identifiable, Hashable { let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]] }
+/// Dates with focus hours of their own: custom days (Ramadan, a trip), or with `block`, one of the
+/// blocks the laptop makes of the terms ("UCI + Seminary", "Break"; spec/SCHEDULE.md §7).
+struct DateHours: Identifiable, Hashable {
+    let id: String; var name: String; var from: Date; var to: Date; var hours: [Date: [FocusRange]]; var block: String? = nil
+    func covers(_ day: Date) -> Bool { let d = startOfDay(day); return d >= startOfDay(from) && d <= startOfDay(to) }
+    /// A block's hours on a weekday (1 is Sunday): they're the same every week.
+    subscript(weekday wd: Int) -> [FocusRange] {
+        get { let first = addDays(startOfDay(from), (wd - cal.component(.weekday, from: from) + 7) % 7); return hours[first] ?? [] }
+        set { for d in hours.keys where cal.component(.weekday, from: d) == wd { hours[d] = newValue } }
+    }
+    /// Custom days win over a block, then the one starting latest, then the shortest (src/lib/focus.ts, overrideOn).
+    func beats(_ o: DateHours) -> Bool {
+        if (block == nil) != (o.block == nil) { return block == nil }
+        return from != o.from ? from > o.from : to < o.to
+    }
+}
 
 enum TimerPhase { case idle, running, paused }
 
@@ -355,11 +370,14 @@ struct Toast: Equatable {
         return events.flatMap { e in [occurrence(of: e, on: d, key: key)].compactMap { $0 } + (e.moved.isEmpty ? [] : movedOccurrences(of: e, on: d)) }
     }
     func focus(on day: Date) -> [FocusRange] {
-        if let o = dateHours.first(where: { startOfDay(day) >= startOfDay($0.from) && startOfDay(day) <= startOfDay($0.to) }) {
-            return o.hours[startOfDay(day)] ?? []
-        }
-        return focus[cal.component(.weekday, from: day)] ?? []
+        let wd = cal.component(.weekday, from: day)
+        if let o = hours(over: day) { return o.hours[startOfDay(day)] ?? o[weekday: wd] }
+        return focus[wd] ?? []
     }
+    /// The hours that replace the weekly ones on a day, if any do.
+    func hours(over day: Date) -> DateHours? { dateHours.reduce(nil) { best, o in o.covers(day) && (best.map(o.beats) ?? true) ? o : best } }
+    /// The block that's on now, once its hours were painted. Until then the weekly ones are its hours.
+    var blockNow: DateHours? { dateHours.first { $0.block != nil && $0.covers(Date()) } }
     func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? Theme.gray }
 
     func say(_ text: String) { show(Toast(text: text)) }
