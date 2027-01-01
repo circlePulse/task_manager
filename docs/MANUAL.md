@@ -439,6 +439,8 @@ Your last choice of kind and class is remembered on that device. Every timed ses
 - When work time ends, a chime plays and the break starts on its own. When the break ends, the timer waits for you to press **Start** for the next round. **Skip break** starts the next round now.
 - The dots under the time show which round you're on.
 
+**On more than one device**, the timer is the same one everywhere. If a device was asleep or offline when a pomodoro ran out, it catches up when it's back, and whatever you pressed since on another device stands. If two devices did change the timer without hearing from each other, one timer wins, and the time the other had logged ends where the next one started (never longer than one pomodoro), so nothing keeps counting with no timer on.
+
 **Plain timer** counts up until you stop it. If it runs for 2 hours, a notice asks whether you're still working, with **Stop it**; it asks again every 2 hours.
 
 **Controls**

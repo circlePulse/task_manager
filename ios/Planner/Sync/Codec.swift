@@ -595,9 +595,9 @@ extension Store {
         openEntry(taskId: t["taskId"]?.string, courseId: t["courseId"]?.string, spaceId: t["spaceId"]?.string,
                   source: t["mode"]?.string == "stopwatch" ? "timer" : "pomodoro", at: at)
     }
-    private func closeEntry(_ id: String?, at: Date, completes: Bool = false) {
+    private func closeEntry(_ id: String?, at: Date, completes: Bool = false, stamp: String? = nil) {
         guard let id, let e = records.get("entries", id), e.data["end"]?.string == nil else { return }
-        records.write("entries", id, completes ? ["end": .string(localDTs(at)), "completesPomodoro": .bool(true)] : ["end": .string(localDTs(at))])
+        records.write("entries", id, completes ? ["end": .string(localDTs(at)), "completesPomodoro": .bool(true)] : ["end": .string(localDTs(at))], at: stamp)
     }
 
     func timerStart(taskId: String?, courseId: String?, spaceId: String?, mode: String) {
@@ -651,8 +651,12 @@ extension Store {
 
     /// A phase that has run out ends the same way on every device: a work phase closes its entry as
     /// a finished pomodoro and starts the break; a break ends paused, waiting for the next round.
+    /// A device may notice late, before it has heard what was done on another one meanwhile: so the
+    /// change is stamped right after the timer's last change known here, and anything pressed since,
+    /// anywhere, wins over it.
     func advanceTimer() {
         guard !sampleMode else { return }
+        closeLostEntries()
         let t = timerRec
         guard t["mode"]?.string == "pomodoro", t["pausedAt"]?.string == nil, let started = Stamp.parse(t["phaseStartedAt"]?.string) else { return }
         let phase = t["phase"]?.string ?? "work", len = timerLengthMs(phase)
@@ -660,20 +664,43 @@ extension Store {
         let endAt = started.addingTimeInterval((len - (t["elapsedBeforeMs"]?.number ?? 0)) / 1000)
         let endISO = Stamp.iso.string(from: endAt)
         let round = t["round"]?.int ?? 1
+        let stamp = records.get("timer", "singleton")?.clock.values.max().flatMap(Stamp.justAfter)
         if phase == "work" {
-            closeEntry(t["entryId"]?.string, at: endAt, completes: true)
+            closeEntry(t["entryId"]?.string, at: endAt, completes: true, stamp: stamp)
             let every = pomodoroEvery
             records.write("timer", "singleton", ["phase": .string(round % max(1, every) == 0 ? "long" : "short"), "phaseStartedAt": .string(endISO),
-                                                 "elapsedBeforeMs": .number(0), "entryId": .null])
+                                                 "elapsedBeforeMs": .number(0), "entryId": .null], at: stamp)
             say("Pomodoro done. Take a break.")
             if pomodoroSound { AudioServicesPlayAlertSound(1005) }
         } else {
             records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
-                                                 "phaseStartedAt": .string(endISO), "pausedAt": .string(endISO), "elapsedBeforeMs": .number(0), "entryId": .null])
+                                                 "phaseStartedAt": .string(endISO), "pausedAt": .string(endISO), "elapsedBeforeMs": .number(0), "entryId": .null], at: stamp)
             say("Break over")
             if pomodoroSound { AudioServicesPlayAlertSound(1005) }
         }
         loadTimer(); load()
+    }
+
+    /// Ends time entries left running that the timer no longer names (two devices changed it before
+    /// hearing from each other), or they'd count forever. The same rule as the web's closeLostEntries.
+    func closeLostEntries() {
+        guard !sampleMode else { return }
+        // (Run every tick: with nothing left running but the timer's own entry, it stops here.)
+        let current = timerRec["entryId"]?.string
+        guard entries.contains(where: { $0.end == nil && $0.id != current }) else { return }
+        guard let timer = records.get("timer", "singleton"), let changed = timer.clock["entryId"], let changedAt = Stamp.parse(changed) else { return }
+        let runs = records.live("entries").filter { ($0.data["source"]?.string ?? "manual") != "manual" && $0.data["start"]?.string != nil }
+        var closed = false
+        for e in runs where e.data["end"]?.string == nil && e.id != current {
+            guard e.clock["end"] == nil, let opened = e.clock["start"], opened < changed, let stamp = Stamp.justAfter(opened),
+                  let start = e.data["start"]?.string else { continue }
+            var ends = [localDTs(changedAt)]
+            if e.data["source"]?.string == "pomodoro", let s = parseLocalS(start) { ends.append(localDTs(s.addingTimeInterval(timerLengthMs("work") / 1000))) }
+            ends += runs.filter { $0.id != e.id }.compactMap { $0.data["start"]?.string }.filter { $0 > start }
+            records.write("entries", e.id, ["end": .string(max(ends.min()!, start))], at: stamp)
+            closed = true
+        }
+        if closed { load() }
     }
 
     /// Time tracked on a task, and how many pomodoros it finished.
