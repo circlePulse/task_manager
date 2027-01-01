@@ -589,7 +589,7 @@ details.panel[open] summary::after { transform: rotate(90deg); }
 .fp-col .c.on.of-space { background: color-mix(in srgb, var(--sc) 22%, transparent); }
 .fp-note { position: absolute; left: 5px; font: 500 10.5px/14px var(--font); color: var(--sc-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .fp-brush { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--card); }
-.fp-brush .input { flex: 1; min-width: 190px; } .fp-brush small { flex: 1; min-width: 200px; font-size: 12px; } .fp-brush .input { flex-basis: 260px; }
+.fp-brush .input { flex: 1; min-width: 190px; } .fp-brush small { flex: 1 0 60%; font-size: 12px; } .fp-brush .input { flex-basis: 260px; }
 .fp-total { display: inline-flex; gap: 10px; align-items: center; font-size: 12px; }
 .fp-col.off { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--grid) 6px 7px); }
 .fp-col.off .c { cursor: not-allowed; }
