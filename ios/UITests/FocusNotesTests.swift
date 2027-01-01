@@ -21,6 +21,9 @@ final class FocusNotesTests: XCTestCase {
     func testOnTheDay() {
         launch(["-shotDetent", "small", "-stripFolded", "YES", "-shotZoom", "44", "-shotDayOffset", "2"])
         shot("day")
+        let c = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        c.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))); sleep(2); shot("day-top")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))); sleep(2)
         let band = app.descendants(matching: .any)["Focus hours: Memorize"].firstMatch
         XCTAssertTrue(band.exists, "the hours say what they're for")
         band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).tap(); sleep(2)
@@ -36,7 +39,8 @@ final class FocusNotesTests: XCTestCase {
         app.buttons["Personal"].firstMatch.tap(); sleep(1)
         let note = app.textFields.matching(identifier: "focus-note").element(boundBy: 2)
         note.tap(); note.typeText("Plan the week"); shot("typing")
-        app.buttons["Done"].firstMatch.tap(); sleep(2); shot("my-week-after")
+        app.navigationBars["Tuesday"].buttons["Done"].tap(); sleep(2); shot("my-week-after")
+        XCTAssertFalse(app.navigationBars["Tuesday"].exists, "the sheet closed")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Plan the week")).firstMatch.exists, "the note is saved")
     }
 }
