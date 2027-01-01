@@ -393,7 +393,10 @@ function blockWhen(b: TermBlock, today: string): string {
   if (b.to < today) return `ended, ${howLong(b)}`;
   if (b.from > today) return `starts ${fmtDay(b.from)}`;
   if (b.open) return 'now';
-  return daysIn(b) < 14 ? `now, until ${fmtDay(b.to)}` : `week ${Math.floor(daysBetween(b.from, today) / 7) + 1} of ${Math.ceil(daysIn(b) / 7)}`;
+  if (daysIn(b) < 11) return `now, until ${fmtDay(b.to)}`;
+  // As many weeks as the block says on the line; the odd days at its end count with its last one.
+  const of = Math.round(daysIn(b) / 7);
+  return `week ${Math.min(Math.floor(daysBetween(b.from, today) / 7) + 1, of)} of ${of}`;
 }
 
 /** The week grid: classes, routines and focus hours on one painted week. */

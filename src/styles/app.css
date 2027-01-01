@@ -1650,7 +1650,7 @@ button.ev-h[aria-expanded=true]::before { transform: rotate(90deg); }
 .tl-b.brk[aria-pressed="true"] { background: var(--raised); }
 .tl-b[aria-pressed="true"] b { color: var(--ink); }
 .tl-b:focus-visible, .tl-c:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-/* Custom days are amber (--cd). */
+/* Custom days have no colour (--cd), so they stand out on any space's block. */
 .tl-c { position: absolute; top: 54px; height: 15px; box-sizing: border-box; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--cd) 65%, transparent); border-radius: 4px; background: color-mix(in srgb, var(--cd) 24%, var(--bg)); color: color-mix(in srgb, var(--cd) 80%, var(--ink)); font: 500 10.5px/13px var(--font); text-align: start; cursor: pointer; }
 .tl-c > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tl-c.small { padding: 0; border-radius: 3px; background: var(--cd); }

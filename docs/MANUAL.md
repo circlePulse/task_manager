@@ -411,13 +411,13 @@ One-off events are made on the calendar (drag on an empty slot, then **New event
 - **Without terms** there's one block, **Your week**.
 - **A routine's or class's card** says when it runs: in terms and breaks alike, only in its terms, or from or until a date. A class that isn't in any term says that it meets in breaks too.
 
-**Custom days.** Finals week, Ramadan, a trip or a single odd day can have focus hours of their own. They're amber bars inside the blocks, and the block carries on around them:
+**Custom days.** Finals week, Ramadan, a trip or a single odd day can have focus hours of their own. They're light bars (dark ones in the light theme) inside the blocks, and the block carries on around them:
 
 1. Pick the block and press **+ Custom days**. It opens into its days: **click** one, or **drag** across several. (On a phone, tap the first day and set the last one in the card.) With the keyboard, the arrows move between days and **Enter** picks one.
 2. Name them, and choose whether their focus hours start as a **copy of this block** or **empty**. The **from** and **to** dates can be changed here too, and can run past the end of the block.
 3. Paint their hours. For fewer than seven days, only the days they cover can be painted.
 
-Click an amber bar (or its name under the line) to see those days. **Change name or dates** edits them; **Remove** gives their dates back to the block, with **Undo**. If two custom stretches overlap, the one that starts later wins. Blocks and custom days count everywhere: calendar, phone agenda, stats and reminders.
+Click a bar (or its name under the line) to see those days. **Change name or dates** edits them; **Remove** gives their dates back to the block, with **Undo**. If two custom stretches overlap, the one that starts later wins. Blocks and custom days count everywhere: calendar, phone agenda, stats and reminders.
 
 The grid fits the window and scrolls inside it, its day names staying in view. Its zoom is its own: zooming here doesn't change the calendar's.
 

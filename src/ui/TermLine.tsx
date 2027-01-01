@@ -55,6 +55,9 @@ export function TermLine({ blocks, customs, today, block, custom, showBlock, sho
   const months: string[] = [];
   for (let d = `${start.slice(0, 8)}01`; d <= end; d = `${addDays(d, 31).slice(0, 8)}01`) if (d >= start) months.push(d);
 
+  // A month's name that would sit under "Today" moves past it.
+  const now = x(today) + DAY / 2, clear = (l: number) => (l > now - 50 && l < now + 24 ? (l < now - 24 ? now - 50 : now + 24) : l);
+
   const look = () => { const s = scroller.current; if (s) setMore({ left: s.scrollLeft > 4, right: s.scrollLeft + s.clientWidth < s.scrollWidth - 4 }); };
   // Opens on today, a little of what came before in view; then follows what's picked, if it's out of view.
   const first = useRef(true);
@@ -63,8 +66,8 @@ export function TermLine({ blocks, customs, today, block, custom, showBlock, sho
   useLayoutEffect(() => {
     const s = scroller.current;
     if (!s) return;
-    const now = blockOn(today, blocks);
-    if (first.current && !custom && now.key === block.key) s.scrollLeft = Math.max(x(max(now.from, start)) - 180, x(today) - s.clientWidth * 0.4);
+    const mine = blockOn(today, blocks);
+    if (first.current && !custom && mine.key === block.key) s.scrollLeft = Math.max(x(max(mine.from, start)) - 180, x(today) - s.clientWidth * 0.4);
     else if (to < s.scrollLeft + 60 || from > s.scrollLeft + s.clientWidth - 60) s.scrollLeft = from - 180;
     first.current = false;
     look();
@@ -77,7 +80,7 @@ export function TermLine({ blocks, customs, today, block, custom, showBlock, sho
     <div className={`tl${more.left ? ' before' : ''}`}>
       <div className="tl-scroll" ref={scroller} onScroll={look}>
         <div className="tl-in" role="group" aria-label="Your terms and breaks" style={{ width }}>
-          {months.map((d) => <span key={d} className="tl-mo" style={{ left: x(d) }}>{fmtMonthDay(d).split(' ')[0]}{d.slice(5, 7) === '01' ? ` ${d.slice(0, 4)}` : ''}</span>)}
+          {months.map((d) => <span key={d} className="tl-mo" style={{ left: clear(x(d)) }}>{fmtMonthDay(d).split(' ')[0]}{d.slice(5, 7) === '01' ? ` ${d.slice(0, 4)}` : ''}</span>)}
           {list.map(({ b, from: f, to: t }) => {
             const name = blockName(b), w = x(addDays(t, 1)) - x(f) - 3;
             return (

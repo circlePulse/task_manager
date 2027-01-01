@@ -69,7 +69,7 @@
   --due: #c2283d;
   --due-ink: #b02840;
   --mk-key: #7c3aed;        /* quick add: keywords like "do", "due", "every" */
-  --cd: #946000;            /* My week's custom days, and what's written on them */
+  --cd: #4a4a4a;            /* My week's custom days, and what's written on them: no colour, since any space could have it */
   --cd-on: #ffffff;
   --mk-class: #1d5fd1;      /* quick add: a class alias */
   --scrim: rgba(0, 0, 0, .3);
@@ -107,8 +107,8 @@
   --due: #f87171;
   --due-ink: #f87171;
   --mk-key: #c792ea;
-  --cd: #e8c26a;
-  --cd-on: #221a05;
+  --cd: #d8d8d8;
+  --cd-on: #171717;
   --mk-class: #7aaefc;
   --scrim: rgba(0, 0, 0, .55);
   --shadow-card: none;
@@ -147,8 +147,8 @@
     --due: #f87171;
     --due-ink: #f87171;
     --mk-key: #c792ea;
-    --cd: #e8c26a;
-    --cd-on: #221a05;
+    --cd: #d8d8d8;
+    --cd-on: #171717;
     --mk-class: #7aaefc;
     --scrim: rgba(0, 0, 0, .55);
     --shadow-card: none;
