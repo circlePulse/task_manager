@@ -177,6 +177,11 @@ export class Store {
     return r ? this.materialized<Tables[K] & { deletedAt?: string }>(r) : undefined;
   }
 
+  /** When each field of a record was last set, as stamps (empty if there's no such record). */
+  clockOf(kind: Kind, id: string): Readonly<Record<string, string>> {
+    return this.recs.get(key(kind, id))?.clock ?? {};
+  }
+
   /** Live (not deleted) records of a kind. The array is stable until one of that kind changes. */
   all<K extends Kind>(kind: K): Tables[K][] {
     let arr = this.cache.get(kind) as Tables[K][] | undefined;

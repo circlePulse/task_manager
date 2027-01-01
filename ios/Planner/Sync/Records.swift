@@ -107,6 +107,10 @@ enum Stamp {
     /// The current instant on the server's clock, for UTC instants (the timer).
     static func nowISO() -> String { iso.string(from: Date().addingTimeInterval(skew / 1000)) }
     static func parse(_ s: String?) -> Date? { s.flatMap { iso.date(from: $0) ?? isoPlain.date(from: $0) } }
+    /// The stamp right after another one. (The extra quarter keeps rounding from losing the millisecond.)
+    static func justAfter(_ s: String) -> String? {
+        parse(s).map { iso.string(from: Date(timeIntervalSince1970: (($0.timeIntervalSince1970 * 1000).rounded() + 1.25) / 1000)) }
+    }
 }
 
 /// The records on this device, the outbox, and the pull cursor, saved to a file.

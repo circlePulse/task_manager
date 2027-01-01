@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getTimer, now, normalizeDays, saveSettings, targetOf, useActiveCourses, useNow, useSettings, useSpaces, useStore, useTimer } from '../data/app';
 import { checkReminders, devicePrefs, onOpenTask, openUrl, refreshPush, show } from '../data/notify';
-import { advanceTimer, chime, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
+import { advanceTimer, chime, closeLostEntries, elapsedMs, isRunning, pauseTimer, phaseLengthMs, resumeTimer, skipBreak, startTimer, stopTimer, type TimerTarget } from '../data/timer';
 import type { TimerState } from '../data/types';
 import { fmtClock } from '../lib/dates';
 import { timerDone } from './TaskCard';
@@ -13,6 +13,9 @@ const LONG_RUN_MS = 2 * 60 * 60 * 1000;
 
 export function TimerTicker() {
   const t = useTimer();
+  const entries = useStore((s) => s.all('entries'));
+  // An entry the timer lost track of would count forever.
+  useEffect(() => { closeLostEntries(); }, [t, entries]);
   // A stopwatch has no end: after every 2 hours of it running, ask whether you're still at it.
   useEffect(() => {
     if (t.mode !== 'stopwatch' || !isRunning(t)) return;

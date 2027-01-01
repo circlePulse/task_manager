@@ -127,6 +127,7 @@ struct RootView: View {
     if let f = d.string(forKey: "checkBlockTime") { checkBlockTimeFixtures(f) }
     if d.bool(forKey: "checkUndo") { checkUndo() }
     if d.bool(forKey: "checkTimerReminders") { checkTimerReminders(store) }
+    if d.bool(forKey: "checkLateTimer") { checkLateTimer(store) }
     if let t = d.string(forKey: "shotBlockReminder") { shotBlockReminder(store, t, timer: d.bool(forKey: "shotBlockTimer")) }
     // -shotTracked YES: a block that ended a minute ago with nearly all of it tracked, which the app
     // asks about. (Its own id each time: a block is asked about once.)
