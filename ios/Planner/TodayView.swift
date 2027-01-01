@@ -1159,7 +1159,8 @@ struct ListDropsPass: UIViewRepresentable {
         private func pass() {
             guard window != nil else { return }
             if list?.window == nil { list = find() }
-            guard let list, list.dropDelegate != nil else { return }
+            guard let list, list.dropDelegate != nil, dragFix("P") else { return }
+            dragLog("the list's drops removed")
             list.dropDelegate = nil
             for i in list.interactions where i is UIDropInteraction { list.removeInteraction(i) }
         }

@@ -878,6 +878,7 @@ struct Toast: Equatable {
     private func hold(_ h: Held) -> Int {
         holdNumber += 1
         holds[holdNumber] = h
+        dragLog("hold \(holdNumber) \(h) dragging \(draggingTask)")
         if !draggingTask { lifted = holdNumber; lift(h) }
         return holdNumber
     }
@@ -894,16 +895,21 @@ struct Toast: Equatable {
         guard let h = holds[n] else { return false }
         if let l = lastEnded, l.hold == n, Date().timeIntervalSince(l.at) < 0.7 { return false }
         carried = n; lifted = n
+        dragLog("carry \(n)")
         lift(h)
         return true
     }
     /// A held task's menu closed. Dragged, its first move came over the card (dragOverCard);
     /// otherwise it was only held, and nothing of it is kept.
     func menuClosed() {
+        dragLog("menuClosed")
         let n = holdNumber
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
-            if n == holdNumber, !draggingTask { draggedTaskId = nil }
+            if n == holdNumber, !draggingTask {
+                if dragFix("M"), let t = draggedTaskId { dragLog("new row after its menu \(t)"); withTransaction(Transaction(animation: nil)) { rowTurns[t, default: 0] += 1 } }
+                draggedTaskId = nil
+            }
         }
     }
     /// A lifted task moving over the card: now it's a drag, and the card gets out of the way.
@@ -911,6 +917,7 @@ struct Toast: Equatable {
         lastDragMove = Date()
         dragOverCalendar = false
         guard draggedTaskId != nil, !draggingTask else { return }
+        dragLog("over the card: a drag")
         draggingTask = true
         peekCalendar()
     }
@@ -997,6 +1004,8 @@ struct Toast: Equatable {
     /// However a drag ends, nothing of it is left: no dimming, no ghost.
     private func endDrag() {
         if draggingTask, let t = draggedTaskId { draggedRow = t }
+        dragLog("endDrag dragging \(draggingTask) task \(draggedTaskId ?? "-")")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in dragLog("1.5 s later: dragging \(draggingTask) task \(draggedTaskId ?? "-") block \(draggedBlockId ?? "-")") }
         draggingTask = false; dragReachedCalendar = false; dragOverCalendar = false
         draggedBlockId = nil; draggedTaskId = nil; draggedEvent = nil
         if let carried { lastEnded = (carried, Date()) }
@@ -1011,6 +1020,8 @@ struct Toast: Equatable {
     func renewDraggedRow() {
         guard let t = draggedRow else { return }
         draggedRow = nil
+        guard dragFix("R") else { return }
+        dragLog("new row \(t)")
         withTransaction(Transaction(animation: nil)) { rowTurns[t, default: 0] += 1 }
     }
     /// A dragged task was dropped (or the drag ended): back to the card's height.
@@ -1145,6 +1156,16 @@ struct Toast: Equatable {
 /// What a held block or event carries while it's dragged. iOS says nothing when a drag ends
 /// without a drop (let go off the calendar, or the hold just ends), so the drag's state is
 /// cleared when iOS lets go of this, which it does once the drag is over, dropped or not.
+func dragFix(_ s: String) -> Bool { UserDefaults.standard.string(forKey: "dragFix")?.contains(s) == true }
+/// Temporary: what a drag does, for the simulator check.
+func dragLog(_ s: String) {
+    #if targetEnvironment(simulator)
+    let u = URL(fileURLWithPath: "/tmp/plannerdrag/trace.log")
+    let line = Data(("\(Date().timeIntervalSince1970) app \(s)\n").utf8)
+    if let h = try? FileHandle(forWritingTo: u) { h.seekToEndOfFile(); h.write(line); try? h.close() } else { try? line.write(to: u) }
+    #endif
+}
+
 final class DragItem: NSItemProvider {
     private static let mark = "planner-hold-"
     static func hold(_ info: DropInfo) -> Int? {
