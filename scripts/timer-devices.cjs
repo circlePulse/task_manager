@@ -4,11 +4,12 @@
 //   node scripts/timer-devices.cjs
 // With the iPhone in the simulator as one of the two: IPHONE=1 CERT=cert.pem KEY=key.pem, and
 // ios/UITests/DevicesTests.swift running (it says how). About 7 minutes, in pomodoros of one minute.
+// ENGINE=1: with no browser at hand, the web app's own store, sync and timer code run in Node instead
+// (no Vite needed; one scenario at a time): the iPhone's partner, or the late one of two.
 // CHROME=<path>: the browser to use, where Playwright has none of its own. ONLY=<part of a name>.
 // LATE=<url>: the late device runs another version of the app. OUT=<folder> saves pictures.
-const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const PHONE = !!process.env.IPHONE;
+const PHONE = !!process.env.IPHONE, ENGINE = !!process.env.ENGINE;
 const cloud = require('./fake-cloud.cjs').start({ port: Number(process.env.CLOUD ?? 8444), cert: process.env.CERT, key: process.env.KEY });
 const BASE = process.env.BASE ?? 'http://localhost:5180/', LATE = process.env.LATE ?? BASE, OUT = process.env.OUT;
 const WORK = PHONE ? 60 : 30;   // seconds (the iPhone keeps whole minutes)
@@ -29,6 +30,7 @@ const procs = (pid) => { const kids = (p) => { try { return execSync(`pgrep -P $
 
 /** One device: a browser of its own, signed in to the account. */
 async function device(name, email, base) {
+  const { chromium } = require('playwright');
   const server = await chromium.launchServer({ executablePath: process.env.CHROME }), b = await chromium.connect(server.wsEndpoint());
   const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark' });
   const errors = [];
@@ -53,6 +55,36 @@ async function device(name, email, base) {
   };
 }
 
+/** The web app without its screens (ENGINE=1): the same store, sync and timer code, ticked as TimerTicker does. */
+let code;
+async function engine(email) {
+  if (!code) {
+    process.env.VITE_SUPABASE_URL = 'http://localhost:8444'; process.env.VITE_SUPABASE_ANON_KEY = 'x';
+    await import('fake-indexeddb/auto');
+    const vite = await (await import('vite')).createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true }, ssr: { noExternal: ['rrule'] }, resolve: { alias: { rrule: require.resolve('rrule/dist/esm/index.js') } } });
+    const load = (f) => vite.ssrLoadModule(`/src/data/${f}.ts`);
+    code = { ...(await load('app')), ...(await load('timer')), ...(await load('supabase')) };
+    await code.store.init();
+  }
+  const { store, supabase, supabaseRemote, getTimer, startTimer, pauseTimer, resumeTimer, stopTimer, skipBreak, advanceTimer, closeLostEntries } = code;
+  await store.wipe();
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: 'made-up' });
+  if (error) throw error;
+  let ticker;
+  const tick = () => { for (let i = 0; i < 4 && advanceTimer(); i++); closeLostEntries(); };
+  // Back after a while: the first tick comes before the first sync, as when the app is opened.
+  const open = async () => { tick(); ticker = setInterval(tick, 1000); store.attach(supabaseRemote(supabase, data.user.id)); await store.sync(); };
+  const shut = async () => { clearInterval(ticker); store.detach(); };
+  await open();
+  return {
+    name: 'web', errors: [], open, shut, shot: async () => {}, end: shut,
+    read: async () => ({ timer: getTimer(), entries: store.all('entries') }),
+    start: async (title, kind) => startTimer(store.all('tasks').find((t) => t.title === title).id, kind === 'Start timer' ? 'stopwatch' : 'pomodoro'),
+    press: async (label) => ({ 'Skip break': skipBreak, Pause: pauseTimer, Resume: resumeTimer, 'Stop the timer': stopTimer })[label](),
+    label: async () => { const t = getTimer(); return t.mode === 'idle' ? 'no timer' : t.pausedAt ? 'Paused' : t.phase === 'work' || t.mode === 'stopwatch' ? 'Focusing' : 'Break'; },
+  };
+}
+
 /** The iPhone app in the simulator, worked by DevicesTests.swift. `away`: how it's put aside. */
 const phone = (away) => ({
   name: 'iPhone', errors: [], read: async () => null,
@@ -71,7 +103,7 @@ async function scenario(name, run, { iphone, away = 'quit' } = {}) {
     await cloud.ask('open');
   }
   seedFor(email);
-  const web = await device('web', email, iphone === 'other' ? LATE : BASE), late = iphone === 'late' ? phone(away) : iphone ? web : await device('late', email, LATE), other = iphone === 'other' ? phone(away) : web;
+  const web = ENGINE && iphone ? await engine(email) : await device('web', email, iphone === 'other' ? LATE : BASE), late = iphone === 'late' ? phone(away) : iphone ? web : ENGINE ? await engine(email) : await device('late', email, LATE), other = iphone === 'other' ? phone(away) : web;
   const state = () => { const rows = cloud.records(email); return { timer: rows.find((r) => r.kind === 'timer')?.data ?? {}, entries: rows.filter((r) => r.kind === 'entries' && !r.data.deletedAt).map((r) => ({ id: r.id, ...r.data })).sort((a, b) => a.start.localeCompare(b.start)) }; };
   /** Both apps and the account agree. */
   const agree = async (when) => {
@@ -157,7 +189,7 @@ const bothOpen = async (c) => {
   };
   // Three at a time: a computer busier than that makes the apps late by itself.
   const todo = Object.entries(all).filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
-  await Promise.all(Array.from({ length: PHONE ? 1 : 3 }, async () => { for (let t; (t = todo.shift());) await scenario(t[0], ...t[1]); }));
+  await Promise.all(Array.from({ length: PHONE || ENGINE ? 1 : 3 }, async () => { for (let t; (t = todo.shift());) await scenario(t[0], ...t[1]); }));
   if (PHONE) await cloud.ask('done');
   await wait(500);
   cloud.close();
