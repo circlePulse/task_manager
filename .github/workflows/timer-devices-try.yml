@@ -70,3 +70,4 @@ jobs:
           cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
           cd ios && xcodegen && set -o pipefail
           xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | grep -E "error:|BUILD" | tail -40
+# 2
