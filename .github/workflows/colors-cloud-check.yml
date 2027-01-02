@@ -1,0 +1,56 @@
+# TEMPORARY, for this branch only: space colours before and after, and the Mac parts. Taken out before anything goes live.
+name: Colours (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-0jyqh0]
+permissions:
+  contents: read
+concurrency: { group: colors-cloud, cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac app and quick box
+        run: |
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          cd ios && xcodegen && set -o pipefail
+          for s in PlannerMac QuickBoxLab; do
+            xcodebuild -project Planner.xcodeproj -scheme $s -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGNING_ALLOWED=NO build | tee /tmp/out/$s.log | grep -E "error:|BUILD" | tail -40
+          done
+          timeout 200 "build-mac/Build/Products/Debug/Quick Box Lab.app/Contents/MacOS/Quick Box Lab" -selfTest /tmp/out/box -part pictures 2>&1 | tee /tmp/out/box.txt | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: mac, path: /tmp/out }
+  phone:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { which: [after, before] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures
+        run: |
+          OFF=$(( 13 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out /tmp/plannercolors; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          if [ ${{ matrix.which }} = before ]; then
+            perl -pi -e 's/Color\(space(Ink)?: hex\)/Color(hex: hex)/' ios/Planner/Store.swift
+            perl -pi -e 's/Color\(hex: SpaceColor\.dark\(a\.hex\)\)/Color(hex: a.hex)/; s/Color\(space: /Color(hex: /' ios/Widgets/WidgetViews.swift
+            git diff --stat
+          fi
+          cd ios && xcodegen && set -o pipefail
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b
+          code=0
+          xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/SpaceColorTests 2>&1 | tee /tmp/out/uitest.log | grep -E ": error:|passed|failed|TEST" | tail -30 || code=$?
+          cp /tmp/plannercolors/*.png /tmp/out/; sips -Z 1300 /tmp/out/*.png > /dev/null; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "phone-${{ matrix.which }}", path: /tmp/out }
