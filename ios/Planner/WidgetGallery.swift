@@ -313,7 +313,7 @@ struct LiveGallery: View {
     var body: some View {
         let (pomo, brk, open, paused) = Self.states
         let task = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x2F6FD6)
-        let part = TimerAttributes(taskId: "k1", title: "Juz 12", label: "Institute", hex: 0xE5C07B, parent: "Quran")
+        let part = TimerAttributes(taskId: "k1", title: "Juz 12", label: "Institute", hex: 0x9A6C00, parent: "Quran")
         let rows: [(String, TimerAttributes, S)] = [("Pomodoro, a task", task, pomo), ("Pomodoro, a subtask", part, pomo), ("Break", part, brk),
                                                   ("Open-ended timer, a subtask", part, open), ("Open-ended, paused", task, paused)]
         ScrollView {

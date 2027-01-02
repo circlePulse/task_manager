@@ -1,0 +1,44 @@
+# TEMPORARY, for this branch only: space colours before and after, and the Mac parts. Taken out before anything goes live.
+name: Colours, phone (cloud check)
+on:
+  push:
+    branches: [claude/project-thread-0jyqh0]
+permissions:
+  contents: read
+concurrency: { group: colors-cloud-phone, cancel-in-progress: true }
+jobs:
+  phone:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { which: [after, before] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pictures
+        run: |
+          OFF=$(( 10 - $(date -u +%-H) )); if [ $OFF -lt -11 ]; then OFF=$((OFF + 24)); fi
+          Z=(Pacific/Pago_Pago Pacific/Honolulu Pacific/Gambier America/Los_Angeles America/Phoenix America/Costa_Rica America/Panama America/Puerto_Rico America/Sao_Paulo America/Noronha Atlantic/Cape_Verde GMT Africa/Lagos Africa/Johannesburg Asia/Riyadh Asia/Dubai Asia/Karachi Asia/Dhaka Asia/Bangkok Asia/Singapore Asia/Tokyo Australia/Brisbane Pacific/Noumea Pacific/Fiji Pacific/Tongatapu)
+          sudo systemsetup -settimezone ${Z[$((OFF + 11))]}; sleep 1
+          which xcodegen || brew install xcodegen
+          mkdir -p dist /tmp/out /tmp/plannercolors; cp ios/Config/Supabase.example.xcconfig ios/Config/Supabase.xcconfig
+          if [ ${{ matrix.which }} = before ]; then
+            perl -pi -e 's/Color\(space(Ink)?: hex\)/Color(hex: hex)/' ios/Planner/Store.swift
+            perl -pi -e 's/Color\(hex: SpaceColor\.dark\(a\.hex\)\)/Color(hex: a.hex)/; s/Color\(space: /Color(hex: /' ios/Widgets/WidgetViews.swift
+            git diff --stat
+          fi
+          cd ios && xcodegen && set -o pipefail
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/out/build.log | grep -E "error:|BUILD" | tail -40
+          code=0
+          for mode in dark light; do
+            # (The switch takes only once the simulator has started again.)
+            xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b; xcrun simctl ui $UDID appearance $mode; sleep 3
+            xcrun simctl shutdown $UDID; xcrun simctl boot $UDID; xcrun simctl bootstatus $UDID -b; xcrun simctl ui $UDID appearance
+            TEST_RUNNER_MODE=$mode xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/SpaceColorTests/testColors 2>&1 | tee /tmp/out/uitest-$mode.log | grep -E ": error:|passed|failed|TEST" | tail -30 || code=$?
+            xcrun simctl shutdown $UDID
+          done
+          cp /tmp/plannercolors/*.png /tmp/out/; sips -Z 1300 /tmp/out/*.png > /dev/null; exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "phone-${{ matrix.which }}", path: /tmp/out }
