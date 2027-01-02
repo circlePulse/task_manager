@@ -548,16 +548,16 @@ final class TestPanel: QuickBoxPanel {
         for v in BoxView.allCases {
             await open(v, signedOut: true, empty: true)
             shot("signedout-\(v.rawValue)")
-            expect(!all(ask).isEmpty && all("all done").isEmpty && all("All placed").isEmpty, "\(v.label): it asks to sign in, and doesn't say all done")
+            expect(!all(ask).isEmpty && all("ALL DONE").isEmpty && all("ALL PLACED").isEmpty, "\(v.label): it asks to sign in, and doesn't say all done")
             await enter(); expect(signIns == 1, "\(v.label): ↩ with nothing typed signs in", "\(signIns)")
             await click(find(ask)?.mid); expect(signIns == 2, "\(v.label): so does a click", "\(signIns)")
             await type("Milk"); shot("signedout-typing-\(v.rawValue)"); await enter()
             expect(store.tasks.contains { $0.title == "Milk" } && signIns == 2, "\(v.label): a task can still be added", "\(signIns)")
         }
         await open(.list, dark: false, signedOut: true); shot("signedout-list-light")
-        expect(!all(ask).isEmpty && !all("Today").isEmpty && !all("esc").isEmpty, "with tasks still here, they show under it, and the foot is there")
+        expect(!all(ask).isEmpty && !all("TODAY").isEmpty && !all("esc").isEmpty, "with tasks still here, they show under it, and the foot is there")
         await open(.list, empty: true)
-        expect(all(ask).isEmpty && !all("all done").isEmpty, "signed in with nothing left, it says all done as before")
+        expect(all(ask).isEmpty && !all("ALL DONE").isEmpty, "signed in with nothing left, it says all done as before")
     }
 
     /// Which phase ends sound (PhaseSound.swift). Nothing is played.

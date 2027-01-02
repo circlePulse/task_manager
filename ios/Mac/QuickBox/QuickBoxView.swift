@@ -163,7 +163,7 @@ struct QuickBoxView: View {
     private func hours(_ shown: Date, _ plan: DayPlan, chips: Bool) -> some View {
         let c = chosen
         return VStack(spacing: 0) {
-            BoxDayHead(day: shown, plan: plan, typedDay: typedDay != nil, chips: chips, chosen: c?.block == nil ? c?.task.id : nil, drag: drag,
+            BoxDayHead(day: shown, plan: plan, typedDay: typedDay != nil, chips: chips && !(signedOut && plan.chips.isEmpty), chosen: c?.block == nil ? c?.task.id : nil, drag: drag,
                        go: { day = addDays(day, $0); selection = -1 }, today: { day = startOfDay(Date()); selection = -1 },
                        onOpen: onOpen, onDrop: drop)
                 .padding(.horizontal, 16).padding(.vertical, 10)

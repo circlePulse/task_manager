@@ -1,6 +1,6 @@
 # Tries the built Mac app on a cloud Mac against the stand-in cloud. PART: box, clock or sound.
-cd "$(dirname "$0")"; D=$PWD; S=/tmp/shots; mkdir -p $S; : > $S/log.txt
-shot() { screencapture -x $S/$1.png; }
+cd "$(dirname "$0")"; D=$PWD; S=/tmp/shots; mkdir -p $S; : > $S/log.txt; touch /tmp/snap
+shot() { screencapture -x $S/$1.png; cp /tmp/web.jpg $S/$1-web.jpg 2>/dev/null; }
 ui() { osascript -l JavaScript $D/ui.js "$@" 2>/dev/null; }
 keys() { osascript -e "tell application \"System Events\" to keystroke \"$1\""; }
 code() { osascript -e "tell application \"System Events\" to key code $1 $2"; }
@@ -23,17 +23,18 @@ at=$(ui AXTextField "you@example.com"); [ -z "$at" ] && at=$(ui AXTextField "Ema
 ui tree > $S/06-tree.txt
 cliclick c:$at; sleep .5; keys "a@example.com"; code 48; keys "password"; enter; sleep 6; shot 06-window-in
 
+[ "$PART" = box ] || rm /tmp/snap
 if [ "$PART" = box ]; then
   box; sleep 1.2; shot 10-box-signed-in
   # Added and opened straight away, the cloud answering at once.
   keys "Buy stamps today"; sleep .6; enter; sleep 1.2
   box; sleep .8; keys "stamps"; sleep .6; code 125; sleep .2; shot 11-found; enter
-  sleep .3; shot 12-opened-0.3s; sleep 1.5; shot 13-opened-2s; code 53; sleep .5
+  sleep .6; shot 12-opened-0.6s; sleep 1.5; shot 13-opened-2s; code 53; sleep .5
   # The same with the cloud out of reach for a few seconds.
   box; sleep .8; keys "Call the plumber today"; sleep .6; kill -STOP $CLOUD; enter; sleep 1.2
   box; sleep .8; keys "plumber"; sleep .6; code 125; sleep .2; enter
-  sleep 2; shot 14-slow-cloud-waiting; ui tree | grep -iE "opening|deleted|isn|plumber" > $S/14-words.txt
-  kill -CONT $CLOUD; sleep 5; shot 15-slow-cloud-arrived; ui tree | grep -iE "opening|deleted|isn|plumber" > $S/15-words.txt
+  sleep 2; shot 14-slow-cloud-waiting; ui tree | grep -iE "opening|deleted|plumber" > $S/14-words.txt
+  kill -CONT $CLOUD; sleep 5; shot 15-slow-cloud-arrived; ui tree | grep -iE "opening|deleted|plumber" > $S/15-words.txt
   head -5 $S/14-words.txt $S/15-words.txt
   node seed.js records
 elif [ "$PART" = clock ]; then

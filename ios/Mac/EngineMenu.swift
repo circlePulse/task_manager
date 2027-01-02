@@ -42,6 +42,7 @@ struct EngineSignIn: View {
     @State private var password = ""
     @State private var error: String?
     @State private var busy = false
+    @FocusState private var onEmail: Bool
 
     var body: some View {
         if let email = sync.email {
@@ -61,7 +62,8 @@ struct EngineSignIn: View {
             Text("Sign in to Planner").font(.title2.bold())
             Text("Use the same account as on the laptop and phone. The engine keeps your tasks synced in the background, for the menu bar, notifications and widgets.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            TextField("Email", text: $email).textContentType(.username)
+            TextField("Email", text: $email).textContentType(.username).focused($onEmail)
+                .onAppear { onEmail = true }
             SecureField("Password", text: $password).textContentType(.password)
                 .onSubmit(signIn)
             if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
