@@ -3,11 +3,13 @@
 // same rule as 0001_records.sql, pulls, and live updates. Kept in memory. Used by timer-devices.cjs.
 //   PORT (8444): http, for the web app. With CERT and KEY also https on HTTPS_PORT (8443), for the
 //   iPhone simulator (ios/UITests/FakeCloud/server.py says how to make and trust a certificate).
+// /_next and /_did hand the iPhone test (ios/UITests/DevicesTests.swift) its next step and take its answer.
 // /_records?email= lists an account's records; POST /_put?email= {items} writes some.
 const http = require('http'), https = require('https'), crypto = require('crypto'), fs = require('fs');
 
 const accounts = new Map();   // user id -> { rows, subs }
 let seq = 0;
+const steps = [];   // for the iPhone: { id, do, done }
 const uidOf = (email) => { const h = crypto.createHash('md5').update(email.toLowerCase()).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`; };
 const account = (uid) => { if (!accounts.has(uid)) accounts.set(uid, { rows: new Map(), subs: new Set() }); return accounts.get(uid); };
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -42,6 +44,8 @@ function onRequest(req, res) {
     const json = () => JSON.parse(body || '{}'), me = claims((req.headers.authorization ?? '').slice(7));
     if (u.pathname === '/_records') return reply([...account(uidOf(u.searchParams.get('email'))).rows.values()]);
     if (u.pathname === '/_put') return reply(push(uidOf(u.searchParams.get('email')), json().items));
+    if (u.pathname === '/_next') return reply(steps[0] ? { id: steps[0].id, do: steps[0].do } : {});
+    if (u.pathname === '/_did') { const s = steps[0]; if (s && String(s.id) === u.searchParams.get('id')) { steps.shift(); s.done(u.searchParams.get('said') ?? ''); } return reply({}); }
     if (u.pathname.endsWith('/token')) return reply(session(json().email ?? json().refresh_token));
     if (u.pathname.endsWith('/user')) return reply(userOf(me.sub, me.email));
     if (u.pathname.endsWith('/rpc/push_records')) return reply(push(me.sub, json().items));
@@ -108,7 +112,9 @@ function start({ port = 8444, httpsPort, cert, key } = {}) {
   const servers = [http.createServer(onRequest).listen(port, 'localhost')];
   if (cert && key) servers.push(https.createServer({ cert: fs.readFileSync(cert), key: fs.readFileSync(key) }, onRequest).listen(httpsPort ?? 8443, 'localhost'));
   for (const s of servers) s.on('upgrade', onUpgrade);
-  return { records: (email) => [...account(uidOf(email)).rows.values()], put: (email, items) => push(uidOf(email), items), close: () => servers.forEach((s) => { s.closeAllConnections?.(); s.close(); }) };
+  let id = 0;
+  const ask = (what) => new Promise((done) => steps.push({ id: ++id, do: what, done }));
+  return { ask, records: (email) => [...account(uidOf(email)).rows.values()], put: (email, items) => push(uidOf(email), items), close: () => servers.forEach((s) => { s.closeAllConnections?.(); s.close(); }) };
 }
 module.exports = { start };
 if (require.main === module) { start({ port: Number(process.env.PORT ?? 8444), httpsPort: Number(process.env.HTTPS_PORT ?? 8443), cert: process.env.CERT, key: process.env.KEY }); console.log('ready'); }

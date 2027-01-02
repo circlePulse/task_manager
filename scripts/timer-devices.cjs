@@ -2,12 +2,16 @@
 // Real time (pomodoros of half a minute, about a minute and a half in all), the real app twice, a made-up account.
 //   VITE_SUPABASE_URL=http://localhost:8444 VITE_SUPABASE_ANON_KEY=x npx vite --port 5180
 //   node scripts/timer-devices.cjs
+// With the iPhone in the simulator as one of the two: IPHONE=1 CERT=cert.pem KEY=key.pem, and
+// ios/UITests/DevicesTests.swift running (it says how). About 7 minutes, in pomodoros of one minute.
+// CHROME=<path>: the browser to use, where Playwright has none of its own. ONLY=<part of a name>.
 // LATE=<url>: the late device runs another version of the app. OUT=<folder> saves pictures.
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
-const cloud = require('./fake-cloud.cjs').start({ port: Number(process.env.CLOUD ?? 8444) });
+const PHONE = !!process.env.IPHONE;
+const cloud = require('./fake-cloud.cjs').start({ port: Number(process.env.CLOUD ?? 8444), cert: process.env.CERT, key: process.env.KEY });
 const BASE = process.env.BASE ?? 'http://localhost:5180/', LATE = process.env.LATE ?? BASE, OUT = process.env.OUT;
-const WORK = 30;   // seconds
+const WORK = PHONE ? 60 : 30;   // seconds (the iPhone keeps whole minutes)
 let failed = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const iso = (ago = 0) => new Date(Date.now() - ago).toISOString();
@@ -25,7 +29,7 @@ const procs = (pid) => { const kids = (p) => { try { return execSync(`pgrep -P $
 
 /** One device: a browser of its own, signed in to the account. */
 async function device(name, email, base) {
-  const server = await chromium.launchServer(), b = await chromium.connect(server.wsEndpoint());
+  const server = await chromium.launchServer({ executablePath: process.env.CHROME }), b = await chromium.connect(server.wsEndpoint());
   const ctx = await b.newContext({ viewport: { width: 1280, height: 860 }, colorScheme: 'dark' });
   const errors = [];
   let p;
@@ -49,25 +53,39 @@ async function device(name, email, base) {
   };
 }
 
-async function scenario(name, run) {
-  const email = `${name.replace(/\W+/g, '-')}@example.com`, lines = [];
+/** The iPhone app in the simulator, worked by DevicesTests.swift. `away`: how it's put aside. */
+const phone = (away) => ({
+  name: 'iPhone', errors: [], read: async () => null,
+  press: (label) => cloud.ask(`tap:${label === 'Stop the timer' ? 'Stop' : label}`),
+  label: () => cloud.ask('label'), shut: () => cloud.ask(away), open: () => cloud.ask('open'),
+  shot: (n) => cloud.ask(`shot:${n}`), end: async () => {},
+});
+
+async function scenario(name, run, { iphone, away = 'quit' } = {}) {
+  const email = iphone ? 'iphone@example.com' : `${name.replace(/\W+/g, '-')}@example.com`, lines = [];
   const check = (ok, what, got) => { if (!ok) failed++; lines.push(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : `: ${JSON.stringify(got)}`}`); };
+  if (iphone) {   // One account for all: what the last one left is cleared.
+    const put = (kind, id, data) => cloud.put(email, [{ kind, id, data, clock: Object.fromEntries(Object.keys(data).map((k) => [k, iso()])) }]);
+    for (const r of cloud.records(email)) if (r.kind === 'entries') put('entries', r.id, { deletedAt: iso() });
+    put('timer', 'singleton', { mode: 'idle', taskId: null, courseId: null, spaceId: null, phase: null, round: null, phaseStartedAt: null, pausedAt: null, elapsedBeforeMs: null, entryId: null });
+    await cloud.ask('open');
+  }
   seedFor(email);
-  const late = await device('late', email, LATE), other = await device('other', email, BASE);
+  const web = await device('web', email, iphone === 'other' ? LATE : BASE), late = iphone === 'late' ? phone(away) : iphone ? web : await device('late', email, LATE), other = iphone === 'other' ? phone(away) : web;
   const state = () => { const rows = cloud.records(email); return { timer: rows.find((r) => r.kind === 'timer')?.data ?? {}, entries: rows.filter((r) => r.kind === 'entries' && !r.data.deletedAt).map((r) => ({ id: r.id, ...r.data })).sort((a, b) => a.start.localeCompare(b.start)) }; };
   /** Both apps and the account agree. */
   const agree = async (when) => {
     const s = state(), a = await late.read(), b = await other.read(), pick = (t) => [t.mode, t.phase ?? null, t.round ?? null, t.entryId ?? null, t.pausedAt ?? null];
-    check([a, b].every((d) => JSON.stringify(pick(d.timer)) === JSON.stringify(pick(s.timer)) && d.entries.length === s.entries.length && d.entries.every((e) => (e.end ?? null) === (s.entries.find((x) => x.id === e.id)?.end ?? null))), `${when}: both devices show the same`, [pick(a.timer), pick(b.timer), pick(s.timer)]);
+    check([a, b].every((d) => !d || JSON.stringify(pick(d.timer)) === JSON.stringify(pick(s.timer)) && d.entries.length === s.entries.length && d.entries.every((e) => (e.end ?? null) === (s.entries.find((x) => x.id === e.id)?.end ?? null))), `${when}: both devices show the same`, [a && pick(a.timer), b && pick(b.timer), pick(s.timer)]);
   };
-  try { await run({ late, other, check, state, agree, t0: Date.now() }); } catch (e) { check(false, 'ran to the end', e.message.split('\n')[0]); }
+  try { await run({ late, other, web, check, state, agree }); } catch (e) { check(false, 'ran to the end', e.message.split('\n')[0]); }
   check(!late.errors.length && !other.errors.length, 'no errors in either app', [...late.errors, ...other.errors]);
   await late.end(); await other.end();
   console.log([name, ...lines].join('\n'));
 }
 const secs = (a, b) => (new Date(b) - new Date(a)) / 1000;
 /** A pomodoro started on the late device and seen on the other. */
-const begin = async ({ late, other, check }) => { await late.start('Riyad'); await wait(2500); const s = Date.now() - 2500; check(/focusing/i.test(await other.label()), 'started on one device, it shows on the other', await other.label()); return (ms) => wait(Math.max(0, s + ms - Date.now())); };
+const begin = async ({ late, other, web, check }) => { await (PHONE ? web : late).start('Riyad'); await wait(2500); const s = Date.now() - 2500, seen = await (web === other ? late : other).label(); check(/focusing/i.test(seen), 'started on one device, it shows on the other', seen); return (ms) => wait(Math.max(0, s + ms - Date.now())); };
 
 /** The bug of Dec 31: the next round was started elsewhere before the late device ended the first. */
 const nextRound = (leave, back, tag) => async (c) => {
@@ -127,10 +145,21 @@ const bothOpen = async (c) => {
 };
 
 (async () => {
-  const all = { 'next round, late one closed': nextRound(...closed, 'closed'), 'next round, late one asleep': nextRound(...asleep, 'asleep'), 'paused meanwhile': during('pause', 'paused'), 'stopped meanwhile': during('stop', 'stopped'), 'both started offline': bothOffline, 'both open': bothOpen };
+  const all = PHONE ? {
+    'iPhone closed, next round on the web': [nextRound(...closed, 'iphone-closed'), { iphone: 'late' }],
+    'iPhone in the background, next round on the web': [nextRound(...closed, 'iphone-background'), { iphone: 'late', away: 'home' }],
+    'web closed, next round on the iPhone': [nextRound(...closed, 'web-closed'), { iphone: 'other' }],
+    'web closed, paused on the iPhone': [during('pause', 'iphone-paused'), { iphone: 'other' }],
+    'iPhone in the background, stopped on the web': [during('stop', 'web-stopped'), { iphone: 'late', away: 'home' }],
+  } : {
+    'next round, late one closed': [nextRound(...closed, 'closed')], 'next round, late one asleep': [nextRound(...asleep, 'asleep')],
+    'paused meanwhile': [during('pause', 'paused')], 'stopped meanwhile': [during('stop', 'stopped')], 'both started offline': [bothOffline], 'both open': [bothOpen],
+  };
   // Three at a time: a computer busier than that makes the apps late by itself.
   const todo = Object.entries(all).filter(([n]) => !process.env.ONLY || n.includes(process.env.ONLY));
-  await Promise.all(Array.from({ length: 3 }, async () => { for (let t; (t = todo.shift());) await scenario(...t); }));
+  await Promise.all(Array.from({ length: PHONE ? 1 : 3 }, async () => { for (let t; (t = todo.shift());) await scenario(t[0], ...t[1]); }));
+  if (PHONE) await cloud.ask('done');
+  await wait(500);
   cloud.close();
   console.log(failed ? `${failed} failed` : 'all passed'); process.exit(failed ? 1 : 0);
 })();
