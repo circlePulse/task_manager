@@ -539,7 +539,7 @@ Four tabs along the bottom; the app opens on **Tasks**:
 ## Sync, offline and your data
 
 - **Sync is automatic.** Changes show up on your other device within a couple of seconds, without reloading.
-- **Offline works.** Everything is stored on the device first. Changes made offline wait in a queue and sync when you're back online. The top bar shows **Offline · 3 to sync** while that's happening.
+- **Offline works.** Everything is stored on the device first. Changes made offline wait in a queue and sync when you're back online. The top bar shows **Offline · 3 to sync** while that's happening. If a sync fails while you're online, Planner tries again by itself: after 5 seconds, then 15, then a minute, then every 5 minutes.
 - **Both devices edited the same task?** Each field keeps its latest change, so a title changed on the phone and a do day changed on the laptop both survive.
 - **Deleting** something syncs too, and most deletes have Undo.
 - **Status** only appears in the top bar when something needs attention (offline, a sync error, or signed out). **Settings → Account** always shows it.

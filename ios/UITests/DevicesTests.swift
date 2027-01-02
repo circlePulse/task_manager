@@ -51,7 +51,7 @@ final class DevicesTests: XCTestCase {
 
     func testFollow() throws {
         guard cloud("next") != nil else { throw XCTSkip("scripts/timer-devices.cjs isn't running") }
-        let end = Date().addingTimeInterval(20 * 60)
+        let end = Date().addingTimeInterval(30 * 60)
         while Date() < end {
             guard let d = cloud("next") else { return }   // It's gone: finished, or stopped.
             guard let s = try? JSONDecoder().decode(Step.self, from: d), let id = s.id, let what = s.do else { usleep(300_000); continue }

@@ -3,7 +3,7 @@
 //   VITE_SUPABASE_URL=http://localhost:8444 VITE_SUPABASE_ANON_KEY=x npx vite --port 5180
 //   node scripts/timer-devices.cjs
 // With the iPhone in the simulator as one of the two: IPHONE=1 CERT=cert.pem KEY=key.pem, and
-// ios/UITests/DevicesTests.swift running (it says how). About 7 minutes, in pomodoros of one minute.
+// ios/UITests/DevicesTests.swift running (it says how). About 15 minutes, in pomodoros of two minutes.
 // ENGINE=1: with no browser at hand, the web app's own store, sync and timer code run in Node instead
 // (no Vite needed; one scenario at a time): the iPhone's partner, or the late one of two.
 // CHROME=<path>: the browser to use, where Playwright has none of its own. ONLY=<part of a name>.
@@ -12,7 +12,7 @@ const { execSync } = require('child_process');
 const PHONE = !!process.env.IPHONE, ENGINE = !!process.env.ENGINE;
 const cloud = require('./fake-cloud.cjs').start({ port: Number(process.env.CLOUD ?? 8444), cert: process.env.CERT, key: process.env.KEY });
 const BASE = process.env.BASE ?? 'http://localhost:5180/', LATE = process.env.LATE ?? BASE, OUT = process.env.OUT;
-const WORK = PHONE ? 60 : 30;   // seconds (the iPhone keeps whole minutes)
+const WORK = PHONE ? 120 : 30;   // seconds (the iPhone keeps whole minutes, and can be slow to open)
 let failed = 0;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const iso = (ago = 0) => new Date(Date.now() - ago).toISOString();

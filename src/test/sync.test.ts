@@ -58,6 +58,25 @@ describe('sync', () => {
     expect(phone.pendingCount).toBe(0);
   });
 
+  it('a send that failed is tried again by itself', async () => {
+    const waits = Store.retryMs;
+    Store.retryMs = [400, 400];
+    const server = new FakeServer();
+    const laptop = await client('retry', server);
+    await settle(laptop);
+    server.online = false;
+    laptop.write('tasks', 't1', { title: 'Read ch 3', status: 'open', createdAt: 'x', order: 0 });
+    await new Promise((r) => setTimeout(r, 350));
+    expect(laptop.status).toBe('error');
+    server.online = true;
+    // Nothing else happens: no edit, no reconnect.
+    await new Promise((r) => setTimeout(r, 600));
+    expect(server.rows.get('tasks:t1')?.data.title).toBe('Read ch 3');
+    expect([laptop.status, laptop.pendingCount]).toEqual(['synced', 0]);
+    laptop.detach();
+    Store.retryMs = waits;
+  });
+
   it('merges different fields edited on both devices (per-field LWW)', async () => {
     const server = new FakeServer();
     const a = await client('a2', server);

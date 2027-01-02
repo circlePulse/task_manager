@@ -53,6 +53,10 @@ export class Store {
   private unsub?: () => void;
   private pushTimer?: ReturnType<typeof setTimeout>;
   private syncing?: Promise<void>;
+  private retryTimer?: ReturnType<typeof setTimeout>;
+  private retries = 0;
+  /** How long to wait after a sync that failed, then after the next, and so on (the last one repeats). */
+  static retryMs = [5000, 15000, 60000, 300000];
   private cursor = 0;
   /** Other tabs of the app on this device: they share every local edit so none overwrites another. */
   private channel?: BroadcastChannel;
@@ -269,6 +273,8 @@ export class Store {
     this.unsub?.();
     this.unsub = undefined;
     this.remote = undefined;
+    clearTimeout(this.retryTimer);
+    this.retries = 0;
     this.setStatus('local');
   }
 
@@ -294,15 +300,20 @@ export class Store {
         return;
       }
       this.setStatus('syncing');
+      clearTimeout(this.retryTimer);
       try {
         await this.pushOutbox(remote);
         const rows = await remote.pull(Math.max(0, this.cursor - PULL_OVERLAP));
         this.applyRemote(rows);
         this.lastError = undefined;
+        this.retries = 0;
         this.setStatus(this.outbox.size ? 'syncing' : 'synced');
       } catch (e) {
         this.lastError = e instanceof Error ? e.message : String(e);
         this.setStatus(navigator.onLine === false ? 'offline' : 'error');
+        // Try again by itself: an edit mustn't wait on this device until the next one.
+        const ms = Store.retryMs[Math.min(this.retries++, Store.retryMs.length - 1)];
+        this.retryTimer = setTimeout(() => void this.sync(), ms);
       }
     })().finally(() => {
       this.syncing = undefined;

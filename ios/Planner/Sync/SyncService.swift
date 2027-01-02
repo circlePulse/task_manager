@@ -21,6 +21,8 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
 
     @ObservationIgnored private var records: RecordStore?
     @ObservationIgnored private var pushTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var retries = 0
     @ObservationIgnored private var liveTask: Task<Void, Never>?
     @ObservationIgnored private var channel: RealtimeChannelV2?
     @ObservationIgnored private var syncing = false
@@ -66,7 +68,7 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
         guard let records else { return }
         defer { ready = true }
         guard let session else {
-            userId = nil; email = nil; detachLive()
+            userId = nil; email = nil; detachLive(); retryTask?.cancel()
             status = .local
             return
         }
@@ -118,6 +120,7 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
         guard let client, let records, userId != nil else { return }
         if syncing { again = true; return }
         syncing = true
+        retryTask?.cancel()
         status = .syncing
         defer { syncing = false }
         do {
@@ -143,9 +146,19 @@ enum SyncStatus: Equatable { case local, offline, syncing, synced, error(String)
                 from = rows.last?.seq ?? from
             }
             status = .synced
+            retries = 0
             lastSynced = Date()
         } catch {
             status = (error as? URLError) != nil ? .offline : .error(error.localizedDescription)
+            // Try again by itself (the web's waits): an edit mustn't wait on this phone until the next one.
+            let wait = [5, 15, 60, 300][min(retries, 3)]
+            retries += 1
+            retryTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self else { return }
+                self.retryTask = nil   // (Or this sync would cancel the very task it runs in.)
+                await self.sync()
+            }
         }
         if again { again = false; await sync() }
     }
