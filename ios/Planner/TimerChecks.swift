@@ -9,6 +9,7 @@ import SwiftUI
     #if targetEnvironment(simulator)
     var failed = 0, n = 0
     func expect(_ ok: Bool, _ what: String, _ got: Any?) { n += 1; if !ok { failed += 1; print("LATE TIMER FAILED: \(what); got \(String(describing: got))") } }
+    s.pomodoroLength = 25 * 60   // (The times below need it; the app may have been left on another.)
     let now = Date(), work = s.pomodoroLength
     func iso(_ ago: TimeInterval) -> String { Stamp.iso.string(from: now.addingTimeInterval(-ago)) }
     func local(_ ago: TimeInterval) -> String { localDTs(now.addingTimeInterval(-ago)) }
