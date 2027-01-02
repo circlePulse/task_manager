@@ -89,7 +89,9 @@ async function engine(email) {
 const phone = (away) => ({
   name: 'iPhone', errors: [], read: async () => null,
   press: (label) => cloud.ask(`tap:${label === 'Stop the timer' ? 'Stop' : label}`),
-  label: () => cloud.ask('label'), shut: () => cloud.ask(away), open: () => cloud.ask('open'),
+  label: () => cloud.ask('label'), shut: () => cloud.ask(away),
+  // Back on a slow connection: its own tick (every 5 s) comes before the news, or it wouldn't be late.
+  open: async () => { cloud.slow(9000); await cloud.ask('open'); await wait(12000); cloud.slow(0); await wait(6000); },
   shot: (n) => cloud.ask(`shot:${n}`), end: async () => {},
 });
 
@@ -124,7 +126,9 @@ const nextRound = (leave, back, tag) => async (c) => {
   const { late, other, check, state, agree } = c, until = await begin(c);
   await leave(late);
   await until(WORK * 1000 + 2500);
-  check(/break/i.test(await other.label()), 'the pomodoro ends on the other device', await other.label());
+  let seen = await other.label();
+  for (let i = 0; i < 5 && !/break/i.test(seen); i++) { await wait(1500); seen = await other.label(); }   // (The iPhone looks every 5 s.)
+  check(/break/i.test(seen), 'the pomodoro ends on the other device', seen);
   await other.press('Skip break'); await wait(1500);
   const second = state().timer.entryId;
   await until(WORK * 1000 + 9000); await back(late); await wait(6000);

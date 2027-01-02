@@ -9,6 +9,7 @@ const http = require('http'), https = require('https'), crypto = require('crypto
 
 const accounts = new Map();   // user id -> { rows, subs }
 let seq = 0;
+let lag = 0;        // ms the iPhone (on https) waits for its records: a slow connection
 const steps = [];   // for the iPhone: { id, do, done }
 const uidOf = (email) => { const h = crypto.createHash('md5').update(email.toLowerCase()).digest('hex'); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`; };
 const account = (uid) => { if (!accounts.has(uid)) accounts.set(uid, { rows: new Map(), subs: new Set() }); return accounts.get(uid); };
@@ -48,12 +49,16 @@ function onRequest(req, res) {
     if (u.pathname === '/_did') { const s = steps[0]; if (s && String(s.id) === u.searchParams.get('id')) { steps.shift(); s.done(u.searchParams.get('said') ?? ''); } return reply({}); }
     if (u.pathname.endsWith('/token')) return reply(session(json().email ?? json().refresh_token));
     if (u.pathname.endsWith('/user')) return reply(userOf(me.sub, me.email));
+    if (lag && req.socket.encrypted && u.pathname.includes('/rest/')) return void setTimeout(() => records(), lag);
+    records();
+    function records() {
     if (u.pathname.endsWith('/rpc/push_records')) return reply(push(me.sub, json().items));
     if (u.pathname.endsWith('/rest/v1/records')) {
       const after = Number((u.searchParams.get('seq') ?? 'gt.0').split('.')[1]), limit = Number(u.searchParams.get('limit') ?? 1000);
       return reply([...account(me.sub).rows.values()].filter((r) => r.seq > after).sort((a, b) => a.seq - b.seq).slice(0, limit));
     }
     reply(u.pathname.includes('/rest/') ? [] : {});
+    }
   });
 }
 
@@ -114,7 +119,7 @@ function start({ port = 8444, httpsPort, cert, key } = {}) {
   for (const s of servers) s.on('upgrade', onUpgrade);
   let id = 0;
   const ask = (what) => new Promise((done) => steps.push({ id: ++id, do: what, done }));
-  return { ask, records: (email) => [...account(uidOf(email)).rows.values()], put: (email, items) => push(uidOf(email), items), close: () => servers.forEach((s) => { s.closeAllConnections?.(); s.close(); }) };
+  return { ask, slow: (ms) => { lag = ms; }, records: (email) => [...account(uidOf(email)).rows.values()], put: (email, items) => push(uidOf(email), items), close: () => servers.forEach((s) => { s.closeAllConnections?.(); s.close(); }) };
 }
 module.exports = { start };
 if (require.main === module) { start({ port: Number(process.env.PORT ?? 8444), httpsPort: Number(process.env.HTTPS_PORT ?? 8443), cert: process.env.CERT, key: process.env.KEY }); console.log('ready'); }
