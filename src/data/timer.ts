@@ -8,6 +8,16 @@ import { localDTs } from '../lib/dates';
 
 const write = (patch: Partial<TimerState>, opts?: { at?: string }) => store.write('timer', SINGLETON, patch, opts);
 
+/**
+ * What a press changes, written with every other field of the timer as it stands. Each field keeps
+ * its own stamp, so a field left out could still be changed by a device that catches up late: a
+ * pause, say, would end up on the break that device went on to.
+ */
+const press = (t: TimerState, patch: Partial<TimerState>) => write({
+  mode: t.mode, taskId: t.taskId, courseId: t.courseId, spaceId: t.spaceId, phase: t.phase, round: t.round,
+  phaseStartedAt: t.phaseStartedAt, pausedAt: t.pausedAt, elapsedBeforeMs: t.elapsedBeforeMs, entryId: t.entryId, ...patch,
+});
+
 /** The stamp right after another one. */
 const justAfter = (stamp: string) => new Date(new Date(stamp).getTime() + 1).toISOString();
 
@@ -45,7 +55,8 @@ function openEntry(target: TimerTarget, source: 'pomodoro' | 'timer', at: Date):
 function closeEntry(id: string | undefined, at: Date, extra: { completesPomodoro?: boolean } = {}, opts?: { at?: string }) {
   if (!id) return;
   const e = store.get('entries', id);
-  if (e && !e.end) store.write('entries', id, { end: localDTs(at), ...extra }, opts);
+  // (Not a finished pomodoro: said outright, or a device that catches up late could make it one.)
+  if (e && !e.end) store.write('entries', id, { end: localDTs(at), completesPomodoro: undefined, ...extra }, opts);
 }
 
 /**
@@ -75,7 +86,7 @@ export function pauseTimer() {
   if (!isRunning(t)) return;
   const at = now();
   closeEntry(t.entryId, at);
-  write({ pausedAt: at.toISOString(), elapsedBeforeMs: elapsedMs(t, at), entryId: undefined });
+  press(t, { pausedAt: at.toISOString(), elapsedBeforeMs: elapsedMs(t, at), entryId: undefined });
 }
 
 export function resumeTimer() {
@@ -83,7 +94,7 @@ export function resumeTimer() {
   if (t.mode === 'idle' || !t.pausedAt) return;
   const at = now();
   const working = t.mode === 'stopwatch' || t.phase === 'work';
-  write({
+  press(t, {
     pausedAt: undefined,
     phaseStartedAt: at.toISOString(),
     entryId: working ? openEntry(targetOf(t), t.mode === 'pomodoro' ? 'pomodoro' : 'timer', at) : undefined,
@@ -102,7 +113,7 @@ export function skipBreak() {
   const t = getTimer();
   if (t.mode !== 'pomodoro' || t.phase === 'work') return;
   const at = now();
-  write({ phase: 'work', round: nextRound(t), phaseStartedAt: at.toISOString(), pausedAt: undefined, elapsedBeforeMs: 0, entryId: openEntry(targetOf(t), 'pomodoro', at) });
+  press(t, { phase: 'work', round: nextRound(t), phaseStartedAt: at.toISOString(), pausedAt: undefined, elapsedBeforeMs: 0, entryId: openEntry(targetOf(t), 'pomodoro', at) });
 }
 
 function nextRound(t: TimerState) {

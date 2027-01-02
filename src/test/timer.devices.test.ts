@@ -70,6 +70,20 @@ describe('the timer on two devices', () => {
     expect(entry(first)!.end).toBe(on('07:30:00'));
   });
 
+  it('a press settles every field, so a late device changes none of them', async () => {
+    startTimer('r');
+    const first = getTimer().entryId!;
+    vi.setSystemTime(at('07:30:00'));
+    pauseTimer();
+    await arrive([
+      row('timer', SINGLETON, { phase: 'short', phaseStartedAt: at('07:49:06').toISOString(), elapsedBeforeMs: 0, entryId: null }, '07:04:07'),
+      row('entries', first, { end: on('07:49:06'), completesPomodoro: true }, '07:04:07'),
+    ]);
+    expect(getTimer()).toMatchObject({ phase: 'work', round: 1, elapsedBeforeMs: 1554000, pausedAt: at('07:30:00').toISOString() });
+    expect(entry(first)).toMatchObject({ end: on('07:30:00') });
+    expect(entry(first)!.completesPomodoro).toBeUndefined();
+  });
+
   const idleAt = (time: string) => row('timer', SINGLETON, { mode: 'idle', entryId: null }, time);
   const run = (id: string, start: string, source: string, end?: string) =>
     row('entries', id, { taskId: 'r', start: on(start), source, ...(end ? { end: on(end) } : {}) }, start);

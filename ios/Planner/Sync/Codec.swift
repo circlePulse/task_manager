@@ -598,7 +598,16 @@ extension Store {
     }
     private func closeEntry(_ id: String?, at: Date, completes: Bool = false, stamp: String? = nil) {
         guard let id, let e = records.get("entries", id), e.data["end"]?.string == nil else { return }
-        records.write("entries", id, completes ? ["end": .string(localDTs(at)), "completesPomodoro": .bool(true)] : ["end": .string(localDTs(at))], at: stamp)
+        // (Not a finished pomodoro: said outright, or a device that catches up late could make it one.)
+        records.write("entries", id, ["end": .string(localDTs(at)), "completesPomodoro": completes ? .bool(true) : .null], at: stamp)
+    }
+    /// What a press changes, written with every other field of the timer as it stands. Each field
+    /// keeps its own stamp, so a field left out could still be changed by a device that catches up
+    /// late: a pause, say, would end up on the break that device went on to.
+    private func press(_ t: RecordData, _ patch: RecordData) {
+        var all: RecordData = [:]
+        for f in ["mode", "taskId", "courseId", "spaceId", "phase", "round", "phaseStartedAt", "pausedAt", "elapsedBeforeMs", "entryId"] { all[f] = t[f] ?? .null }
+        records.write("timer", "singleton", all.merging(patch) { _, new in new })
     }
 
     func timerStart(taskId: String?, courseId: String?, spaceId: String?, mode: String) {
@@ -620,15 +629,15 @@ extension Store {
         let t = timerRec, now = Date()
         guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string == nil else { return }
         closeEntry(t["entryId"]?.string, at: now)
-        records.write("timer", "singleton", ["pausedAt": .string(Stamp.nowISO()), "elapsedBeforeMs": .number(elapsedMs(t, at: now).rounded()), "entryId": .null])
+        press(t, ["pausedAt": .string(Stamp.nowISO()), "elapsedBeforeMs": .number(elapsedMs(t, at: now).rounded()), "entryId": .null])
         loadTimer(); load()
     }
     func timerResume() {
         let t = timerRec
         guard (t["mode"]?.string ?? "idle") != "idle", t["pausedAt"]?.string != nil else { return }
         let working = t["mode"]?.string == "stopwatch" || t["phase"]?.string == "work"
-        records.write("timer", "singleton", ["pausedAt": .null, "phaseStartedAt": .string(Stamp.nowISO()),
-                                             "entryId": working ? openEntry(for: t, at: Date()) : .null])
+        press(t, ["pausedAt": .null, "phaseStartedAt": .string(Stamp.nowISO()),
+                  "entryId": working ? openEntry(for: t, at: Date()) : .null])
         loadTimer(); load()
     }
     /// Skip the current break and start the next work phase now.
@@ -636,9 +645,9 @@ extension Store {
         let t = timerRec
         guard t["mode"]?.string == "pomodoro", let phase = t["phase"]?.string, phase != "work" else { return }
         let round = t["round"]?.int ?? 1
-        records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
-                                             "phaseStartedAt": .string(Stamp.nowISO()), "pausedAt": .null, "elapsedBeforeMs": .number(0),
-                                             "entryId": openEntry(for: t, at: Date())])
+        press(t, ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
+                  "phaseStartedAt": .string(Stamp.nowISO()), "pausedAt": .null, "elapsedBeforeMs": .number(0),
+                  "entryId": openEntry(for: t, at: Date())])
         loadTimer(); load()
     }
     func timerStop() {
