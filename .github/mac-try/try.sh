@@ -9,7 +9,7 @@ bar() { ui bar; }
 note() { echo "$(date +%T) $*" | tee -a $S/notes.txt; }
 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain /tmp/app/cert.pem
 CERT=/tmp/app/cert.pem KEY=/tmp/app/key.pem node fake-cloud.cjs & CLOUD=$!
-sleep 1; node seed.js base
+sleep 1; node seed.cjs base
 curl -s -o /dev/null -w "cloud over https: %{http_code}\n" https://localhost:8443/auth/v1/user
 open "/tmp/app/Planner Native.app"; sleep 10; shot 01-open
 note "bar signed out: $(bar)"
@@ -36,15 +36,15 @@ if [ "$PART" = box ]; then
   sleep 2; shot 14-slow-cloud-waiting; ui tree | grep -iE "opening|deleted|plumber" > $S/14-words.txt
   kill -CONT $CLOUD; sleep 5; shot 15-slow-cloud-arrived; ui tree | grep -iE "opening|deleted|plumber" > $S/15-words.txt
   head -5 $S/14-words.txt $S/15-words.txt
-  node seed.js records
+  node seed.cjs records
 elif [ "$PART" = clock ]; then
   # Past the next minute, with no timer on.
   sleep 5; a=$(wc -l < $S/log.txt); note "idle from here, bar: $(bar)"; sleep 75
   note "75 s idle:"; tail -n +$((a+1)) $S/log.txt | cut -d' ' -f2- | sort | uniq -c | tee -a $S/notes.txt
   # A running timer still counts every second, and stops being drawn once it stops.
-  node seed.js timer 5; sleep 3; shot 20-timer; a=$(wc -l < $S/log.txt); sleep 10
+  node seed.cjs timer 5; sleep 3; shot 20-timer; a=$(wc -l < $S/log.txt); sleep 10
   note "10 s of a timer:"; tail -n +$((a+1)) $S/log.txt | tee -a $S/notes.txt | wc -l
-  node seed.js stop; sleep 3; note "stopped, bar: $(bar)"; a=$(wc -l < $S/log.txt); sleep 20
+  node seed.cjs stop; sleep 3; note "stopped, bar: $(bar)"; a=$(wc -l < $S/log.txt); sleep 20
   note "20 s after: $(tail -n +$((a+1)) $S/log.txt | grep -c draw) drawn"
   # Midnight, ten seconds off.
   sudo systemsetup -setusingnetworktime off >/dev/null 2>&1
@@ -54,8 +54,8 @@ else
   for w in open closed; do
     [ $w = closed ] && { code 13 "using command down"; sleep 1; note "windows now: $(osascript -e 'tell application "System Events" to count windows of process "Planner Native"')"; [ "$(osascript -e 'tell application "System Events" to count windows of process "Planner Native"')" = 0 ] || { at=$(osascript -e 'tell application "System Events" to get position of window 1 of process "Planner Native"' | tr -d ' '); cliclick c:$(( ${at%,*}+22 )),$(( ${at#*,}+26 )); sleep 1; }; shot 30-closed; }
     for i in 1 2 3; do
-      echo "--- $w $i" >> $S/log.txt; node seed.js timer $(( 54 + i )); sleep 14
-      node seed.js stop; sleep 24 # longer than the quiet spell after a sound
+      echo "--- $w $i" >> $S/log.txt; node seed.cjs timer $(( 54 + i )); sleep 14
+      node seed.cjs stop; sleep 24 # longer than the quiet spell after a sound
     done
   done
   grep -E "PHASE|---" $S/log.txt | tee -a $S/notes.txt

@@ -1,4 +1,4 @@
-// node seed.js base | timer <seconds ago it began> | records | wait <title>
+// node seed.cjs base | timer <seconds ago it began> | records | wait <title>
 const http = require('http'), MAIL = 'a@example.com', [, , what, arg] = process.argv;
 const call = (path, body) => new Promise((ok, no) => { const r = http.request({ host: 'localhost', port: 8444, path, method: body ? 'POST' : 'GET' }, (s) => { let d = ''; s.on('data', (x) => (d += x)); s.on('end', () => ok(JSON.parse(d))); }); r.on('error', no); r.end(body && JSON.stringify(body)); });
 const rec = (kind, id, data) => { const at = new Date().toISOString(); return { kind, id, data, clock: Object.fromEntries(Object.keys(data).map((k) => [k, at])) }; };

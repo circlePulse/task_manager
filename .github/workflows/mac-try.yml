@@ -3,7 +3,7 @@ name: Mac try
 on:
   push:
     branches: [claude/project-thread-l7jeoe]
-    paths: ['.github/mac-try/**', '.github/workflows/mac-try.yml']
+    paths: ['ios/**', 'src/**', '.github/mac-try/patch.py', '.github/workflows/mac-try.yml']
 permissions:
   contents: read
 jobs:
