@@ -154,6 +154,11 @@ struct RootView: View {
             FocusRange(start: 780, end: 930, spaceId: "iok", note: "Memorize"), FocusRange(start: 960, end: 1050)]) })
         store.events.append(CalEvent(id: "fn", title: "Office hours", start: at(day, 770), end: at(day, 830), isClass: false, spaceId: "me", rrule: "FREQ=DAILY"))
     }
+    // -shotLongDates YES: custom days longer than a week, as set on the laptop.
+    if d.bool(forKey: "shotLongDates") {
+        let from = startOfDay(Date())
+        store.dateHours.append(DateHours(id: "long", name: "Ramadan", from: from, to: addDays(from, 29), hours: Dictionary(uniqueKeysWithValues: (0..<30).map { (addDays(from, $0), [FocusRange(start: 600, end: 720, spaceId: "iok")]) })))
+    }
     // Widget shots: a long title, and only one block left today so Up next fills from Today.
     if d.bool(forKey: "shotLongTitle") { store.update("t4") { $0.title = "Read chapter 3 of the Writing reader" } }
     if d.bool(forKey: "shotFewBlocks") { store.blocks.removeAll { ["b1", "b3", "b5"].contains($0.id) } }
