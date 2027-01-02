@@ -21,12 +21,6 @@ struct PlannerEngineApp: App {
             EngineLabel().environment(store)
         }
         .menuBarExtraStyle(.window)
-        // Sign in: shown by itself on the first launch (nothing synced yet), else from the menu.
-        Window("Sign in to Planner", id: "signin") {
-            EngineSignIn().environment(sync)
-        }
-        .windowResizability(.contentSize)
-        .defaultLaunchBehavior(.suppressed)
         #if DEBUG
         // -mockLooks YES: the panel's looks side by side over the desktop (LookMock).
         Window("Panel looks", id: "looks") { LookMock().environment(store).environment(sync) }

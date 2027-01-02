@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { RemindEditor, remindSummary } from './Remind';
-import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useTimer } from '../data/app';
+import { lengthToPlace, addTask, deleteTask, useBacklinks, setDayDone, useSubtasks, getSettings, newId, now, store, trackedMs, updateTask, useCourses, useNow, useSpaces, useStore, useSyncState, useTimer } from '../data/app';
 import { isRunning, pauseTimer, resumeTimer, startTimer } from '../data/timer';
 import type { Task } from '../data/types';
 import { WEEKDAY_SHORT, fmtMinutes, addDays, daysBetween, dayName, doLabel, dueLabel, fmtDuration, fmtLongDate, fmtMonthDay, fmtRange, fmtTime, hasTime, localDTs, ymd } from '../lib/dates';
@@ -276,6 +276,31 @@ function useTitleEdit(id: string, saved: string, field: RefObject<HTMLTextAreaEl
   return { title, typeTitle, finishTitle };
 }
 
+/**
+ * In place of a task that isn't here. Not always a deleted one: a task just added somewhere else (the
+ * Mac app's quick box, the phone) can be opened here before its record has arrived.
+ */
+function MissingTask({ id }: { id: string }) {
+  const deleted = useStore((s) => !!s.peek('tasks', id)?.deletedAt);
+  const { status } = useSyncState();
+  const [waiting, setWaiting] = useState(true);
+  useEffect(() => {
+    if (deleted) return;
+    // It comes by the live connection, or by asking: more than once, as it may still be on its way up.
+    const asks = [0, 1000, 3000].map((ms) => setTimeout(() => void store.sync(), ms));
+    const enough = setTimeout(() => setWaiting(false), 8000);
+    return () => { asks.forEach(clearTimeout); clearTimeout(enough); };
+  }, [deleted]);
+  return (
+    <p className="empty" role="status">
+      {deleted ? 'This task was deleted.'
+        : status === 'offline' ? 'This task hasn’t synced here yet. It shows as soon as you’re back online.'
+          : waiting && status !== 'local' ? 'Opening…'
+            : 'This task isn’t here. It may have been deleted, or not have synced yet.'}
+    </p>
+  );
+}
+
 export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   const page = useRef<HTMLElement>(null);
   const task = useStore((s) => s.get('tasks', id));
@@ -319,7 +344,7 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
     return (
       <aside className={`drawer${fullPage ? ' full' : ''}`}>
         <button className="btn ghost" onClick={close}><X {...ic} /> Close</button>
-        <p className="empty">This task was deleted.</p>
+        <MissingTask id={id} />
       </aside>
     );
   }

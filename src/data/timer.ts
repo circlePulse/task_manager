@@ -161,8 +161,15 @@ export function closeLostEntries() {
   }
 }
 
-export function chime() {
+/**
+ * The sound as a phase ends. In the Mac app the window and the menu bar part each end a phase when
+ * they notice it has run out, so the app itself plays it, once for each phase (ios/Mac/PhaseSound.swift).
+ * `phaseStartedAt`: when the phase that ended began, which tells it from the others.
+ */
+export function chime(phaseStartedAt?: string) {
   if (!getSettings().pomodoro.sound) return;
+  const mac = (window as Window & { plannerApp?: { phaseEnded?: (startedAt: string) => void } }).plannerApp;
+  if (mac?.phaseEnded) { mac.phaseEnded(phaseStartedAt ?? ''); return; }
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();

@@ -76,7 +76,7 @@ final class TestPanel: QuickBoxPanel {
         checkKeyboard()
     }
     nonisolated(unsafe) static var panel: TestPanel?
-    static var opened: [String] = [], closed = 0, failed: [String] = [], passed = 0
+    static var opened: [String] = [], closed = 0, signIns = 0, failed: [String] = [], passed = 0
     static let store = Store.shared
     static let today = startOfDay(Date())
 
@@ -105,11 +105,12 @@ final class TestPanel: QuickBoxPanel {
 
     // MARK: The box
 
-    static func open(_ v: BoxView, dark: Bool = true, closeAfterAdding: Bool = false) async {
-        opened = []; closed = 0
+    static func open(_ v: BoxView, dark: Bool = true, closeAfterAdding: Bool = false, signedOut: Bool = false, empty: Bool = false) async {
+        opened = []; closed = 0; signIns = 0
         fill()
+        if empty { store.tasks = []; store.blocks = []; store.events = [] }
         UserDefaults.standard.set(v.rawValue, forKey: BoxView.key)
-        let box = QuickBoxView(look: .solid, onOpen: { opened.append($0.title) }, onClose: { closed += 1 }, closeAfterAdding: closeAfterAdding).environment(store)
+        let box = QuickBoxView(look: .solid, onOpen: { opened.append($0.title) }, onClose: { closed += 1 }, signedOut: signedOut, onSignIn: { signIns += 1 }, closeAfterAdding: closeAfterAdding).environment(store)
         let p = TestPanel(box)
         p.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel = p
@@ -224,9 +225,9 @@ final class TestPanel: QuickBoxPanel {
     static func run() async {
         if CommandLine.arguments.contains("-tree") { await open(.both); for f in tree() { print(f.role, f.text, f.rect.integral) }; shot("tree"); return }
         // One part (-part dragging), or all of them.
-        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("moving", moving), ("closing", closing), ("choosing", choosing), ("days", days), ("pictures", pictures)]
+        let parts: [(String, () async -> Void)] = [("quiet", quiet), ("idle", idle), ("views", views), ("typing", typing), ("dragging", dragging), ("clicking", clicking), ("moving", moving), ("closing", closing), ("choosing", choosing), ("days", days), ("signedout", signedOut), ("sounds", sounds), ("pictures", pictures)]
         let a = CommandLine.arguments, only = a.firstIndex(of: "-part").flatMap { a.indices.contains($0 + 1) ? a[$0 + 1] : nil }
-        if let only, ["views", "dragging", "clicking", "days"].contains(only) { await findWay() }
+        if let only, ["views", "dragging", "clicking", "days", "signedout"].contains(only) { await findWay() }
         for (n, f) in parts where only == nil || only == n { await f() }
     }
 
@@ -539,6 +540,39 @@ final class TestPanel: QuickBoxPanel {
         await click(tree().filter { $0.text == "Today" }.first?.mid); expect(!all(fmtDay(today)).isEmpty, "Today comes back")
         await click(find("Previous day")?.mid); expect(!all(fmtDay(addDays(today, -1))).isEmpty, "‹ goes to yesterday")
         await type("x"); await key("\u{7F}", 51); expect(line == "", "typing still goes to the line after the arrows", line)
+    }
+
+    static func signedOut() async {
+        print("— Signed out")
+        let ask = "Sign in to see your tasks here"
+        for v in BoxView.allCases {
+            await open(v, signedOut: true, empty: true)
+            shot("signedout-\(v.rawValue)")
+            expect(!all(ask).isEmpty && all("all done").isEmpty && all("All placed").isEmpty, "\(v.label): it asks to sign in, and doesn't say all done")
+            await enter(); expect(signIns == 1, "\(v.label): ↩ with nothing typed signs in", "\(signIns)")
+            await click(find(ask)?.mid); expect(signIns == 2, "\(v.label): so does a click", "\(signIns)")
+            await type("Milk"); shot("signedout-typing-\(v.rawValue)"); await enter()
+            expect(store.tasks.contains { $0.title == "Milk" } && signIns == 2, "\(v.label): a task can still be added", "\(signIns)")
+        }
+        await open(.list, dark: false, signedOut: true); shot("signedout-list-light")
+        expect(!all(ask).isEmpty && !all("Today").isEmpty && !all("esc").isEmpty, "with tasks still here, they show under it, and the foot is there")
+        await open(.list, empty: true)
+        expect(all(ask).isEmpty && !all("all done").isEmpty, "signed in with nothing left, it says all done as before")
+    }
+
+    /// Which phase ends sound (PhaseSound.swift). Nothing is played.
+    static func sounds() async {
+        print("— Phase sounds")
+        let t = Date(timeIntervalSince1970: 1_800_000_000)
+        func s(_ began: Double, _ now: Double) -> Bool { PhaseSound.sounds(t.addingTimeInterval(began), at: t.addingTimeInterval(now)) }
+        expect(s(0, 1500), "a pomodoro's end sounds")
+        expect(!s(0, 1504), "its end noticed again by the other part doesn't")
+        expect(!s(0.0004, 1560), "nor much later, with its start rounded differently")
+        expect(s(1500, 1800), "the break after it does")
+        expect(s(1810, 3310), "and the next pomodoro")
+        expect(s(9000, 20000) && !s(10500, 20005), "two that ran out while the Mac slept make one sound")
+        expect(!s(9000, 21000), "an older phase heard of late makes none")
+        expect(PhaseSound.notes().count == 44 + 2 * 39690 && NSSound(data: PhaseSound.notes()) != nil, "the sound is one macOS can play")
     }
 
     static func pictures() async {

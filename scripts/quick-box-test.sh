@@ -7,7 +7,7 @@
 #   sh scripts/quick-box-test.sh [folder] [part…]
 out="${1:-$(mktemp -d)}"
 [ $# -gt 0 ] && shift
-[ $# -eq 0 ] && set -- idle views typing dragging clicking moving closing choosing days pictures
+[ $# -eq 0 ] && set -- idle views typing dragging clicking moving closing choosing days signedout sounds pictures
 app="$(cd "$(dirname "$0")/../ios" && pwd)/build-mac/Build/Products/Debug/Quick Box Lab.app"
 h=$(date -u +%H); h=$(( 13 - ${h#0} ))
 [ $h -gt 12 ] && h=$(( h - 24 ))

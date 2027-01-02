@@ -27,7 +27,11 @@ import UserNotifications
         DispatchQueue.main.async { self.applyBadge() }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
-        if let task { open(task) }
+        if let task {
+            open(task)
+            // Just added here (the quick box)? Sent up at once, so the page, which syncs on its own, gets it.
+            if !Store.shared.records.pending(limit: 1).isEmpty { Task { await SyncService.shared.sync() } }
+        }
     }
 
     private func open(_ id: String) {
@@ -126,7 +130,9 @@ import UserNotifications
       let openTask = null;
       window.plannerApp = {
         setBadge: (n) => post({ type: 'badge', n: Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0 }),
-        notify: (title, body, taskId) => post({ type: 'notify', title: String(title).slice(0, 200), body: String(body ?? '').slice(0, 500), taskId: taskId ? String(taskId) : '' }),
+        notify: (title, body, taskId, silent) => post({ type: 'notify', title: String(title).slice(0, 200), body: String(body ?? '').slice(0, 500), taskId: taskId ? String(taskId) : '', silent: !!silent }),
+        // A pomodoro phase ended: its sound (PhaseSound.swift).
+        phaseEnded: (startedAt) => post({ type: 'phaseEnded', startedAt: String(startedAt ?? '') }),
         onOpenTask: (fn) => { openTask = fn; },
         // Settings → Menu bar: this Mac's menu bar choices (MenuBarPrefs in EnginePanel.swift).
         // macOS's permission for notifications: 'granted', 'denied' or 'default' (not asked yet).
@@ -167,7 +173,8 @@ import UserNotifications
             applyBadge()
         case "notifySettings": MacNotify.openSettings()
         case "notify":
-            MacNotify.show(title: d["title"] as? String ?? "", body: d["body"] as? String ?? "", taskId: d["taskId"] as? String ?? "")
+            MacNotify.show(title: d["title"] as? String ?? "", body: d["body"] as? String ?? "", taskId: d["taskId"] as? String ?? "", silent: (d["silent"] as? NSNumber)?.boolValue ?? false)
+        case "phaseEnded": PhaseSound.ended(Stamp.parse(d["startedAt"] as? String) ?? Date())
         case "drag":
             if let e = web?.lastMouseDown { window?.performDrag(with: e) }
         case "zoom":
@@ -318,7 +325,7 @@ final class WebFiles: NSObject, WKURLSchemeHandler {
 /// notifications; clicking one opens its task.
 @MainActor enum MacNotify {
     static let delegate = Delegate()
-    static func show(title: String, body: String, taskId: String) {
+    static func show(title: String, body: String, taskId: String, silent: Bool = false) {
         let c = UNUserNotificationCenter.current()
         c.delegate = delegate
         Task {
@@ -326,7 +333,7 @@ final class WebFiles: NSObject, WKURLSchemeHandler {
                 _ = try? await c.requestAuthorization(options: [.alert, .sound, .badge])
             }
             let content = UNMutableNotificationContent()
-            content.title = title; content.body = body; content.sound = .default
+            content.title = title; content.body = body; content.sound = silent ? nil : .default
             if !taskId.isEmpty { content.userInfo = ["taskId": taskId] }
             try? await c.add(UNNotificationRequest(identifier: "web.\(UUID().uuidString)", content: content, trigger: nil))
         }

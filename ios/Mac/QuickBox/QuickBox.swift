@@ -19,10 +19,10 @@ import SwiftUI
         let look = PanelLook(rawValue: UserDefaults.standard.string(forKey: "panelLook") ?? "") ?? .auto
         // After adding, the box closes itself a moment later: only itself, not one opened meanwhile.
         weak var own: QuickBoxPanel?
-        let box = QuickBoxView(look: look,
-                               onOpen: { t in QuickBox.shared.hide(); MainWindow.shared.show(task: t.id) },
-                               onClose: { if let own, own === QuickBox.shared.panel { QuickBox.shared.hide() } })
-            .environment(Store.shared)
+        let box = SignedInBox(look: look,
+                              onOpen: { t in QuickBox.shared.hide(); MainWindow.shared.show(task: t.id) },
+                              onClose: { if let own, own === QuickBox.shared.panel { QuickBox.shared.hide() } })
+            .environment(Store.shared).environment(SyncService.shared)
         panel?.orderOut(nil)
         let p = QuickBoxPanel(box)
         p.delegate = self
@@ -70,5 +70,20 @@ import SwiftUI
         if let hotKey { UnregisterEventHotKey(hotKey) }
         hotKey = nil
         hide()
+    }
+}
+
+/// The box, asking to sign in when the menu bar part is signed out (as its panel does). A build with
+/// no Supabase settings has no account to sign in to, and until the saved sign-in has been read
+/// nobody knows, so those go on as usual.
+private struct SignedInBox: View {
+    @Environment(SyncService.self) private var sync
+    let look: PanelLook
+    let onOpen: (PTask) -> Void
+    let onClose: () -> Void
+    var body: some View {
+        QuickBoxView(look: look, onOpen: onOpen, onClose: onClose,
+                     signedOut: sync.configured && sync.ready && sync.userId == nil,
+                     onSignIn: { QuickBox.shared.hide(); SignInWindow.show() })
     }
 }
