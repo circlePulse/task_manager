@@ -440,7 +440,8 @@ final class TestPanel: QuickBoxPanel {
         expect(BoxSpot.saved == spot, "a click on it keeps its place")
         // Left at the edge in the narrow view, the wide one still opens on the screen.
         let edge = BoxSpot(x: 1, top: 0.9).place(NSSize(width: BoxView.both.width, height: QuickBoxPanel.dayHeight), in: a)
-        expect(edge.x + BoxView.both.width / 2 <= a.maxX && edge.y - QuickBoxPanel.dayHeight >= a.minY, "kept at an edge, the wide view is still all on the screen", "\(edge)")
+        expect(edge.x + BoxView.both.width / 2 <= a.maxX && edge.y - QuickBoxPanel.dayHeight >= a.minY - 1, // (whole points)
+               "kept at an edge, the wide view is still all on the screen", "\(edge)")
         let low = BoxSpot(x: 0.5, top: 0.95).place(NSSize(width: BoxView.list.width, height: 420), in: a)
         BoxSpot.saved = BoxSpot(x: 0.5, top: 0.95)
         await open(.list)

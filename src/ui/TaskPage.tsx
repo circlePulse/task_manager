@@ -343,7 +343,7 @@ export function TaskPage({ id, windowed }: { id: string; windowed?: boolean }) {
   if (!task) {
     return (
       <aside className={`drawer${fullPage ? ' full' : ''}`}>
-        <button className="btn ghost" onClick={close}><X {...ic} /> Close</button>
+        <div className="drawer-top"><button className="btn ghost" onClick={close}><X {...ic} /> Close</button></div>
         <MissingTask id={id} />
       </aside>
     );
