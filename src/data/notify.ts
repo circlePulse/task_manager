@@ -37,7 +37,7 @@ export const onDevicePrefs = (f: () => void) => { prefsSubs.add(f); return () =>
 export const notificationsSupported = () => typeof Notification !== 'undefined';
 
 /** The Mac app (Planner Native): macOS's own notifications, asked for and checked through it. */
-interface MacNotifyBridge { notify?: (t: string, b: string, id?: string) => void; notifyPermission?: () => Promise<string>; requestNotify?: () => Promise<string>; openNotifySettings?: () => void }
+interface MacNotifyBridge { notify?: (t: string, b: string, id?: string, silent?: boolean) => void; notifyPermission?: () => Promise<string>; requestNotify?: () => Promise<string>; openNotifySettings?: () => void }
 const macApp = (): MacNotifyBridge | undefined => (typeof window === 'undefined' ? undefined : (window as Window & { plannerApp?: MacNotifyBridge }).plannerApp);
 export const isMacApp = () => !!macApp()?.notifyPermission;
 let macPerm: NotificationPermission | undefined;
@@ -93,7 +93,8 @@ export function reminderData(date = ymd(now())): ReminderData {
 export async function show(r: Reminder) {
   // The Mac app: macOS shows it (a service worker can't there).
   const mac = macApp();
-  if (mac?.notify) { mac.notify(r.title, r.body, r.taskId); return; }
+  // (A phase ending has its own sound there already, unless that's turned off.)
+  if (mac?.notify) { mac.notify(r.title, r.body, r.taskId, r.kind === 'timer' && getSettings().pomodoro.sound); return; }
   if (permission() !== 'granted') return;
   const opts: NotificationOptions = { body: r.body, tag: r.key, icon: '/icon-192.png', data: { url: r.url ?? '/' } };
   const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;

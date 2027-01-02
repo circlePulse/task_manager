@@ -9,12 +9,50 @@ enum BarStyle: String, CaseIterable { case iconCount, icon, count, next
     var label: String { switch self { case .iconCount: "Icon and count"; case .icon: "Icon only"; case .count: "Count only"; case .next: "What's next" } }
 }
 
-/// Ticks once a second, for the menu bar's timer and "what's next" (the label itself mustn't hold
-/// a TimelineView: the menu bar re-measures it endlessly).
+/// Ticks for the menu bar (the label itself mustn't hold a TimelineView: the menu bar re-measures it
+/// endlessly). Once a second only while a timer runs; otherwise as each minute starts, which is when
+/// "what's next" moves on and, at midnight, when the count becomes the new day's. Also at once when
+/// the Mac wakes or its clock or day changes.
 @MainActor @Observable final class BarClock {
     static let shared = BarClock()
-    var now = Date()
-    private init() { Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in BarClock.shared.now = Date() } } }
+    private(set) var ticks = 0
+    @ObservationIgnored private var timer: Timer?
+
+    private init() {
+        for n in [Notification.Name.NSCalendarDayChanged, .NSSystemClockDidChange] {
+            NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in Task { @MainActor in BarClock.shared.tick() } }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in BarClock.shared.tick() }
+        }
+        arm()
+        follow()
+    }
+
+    private func tick() { ticks += 1; arm() }
+
+    /// The next minute's start, for when nothing is counting.
+    static func nextMinute(after d: Date) -> Date {
+        Date(timeIntervalSinceReferenceDate: (floor(d.timeIntervalSinceReferenceDate / 60) + 1) * 60)
+    }
+
+    private func arm() {
+        timer?.invalidate()
+        if Store.shared.timerPhase == .running {
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in Task { @MainActor in BarClock.shared.ticks += 1 } }
+        } else {
+            let t = Timer(fire: Self.nextMinute(after: Date()), interval: 0, repeats: false) { _ in Task { @MainActor in BarClock.shared.tick() } }
+            RunLoop.main.add(t, forMode: .default)
+            timer = t
+        }
+    }
+
+    /// A timer started, paused or stopped: the other pace.
+    private func follow() {
+        withObservationTracking { _ = Store.shared.timerPhase } onChange: {
+            Task { @MainActor in BarClock.shared.arm(); BarClock.shared.follow() }
+        }
+    }
 }
 
 /// In the menu bar itself: always one image, drawn from the icon and the text (a template image,
@@ -26,7 +64,7 @@ struct EngineLabel: View {
     @AppStorage("barTimer") private var showTimer = true
     @AppStorage("barTimerName") private var timerName = false
     @AppStorage("barShow") private var barShow = "always"
-    private let clockTick = BarClock.shared
+    private let barClock = BarClock.shared
 
     var body: some View {
         let c = content
@@ -34,7 +72,8 @@ struct EngineLabel: View {
     }
 
     private var content: (icon: Bool, text: String) {
-        let now = clockTick.now
+        _ = barClock.ticks // drawn again at each tick
+        let now = Date()
         if store.timerPhase != .idle && (showTimer || barShow == "timer") {
             let t = clock(store.timerMode == "stopwatch" ? store.elapsed(at: now) : store.remaining(at: now))
             let name = timerName ? store.timerTarget.map { " " + short($0.title) } ?? "" : ""
@@ -52,8 +91,17 @@ struct EngineLabel: View {
     private func short(_ s: String) -> String { s.count > 18 ? String(s.prefix(17)) + "…" : s }
 }
 
-/// The menu bar item as one template image: the calendar icon, then the text.
-func barImage(icon: Bool, text: String) -> NSImage {
+/// The menu bar item as one template image: the calendar icon, then the text. The same one while it
+/// says the same, so a tick that changes nothing doesn't redraw the menu bar.
+@MainActor func barImage(icon: Bool, text: String) -> NSImage {
+    if let b = lastBarImage, b.icon == icon, b.text == text { return b.image }
+    let image = drawBarImage(icon: icon, text: text)
+    lastBarImage = (icon, text, image)
+    return image
+}
+@MainActor private var lastBarImage: (icon: Bool, text: String, image: NSImage)?
+
+private func drawBarImage(icon: Bool, text: String) -> NSImage {
     let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.black]
     let symbol = icon ? NSImage(systemSymbolName: "calendar.badge.checkmark", accessibilityDescription: "Planner")?
@@ -120,7 +168,6 @@ struct EnginePanel: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(Store.self) private var store
     @Environment(SyncService.self) private var sync
-    @Environment(\.openWindow) private var openWindow
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
@@ -129,7 +176,7 @@ struct EnginePanel: View {
             } else if sync.userId == nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(sync.ready ? "Sign in with your Planner account to see your day here." : "Starting…").font(.callout).foregroundStyle(Theme.muted)
-                    if sync.ready { Button("Sign In…") { openWindow(id: "signin"); NSApp.activate() } }
+                    if sync.ready { Button("Sign In…") { SignInWindow.show() } }
                 }
             } else {
                 if store.timerPhase != .idle { TimerCard() }
@@ -174,7 +221,7 @@ struct EnginePanel: View {
                     Text("Signed in as \(email)")
                     Button("Sign Out") { Task { await sync.signOut() } }
                 } else if sync.configured {
-                    Button("Sign In…") { openWindow(id: "signin"); NSApp.activate() }
+                    Button("Sign In…") { SignInWindow.show() }
                 }
                 Divider()
                 Button("Quit Planner") { NSApp.terminate(nil) }

@@ -13,6 +13,10 @@ struct QuickBoxView: View {
     /// What the box does with a choice (the lab just says so).
     var onOpen: (PTask) -> Void = { _ in }
     var onClose: () -> Void = {}
+    /// Signed out, the box asks to sign in, above whatever it still has. Adding goes on working: it's
+    /// kept here and synced once signed in.
+    var signedOut = false
+    var onSignIn: () -> Void = {}
     var closeAfterAdding = true
 
     @State private var text = ""
@@ -33,6 +37,8 @@ struct QuickBoxView: View {
         // One field for every view, so switching keeps the line and the caret.
         VStack(spacing: 0) {
             field(adding: canAdd)
+            // (In the list, gone while typing: the matches need the room.)
+            if signedOut && (view != .list || trimmed.isEmpty && said == nil) { signIn }
             if view == .list { list } else { withDay }
             footer
         }
@@ -60,6 +66,31 @@ struct QuickBoxView: View {
             .onChange(of: view) { selection = -1; if drag.what != nil { drag.cancel(drag.pressed) }; QuickBoxPanel.shown?.fit(view) }
     }
 
+    // MARK: Signed out
+
+    private var signIn: some View {
+        VStack(spacing: 0) {
+            Divider().opacity(0.5)
+            Button(action: onSignIn) {
+                HStack(spacing: 12) {
+                    Image(systemName: "person.crop.circle").font(.system(size: 22)).foregroundStyle(Theme.accentInk).frame(width: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sign in to see your tasks here").font(.system(size: 14.5, weight: .medium))
+                        Text("The quick box, menu bar and widgets sign in separately from Planner's window.").font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Text(enterSignsIn ? "↩ Sign In…" : "Sign In…").font(.mono(11, .medium)).foregroundStyle(Theme.muted)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 10)
+                .background(enterSignsIn ? Theme.accent.opacity(0.16) : Theme.field.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            .padding(8)
+        }
+    }
+    private var enterSignsIn: Bool { signedOut && trimmed.isEmpty && selection == -1 }
+
     // MARK: The list alone
 
     private var list: some View {
@@ -84,7 +115,7 @@ struct QuickBoxView: View {
                     }
                 }
                 .padding(8)
-            } else {
+            } else if !(signedOut && todayTasks.isEmpty) { // "all done" isn't known, signed out
                 Divider().opacity(0.5)
                 let today = todayTasks
                 VStack(alignment: .leading, spacing: 2) {
@@ -132,7 +163,7 @@ struct QuickBoxView: View {
     private func hours(_ shown: Date, _ plan: DayPlan, chips: Bool) -> some View {
         let c = chosen
         return VStack(spacing: 0) {
-            BoxDayHead(day: shown, plan: plan, typedDay: typedDay != nil, chips: chips, chosen: c?.block == nil ? c?.task.id : nil, drag: drag,
+            BoxDayHead(day: shown, plan: plan, typedDay: typedDay != nil, chips: chips && !(signedOut && plan.chips.isEmpty), chosen: c?.block == nil ? c?.task.id : nil, drag: drag,
                        go: { day = addDays(day, $0); selection = -1 }, today: { day = startOfDay(Date()); selection = -1 },
                        onOpen: onOpen, onDrop: drop)
                 .padding(.horizontal, 16).padding(.vertical, 10)
@@ -152,7 +183,7 @@ struct QuickBoxView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         if !items.isEmpty { found(items, upTo: 6) }
                         if hits.isEmpty {
-                            SectionTitle(plan.chips.isEmpty ? "All placed" : "No time yet · \(plan.chips.count)").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
+                            SectionTitle(plan.chips.isEmpty ? (signedOut ? "No time yet" : "All placed") : "No time yet · \(plan.chips.count)").padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 4)
                             ForEach(Array(plan.chips.enumerated()), id: \.element.id) { i, t in
                                 row(t, selected: selection == i, on: shownDay).opacity(drag.what == .task(t.id) ? 0.35 : 1)
                                     .modifier(Draggable(drag: drag, what: .task(t.id), onDrop: drop)).id(t.id)
@@ -355,7 +386,7 @@ struct QuickBoxView: View {
             } else {
                 Group {
                     Text("↑↓ choose")
-                    Text("↩ \(selection == -1 && !trimmed.isEmpty ? "add" : "open")")
+                    Text("↩ \(enterSignsIn ? "sign in" : selection == -1 && !trimmed.isEmpty ? "add" : "open")")
                     Text("⌘↩ done")
                     Text("⇥ \(view.step(1).label.lowercased())")
                 }.font(.mono(10.5)).allowsHitTesting(false)
@@ -385,7 +416,7 @@ struct QuickBoxView: View {
 
     private var todayTasks: [PTask] {
         let g = store.groups(Date(), allSpaces: true)
-        return Array((g.scheduled + g.today).prefix(6))
+        return Array((g.scheduled + g.today).prefix(signedOut ? 5 : 6))
     }
 
     /// What ↑↓ go through: the list shown; with the day, its untimed tasks and then its blocks still
@@ -411,6 +442,7 @@ struct QuickBoxView: View {
 
     private func primary() {
         if selection == -1 {
+            if enterSignsIn { onSignIn(); return }
             guard canAdd else { return }
             // The hours stay on the day it was added to.
             let on = typedDay

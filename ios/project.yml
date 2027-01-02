@@ -213,6 +213,7 @@ targets:
         excludes: [QuickBox.swift]
       - Mac/PanelLook.swift
       - Mac/Colors.swift
+      - Mac/PhaseSound.swift
       - Planner/Sync
       - Planner/Store.swift
       - Planner/Known.swift

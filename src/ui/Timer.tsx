@@ -35,9 +35,10 @@ export function TimerTicker() {
       // Catch up every phase that has already run out (say, after the app was closed for hours).
       const before = getTimer();
       let ended: ReturnType<typeof advanceTimer> = null;
-      for (let i = 0; i < 4; i++) { const e = advanceTimer(); if (!e) break; ended = e; }
+      let began: string | undefined; // the last one that ended
+      for (let i = 0; i < 4; i++) { const at = getTimer().phaseStartedAt, e = advanceTimer(); if (!e) break; ended = e; began = at; }
       if (ended) {
-        chime();
+        chime(began);
         // Same tag as the push from the server, so a device that gets both shows one.
         if (document.hidden && devicePrefs().on && devicePrefs().timer) {
           void show(ended === 'work'

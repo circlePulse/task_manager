@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { getTimer, store, targetOf } from '../data/app';
-import { advanceTimer, pauseTimer, resumeTimer, startTimer, stopTimer } from '../data/timer';
+import { getSettings, getTimer, store, targetOf } from '../data/app';
+import { advanceTimer, chime, pauseTimer, resumeTimer, startTimer, stopTimer } from '../data/timer';
 
 const live = () => store.all('entries');
 
@@ -59,5 +59,17 @@ describe('timer targets', () => {
     expect(getTimer()).toMatchObject({ mode: 'idle' });
     expect(getTimer().courseId).toBeUndefined();
     expect(getTimer().spaceId).toBeUndefined();
+  });
+
+  it('in the Mac app the app plays the sound, told which phase ended, and not with the sound off', () => {
+    const heard: string[] = [], made = vi.fn();
+    vi.stubGlobal('window', { plannerApp: { phaseEnded: (at: string) => heard.push(at) }, AudioContext: made });
+    chime('2027-01-15T18:00:00.000Z');
+    store.write('settings', 'singleton', { pomodoro: { ...getSettings().pomodoro, sound: false } });
+    chime('2027-01-15T18:25:00.000Z');
+    store.write('settings', 'singleton', { pomodoro: { ...getSettings().pomodoro, sound: true } });
+    vi.unstubAllGlobals();
+    expect(heard).toEqual(['2027-01-15T18:00:00.000Z']);
+    expect(made).not.toHaveBeenCalled();
   });
 });

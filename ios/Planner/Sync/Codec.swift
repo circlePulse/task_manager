@@ -681,14 +681,22 @@ extension Store {
             records.write("timer", "singleton", ["phase": .string(round % max(1, every) == 0 ? "long" : "short"), "phaseStartedAt": .string(endISO),
                                                  "elapsedBeforeMs": .number(0), "entryId": .null], at: stamp)
             say("Pomodoro done. Take a break.")
-            if pomodoroSound { AudioServicesPlayAlertSound(1005) }
+            phaseSound(started)
         } else {
             records.write("timer", "singleton", ["phase": .string("work"), "round": .number(Double(phase == "long" ? 1 : round + 1)),
                                                  "phaseStartedAt": .string(endISO), "pausedAt": .string(endISO), "elapsedBeforeMs": .number(0), "entryId": .null], at: stamp)
             say("Break over")
-            if pomodoroSound { AudioServicesPlayAlertSound(1005) }
+            phaseSound(started)
         }
         loadTimer(); load()
+    }
+    private func phaseSound(_ started: Date) {
+        guard pomodoroSound else { return }
+        #if os(macOS)
+        PhaseSound.ended(started) // once, though the window ends phases too
+        #else
+        AudioServicesPlayAlertSound(1005)
+        #endif
     }
 
     /// Ends time entries left running that the timer no longer names (two devices changed it before
