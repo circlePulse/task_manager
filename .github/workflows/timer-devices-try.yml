@@ -1,0 +1,60 @@
+# Temporary: the timer on two devices, one of them the iPhone in the simulator. This branch only.
+name: Timer devices try
+on:
+  push:
+    branches: [claude/project-thread-fnk6o7]
+    paths: [.github/workflows/timer-devices-try.yml]
+permissions:
+  contents: read
+concurrency: { group: timer-devices, cancel-in-progress: true }
+jobs:
+  iphone:
+    strategy: { fail-fast: false, matrix: { app: [new, old] } }
+    runs-on: xcode-27
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Tools
+        run: |
+          which xcodegen || brew install xcodegen
+          npm ci --no-audit --no-fund | tail -1
+          mkdir -p dist /tmp/plannerdevices
+          if [ ${{ matrix.app }} = old ]; then
+            git show 6a360be -- ios/Planner/Sync/Codec.swift | git apply -R
+            git show 3369e24 -- ios/Planner/Sync/Codec.swift | git apply -R
+          fi
+          printf 'SUPABASE_HOST = localhost:8443\nSUPABASE_KEY = made-up\n' > ios/Config/Supabase.xcconfig
+          cd ios && xcodegen
+          UDID=$(xcrun simctl list devices available | grep "iPhone 18 Pro (" | tail -1 | grep -oE '[0-9A-F-]{36}'); echo "UDID=$UDID" | tee -a $GITHUB_ENV
+          xcrun simctl boot $UDID
+      - name: iPhone app
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild build-for-testing -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim CODE_SIGN_IDENTITY=- | tee /tmp/plannerdevices/build.log | grep -E "error:|BUILD" | tail -40
+          xcrun simctl bootstatus $UDID -b
+      - name: Two devices
+        run: |
+          cd /tmp && openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 30 -subj /CN=localhost -addext subjectAltName=DNS:localhost -addext extendedKeyUsage=serverAuth
+          xcrun simctl keychain $UDID add-root-cert cert.pem
+          cd $GITHUB_WORKSPACE
+          ENGINE=1 IPHONE=1 CERT=/tmp/cert.pem KEY=/tmp/key.pem OUT=/tmp/plannerdevices ONLY="${{ matrix.app == 'old' && 'next round' || '' }}" node scripts/timer-devices.cjs > /tmp/plannerdevices/result.txt 2>&1 &
+          SCRIPT=$!; sleep 5
+          (cd ios && xcodebuild test-without-building -project Planner.xcodeproj -scheme Planner -destination "id=$UDID" -derivedDataPath build-sim -only-testing:PlannerUITests/DevicesTests 2>&1 | tee /tmp/plannerdevices/uitest.log | grep -E "error|passed|failed|skipped|TEST" | tail -20) || true
+          sleep 3; kill $SCRIPT 2>/dev/null && echo "(stopped before its end)"
+          cat /tmp/plannerdevices/result.txt; tail -1 /tmp/plannerdevices/result.txt | grep -q "all passed"
+      - name: Its own check of a late device
+        if: ${{ !cancelled() && matrix.app == 'new' }}
+        run: |
+          APP=$(ls -d ios/build-sim/Build/Products/Debug-iphonesimulator/Planner.app); ID=$(plutil -extract CFBundleIdentifier raw $APP/Info.plist)
+          xcrun simctl launch --console-pty $UDID $ID -checkLateTimer YES | tee /tmp/late.txt; grep -q "all .* passed" /tmp/late.txt
+      - name: The Mac app builds
+        if: ${{ !cancelled() && matrix.app == 'new' }}
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild -project Planner.xcodeproj -scheme PlannerMac -destination 'platform=macOS' -derivedDataPath build-mac CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= build | grep -E "error:|BUILD" | tail -40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: devices-${{ matrix.app }}, path: /tmp/plannerdevices }
