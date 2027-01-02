@@ -143,9 +143,17 @@ enum Stamp {
 
     init() {
         if let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(Saved.self, from: d) {
-            for r in s.records { recs[r.key] = r }
-            outbox = Set(s.outbox); cursor = s.cursor; userId = s.userId
+            outbox = Set(s.outbox)
+            for r in RecordStore.keep(s.records, outbox: outbox) { recs[r.key] = r }
+            cursor = s.cursor; userId = s.userId
         }
+    }
+
+    /// Items deleted more than 90 days ago (and already synced) are dropped from this device too,
+    /// as on the web (src/data/store.ts).
+    static func keep(_ records: [WireRecord], outbox: Set<String>, now: Date = Date()) -> [WireRecord] {
+        let cutoff = Stamp.iso.string(from: now.addingTimeInterval(-90 * 86400))
+        return records.filter { r in r.data["deletedAt"]?.string.map { $0 >= cutoff || outbox.contains(r.key) } ?? true }
     }
 
     func live(_ kind: String) -> [WireRecord] { recs.values.filter { $0.kind == kind && !$0.deleted } }
@@ -197,14 +205,38 @@ enum Stamp {
     /// A different account signed in on this device: start clean.
     func wipe() { recs = [:]; outbox = []; cursor = 0; unread = true; save(); onWipe?(); onRemoteChange?() }
 
+    /// Writes the file, one at a time and never an older version over a newer one.
+    private final class Writer: @unchecked Sendable {
+        private let lock = NSLock()
+        private var written = 0
+        func write(_ saved: Saved, version: Int, to file: URL) -> Bool {
+            guard let d = try? JSONEncoder().encode(saved) else { return false }
+            lock.lock(); defer { lock.unlock() }
+            if version <= written { return true }
+            guard (try? d.write(to: file, options: .atomic)) != nil else { return false }
+            written = version
+            return true
+        }
+    }
+    private let writer = Writer()
+    /// Goes up with each change; `savedVersion` is the last one saved on leaving the app.
+    private var version = 0, savedVersion = 0
+    private var saved: Saved { Saved(records: Array(recs.values), outbox: Array(outbox), cursor: cursor, userId: userId) }
+    /// Leaving the app: save what waits at once, as iOS may stop the app before the wait is over.
+    func saveNow() {
+        guard version != savedVersion else { return }
+        saveTask?.cancel()
+        if writer.write(saved, version: version, to: file) { savedVersion = version }
+    }
+
     func save() {
         saveTask?.cancel()
-        let snapshot = Saved(records: Array(recs.values), outbox: Array(outbox), cursor: cursor, userId: userId)
-        let file = self.file
+        version += 1
+        let snapshot = saved, version = version, writer = writer, file = file
         saveTask = Task.detached(priority: .utility) {
             try? await Task.sleep(for: .milliseconds(300))
             if Task.isCancelled { return }
-            if let d = try? JSONEncoder().encode(snapshot) { try? d.write(to: file, options: .atomic) }
+            _ = writer.write(snapshot, version: version, to: file)
         }
     }
 }

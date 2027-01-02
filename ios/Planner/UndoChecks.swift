@@ -90,7 +90,7 @@ import SwiftUI
 
     // Quick add: tasks, parts and events at once.
     let count = s.tasks.count
-    s.spaces = [Space(id: "me", name: "Personal", color: .gray, tag: "personal")]
+    s.spaces = [Space(id: "me", name: "Personal", tag: "personal")]
     s.records.write("spaces", "me", ["name": .string("Personal")])
     s.sayAdded(s.addBatch("Lab 2 -> Read it + Call home + @ dentist 2pm")); synced()
     expect(s.tasks.count == count + 3 && s.events.count == 1, "two tasks, a part and an event added")

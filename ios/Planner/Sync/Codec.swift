@@ -17,7 +17,6 @@ func hexValue(_ s: String?) -> UInt32? {
     if h.count == 3 { h = h.map { "\($0)\($0)" }.joined() }
     return UInt32(h.prefix(6), radix: 16)
 }
-// Color(hex:) is in Widgets/WidgetViews.swift, which the app builds too.
 
 // MARK: - Repeating (rrules: DAILY, WEEKLY;BYDAY, MONTHLY;BYMONTHDAY, with INTERVAL and UNTIL)
 
@@ -324,10 +323,10 @@ extension Store {
         let r = records, live = r.liveByKind()
         r.wasRead()
         let newSpaces = (live["spaces"] ?? []).map { rec in
-            let d = rec.data, hex = hexValue(d["color"]?.string) ?? 0x6B7470
+            let d = rec.data, hex = hexValue(d["color"]?.string) ?? SpaceColor.gray
             let name = d["name"]?.string ?? "Space"
             let short = d["short"]?.string ?? String(name.split(separator: " ").first ?? "")
-            return Space(id: rec.id, name: name, color: Color(hex: hex), tag: short.lowercased().filter { !$0.isWhitespace }, hex: hex,
+            return Space(id: rec.id, name: name, tag: short.lowercased().filter { !$0.isWhitespace }, hex: hex,
                          order: d["order"]?.int ?? 0, archived: d["archived"]?.bool ?? false)
         }.sorted { $0.order < $1.order }
         set(\.spaces, newSpaces)

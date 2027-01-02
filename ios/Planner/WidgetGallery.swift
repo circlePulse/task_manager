@@ -25,7 +25,7 @@ struct WidgetGallery: View {
         let entry = ListEntry(date: .now, glance: glance, list: .today)
         let next = ListEntry(date: .now, glance: glance, list: .upNext)
         let s = TimerAttributes.ContentState(ends: .now.addingTimeInterval(18 * 60 + 42), paused: false, left: 0, length: 25 * 60, next: "3:00 Final Paper")
-        let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
+        let a = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x2F6FD6)
         ScrollView {
             if UserDefaults.standard.bool(forKey: "shotLookMock") { LookMock() } else if UserDefaults.standard.bool(forKey: "shotTimerMock") { MediumTimerMock() } else if UserDefaults.standard.bool(forKey: "shotWeekFocus") { WeekFocusMock() } else if UserDefaults.standard.bool(forKey: "shotDayMock") { DayListMock() } else if UserDefaults.standard.bool(forKey: "shotLive") { LiveGallery() } else if UserDefaults.standard.bool(forKey: "shotMedium") { MediumGallery() } else if UserDefaults.standard.bool(forKey: "shotTitleFit") { TitleFitMocks() } else {
             VStack(spacing: 22) {
@@ -312,7 +312,7 @@ struct LiveGallery: View {
     }
     var body: some View {
         let (pomo, brk, open, paused) = Self.states
-        let task = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x7FB0FF)
+        let task = TimerAttributes(taskId: "t4", title: "Read ch. 3", label: "WR 39C", hex: 0x2F6FD6)
         let part = TimerAttributes(taskId: "k1", title: "Juz 12", label: "Institute", hex: 0xE5C07B, parent: "Quran")
         let rows: [(String, TimerAttributes, S)] = [("Pomodoro, a task", task, pomo), ("Pomodoro, a subtask", part, pomo), ("Break", part, brk),
                                                   ("Open-ended timer, a subtask", part, open), ("Open-ended, paused", task, paused)]

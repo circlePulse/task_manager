@@ -73,7 +73,7 @@ struct RootView: View {
                 if p == .background { wasAway = true }
                 if p == .active && wasAway { wasAway = false; store.toNewDay() }
                 if p == .active { AppActions.applyWidgetTicks(store); store.loadTimer(); Task { await sync.sync(); store.normalizeDays(); store.topUpUsual(); Notifier.reschedule(store); PushDevice.shared.update() } }
-                else { store.reconcile(); AppActions.writeGlance(store.glance) }
+                else { store.reconcile(); store.records.saveNow(); AppActions.writeGlance(store.glance) }
             }
             .onChange(of: store.glance) { _, g in AppActions.writeGlance(g) }
             .onChange(of: store.timerPhase) { AppActions.syncActivity(store); Notifier.reschedule(store); Asker.checkBlocks(store) }
@@ -85,7 +85,6 @@ struct RootView: View {
             .onChange(of: store.detent) { _, d in if d != .height(140) { store.peekOverridden() } }
             .onChange(of: store.timerEnds) { AppActions.syncActivity(store) }
             .onChange(of: store.timerTask) { AppActions.syncActivity(store); Notifier.reschedule(store) }
-            .onChange(of: store.timerMode) { AppActions.syncActivity(store) }
             // Taps on a widget: planner://today, planner://timer.
             .onOpenURL { url in
                 switch url.host {
@@ -310,7 +309,7 @@ struct TaskRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 // A part shown in Scheduled names its parent.
                 if let p = parent {
-                    Text("↳ \(p.title)").font(.system(size: 12)).foregroundStyle(store.color(of: p)).lineLimit(1)
+                    Text("↳ \(p.title)").font(.system(size: 12)).foregroundStyle(store.ink(of: p)).lineLimit(1)
                 }
                 Text(task.title).font(.system(size: 16)).strikethrough(done).foregroundStyle(done ? Theme.faint : Theme.ink)
                 let meta = [store.meta(task, today: listDay ?? Date(), on: on), blocked == 0 ? "" : blocked == partsLeft.count ? "all scheduled" : "\(blocked) scheduled"].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -322,7 +321,7 @@ struct TaskRow: View {
                 }
             }
             Spacer(minLength: 0)
-            if store.timerTask == task.id && store.timerPhase != .idle { RunTag(color: store.color(of: task)) }
+            if store.timerTask == task.id && store.timerPhase != .idle { RunTag(color: store.color(of: task), ink: store.ink(of: task)) }
             // A parent's parts today: how many are done; tap to show them under it.
             if !parts.isEmpty {
                 let open = store.openParts.contains(task.id)
@@ -688,11 +687,11 @@ struct RunningRowBG: View {
 /// On the running task's row: ▶ and how long this timer has run, ticking.
 struct RunTag: View {
     @Environment(Store.self) private var store
-    let color: Color
+    let color: Color, ink: Color
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             Text("▶ " + runText(store.elapsed(at: ctx.date)))
-                .font(.mono(11.5, .medium)).foregroundStyle(color)
+                .font(.mono(11.5, .medium)).foregroundStyle(ink)
                 .padding(.horizontal, 5).padding(.vertical, 1)
                 .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
         }

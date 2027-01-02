@@ -142,10 +142,10 @@ import UserNotifications
         if let t {
             // A subtask: its class or space from its parent if it has none, and the parent named.
             let p = s.task(t.parentId), sp = s.space(t.spaceId ?? p?.spaceId)
-            attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId ?? p?.courseId)?.name ?? sp?.name ?? "", hex: sp?.hex ?? 0xA3ACA8, parent: p?.title)
+            attrs = TimerAttributes(taskId: id, title: t.title, label: s.course(t.courseId ?? p?.courseId)?.name ?? sp?.name ?? "", hex: sp?.hex ?? SpaceColor.gray, parent: p?.title)
         } else {
             let c = s.course(s.timerCourse), sp = s.space(c?.spaceId ?? s.timerSpace)
-            attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? 0xA3ACA8)
+            attrs = TimerAttributes(taskId: id, title: c?.name ?? sp?.name ?? "Free timer", label: c != nil ? sp?.name ?? "" : sp != nil ? "" : "Not tracked", hex: sp?.hex ?? SpaceColor.gray)
         }
         told = (try? Activity.request(attributes: attrs, content: content)).map { ($0.id, state) }
         return ended
@@ -170,7 +170,7 @@ extension Store {
         return (g.scheduled + g.today).map { t in
             let b = block(t.id)
             let sp = space(t.spaceId ?? task(t.parentId)?.spaceId)
-            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? 0xA3ACA8, start: b?.start, due: t.due, multiDay: t.isMultiDay,
+            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? SpaceColor.gray, start: b?.start, due: t.due, multiDay: t.isMultiDay,
                               parent: t.isPart ? task(t.parentId)?.title : nil, end: b?.end, repeats: t.repeats != nil, label: nil)
         }
         .sorted { ($0.start ?? .distantFuture) < ($1.start ?? .distantFuture) }
@@ -189,7 +189,7 @@ extension Store {
             let isPart = t.parentId != nil && t.doDate == nil && t.due == nil
             let b = blocks(of: t.id).first { sameDay($0.start, now) && !$0.done }
             let sp = space(t.spaceId ?? task(t.parentId)?.spaceId)
-            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? 0xA3ACA8, start: b?.start, due: t.due,
+            return GlanceTask(id: t.id, title: t.title, hex: sp?.hex ?? SpaceColor.gray, start: b?.start, due: t.due,
                               multiDay: t.isMultiDay, parent: isPart ? task(t.parentId)?.title : nil,
                               end: b?.end, repeats: t.repeats != nil, label: course(t.courseId ?? task(t.parentId)?.courseId)?.name ?? sp?.name)
         }
@@ -209,7 +209,7 @@ extension Store {
         let dueSoon = tasks.filter { $0.parentId == nil && !$0.done && $0.due != nil }.sorted { $0.due! < $1.due! }
         let inbox = g.inbox.filter { !$0.done }
         let dayBlocks = blocks(on: now).filter { task($0.taskId) != nil }.sorted { $0.start < $1.start }
-        func blockHex(_ b: Block) -> UInt32 { let t = task(b.taskId); return space(t?.spaceId ?? task(t?.parentId)?.spaceId)?.hex ?? 0xA3ACA8 }
+        func blockHex(_ b: Block) -> UInt32 { let t = task(b.taskId); return space(t?.spaceId ?? task(t?.parentId)?.spaceId)?.hex ?? SpaceColor.gray }
         var all: [String: GlanceTask] = [:]
         for t in today + upNext + upNextFill + dueSoon + inbox { all[t.id] = item(t) }
         // The task a timer is running on, so the medium widget can show it large.

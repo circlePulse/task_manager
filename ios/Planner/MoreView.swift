@@ -80,6 +80,13 @@ struct RoutineView: View {
     /// The block of the year that's on, if its hours were painted on the laptop: the days below are then its own.
     private var now: DateHours? { store.blockNow }
     private var custom: [DateHours] { store.dateHours.filter { $0.block == nil } }
+    /// Custom days longer than a week: each weekday has one set of hours, the same every week of them.
+    private var repeating: DateHours? { custom.first { $0.id == sel && daysBetween($0.from, $0.to) >= 7 } }
+    /// The hours being edited by weekday: the custom days', else the week's.
+    private func days(_ wd: Int) -> [FocusRange] { repeating?[weekday: wd] ?? week(wd) }
+    private func setDays(_ wd: Int, _ r: [FocusRange]) {
+        if let id = repeating?.id, let i = store.dateHours.firstIndex(where: { $0.id == id }) { store.dateHours[i][weekday: wd] = r } else { setWeek(wd, r) }
+    }
     private func week(_ wd: Int) -> [FocusRange] { now?[weekday: wd] ?? store.focus[wd] ?? [] }
     private func setWeek(_ wd: Int, _ r: [FocusRange]) {
         if let id = now?.id, let i = store.dateHours.firstIndex(where: { $0.id == id }) { store.dateHours[i][weekday: wd] = r } else { store.focus[wd] = r }
@@ -102,12 +109,7 @@ struct RoutineView: View {
             if sel == "weekly" {
                 let total = (1...7).flatMap(week).reduce(0) { $0 + $1.end - $1.start }
                 Section {
-                    ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
-                        Button { editingDay = wd } label: {
-                            HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(week(wd))).foregroundStyle(week(wd).isEmpty ? .secondary : .primary); FocusSays(ranges: week(wd)) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
-                        }
-                        .foregroundStyle(.primary)
-                    }
+                    weekdayRows
                 } header: { Text("Focus hours · \(fmtMinutes(total)) a week") } footer: {
                     if let now { Text("Only for \(now.name), until \(fmtDay(now.to)). The other blocks are on the laptop.") }
                 }
@@ -116,7 +118,9 @@ struct RoutineView: View {
                     LabeledContent(o.name, value: "\(fmtDay(o.from)) – \(fmtDay(o.to))")
                     Button("Delete these hours", role: .destructive) { store.dateHours.removeAll { $0.id == o.id }; sel = "weekly" }
                 } footer: { Text("These replace the weekly hours on these dates.") }
-                Section("Focus hours · these dates") {
+                if repeating != nil {
+                    Section { weekdayRows } header: { Text("Focus hours · these dates") } footer: { Text("Each weekday's hours are the same in every week of these dates.") }
+                } else { Section("Focus hours · these dates") {
                     ForEach(0...daysBetween(o.from, o.to), id: \.self) { i in
                         let d = addDays(startOfDay(o.from), i)
                         Button { editingDate = d } label: {
@@ -124,7 +128,7 @@ struct RoutineView: View {
                         }
                         .foregroundStyle(.primary)
                     }
-                }
+                } }
             }
             Section("Repeating tasks") {
                 ForEach(store.tasks.filter { $0.repeats != nil }) { t in
@@ -148,8 +152,8 @@ struct RoutineView: View {
         .sheet(item: Binding(get: { editingDay.map { DayRef(id: "\($0)") } }, set: { editingDay = $0.flatMap { Int($0.id) } })) { ref in
             let wd = Int(ref.id)!
             DayEditor(title: ["", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wd],
-                      ranges: Binding(get: { week(wd) }, set: { setWeek(wd, $0) }),
-                      copyToWeekdays: { let r = week(wd); for d in 2...6 { setWeek(d, r.map(\.copy)) } })
+                      ranges: Binding(get: { days(wd) }, set: { setDays(wd, $0) }),
+                      copyToWeekdays: { let r = days(wd); for d in 2...6 { setDays(d, r.map(\.copy)) } })
                 .presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { editingDate.map { DayRef(id: "\($0.timeIntervalSince1970)") } }, set: { if $0 == nil { editingDate = nil } })) { _ in
@@ -157,6 +161,17 @@ struct RoutineView: View {
                 DayEditor(title: fmtDay(d), ranges: Binding(get: { store.dateHours[i].hours[d] ?? [] }, set: { store.dateHours[i].hours[d] = $0 }), copyToWeekdays: nil)
                     .presentationDetents([.medium, .large])
             }
+        }
+    }
+
+    /// A row for each weekday, to change its hours.
+    private var weekdayRows: some View {
+        ForEach(store.weekdaysInOrder.map { $0 + 1 }, id: \.self) { wd in
+            let r = days(wd)
+            Button { editingDay = wd } label: {
+                HStack { Text(dayNames[wd]!).bold().frame(width: 44, alignment: .leading); VStack(alignment: .leading, spacing: 3) { Text(rangesText(r)).foregroundStyle(r.isEmpty ? .secondary : .primary); FocusSays(ranges: r) }; Spacer(); Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+            }
+            .foregroundStyle(.primary)
         }
     }
 
@@ -300,7 +315,7 @@ struct WeekList: View {
                 if !evs.isEmpty || !f.isEmpty {
                     Section(dayNames[wd]!) {
                         ForEach(evs) { e in VStack(alignment: .leading) { Text("\(fmtTime(e.start)) \(e.title)"); Text("\(store.space(e.spaceId)?.name ?? "") · \(e.isClass ? "class" : "event")").font(.caption).foregroundStyle(.secondary) } }
-                        ForEach(f) { r in Text("\(rangesText([r])) \(store.says(r) ?? "Focus hours")").foregroundStyle(store.space(r.spaceId)?.color ?? .green) }
+                        ForEach(f) { r in Text("\(rangesText([r])) \(store.says(r) ?? "Focus hours")").foregroundStyle(store.space(r.spaceId)?.ink ?? Theme.accentInk) }
                     }
                 }
             }

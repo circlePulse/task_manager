@@ -22,7 +22,7 @@ let plannerScheme = "planner"
 struct GlanceTask: Codable, Hashable, Identifiable {
     var id: String
     var title: String
-    /// The space's colour (dark-mode value), for the dot.
+    /// The space's colour (its light-mode value: SpaceColors.swift), for the dot.
     var hex: UInt32
     /// Today's next time block, if any.
     var start: Date?

@@ -298,8 +298,8 @@ struct QuickBoxView: View {
 
     private func chips(_ p: Parsed) -> [QAChip] {
         var out: [QAChip] = p.event ? [QAChip(text: p.recurrence != nil ? "Routine" : "Event", style: .filled(Theme.mkClass))] : []
-        if let c = store.course(p.courseId) { out.append(QAChip(text: c.name, style: .filled(store.space(c.spaceId)?.color ?? Theme.mkClass))) }
-        else if let s = store.space(p.spaceId) { out.append(QAChip(text: s.name, style: .filled(s.color))) }
+        if let c = store.course(p.courseId) { out.append(QAChip(text: c.name, style: .filled(store.space(c.spaceId)?.color ?? Theme.mkClass, ink: store.space(c.spaceId)?.ink))) }
+        else if let s = store.space(p.spaceId) { out.append(QAChip(text: s.name, style: .filled(s.color, ink: s.ink))) }
         if let d = p.due { out.append(QAChip(text: "Due \(fmtDay(d))\(p.dueHasTime ? " · \(fmtTime(d))" : "")", style: .outline(Theme.dueInk))) }
         if let d = p.doDate {
             let day = sameDay(d, Date()) ? "today" : fmtDay(d)

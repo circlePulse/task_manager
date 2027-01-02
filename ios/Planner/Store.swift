@@ -25,11 +25,15 @@ func doLabel(_ d: Date, today: Date = Date()) -> String {
 
 // MARK: - Model
 
-struct Space: Identifiable, Hashable { let id: String; var name: String; var color: Color; var tag: String
-    /// The colour's value, for widgets (which draw outside the app).
-    var hex: UInt32 = 0xA3ACA8
+struct Space: Identifiable, Hashable { let id: String; var name: String; var tag: String
+    /// Its light-mode colour, the one that syncs (Shared/SpaceColors.swift has dark mode's).
+    var hex: UInt32 = SpaceColor.gray
     var order = 0
-    var archived = false }
+    var archived = false
+    /// For dots, edges and tints.
+    var color: Color { Color(space: hex) }
+    /// For words.
+    var ink: Color { Color(spaceInk: hex) } }
 struct Course: Identifiable, Hashable { let id: String; var name: String; var alias: String; var spaceId: String; var archived = false }
 /// A class meeting, a routine or a one-off event. `start`/`end` are the first occurrence; `rrule`
 /// repeats it (see Sync/Codec.swift), skipping `exdates` and, for classes, dates outside `within`.
@@ -285,8 +289,13 @@ struct Toast: Equatable {
     var dayStartHour = 7
     var dayEndHour = 23
     func setDayHours(start: Int, end: Int) {
-        dayStartHour = start; dayEndHour = max(start + 1, end)
-        records.write("settings", "singleton", ["dayStart": .string(String(format: "%02d:00", dayStartHour)), "dayEnd": .string(String(format: "%02d:00", dayEndHour))])
+        // Only what changed is written: the other may have a half hour from the laptop (7:30).
+        var patch: RecordData = [:]
+        let end = max(start + 1, end)
+        if start != dayStartHour { patch["dayStart"] = .string(String(format: "%02d:00", start)) }
+        if end != dayEndHour { patch["dayEnd"] = .string(String(format: "%02d:00", end)) }
+        dayStartHour = start; dayEndHour = end
+        records.write("settings", "singleton", patch)
     }
     /// How much of the calendar the card covers: the calendar runs on under the card (so its glass
     /// shows it), and this much room at its bottom lets the last hour scroll clear of the card.
@@ -379,6 +388,7 @@ struct Toast: Equatable {
     /// The block that's on now, once its hours were painted. Until then the weekly ones are its hours.
     var blockNow: DateHours? { dateHours.first { $0.block != nil && $0.covers(Date()) } }
     func color(of t: PTask) -> Color { space(t.spaceId)?.color ?? Theme.gray }
+    func ink(of t: PTask) -> Color { space(t.spaceId)?.ink ?? Theme.gray }
 
     func say(_ text: String) { show(Toast(text: text)) }
     /// Show a toast; `run` is its button's action. It goes by itself after its time.
@@ -1117,9 +1127,9 @@ struct Toast: Equatable {
     private func loadSample() {
         let today = startOfDay(Date())
         spaces = [
-            Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci", hex: 0x7FB0FF),
-            Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute", hex: 0xE6BF5C),
-            Space(id: "me", name: "Personal", color: Theme.gray, tag: "personal", hex: 0xA3ACA8),
+            Space(id: "uci", name: "UCI", tag: "uci", hex: 0x2F6FD6),
+            Space(id: "iok", name: "Institute", tag: "institute", hex: 0x9A6C00),
+            Space(id: "me", name: "Personal", tag: "personal", hex: 0x6B7470),
         ]
         courses = [
             Course(id: "wr", name: "WR 39C", alias: "wr39", spaceId: "uci"),

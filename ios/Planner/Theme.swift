@@ -160,7 +160,7 @@ struct Flow: Layout {
 /// The laptop's quick-add chips: "Title needed" dashed and italic, a class filled in its colour,
 /// days and lengths outlined in green mono, a due date outlined in red.
 struct QAChip: View {
-    enum Style { case needed, filled(Color), outline(Color) }
+    enum Style { case needed, filled(Color, ink: Color? = nil), outline(Color) }
     let text: String
     let style: Style
     var body: some View {
@@ -169,8 +169,8 @@ struct QAChip: View {
             Text(text).italic().font(.system(size: 14)).foregroundStyle(Theme.faint)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-        case .filled(let c):
-            Text(text).font(.system(size: 14, weight: .medium)).foregroundStyle(c)
+        case .filled(let c, let ink):
+            Text(text).font(.system(size: 14, weight: .medium)).foregroundStyle(ink ?? c)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(c.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
         case .outline(let c):

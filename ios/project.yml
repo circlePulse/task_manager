@@ -125,6 +125,7 @@ targets:
       - Planner/AppActions.swift
       - Planner/Theme.swift
       - Shared/Glance.swift
+      - Shared/SpaceColors.swift
       - Shared/Intents.swift
       - path: Planner/Fonts/JetBrainsMono.ttf
         buildPhase: resources
@@ -177,6 +178,7 @@ targets:
     sources:
       - Widgets
       - Shared/Glance.swift
+      - Shared/SpaceColors.swift
       - Shared/Intents.swift
       - path: Planner/Fonts/JetBrainsMono.ttf
         buildPhase: resources
@@ -230,6 +232,7 @@ targets:
       - Planner/AppActions.swift
       - Planner/Theme.swift
       - Shared/Glance.swift
+      - Shared/SpaceColors.swift
       - path: Planner/Fonts/JetBrainsMono.ttf
         buildPhase: resources
     dependencies:

@@ -554,8 +554,8 @@ final class TestPanel: QuickBoxPanel {
     static func fill() {
         let s = store, d = today
         s.stop(); s.toast = nil; s.toastRun = nil; s.filter = nil
-        s.spaces = [Space(id: "uci", name: "UCI", color: Theme.blue, tag: "uci", hex: 0x7FB0FF), Space(id: "iok", name: "Institute", color: Theme.gold, tag: "institute", hex: 0xE6BF5C),
-                    Space(id: "me", name: "Personal", color: Theme.teal, tag: "personal", hex: 0x5CD6C0)]
+        s.spaces = [Space(id: "uci", name: "UCI", tag: "uci", hex: 0x2F6FD6), Space(id: "iok", name: "Institute", tag: "institute", hex: 0x9A6C00),
+                    Space(id: "me", name: "Personal", tag: "personal", hex: 0x13897C)]
         s.events = [
             CalEvent(id: "e1", title: "ICS 33 lecture", start: at(d, hm(10)), end: at(d, hm(10, 50)), isClass: true, spaceId: "uci"),
             CalEvent(id: "e2", title: "Lunch with Sam", start: at(d, hm(12)), end: at(d, hm(12, 50)), isClass: false, spaceId: "me"),

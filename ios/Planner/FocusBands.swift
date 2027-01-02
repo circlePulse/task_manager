@@ -40,7 +40,7 @@ struct FocusBand: View {
             }
             .overlay(alignment: .topLeading) {
                 if let says, room > 0 {
-                    Text(says).font(.system(size: 12.5, weight: .medium)).foregroundStyle(space?.color ?? Theme.accentInk).lineLimit(1)
+                    Text(says).font(.system(size: 12.5, weight: .medium)).foregroundStyle(space?.ink ?? Theme.accentInk).lineLimit(1)
                         .frame(maxWidth: max(0, size.width * room - 16), alignment: .leading).padding(.leading, 9).padding(.top, 4)
                 }
             }

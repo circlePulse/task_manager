@@ -148,7 +148,7 @@ struct TaskPage: View {
 
     @ViewBuilder private func table(_ t: PTask) -> some View {
         VStack(spacing: 0) {
-            row(.space, "Space", Text(store.space(t.spaceId).map { "● \($0.name)" } ?? "None").foregroundStyle(store.space(t.spaceId)?.color ?? .secondary)) {
+            row(.space, "Space", Text(store.space(t.spaceId).map { "● \($0.name)" } ?? "None").foregroundStyle(store.space(t.spaceId)?.ink ?? .secondary)) {
                 // Archived ones aren't offered; the one it has stays, so what's set can be seen.
                 chips(store.spaces.filter { !$0.archived || $0.id == t.spaceId }.map { ($0.id as String?, $0.name) } + [(nil, "None")], t.spaceId) { v in store.update(id) { $0.spaceId = v; if store.course($0.courseId)?.spaceId != v { $0.courseId = nil } }; open = nil }
             }

@@ -78,23 +78,45 @@ private func jsonValue(_ any: Any?) -> JSON? {
 func notesDoc(_ t: PTask) -> JSON? { t.doc ?? (t.notes.isEmpty ? nil : textToDoc(t.notes)) }
 
 /// Tasks the notes can link to, for the editor's task links (their titles, and done or not).
-@MainActor private func tasksJSON(_ store: Store) -> String {
-    jsonText(.array(store.tasks.map { .object(["id": .string($0.id), "title": .string($0.title), "status": .string($0.done ? "done" : "open")]) }))
+/// Kept until one of those changes: writing notes changes the task, but not what links show.
+@MainActor final class TaskLinks {
+    private struct Link: Equatable { let id: String, title: String, done: Bool }
+    private var links: [Link] = []
+    private var text = "[]"
+    /// How many times it was put together (GapChecks.swift).
+    private(set) var made = 0
+    func json(_ tasks: [PTask]) -> String {
+        let now = tasks.map { Link(id: $0.id, title: $0.title, done: $0.done) }
+        if now == links { return text }
+        links = now
+        made += 1
+        text = jsonText(.array(now.map { .object(["id": .string($0.id), "title": .string($0.title), "status": .string($0.done ? "done" : "open")]) }))
+        return text
+    }
 }
 
 struct NotesEditor: View {
-    @Environment(Store.self) private var store
-    @Environment(\.colorScheme) private var scheme
     let id: String
     let bridge: NotesBridge
 
     var body: some View {
-        let doc = store.task(id).flatMap(notesDoc)
-        NotesWebView(id: id, doc: doc, dark: scheme == .dark, tasks: tasksJSON(store), bridge: bridge)
+        // Its own view, so notes that only grew taller don't work out what's in them again.
+        NotesPage(id: id, bridge: bridge)
             .frame(height: max(150, bridge.height))
             // The text lines up with the page; the room on the left is for the block handle.
             .padding(.horizontal, -20)
             .onDisappear { bridge.blur() }
+    }
+}
+
+private struct NotesPage: View {
+    @Environment(Store.self) private var store
+    @Environment(\.colorScheme) private var scheme
+    @State private var links = TaskLinks()
+    let id: String
+    let bridge: NotesBridge
+    var body: some View {
+        NotesWebView(id: id, doc: store.task(id).flatMap(notesDoc), dark: scheme == .dark, tasks: links.json(store.tasks), bridge: bridge)
     }
 }
 

@@ -168,8 +168,6 @@ struct TodayPanel: View {
     @State private var query = ""
     @State private var mode: SearchMode = .add
     @FocusState private var focused: Bool
-    /// 0 to 1: how far the space chips have grown in with the card's height.
-    @State private var chipsShown: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -191,11 +189,6 @@ struct TodayPanel: View {
             }
         }
         .animation(.snappy, value: focused)
-        // The space chips follow the card's height as it moves: none at the small card, all of
-        // them by the time it's a little taller (so they grow in with the drag, not after it).
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
-            chipsShown = min(1, max(0, (h - 170) / 90))
-        }
         .onChange(of: focused) { _, f in if f { store.detent = .large } }
         #if DEBUG
         // Screenshots: `-shotQuery "read ch 3 do fri"` types into the bar (see App.swift).
@@ -292,7 +285,6 @@ struct TaskLists: View {
     @Environment(Store.self) private var store
     var showAll: Bool
     var summary = ""
-    var chips: CGFloat = 1
     /// The day the lists show: the calendar's (the card has no day of its own).
     private var listDay: Date { startOfDay(store.day) }
     private var isToday: Bool { sameDay(store.day, Date()) }
@@ -314,11 +306,10 @@ struct TaskLists: View {
                     ForEach(store.activeSpaces) { chip($0.name, $0.id, $0.color) }
                 }
             }
-            // Grows in with the card: height, fade and a slight drop, all from `chips`.
             // Room for the chips' borders top and bottom.
             .contentMargins(.vertical, 2, for: .scrollContent)
             .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4 * chips, leading: 16, bottom: 4 * chips, trailing: 16))
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
             // No count here: the ring above (LeftPill) counts what is left today.
             // Today holds what's left; what's finished today (or done for today) is in Done.
             // The lists are the calendar's day's (in week view, the day in focus).
@@ -902,7 +893,7 @@ struct ItemView: View {
 
     @ViewBuilder private var content: some View {
         if let e = item.event {
-            let color = store.space(e.spaceId)?.color ?? Theme.gray
+            let space = store.space(e.spaceId), color = space?.color ?? Theme.gray
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     // An event (not a class): a dot in its space's colour.
@@ -912,7 +903,7 @@ struct ItemView: View {
                 }
                 if tall(e.start, e.end) { Text("\(fmtTime(e.start))–\(fmtTime(e.end))").font(.mono(10.5)).opacity(0.85).lineLimit(1) }
             }
-            .foregroundStyle(e.isClass ? color : Theme.ink)
+            .foregroundStyle(e.isClass ? space?.ink ?? Theme.gray : Theme.ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(.horizontal, 8).padding(.vertical, tall(e.start, e.end) ? 4 : 2)
             .background(e.isClass ? color.opacity(0.14) : e.routine ? Color.clear : Theme.surface, in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(e.routine ? Theme.lineStrong : Color.clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
@@ -943,7 +934,7 @@ struct ItemView: View {
                 if tall(b.start, b.end) {
                     if live {
                         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            Text("▶ \(runText(store.elapsed(at: ctx.date))) · \(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(store.color(of: t)).lineLimit(1)
+                            Text("▶ \(runText(store.elapsed(at: ctx.date))) · \(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(store.ink(of: t)).lineLimit(1)
                         }
                     } else {
                         Text("\(fmtTime(b.start))–\(fmtTime(b.end))").font(.mono(10.5)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -1302,7 +1293,7 @@ struct DayStrip: View {
             if let sd { Text(last ? "last day · \(sd.n)/\(sd.of)" : "day \(sd.n) of \(sd.of)").font(.mono(10.5)).opacity(0.75) }
             Spacer(minLength: 0)
         }
-            .foregroundStyle(c).padding(.horizontal, 8).frame(height: 22)
+            .foregroundStyle(store.ink(of: t)).padding(.horizontal, 8).frame(height: 22)
             .background(c.opacity(0.14), in: UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4, bottomTrailingRadius: last ? 4 : 0, topTrailingRadius: last ? 4 : 0))
             .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
             .padding(.trailing, last ? 0 : -12)

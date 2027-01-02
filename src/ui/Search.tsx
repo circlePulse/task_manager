@@ -19,6 +19,7 @@ import { getUI, setUI, useUI } from './state';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 export const searchKey = isMac ? '⌘K' : 'Ctrl K';
 const modKey = isMac ? '⌘' : 'Ctrl ';
+export const settingsKey = `${modKey},`;
 
 /** The top bar's search button. */
 export function SearchButton() {

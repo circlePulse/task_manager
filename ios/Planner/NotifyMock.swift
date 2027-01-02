@@ -280,9 +280,9 @@ struct NotifyMock: View {
 /// The widgets with nothing left today (launch with -renderEmptyWidgets YES): Documents/empty-widgets.jpg.
 @MainActor func renderEmptyWidgets() {
     let day = addDays(startOfDay(Date()), 1)
-    let tm = [GlanceTask(id: "a", title: "Read ch. 3", hex: 0x7FB0FF, start: at(day, 540), due: nil, multiDay: false, parent: nil, end: at(day, 600), repeats: false, label: nil),
-              GlanceTask(id: "b", title: "Final Paper", hex: 0x7FB0FF, start: at(day, 840), due: nil, multiDay: false, parent: nil, end: at(day, 960), repeats: false, label: nil),
-              GlanceTask(id: "c", title: "Anki", hex: 0xE6BF5C, start: nil, due: nil, multiDay: false, parent: nil, end: nil, repeats: true, label: nil)]
+    let tm = [GlanceTask(id: "a", title: "Read ch. 3", hex: 0x2F6FD6, start: at(day, 540), due: nil, multiDay: false, parent: nil, end: at(day, 600), repeats: false, label: nil),
+              GlanceTask(id: "b", title: "Final Paper", hex: 0x2F6FD6, start: at(day, 840), due: nil, multiDay: false, parent: nil, end: at(day, 960), repeats: false, label: nil),
+              GlanceTask(id: "c", title: "Anki", hex: 0x9A6C00, start: nil, due: nil, multiDay: false, parent: nil, end: nil, repeats: true, label: nil)]
     var g = Glance(); g.made = startOfDay(Date()); g.left = 0; g.done = 5; g.tomorrow = tm
     g.lists = ["today": [], "upNext": [], "upNextFill": [], "dueSoon": [], "inbox": []]
     let e = ListEntry(date: .now, glance: g, list: .upNext)

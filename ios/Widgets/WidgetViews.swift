@@ -133,7 +133,7 @@ struct ListWidgetView: View {
     private func row(_ t: GlanceTask) -> some View {
         HStack(spacing: 10) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
-                Circle().stroke(Color(hex: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 19, height: 19)
+                Circle().stroke(Color(space: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 19, height: 19)
                     .contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
@@ -358,7 +358,7 @@ struct MediumWidgetView: View {
     private func row(_ t: GlanceTask, size: CGFloat = 14, time: Bool = true, oneLine: Bool = false) -> some View {
         HStack(spacing: 9) {
             Button(intent: ToggleTaskIntent(id: t.id)) {
-                Circle().stroke(Color(hex: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18).contentShape(Rectangle().inset(by: -6))
+                Circle().stroke(Color(space: t.hex).opacity(0.9), lineWidth: 1.6).frame(width: 18, height: 18).contentShape(Rectangle().inset(by: -6))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Done: \(t.title)")
@@ -558,7 +558,7 @@ struct MediumWidgetView: View {
                 ZStack(alignment: .topLeading) {
                     Capsule().fill(W.line.opacity(0.5)).frame(height: 14)
                     ForEach(Array(blocks.enumerated()), id: \.offset) { _, b in
-                        RoundedRectangle(cornerRadius: 3).fill(Color(hex: b.hex).opacity(b.done ? 0.35 : 0.85))
+                        RoundedRectangle(cornerRadius: 3).fill(Color(space: b.hex).opacity(b.done ? 0.35 : 0.85))
                             .frame(width: max(3, x(b.end, w) - x(b.start, w) - 1), height: 14).offset(x: x(b.start, w))
                     }
                     Rectangle().fill(Color(hex: 0xF87171)).frame(width: 2, height: 20).offset(x: min(max(0, x(now, w)), w - 2), y: -3)
@@ -592,7 +592,7 @@ extension Glance {
     /// Every list has at least three, so each shows full.
     static var sample: Glance {
         let now = Date(), day: TimeInterval = 86400
-        let uci: UInt32 = 0x7FB0FF, iok: UInt32 = 0xE6BF5C, me: UInt32 = 0xA1A1A1
+        let uci: UInt32 = 0x2F6FD6, iok: UInt32 = 0x9A6C00, me = SpaceColor.gray
         let ts = [GlanceTask(id: "t4", title: "Read ch. 3", hex: uci, start: now.addingTimeInterval(1800)),
                   GlanceTask(id: "t1", title: "Final Paper", hex: uci, start: now.addingTimeInterval(5400), multiDay: true),
                   GlanceTask(id: "t2", title: "Anki", hex: iok),
@@ -625,14 +625,14 @@ struct TimerLockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Circle().fill(Color(hex: a.hex)).frame(width: 7, height: 7)
+                Circle().fill(Color(hex: SpaceColor.dark(a.hex))).frame(width: 7, height: 7)
                 Image(systemName: s.countsUp ? "stopwatch" : "timer").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(hex: 0x9FD9BF))
                 TimerMode(text: [a.label, s.mode].filter { !$0.isEmpty }.joined(separator: " · "), size: 10.5)
             }
             HStack(alignment: .lastTextBaseline) {
                 VStack(alignment: .leading, spacing: 1) {
                     // A subtask: its parent above it.
-                    if let p = a.parent { Text("↳ \(p)").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: a.hex)).lineLimit(1) }
+                    if let p = a.parent { Text("↳ \(p)").font(.system(size: 13, weight: .medium)).foregroundStyle(Color(hex: SpaceColor.dark(a.hex))).lineLimit(1) }
                     Text(a.title).font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                 }
                 Spacer(minLength: 8)

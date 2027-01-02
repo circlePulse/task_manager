@@ -347,9 +347,9 @@ struct BoxItem: View {
     var body: some View {
         let tall = h >= 31, shape = RoundedRectangle(cornerRadius: 6)
         if let e = item.event {
-            let color = store.space(e.spaceId)?.color ?? Theme.gray
-            words(e.title, nil, tall, dot: e.isClass ? nil : color, time: e.isClass ? color : Theme.muted, start: e.start, end: e.end)
-                .foregroundStyle(e.isClass ? color : Theme.ink)
+            let space = store.space(e.spaceId), color = space?.color ?? Theme.gray, ink = space?.ink ?? Theme.gray
+            words(e.title, nil, tall, dot: e.isClass ? nil : color, time: e.isClass ? ink : Theme.muted, start: e.start, end: e.end)
+                .foregroundStyle(e.isClass ? ink : Theme.ink)
                 .padding(.horizontal, 8).padding(.vertical, tall ? 3 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background {
@@ -360,9 +360,9 @@ struct BoxItem: View {
                 .overlay { if e.routine { shape.stroke(Theme.lineStrong, style: StrokeStyle(lineWidth: 1, dash: [4, 3])) } }
                 .clipShape(shape)
         } else if let b = item.block, let t = store.task(b.taskId) {
-            let parent = store.task(t.parentId), color = store.color(of: t.spaceId == nil ? parent ?? t : t)
+            let parent = store.task(t.parentId), owner = t.spaceId == nil ? parent ?? t : t, color = store.color(of: owner)
             let live = store.timerTask == t.id && store.timerPhase != .idle
-            words(t.title, t.isPart ? parent?.title : nil, tall, done: b.done, live: live, time: live ? color : Theme.muted, start: b.start, end: b.end)
+            words(t.title, t.isPart ? parent?.title : nil, tall, done: b.done, live: live, time: live ? store.ink(of: owner) : Theme.muted, start: b.start, end: b.end)
                 .foregroundStyle(Theme.ink)
                 .padding(.leading, 10).padding(.trailing, 6).padding(.vertical, tall ? 3 : 1)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -472,7 +472,7 @@ struct BoxDayHead: View {
                 if let sd { Text(sd.n == sd.of ? "last day · \(sd.n)/\(sd.of)" : "day \(sd.n) of \(sd.of)").font(.mono(10)).opacity(0.8) }
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(c).padding(.horizontal, 9).frame(height: 21)
+            .foregroundStyle(store.ink(of: t)).padding(.horizontal, 9).frame(height: 21)
             .background(c.opacity(0.16), in: UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 4))
             .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 2.5) }
             .contentShape(Rectangle())

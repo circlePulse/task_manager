@@ -12,7 +12,7 @@ private func noteLinking(_ id: String, _ title: String) -> JSON {
 /// The sample data plus what these screens need (launch with -shotSample YES -shotGaps YES).
 @MainActor func gapsSample(_ s: Store) {
     let today = startOfDay(Date())
-    s.spaces.append(Space(id: "old", name: "Old job", color: Theme.gray, tag: "old", hex: 0xA3ACA8, order: 9, archived: true))
+    s.spaces.append(Space(id: "old", name: "Old job", tag: "old", hex: 0x6B7470, order: 9, archived: true))
     s.courses.append(Course(id: "oldc", name: "Chem 1A", alias: "chem1", spaceId: "uci", archived: true))
     var parcel = PTask(id: "g1", title: "Pick up parcel", spaceId: "me", doDate: addDays(today, -1), order: -3)
     parcel.doc = noteLinking("t4", "Read ch. 3"); parcel.notes = docToText(parcel.doc)
@@ -149,6 +149,39 @@ private func noteLinking(_ id: String, _ title: String) -> JSON {
     let k = s.dateHours.firstIndex { $0.id == "block-short" }!, off = cal.component(.weekday, from: addDays(today, 46))
     s.dateHours[k][weekday: off] = []; s.reconcile(); s.load()
     expect(s.dateHours[k][weekday: off].isEmpty && first(43) == 420, "a block shorter than a week keeps all seven days")
+
+    // Custom days longer than a week (Ramadan, set on the laptop): a weekday's hours are every week's.
+    s.records.write("overrides", "ramadan", hours("ramadan", 60, 88, 600)); s.load()
+    let r = s.dateHours.firstIndex { $0.id == "ramadan" }!, rd = cal.component(.weekday, from: addDays(today, 70))
+    s.dateHours[r][weekday: rd] = [FocusRange(start: 840, end: 900)]; s.reconcile(); s.load()
+    expect([63, 70, 77, 84].map(first) == [840, 840, 840, 840] && first(71) == 600, "custom days: a weekday changed is changed in every week of them")
+    let others = s.records.get("overrides", "ramadan")?.data["ranges"]?.object?.values.filter { $0.array?.first?["start"]?.string == "10:00" }.count
+    expect(others == 6, "and the other weekdays stay")
+
+    // The calendar's hours: changing one leaves the other's half hour, set on the laptop.
+    s.records.write("settings", "singleton", ["dayStart": .string("07:30"), "dayEnd": .string("22:30")]); s.load()
+    let kept = { (k: String) in s.records.get("settings", "singleton")?.data[k]?.string }
+    s.setDayHours(start: s.dayStartHour, end: 21); expect(kept("dayStart") == "07:30" && kept("dayEnd") == "21:00", "a new end keeps 7:30")
+    s.records.write("settings", "singleton", ["dayEnd": .string("22:30")]); s.load()
+    s.setDayHours(start: 6, end: s.dayEndHour); expect(kept("dayStart") == "06:00" && kept("dayEnd") == "22:30", "a new start keeps 10:30 PM")
+    s.setDayHours(start: 22, end: s.dayEndHour); expect(kept("dayEnd") == "23:00", "an end too early moves")
+
+    // Saving: old deletions go, unless they still wait to be sent; leaving the app saves at once.
+    let gone = { (id: String, days: Int) in WireRecord(kind: "tasks", id: id, data: ["deletedAt": .string(Stamp.iso.string(from: addDays(now, -days)))], clock: [:]) }
+    expect(RecordStore.keep([gone("a", 100), gone("b", 100), gone("c", 80), WireRecord(kind: "tasks", id: "d", data: [:], clock: [:])], outbox: ["tasks:b"]).map(\.id) == ["b", "c", "d"], "deleted over 90 days ago and sent: dropped")
+    let mark = "m-" + UUID().uuidString
+    s.records.write("tasks", mark, ["title": .string("Saved on leaving")]); s.records.saveNow()
+    expect(RecordStore().get("tasks", mark)?.data["title"]?.string == "Saved on leaving", "saved at once")
+
+    // Notes: the tasks they can link to are put together again only when a title, a tick or the list changes.
+    let links = TaskLinks()
+    _ = links.json(s.tasks); s.update(v) { $0.notes = "More words" }; _ = links.json(s.tasks)
+    expect(links.made == 1, "writing notes leaves the links")
+    s.update(v) { $0.title = "Walk far" }; expect(links.json(s.tasks).contains("Walk far") && links.made == 2, "a new title is in them")
+
+    // Space colours.
+    expect(SpaceColor.dark(0x2F6FD6) == 0x7FB0FF && SpaceColor.dark(0xFF0000) == 0xFF7373 && SpaceColor.inkLight(0x2F6FD6) == 0x285EB6, "dark and word colours, as on the web")
+    expect(Color(space: 0x9A6C00) == Color(space: 0x9A6C00), "the same colour each time")
 
     print(failed == 0 ? "GAPS: all passed" : "GAPS: \(failed) failed"); exit(failed == 0 ? 0 : 1)
 }

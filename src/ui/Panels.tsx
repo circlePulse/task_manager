@@ -15,6 +15,7 @@ import {
 } from './icons';
 import { getUI, setUI, useUI, type PanelId } from './state';
 import { LeftBadge, LeftPill } from './LeftToday';
+import { settingsKey } from './Search';
 
 type Side = 'left' | 'right';
 interface PanelDef { id: PanelId; side: Side; label: string; Icon: ComponentType<{ size?: number; strokeWidth?: number }>; Body: ComponentType; ready: boolean }
@@ -186,7 +187,7 @@ function HelpAndSettings({ size }: { size: number }) {
   return (
     <>
       <button aria-label="Help" title="Help (?)" aria-pressed={ui.help} onClick={() => setUI({ help: true })}><CircleHelp {...ic} size={size} /></button>
-      <button aria-label="Settings" title="Settings" aria-pressed={!!ui.settings} onClick={() => setUI({ settings: 'spaces' })}><SettingsIcon {...ic} size={size} /></button>
+      <button aria-label="Settings" title={`Settings (${settingsKey})`} aria-pressed={!!ui.settings} onClick={() => setUI({ settings: 'spaces' })}><SettingsIcon {...ic} size={size} /></button>
     </>
   );
 }
